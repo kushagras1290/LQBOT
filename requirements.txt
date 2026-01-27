@@ -1,0 +1,8 @@
+flask
+gunicorn
+requests
+pandas
+python-dotenv
+openai
+beautifulsoup4
+pytz
