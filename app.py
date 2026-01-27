@@ -7714,6 +7714,7 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
         // Sidebar menu items based on lead states/filters
         const MENU_ITEMS = [
             { id: 'all', label: 'All Leads', icon: '📋', filter: null },
+            { id: 'live-chats', label: 'Live Chats', icon: '💬', isLiveChats: true },
             { id: 'qualified', label: 'Qualified', icon: '✅', filter: 'Qualified' },
             { id: 'fresh', label: 'Fresh Leads', icon: '🆕', filter: 'Fresh' },
             { id: 'astro', label: 'Astro Sessions', icon: '🔮', filter: 'Astro Session' },
@@ -7894,6 +7895,342 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
             );
         };
 
+        // Live Chat View Component (for phone-based access without lead)
+        const LiveChatView = ({ phone, onClose }) => {
+            const [messages, setMessages] = useState([]);
+            const [loading, setLoading] = useState(true);
+            const [isMuted, setIsMuted] = useState(false);
+            const [newMessage, setNewMessage] = useState('');
+            const [sending, setSending] = useState(false);
+            const chatRef = useRef(null);
+
+            const phoneClean = (phone || '').replace(/[^0-9]/g, '');
+
+            useEffect(() => {
+                const fetchChat = async () => {
+                    try {
+                        const res = await fetch(`/api/chat/by-phone/${phoneClean}`);
+                        const data = await res.json();
+                        setMessages(data.messages || []);
+                        setIsMuted(data.is_muted || false);
+                    } catch (e) { console.error(e); }
+                    setLoading(false);
+                };
+                if (phoneClean) fetchChat();
+            }, [phoneClean]);
+
+            useEffect(() => {
+                if (chatRef.current) chatRef.current.scrollTop = chatRef.current.scrollHeight;
+            }, [messages]);
+
+            const toggleMute = async () => {
+                try {
+                    const endpoint = isMuted ? 'unmute' : 'mute';
+                    const res = await fetch(`/api/chat/${endpoint}/${phoneClean}`, { method: 'POST' });
+                    const data = await res.json();
+                    setIsMuted(data.muted);
+                } catch (e) { console.error(e); }
+            };
+
+            const sendMessage = async () => {
+                if (!newMessage.trim() || sending) return;
+                setSending(true);
+                try {
+                    const res = await fetch('/api/chat/send', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ phone: phoneClean, message: newMessage })
+                    });
+                    if (res.ok) {
+                        setMessages(prev => [...prev, { role: 'assistant', content: `[DASHBOARD] ${newMessage}`, is_customer: false }]);
+                        setNewMessage('');
+                    }
+                } catch (e) { console.error(e); }
+                setSending(false);
+            };
+
+            return (
+                <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+                    <div className="bg-white rounded-lg shadow-2xl w-full max-w-3xl h-[85vh] flex flex-col">
+                        {/* Header */}
+                        <div className="flex items-center justify-between px-4 py-3 border-b bg-gray-50 rounded-t-lg">
+                            <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 rounded-full bg-green-500 flex items-center justify-center text-white font-semibold">
+                                    💬
+                                </div>
+                                <div>
+                                    <div className="font-semibold text-gray-800">Live Chat</div>
+                                    <div className="text-xs text-gray-500 font-mono">+{phoneClean}</div>
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <span className={`px-2 py-0.5 rounded text-xs font-medium ${isMuted ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`}>
+                                    {isMuted ? '🔇 MUTED' : '🤖 BOT ACTIVE'}
+                                </span>
+                                <button onClick={toggleMute}
+                                    className={`px-3 py-1.5 text-xs rounded font-medium ${isMuted ? 'bg-green-500 hover:bg-green-600 text-white' : 'bg-red-500 hover:bg-red-600 text-white'}`}>
+                                    {isMuted ? '🔊 Unmute Bot' : '🔇 Mute Bot'}
+                                </button>
+                                <a href={`https://wa.me/${phoneClean}`} target="_blank"
+                                   className="px-3 py-1.5 bg-green-500 hover:bg-green-600 text-white text-xs rounded font-medium">
+                                    WhatsApp
+                                </a>
+                                <button onClick={onClose} className="p-1.5 hover:bg-gray-200 rounded text-gray-500">
+                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeWidth="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Mute Warning */}
+                        {isMuted && (
+                            <div className="px-4 py-2 bg-red-100 border-b border-red-200 text-xs text-red-700 flex items-center gap-2">
+                                <span>🔇</span> <span>Bot is MUTED for this chat. You're in manual takeover mode.</span>
+                            </div>
+                        )}
+
+                        {/* Messages */}
+                        <div ref={chatRef} className="flex-1 overflow-y-auto p-4 bg-gray-50">
+                            {loading ? (
+                                <div className="flex justify-center py-10"><div className="animate-spin w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full"></div></div>
+                            ) : messages.length === 0 ? (
+                                <div className="text-center text-gray-400 py-10">No chat history found</div>
+                            ) : (
+                                <div className="space-y-3 max-w-2xl mx-auto">
+                                    {messages.map((msg, i) => (
+                                        <div key={i} className={`flex ${msg.is_customer ? 'justify-start' : 'justify-end'}`}>
+                                            <div className={`max-w-[80%] px-3 py-2 ${msg.is_customer ? 'chat-bubble-customer' : 'chat-bubble-agent'}`}>
+                                                <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Send Message Input */}
+                        <div className="px-4 py-3 border-t bg-gray-50 rounded-b-lg">
+                            <div className="flex gap-2">
+                                <input
+                                    type="text"
+                                    value={newMessage}
+                                    onChange={(e) => setNewMessage(e.target.value)}
+                                    onKeyDown={(e) => e.key === 'Enter' && sendMessage()}
+                                    placeholder="Type a message to send from dashboard..."
+                                    className="flex-1 px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                />
+                                <button
+                                    onClick={sendMessage}
+                                    disabled={sending || !newMessage.trim()}
+                                    className="px-4 py-2 bg-blue-500 hover:bg-blue-600 disabled:bg-gray-300 text-white text-sm rounded-lg font-medium">
+                                    {sending ? '...' : 'Send'}
+                                </button>
+                            </div>
+                            <p className="text-xs text-gray-400 mt-1">Messages sent here will be delivered via WhatsApp and marked as [DASHBOARD]</p>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // Live Chats Panel Component
+        const LiveChatsPanel = () => {
+            const [chats, setChats] = useState([]);
+            const [loading, setLoading] = useState(true);
+            const [search, setSearch] = useState('');
+            const [sortOrder, setSortOrder] = useState('desc');
+            const [page, setPage] = useState(1);
+            const [totalPages, setTotalPages] = useState(1);
+            const [total, setTotal] = useState(0);
+            const [mutedCount, setMutedCount] = useState(0);
+            const [mutedOnly, setMutedOnly] = useState(false);
+            const [selectedPhone, setSelectedPhone] = useState(null);
+            const [showChat, setShowChat] = useState(false);
+
+            const fetchChats = useCallback(async () => {
+                setLoading(true);
+                try {
+                    const params = new URLSearchParams({
+                        page: page.toString(),
+                        per_page: '20',
+                        order: sortOrder,
+                        muted_only: mutedOnly.toString(),
+                    });
+                    if (search) params.append('search', search);
+
+                    const res = await fetch(`/api/live-chats?${params}`);
+                    const data = await res.json();
+                    setChats(data.chats || []);
+                    setTotalPages(data.total_pages || 1);
+                    setTotal(data.total || 0);
+                    setMutedCount(data.muted_count || 0);
+                } catch (e) { console.error(e); }
+                setLoading(false);
+            }, [page, sortOrder, search, mutedOnly]);
+
+            useEffect(() => { fetchChats(); }, [fetchChats]);
+            useEffect(() => { setPage(1); }, [search, mutedOnly]);
+
+            const handleMuteToggle = async (phone, currentlyMuted) => {
+                try {
+                    const endpoint = currentlyMuted ? 'unmute' : 'mute';
+                    await fetch(`/api/chat/${endpoint}/${phone}`, { method: 'POST' });
+                    fetchChats();
+                } catch (e) { console.error(e); }
+            };
+
+            const formatTime = (isoString) => {
+                if (!isoString) return '—';
+                try {
+                    const d = new Date(isoString);
+                    const now = new Date();
+                    const diffMs = now - d;
+                    const diffMins = Math.floor(diffMs / 60000);
+                    const diffHours = Math.floor(diffMs / 3600000);
+                    const diffDays = Math.floor(diffMs / 86400000);
+                    
+                    if (diffMins < 1) return 'Just now';
+                    if (diffMins < 60) return `${diffMins}m ago`;
+                    if (diffHours < 24) return `${diffHours}h ago`;
+                    if (diffDays < 7) return `${diffDays}d ago`;
+                    return d.toLocaleDateString();
+                } catch { return '—'; }
+            };
+
+            return (
+                <div className="flex-1 flex flex-col overflow-hidden">
+                    {/* Top Bar */}
+                    <div className="bg-white border-b border-gray-200 px-4 py-3">
+                        <div className="flex items-center justify-between gap-4">
+                            <div className="flex items-center gap-3">
+                                <span className="text-lg font-semibold text-gray-800">💬 Live Chats</span>
+                                <span className="text-sm text-gray-400">({total})</span>
+                                {mutedCount > 0 && (
+                                    <span className="px-2 py-0.5 bg-red-100 text-red-700 text-xs rounded font-medium">
+                                        🔇 {mutedCount} muted
+                                    </span>
+                                )}
+                            </div>
+
+                            <div className="flex items-center gap-3">
+                                {/* Search */}
+                                <div className="relative">
+                                    <svg className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+                                    </svg>
+                                    <input
+                                        type="text"
+                                        placeholder="Search phone or message..."
+                                        value={search}
+                                        onChange={e => setSearch(e.target.value)}
+                                        className="w-56 pl-8 pr-3 py-1.5 border border-gray-200 rounded text-sm"
+                                    />
+                                </div>
+
+                                {/* Muted Only Toggle */}
+                                <button 
+                                    onClick={() => setMutedOnly(!mutedOnly)}
+                                    className={`px-3 py-1.5 text-xs rounded font-medium border ${mutedOnly ? 'bg-red-500 text-white border-red-500' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'}`}>
+                                    {mutedOnly ? '🔇 Muted Only' : 'Show All'}
+                                </button>
+
+                                {/* Sort */}
+                                <select value={sortOrder} onChange={e => setSortOrder(e.target.value)}
+                                    className="px-3 py-1.5 border border-gray-200 rounded text-sm bg-white">
+                                    <option value="desc">Newest First</option>
+                                    <option value="asc">Oldest First</option>
+                                </select>
+
+                                {/* Refresh */}
+                                <button onClick={fetchChats}
+                                    className="p-1.5 border border-gray-200 rounded hover:bg-gray-50">
+                                    <svg className="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Chat List */}
+                    <div className="flex-1 overflow-auto">
+                        <table className="w-full">
+                            <thead className="bg-gray-50 sticky top-0">
+                                <tr className="text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                    <th className="px-4 py-3 border-b">Phone</th>
+                                    <th className="px-4 py-3 border-b">Last Active</th>
+                                    <th className="px-4 py-3 border-b">Messages</th>
+                                    <th className="px-4 py-3 border-b">Last Customer Message</th>
+                                    <th className="px-4 py-3 border-b">Status</th>
+                                    <th className="px-4 py-3 border-b">Lead</th>
+                                    <th className="px-4 py-3 border-b">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody className="bg-white divide-y divide-gray-100">
+                                {loading ? (
+                                    [...Array(8)].map((_, i) => (
+                                        <tr key={i}>{[...Array(7)].map((_, j) => (
+                                            <td key={j} className="px-4 py-3"><div className="h-4 bg-gray-100 rounded animate-pulse"></div></td>
+                                        ))}</tr>
+                                    ))
+                                ) : chats.length === 0 ? (
+                                    <tr><td colSpan={7} className="px-4 py-12 text-center text-gray-400">No active chats found</td></tr>
+                                ) : (
+                                    chats.map((chat, idx) => (
+                                        <tr key={chat.phone_clean + idx} 
+                                            className={`table-row cursor-pointer transition ${chat.is_muted ? 'bg-red-50' : ''}`}
+                                            onClick={() => { setSelectedPhone(chat.phone_clean); setShowChat(true); }}>
+                                            <td className="px-4 py-2.5">
+                                                <span className="font-mono text-xs text-gray-700">+{chat.phone_clean}</span>
+                                            </td>
+                                            <td className="px-4 py-2.5 text-xs text-gray-600">{formatTime(chat.last_message_time)}</td>
+                                            <td className="px-4 py-2.5 text-xs text-gray-600">{chat.message_count}</td>
+                                            <td className="px-4 py-2.5 text-xs text-gray-600 max-w-xs truncate">{chat.last_customer_msg || '—'}</td>
+                                            <td className="px-4 py-2.5">
+                                                <span className={`px-2 py-0.5 rounded text-xs font-medium ${chat.is_muted ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`}>
+                                                    {chat.is_muted ? '🔇 Muted' : '🤖 Active'}
+                                                </span>
+                                            </td>
+                                            <td className="px-4 py-2.5">
+                                                {chat.has_lead ? (
+                                                    <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-xs rounded">✓ Lead</span>
+                                                ) : (
+                                                    <span className="px-2 py-0.5 bg-gray-100 text-gray-500 text-xs rounded">No Lead</span>
+                                                )}
+                                            </td>
+                                            <td className="px-4 py-2.5">
+                                                <button 
+                                                    onClick={(e) => { e.stopPropagation(); handleMuteToggle(chat.phone_clean, chat.is_muted); }}
+                                                    className={`px-2 py-1 text-xs rounded font-medium ${chat.is_muted ? 'bg-green-500 hover:bg-green-600 text-white' : 'bg-red-500 hover:bg-red-600 text-white'}`}>
+                                                    {chat.is_muted ? 'Unmute' : 'Mute'}
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    ))
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    {/* Pagination */}
+                    <div className="bg-white border-t border-gray-200 px-4 py-2 flex items-center justify-between">
+                        <span className="text-xs text-gray-500">{((page-1)*20)+1}-{Math.min(page*20, total)} of {total}</span>
+                        <div className="flex items-center gap-1">
+                            <button onClick={() => setPage(p => Math.max(1, p-1))} disabled={page <= 1}
+                                className="px-2 py-1 border rounded text-xs hover:bg-gray-50 disabled:opacity-50">←</button>
+                            <span className="px-3 py-1 border rounded text-xs bg-blue-50 text-blue-600 font-medium">{page}</span>
+                            <button onClick={() => setPage(p => Math.min(totalPages, p+1))} disabled={page >= totalPages}
+                                className="px-2 py-1 border rounded text-xs hover:bg-gray-50 disabled:opacity-50">→</button>
+                        </div>
+                    </div>
+
+                    {/* Chat Modal */}
+                    {showChat && selectedPhone && (
+                        <LiveChatView phone={selectedPhone} onClose={() => { setShowChat(false); setSelectedPhone(null); fetchChats(); }} />
+                    )}
+                </div>
+            );
+        };
+
         // Main App
         const App = () => {
             const [leads, setLeads] = useState([]);
@@ -7937,6 +8274,11 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                 try {
                     const res = await fetch('/api/stats');
                     const data = await res.json();
+                    // Also fetch live chats count
+                    const liveRes = await fetch('/api/live-chats?per_page=1');
+                    const liveData = await liveRes.json();
+                    data.live_chats_count = liveData.total || 0;
+                    data.muted_count = liveData.muted_count || 0;
                     setStats(data);
                 } catch (e) { console.error(e); }
             };
@@ -7953,9 +8295,13 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
             const getMenuCount = (menuId) => {
                 if (menuId === 'all') return stats.total_qualified || 0;
                 if (menuId === 'disqualified') return stats.total_disqualified || 0;
+                if (menuId === 'live-chats') return stats.live_chats_count || 0;
                 const item = MENU_ITEMS.find(m => m.id === menuId);
                 return stats.by_state?.[item?.filter] || 0;
             };
+
+            // Check if current menu is Live Chats
+            const isLiveChatsView = activeMenu === 'live-chats';
 
             return (
                 <div className="h-screen flex bg-gray-100">
@@ -7993,6 +8339,9 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                             <div className="px-3 py-2 mt-4 text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Quick Stats</div>
                             <div className="px-3 py-2 text-sm text-gray-600">
                                 <div className="flex justify-between py-1"><span>Today</span><span className="font-semibold text-blue-600">{stats.today_leads || 0}</span></div>
+                                {stats.muted_count > 0 && (
+                                    <div className="flex justify-between py-1"><span>🔇 Muted</span><span className="font-semibold text-red-600">{stats.muted_count}</span></div>
+                                )}
                             </div>
                         </div>
 
@@ -8003,6 +8352,9 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                     </div>
 
                     {/* Main Content */}
+                    {isLiveChatsView ? (
+                        <LiveChatsPanel />
+                    ) : (
                     <div className="flex-1 flex flex-col overflow-hidden">
                         {/* Top Bar */}
                         <div className="bg-white border-b border-gray-200 px-4 py-3">
@@ -8112,6 +8464,7 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                             </div>
                         </div>
                     </div>
+                    )}
 
                     {/* Chat Modal */}
                     {showChat && selectedLead && (
@@ -8314,6 +8667,155 @@ def api_send_message():
 def api_get_muted_chats():
     """Get all currently muted chats"""
     return jsonify({"muted_chats": muted_chats, "count": len(muted_chats)})
+
+@app.route('/api/live-chats')
+def api_get_live_chats():
+    """Get all active conversations from history CSV for live chat monitoring"""
+    search = request.args.get('search', '').lower()
+    sort_order = request.args.get('order', 'desc')
+    page = int(request.args.get('page', 1))
+    per_page = int(request.args.get('per_page', 20))
+    muted_only = request.args.get('muted_only', 'false').lower() == 'true'
+    
+    try:
+        if not os.path.exists(HISTORY_CSV):
+            return jsonify({"chats": [], "total": 0, "page": 1, "per_page": per_page, "total_pages": 0})
+        
+        df = pd.read_csv(HISTORY_CSV, dtype=str)
+        chats = []
+        
+        for _, row in df.iterrows():
+            phone = str(row.get("phone", "")).strip()
+            if not phone:
+                continue
+            
+            phone_clean = phone.lstrip('+')
+            last_msg_time = row.get("last_message_time", "")
+            history_raw = row.get("history", "[]")
+            
+            try:
+                history = json.loads(history_raw) if history_raw and history_raw != "[]" else []
+            except:
+                history = []
+            
+            msg_count = len(history)
+            if msg_count == 0:
+                continue
+            
+            # Get last messages for preview
+            last_customer_msg = ""
+            last_bot_msg = ""
+            for m in reversed(history):
+                if m.get("role") == "user" and not last_customer_msg:
+                    last_customer_msg = m.get("content", "")[:100]
+                elif m.get("role") == "assistant" and not last_bot_msg:
+                    last_bot_msg = m.get("content", "")[:100]
+                if last_customer_msg and last_bot_msg:
+                    break
+            
+            is_muted = phone_clean in muted_chats
+            
+            # Check if this phone has a lead record
+            has_lead = False
+            lead_id = None
+            leads = parse_leads_jsonl(LEAD_LOG)
+            for l in leads:
+                lead_phone = str(l.get("phone", l.get("lead_data", {}).get("Customer Phone", ""))).strip().lstrip('+')
+                if lead_phone == phone_clean:
+                    has_lead = True
+                    lead_id = l.get("lead_data", {}).get("Unique Ticket ID", "")
+                    break
+            
+            chat_data = {
+                "phone": phone,
+                "phone_clean": phone_clean,
+                "last_message_time": last_msg_time,
+                "message_count": msg_count,
+                "last_customer_msg": last_customer_msg,
+                "last_bot_msg": last_bot_msg,
+                "is_muted": is_muted,
+                "mute_details": muted_chats.get(phone_clean),
+                "has_lead": has_lead,
+                "lead_id": lead_id,
+            }
+            
+            # Apply filters
+            if muted_only and not is_muted:
+                continue
+            if search and search not in phone.lower() and search not in last_customer_msg.lower():
+                continue
+            
+            chats.append(chat_data)
+        
+        # Sort by last message time
+        def sort_key(c):
+            t = c.get("last_message_time", "")
+            try:
+                return datetime.datetime.fromisoformat(t.replace('Z', '+00:00'))
+            except:
+                return datetime.datetime.min
+        
+        chats.sort(key=sort_key, reverse=(sort_order == 'desc'))
+        
+        total = len(chats)
+        start, end = (page - 1) * per_page, page * per_page
+        
+        return jsonify({
+            "chats": chats[start:end],
+            "total": total,
+            "page": page,
+            "per_page": per_page,
+            "total_pages": (total + per_page - 1) // per_page if total > 0 else 0,
+            "muted_count": sum(1 for c in chats if c["is_muted"])
+        })
+    except Exception as e:
+        logger.error(f"❌ Live chats API error: {e}")
+        return jsonify({"error": str(e), "chats": []}), 500
+
+@app.route('/api/chat/by-phone/<phone>')
+def api_get_chat_by_phone(phone):
+    """Get chat history directly by phone number (for live chats without lead)"""
+    try:
+        phone_clean = phone.strip().lstrip('+')
+        
+        if not os.path.exists(HISTORY_CSV):
+            return jsonify({"messages": [], "phone": phone_clean})
+        
+        df = pd.read_csv(HISTORY_CSV, dtype=str)
+        variants = [phone_clean, f"+{phone_clean}", phone_clean.lstrip('+')]
+        row = None
+        for v in variants:
+            m = df[df["phone"] == v]
+            if not m.empty:
+                row = m.iloc[0]
+                break
+        
+        if row is None:
+            return jsonify({"messages": [], "phone": phone_clean})
+        
+        hist = row["history"]
+        if pd.isna(hist) or not hist or hist == "[]":
+            return jsonify({"messages": [], "phone": phone_clean})
+        
+        messages = json.loads(hist)
+        formatted = []
+        for msg in messages:
+            role, content = msg.get("role", "user"), msg.get("content", "")
+            msg_type = "image" if content.startswith("[Image") else "document" if content.startswith("[Document") else "text"
+            formatted.append({"role": role, "content": content, "type": msg_type, "is_customer": role == "user"})
+        
+        # Check mute status
+        is_muted = phone_clean in muted_chats
+        
+        return jsonify({
+            "messages": formatted,
+            "phone": phone_clean,
+            "total_messages": len(formatted),
+            "is_muted": is_muted,
+            "mute_details": muted_chats.get(phone_clean)
+        })
+    except Exception as e:
+        return jsonify({"error": str(e), "messages": []}), 500
 
 # ============================================================================
 # END DASHBOARD CODE
