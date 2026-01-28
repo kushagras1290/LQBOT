@@ -329,34 +329,38 @@ def detect_support_ticket_intent(text: str) -> bool:
 
 def detect_selling_intent(text: str) -> bool:
     """
-    Detect if customer wants to SELL gemstones to us
+    Detect if customer wants to SELL gemstones to us (B2B/supplier intent).
+    IMPORTANT: Do NOT flag generic phrases like "I have a few questions".
     """
-    # NOTE:
-    # "i have" is extremely ambiguous (e.g., "I have a few questions") and was causing
-    # false SELL detection. We only treat it as selling intent when it is tied to an
-    # owned gemstone/stone context or explicit selling language.
-    text_lower = (text or "").lower().strip()
-
-    # Common non-selling phrase that used to trigger false positives
-    if re.search(r"\bi have (a few|some) questions\b", text_lower):
+    if not text:
         return False
 
-    # Explicit selling language (high precision)
-    selling_keywords = [
-        'want to sell', 'wanna sell', 'sell my', 'i am selling',
-        'buy from me', 'purchase from me', 'take my gemstone',
-        'i want to sell my gemstone', 'i want to sell my stone'
+    t = text.lower().strip()
+
+    # Common false-positive: genuine customer inquiry
+    if re.search(r"i have (a )?(few|some) questions", t):
+        return False
+
+    # Strong sell intent phrases
+    strong_phrases = [
+        "want to sell", "wanna sell", "sell my", "i am selling", "i'm selling",
+        "for sale", "buy from me", "purchase from me"
     ]
-    if any(keyword in text_lower for keyword in selling_keywords):
+    if any(p in t for p in strong_phrases):
         return True
 
-    # "I have" / "I own" patterns ONLY if a gemstone/stone is referenced
-    owned_stone_patterns = [
-        r"\bi have\b.*\b(gem|gemstone|stone|neelam|pukhraj|gomed|manik|moti|opal|pearl|coral|cats?\s*eye|sapphire|ruby|emerald|hessonite)\b",
-        r"\bi own\b.*\b(gem|gemstone|stone|neelam|pukhraj|gomed|manik|moti|opal|pearl|coral|cats?\s*eye|sapphire|ruby|emerald|hessonite)\b",
-        r"\bmy\s+(gem|gemstone|stone)\b",
+    # "I have/I own ..." is ONLY selling intent when paired with gemstone + selling signal
+    gemstone_terms = [
+        "gem", "gemstone", "stone", "sapphire", "ruby", "emerald", "opal",
+        "pearl", "hessonite", "gomed", "yellow sapphire", "blue sapphire",
+        "diamond", "panna", "neelam", "pitambari"
     ]
-    return any(re.search(pat, text_lower) for pat in owned_stone_patterns)
+    has_possession = re.search(r"(i have|i own|i've got|i possess)", t) is not None
+    has_gem_term = any(gt in t for gt in gemstone_terms)
+    has_sell_signal = re.search(r"(sell|selling|for sale|buyer|buy it from me)", t) is not None
+
+    return bool(has_possession and has_gem_term and has_sell_signal)
+
 
 
 def detect_supplier_response(text: str) -> bool:
@@ -7147,6 +7151,51 @@ def is_category_url(url: str) -> bool:
     return "gempundit.com/gemstones/" in url.lower()
 
 
+# Homepage / generic GemPundit links (not a specific product/category)
+from urllib.parse import urlparse
+
+def is_gempundit_homepage_or_generic_url(url: str) -> bool:
+    """True for GemPundit homepage/search/blog/about/contact links where we should NOT assume a specific product."""
+    try:
+        u = urlparse(url)
+        host = (u.netloc or "").lower()
+        if "gempundit.com" not in host:
+            return False
+
+        url_l = url.lower()
+        # If it's clearly a product/category/cart, it's NOT generic
+        if is_product_url(url_l) or is_category_url(url_l) or "/checkout/cart" in url_l:
+            return False
+
+        path = (u.path or "").strip()
+
+        # Homepage or empty path
+        if path in ("", "/"):
+            return True
+
+        # Common generic/internal pages (blog, contact, about, search results etc.)
+        generic_prefixes = (
+            "/blog", "/contact", "/about", "/faq", "/shipping", "/returns",
+            "/privacy", "/terms", "/track", "/account", "/search"
+        )
+        if any(path.startswith(pref) for pref in generic_prefixes):
+            return True
+
+        # If query has search parameter like ?s=...
+        if (u.query or "").lower().startswith("s=") or "s=" in (u.query or "").lower():
+            return True
+
+        # Fallback: any other non-product non-category page treat as generic
+        return True
+    except Exception:
+        # Be safe: if parsing fails but it's a GemPundit URL not product/category, treat as generic
+        try:
+            url_l = (url or "").lower()
+            return ("gempundit.com" in url_l) and (not is_product_url(url_l)) and (not is_category_url(url_l))
+        except Exception:
+            return False
+
+
 def fetch_html(url: str, timeout=15):
     """Fetch HTML with proper headers to avoid bot detection"""
     try:
@@ -8205,6 +8254,7 @@ FORBIDDEN QUESTIONS FOR PRODUCT URLs:
 
 ⚠️ CRITICAL PRODUCT URL MEMORY:
 When user sends a product URL (e.g., gempundit.com/products/cats-eye-6.56-carats):
+- If user sends ONLY the GemPundit homepage/search URL (e.g., https://www.gempundit.com/?s=...): DO NOT assume any product. Ask: "Which gemstone are you interested in?"
 - The gemstone type is KNOWN (Cat's Eye)
 - The carat weight is KNOWN (6.56 carats)
 - The price is KNOWN (they saw it)
@@ -8841,11 +8891,20 @@ def handle_combined_message(phone, text):
     scraped_data = None
     competitor_data = None
     google_doc_content = None
+    homepage_or_generic_link_detected = False
     
     if urls:
         for url in urls:
             if is_gempundit_url(url):
-                scraped_data = scrape_url(url)
+                # If it's homepage/search/blog/etc. (not a product/category), do NOT assume a specific product.
+                if is_gempundit_homepage_or_generic_url(url):
+                    homepage_or_generic_link_detected = True
+                    logger.info(f"🏠 Generic GemPundit link detected (homepage/search/etc.): {url}")
+                    # Still attempt scrape; if unknown page type we'll guide GPT via a context note below.
+                    scraped_data = scrape_url(url)
+                else:
+                    scraped_data = scrape_url(url)
+
                 if scraped_data and not scraped_data.get("error"):
                     logger.info(f"📦 Scraped GemPundit Data: {json.dumps(scraped_data, ensure_ascii=False)}")
                 break
@@ -8867,6 +8926,10 @@ def handle_combined_message(phone, text):
     # If Google Doc content was fetched, add to context
     if google_doc_content:
         enhanced_text = f"{enhanced_text}\n\n{google_doc_content}"
+
+    # If customer shared a generic/homepage GemPundit link, avoid assuming a product.
+    if homepage_or_generic_link_detected:
+        enhanced_text = f"{enhanced_text}\n\n[HOMEPAGE/GENERIC GEMPUNDIT LINK: Do NOT say 'product linked' or assume a specific product. Ask: 'Which gemstone are you interested in?' and then proceed with one qualifying question.]"
     
     # If competitor data was scraped, format it for GPT
     if competitor_data and not competitor_data.get("error"):
