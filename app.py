@@ -2576,6 +2576,8 @@ Before sending ANY response, break it with \n\n:
 
 
 📊 COMPREHENSIVE GEMSTONE PRICE REFERENCE:
+⚠️ BEFORE QUOTING ANY PRICE: Yellow TOPAZ (350-750/ct) ≠ Yellow SAPPHIRE (2,500-5,00,000/ct)! Different stones!
+
 **Premium Gemstones:**
 - ALEXANDRITE: 80,000 to 7,00,000+ per carat
 - ALEXANDRITE CATS EYE: 60,000 to 60,000+ per carat
@@ -2596,6 +2598,7 @@ Before sending ANY response, break it with \n\n:
 - ZAMBIAN EMERALD: 3,000 to 40,000+ per carat
 - YELLOW SAPPHIRE: 2,500 to 5,00,000+ per carat
 - YELLOW SAPPHIRE (PUKHRAJ): 2,500 to 5,00,000+ per carat
+⚠️⚠️⚠️ STOP! YELLOW SAPPHIRE ≠ YELLOW TOPAZ! Yellow Topaz is CHEAP (350-750/carat), see Semi-Precious section below! ⚠️⚠️⚠️
 - PINK SAPPHIRE: 3,000 to 5,00,000+ per carat
 - WHITE SAPPHIRE: 3,000 to 5,00,000+ per carat
 
@@ -2618,12 +2621,12 @@ Before sending ANY response, break it with \n\n:
 - PERIDOT: 1,500 to 10,000+ per carat
 - SPESSARTITE: 2,000 to 15,000+ per carat
 
-**Semi-Precious (INEXPENSIVE):**
+**Semi-Precious (INEXPENSIVE - INCLUDING YELLOW TOPAZ!):**
+⭐ YELLOW TOPAZ: 350 to 750+ per carat ⭐ ← THIS IS THE CORRECT PRICE FOR YELLOW TOPAZ!
 - AMETHYST: 600 to 8,000+ per carat
 - CITRINE: 1,000 to 5,000+ per carat
 - IOLITE: 1,000 to 5,000+ per carat
-- GARNET: 1,000 to 5,000+ per carat - 
-- YELLOW TOPAZ: 350 to 750+ per carat - CHEAP stone, NOT Yellow Sapphire!
+- GARNET: 1,000 to 5,000+ per carat
 - BLUE TOPAZ: 1,000 to 5,000+ per carat - CHEAP stone, NOT Blue Sapphire!
 - TOURMALINE: 2,000 to 50,000+ per carat
 - AQUAMARINE: 1,000 to 5,000+ per carat
@@ -2652,6 +2655,13 @@ If a gemstone is not in this list, check PRODUCT_PRICES database or say "Let me 
 **NEVER confuse these two!** If customer asks about Yellow Topaz, quote Yellow Topaz prices (350-750/carat).
 Yellow Topaz is NOT a substitute for Yellow Sapphire - they are entirely different gemstones.
 Same applies to: Blue Topaz (cheap) vs Blue Sapphire (expensive), Citrine (cheap) vs Yellow Sapphire (expensive).
+
+**YELLOW TOPAZ EXAMPLE - MUST FOLLOW:**
+User: "https://www.gempundit.com/gemstones/yellow-topaz" or "I want Yellow Topaz"
+✅ CORRECT: "Yellow Topaz prices range from ₹350 to ₹750+ per carat. What carat weight are you looking for?"
+❌ WRONG: "Yellow Topaz prices range from ₹2,500 to ₹5,00,000 per carat" ← THIS IS YELLOW SAPPHIRE PRICE, NOT TOPAZ!
+
+If you EVER quote ₹2,500+ for Yellow Topaz, you are WRONG. Yellow Topaz is ALWAYS under ₹1,000/carat.
 
 
 🚨🚨🚨 CRITICAL PRICING RULE - NEVER VIOLATE 🚨🚨🚨
