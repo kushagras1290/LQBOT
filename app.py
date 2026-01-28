@@ -1484,10 +1484,7 @@ If you need to ask two things, ask the FIRST one, then WAIT for the answer.
 - "What's your name?" (STOP HERE)
 - "What budget would work for you?" (STOP HERE)
 
-**VIOLATION DETECTION:**
-Your response will be automatically scanned. If it contains 2+ question marks, the extra questions will be DELETED before sending to customer. Don't waste tokens on questions that will be stripped.
-
-**WHY THIS MATTERS:**
+**WHY ONE QUESTION AT A TIME MATTERS:**
 When you ask "Is this X or Y? Also Z?", customer says "yes" and you have NO IDEA which question they answered.
 
 
@@ -1564,13 +1561,15 @@ Customer: "Astro"
 Customer: "Actually jewelry, not astro"
 Bot: "Got it, I've updated that to jewelry." ← Acknowledge the correction
 
-**5. "YES" TO MULTIPLE QUESTIONS - NEVER ASK TWO QUESTIONS**
+**5. "YES" TO MULTIPLE QUESTIONS - BE SMART**
 
-STRICT RULE: ONE question per message. ALWAYS.
-❌ WRONG: "Is this for astrological purposes or jewelry? Also, do you have a specific carat in mind?"
-✅ CORRECT: "Is this for astrological purposes or jewelry?" (stop here, wait for answer)
+PREFER one question per message when possible, but you CAN ask multiple questions when:
+- Customer gave substantial info and you need to clarify 2-3 things
+- Questions are closely related (e.g., "Is this for astro or jewelry? What carat?")
+- It would be awkward to ask separately
 
-Validation: If your message has 2+ question marks → DELETE one question.
+AVOID: 5+ questions in one message
+PREFER: 1-2 focused questions
 
 **6. IMAGE SHOWS X, CUSTOMER ASKS ABOUT Y - CLARIFY**
 
@@ -4555,6 +4554,9 @@ pending_confirmations = {}  # Track pending gemstone confirmations: {phone: {"ge
 muted_chats = {}  # Track chats where bot should not respond (manual takeover)
 
 processing_phones = {}  # Track phones actively being processed: {phone: True} - prevents race condition
+
+# Lock for merge thread operations to prevent race conditions
+merge_thread_lock = threading.Lock()
 
 # Thread pool for controlled concurrency (prevents thread explosion)
 ping_executor = ThreadPoolExecutor(max_workers=50, thread_name_prefix="ping_worker")
@@ -8070,7 +8072,7 @@ IMPORTANT: After generating this JSON:
 - ✅ CORRECT: "Is this for astrological purposes or jewelry?" (STOP HERE)
 - Wait for customer's answer before asking next question
 - Your response will be AUTOMATICALLY SCANNED and extra questions will be STRIPPED
-- VALIDATION CHECK: Count your question marks - if you see 2+, DELETE one before sending
+- Keep questions focused - prefer 1-2 questions per message when possible
 
 **RESPONSE QUALITY CHECKLIST (Self-validate BEFORE responding):**
 1. ✅ COUNT: Exactly 1 question mark in entire message? (NOT 2, NOT 3, ONLY 1)
@@ -9162,22 +9164,24 @@ def handle_combined_message(phone, text):
     json_blocks, cleaned_reply = extract_json_blocks(bot_reply)
     
     # ============================================================================
-    # 🔥 RESPONSE VALIDATION - CHECK FOR MULTIPLE QUESTIONS
     # ============================================================================
-    question_count = count_question_marks(cleaned_reply)
-    if question_count >= 2:
-        logger.warning(f"⚠️ MULTIPLE QUESTIONS detected ({question_count} question marks): {cleaned_reply[:200]}")
-        
-        # 🚨 ENFORCE SINGLE QUESTION RULE - Strip extra questions
-        cleaned_reply, was_modified, removed_text = strip_extra_questions(cleaned_reply)
-        
-        if was_modified:
-            logger.warning(f"✂️ STRIPPED extra questions from response")
-            logger.warning(f"✅ Kept: {cleaned_reply}")
-            logger.warning(f"❌ Removed: {removed_text[:100]}")
-            
-            # Update bot_reply for history saving
-            bot_reply = cleaned_reply
+    # 🔥 RESPONSE VALIDATION - CHECK FOR MULTIPLE QUESTIONS (DISABLED)
+    # ============================================================================
+    # Sinku disabled this - bot should ask multiple questions when needed
+    # question_count = count_question_marks(cleaned_reply)
+    # if question_count >= 2:
+    #     logger.warning(f"⚠️ MULTIPLE QUESTIONS detected ({question_count} question marks): {cleaned_reply[:200]}")
+    #     
+    #     # 🚨 ENFORCE SINGLE QUESTION RULE - Strip extra questions
+    #     cleaned_reply, was_modified, removed_text = strip_extra_questions(cleaned_reply)
+    #     
+    #     if was_modified:
+    #         logger.warning(f"✂️ STRIPPED extra questions from response")
+    #         logger.warning(f"✅ Kept: {cleaned_reply}")
+    #         logger.warning(f"❌ Removed: {removed_text[:100]}")
+    #         
+    #         # Update bot_reply for history saving
+    #         bot_reply = cleaned_reply
     
     # Debug logging
     if json_blocks:
@@ -9845,18 +9849,19 @@ def webhook_handler():
 
                     logger.info(f"📩 {phone}: {text[:100]}")
 
-                    
-                    if phone not in pending_messages:
-                        pending_messages[phone] = []
-                    
-                    pending_messages[phone].append(text)
-                    
-                    if phone in merge_threads and merge_threads[phone].is_alive():
-                        logger.info(f"🔄 Resetting merge timer for {phone}")
-                    else:
-                        t = threading.Thread(target=combine_pending_messages, args=(phone,), daemon=True)
-                        merge_threads[phone] = t
-                        t.start()
+                    # Use lock to prevent race condition with merge threads
+                    with merge_thread_lock:
+                        if phone not in pending_messages:
+                            pending_messages[phone] = []
+                        
+                        pending_messages[phone].append(text)
+                        
+                        if phone in merge_threads and merge_threads[phone].is_alive():
+                            logger.info(f"🔄 Resetting merge timer for {phone}")
+                        else:
+                            t = threading.Thread(target=combine_pending_messages, args=(phone,), daemon=True)
+                            merge_threads[phone] = t
+                            t.start()
         
         return jsonify({"status": "ok"}), 200
     
@@ -10205,19 +10210,22 @@ def green_api_webhook_handler():
         logger.info(f"📩 [GREEN] {phone}: {text[:100]}")
         
         # Queue message for processing (same as Meta handler)
-        if phone not in pending_messages:
-            pending_messages[phone] = []
-        
-        pending_messages[phone].append(text)
-        
-        if processing_phones.get(phone):
-            logger.info(f"📥 [GREEN] Message queued during processing for {phone}")
-        elif phone in merge_threads and merge_threads[phone].is_alive():
-            logger.info(f"🔄 [GREEN] Resetting merge timer for {phone}")
-        else:
-            t = threading.Thread(target=combine_pending_messages, args=(phone,), daemon=True)
-            merge_threads[phone] = t
-            t.start()
+        # Use lock to prevent race condition with merge threads
+        with merge_thread_lock:
+            if phone not in pending_messages:
+                pending_messages[phone] = []
+            
+            pending_messages[phone].append(text)
+            
+            if processing_phones.get(phone):
+                logger.info(f"📥 [GREEN] Message queued during processing for {phone}")
+            elif phone in merge_threads and merge_threads[phone].is_alive():
+                logger.info(f"🔄 [GREEN] Resetting merge timer for {phone}")
+                # Message already added to pending_messages, timer will pick it up
+            else:
+                t = threading.Thread(target=combine_pending_messages, args=(phone,), daemon=True)
+                merge_threads[phone] = t
+                t.start()
         
         return jsonify({"status": "ok"}), 200
     
