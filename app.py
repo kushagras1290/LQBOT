@@ -6,6 +6,7 @@ import datetime
 import traceback
 import logging
 import threading
+import subprocess
 from threading import Timer
 from concurrent.futures import ThreadPoolExecutor
 import requests
@@ -329,38 +330,15 @@ def detect_support_ticket_intent(text: str) -> bool:
 
 def detect_selling_intent(text: str) -> bool:
     """
-    Detect if customer wants to SELL gemstones to us (B2B/supplier intent).
-    IMPORTANT: Do NOT flag generic phrases like "I have a few questions".
+    Detect if customer wants to SELL gemstones to us
     """
-    if not text:
-        return False
-
-    t = text.lower().strip()
-
-    # Common false-positive: genuine customer inquiry
-    if re.search(r"i have (a )?(few|some) questions", t):
-        return False
-
-    # Strong sell intent phrases
-    strong_phrases = [
-        "want to sell", "wanna sell", "sell my", "i am selling", "i'm selling",
-        "for sale", "buy from me", "purchase from me"
+    selling_keywords = [
+        'want to sell', 'wanna sell', 'i have', 'i own', 'my gemstone',
+        'sell my', 'buy from me', 'purchase from me', 'i am selling'
     ]
-    if any(p in t for p in strong_phrases):
-        return True
-
-    # "I have/I own ..." is ONLY selling intent when paired with gemstone + selling signal
-    gemstone_terms = [
-        "gem", "gemstone", "stone", "sapphire", "ruby", "emerald", "opal",
-        "pearl", "hessonite", "gomed", "yellow sapphire", "blue sapphire",
-        "diamond", "panna", "neelam", "pitambari"
-    ]
-    has_possession = re.search(r"(i have|i own|i've got|i possess)", t) is not None
-    has_gem_term = any(gt in t for gt in gemstone_terms)
-    has_sell_signal = re.search(r"(sell|selling|for sale|buyer|buy it from me)", t) is not None
-
-    return bool(has_possession and has_gem_term and has_sell_signal)
-
+    
+    text_lower = text.lower()
+    return any(keyword in text_lower for keyword in selling_keywords)
 
 
 def detect_supplier_response(text: str) -> bool:
@@ -6292,6 +6270,38 @@ def transcribe_audio(audio_bytes: bytes) -> str:
         return None
 
 
+
+def extract_first_video_frame(video_bytes: bytes) -> bytes:
+    """Extract the first frame from a video as JPEG bytes using ffmpeg."""
+    try:
+        os.makedirs("logs", exist_ok=True)
+        vid_path = f"logs/temp_video_{uuid.uuid4()}.mp4"
+        img_path = f"logs/temp_frame_{uuid.uuid4()}.jpg"
+        with open(vid_path, "wb") as f:
+            f.write(video_bytes)
+
+        cmd = ["ffmpeg", "-y", "-i", vid_path, "-frames:v", "1", "-q:v", "2", img_path]
+        subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+
+        frame_bytes = None
+        if os.path.exists(img_path):
+            with open(img_path, "rb") as f:
+                frame_bytes = f.read()
+
+        for p in [vid_path, img_path]:
+            try:
+                if os.path.exists(p):
+                    os.remove(p)
+            except Exception:
+                pass
+
+        return frame_bytes
+    except Exception as e:
+        logger.error(f"extract_first_video_frame() error: {e}\n{traceback.format_exc()}")
+        return None
+
+
+
 def extract_gemstone_type(analysis_text: str) -> str:
     """
     Extract the primary gemstone type from image analysis text.
@@ -7149,51 +7159,6 @@ def is_product_url(url: str) -> bool:
 
 def is_category_url(url: str) -> bool:
     return "gempundit.com/gemstones/" in url.lower()
-
-
-# Homepage / generic GemPundit links (not a specific product/category)
-from urllib.parse import urlparse
-
-def is_gempundit_homepage_or_generic_url(url: str) -> bool:
-    """True for GemPundit homepage/search/blog/about/contact links where we should NOT assume a specific product."""
-    try:
-        u = urlparse(url)
-        host = (u.netloc or "").lower()
-        if "gempundit.com" not in host:
-            return False
-
-        url_l = url.lower()
-        # If it's clearly a product/category/cart, it's NOT generic
-        if is_product_url(url_l) or is_category_url(url_l) or "/checkout/cart" in url_l:
-            return False
-
-        path = (u.path or "").strip()
-
-        # Homepage or empty path
-        if path in ("", "/"):
-            return True
-
-        # Common generic/internal pages (blog, contact, about, search results etc.)
-        generic_prefixes = (
-            "/blog", "/contact", "/about", "/faq", "/shipping", "/returns",
-            "/privacy", "/terms", "/track", "/account", "/search"
-        )
-        if any(path.startswith(pref) for pref in generic_prefixes):
-            return True
-
-        # If query has search parameter like ?s=...
-        if (u.query or "").lower().startswith("s=") or "s=" in (u.query or "").lower():
-            return True
-
-        # Fallback: any other non-product non-category page treat as generic
-        return True
-    except Exception:
-        # Be safe: if parsing fails but it's a GemPundit URL not product/category, treat as generic
-        try:
-            url_l = (url or "").lower()
-            return ("gempundit.com" in url_l) and (not is_product_url(url_l)) and (not is_category_url(url_l))
-        except Exception:
-            return False
 
 
 def fetch_html(url: str, timeout=15):
@@ -8254,7 +8219,6 @@ FORBIDDEN QUESTIONS FOR PRODUCT URLs:
 
 ⚠️ CRITICAL PRODUCT URL MEMORY:
 When user sends a product URL (e.g., gempundit.com/products/cats-eye-6.56-carats):
-- If user sends ONLY the GemPundit homepage/search URL (e.g., https://www.gempundit.com/?s=...): DO NOT assume any product. Ask: "Which gemstone are you interested in?"
 - The gemstone type is KNOWN (Cat's Eye)
 - The carat weight is KNOWN (6.56 carats)
 - The price is KNOWN (they saw it)
@@ -8891,20 +8855,11 @@ def handle_combined_message(phone, text):
     scraped_data = None
     competitor_data = None
     google_doc_content = None
-    homepage_or_generic_link_detected = False
     
     if urls:
         for url in urls:
             if is_gempundit_url(url):
-                # If it's homepage/search/blog/etc. (not a product/category), do NOT assume a specific product.
-                if is_gempundit_homepage_or_generic_url(url):
-                    homepage_or_generic_link_detected = True
-                    logger.info(f"🏠 Generic GemPundit link detected (homepage/search/etc.): {url}")
-                    # Still attempt scrape; if unknown page type we'll guide GPT via a context note below.
-                    scraped_data = scrape_url(url)
-                else:
-                    scraped_data = scrape_url(url)
-
+                scraped_data = scrape_url(url)
                 if scraped_data and not scraped_data.get("error"):
                     logger.info(f"📦 Scraped GemPundit Data: {json.dumps(scraped_data, ensure_ascii=False)}")
                 break
@@ -8926,10 +8881,6 @@ def handle_combined_message(phone, text):
     # If Google Doc content was fetched, add to context
     if google_doc_content:
         enhanced_text = f"{enhanced_text}\n\n{google_doc_content}"
-
-    # If customer shared a generic/homepage GemPundit link, avoid assuming a product.
-    if homepage_or_generic_link_detected:
-        enhanced_text = f"{enhanced_text}\n\n[HOMEPAGE/GENERIC GEMPUNDIT LINK: Do NOT say 'product linked' or assume a specific product. Ask: 'Which gemstone are you interested in?' and then proceed with one qualifying question.]"
     
     # If competitor data was scraped, format it for GPT
     if competitor_data and not competitor_data.get("error"):
@@ -9563,43 +9514,41 @@ def webhook_handler():
                         video_info = msg.get("video", {})
                         video_id = video_info.get("id")
                         video_caption = video_info.get("caption", "").strip()
-                        
+
                         logger.info(f"🎥 Video received from {phone}")
-                        
-                        # We can't analyze videos - ask for images instead
-                        if video_caption:
-                            text = f"[Video received with caption: {video_caption}]\n\nI'm unable to analyze videos. Could you please take a clear photo or screenshot of the gemstone and send it as an image? That will help me assist you better!"
-                        else:
-                            text = "[Video received]\n\nI'm unable to analyze videos. Could you please take a clear photo or screenshot of the gemstone and send it as an image? That will help me assist you better!"
-                    
-                    elif msg_type == "audio":
-                        audio_info = msg.get("audio", {})
-                        audio_id = audio_info.get("id")
-                        
-                        logger.info(f"🎤 Voice note received from {phone}")
-                        
-                        # Option 1: Transcribe using Whisper (costs money, currently disabled)
-                        # Option 2: Ask for text instead (current implementation)
-                        text = "[Voice note received]\n\nI can't process voice notes. Please send your message as text or images."
-                        
-                        # If you want to enable transcription, uncomment below:
-                        # if audio_id:
-                        #     audio_bytes = download_whatsapp_media(audio_id)
-                        #     if audio_bytes:
-                        #         transcription = transcribe_audio(audio_bytes)
-                        #         if transcription:
-                        #             text = f"[Voice note transcription]: {transcription}"
-                        #             logger.info(f"🎤 Transcribed: {transcription[:100]}")
-                    
+
+                        if video_id:
+                            video_bytes = download_whatsapp_media(video_id)
+                            if video_bytes:
+                                frame = extract_first_video_frame(video_bytes)
+                                if frame:
+                                    analysis = analyze_image(frame)
+                                    if analysis:
+                                        caption_suffix = f"\n\nUser Caption: {video_caption}" if video_caption else ""
+                                        text = f"[Video Frame Analysis]\n{analysis}{caption_suffix}"
+
+                        if not text:
+                            if video_caption:
+                                text = f"[Video received]\nCaption: {video_caption}\n\nIf you can, please send a clear photo/screenshot of the gemstone (or the certificate) for accurate help."
+                            else:
+                                text = "[Video received]\n\nPlease send a clear photo/screenshot of the gemstone (or certificate) for accurate help."
+
                     elif msg_type == "sticker":
                         sticker_info = msg.get("sticker", {})
                         sticker_id = sticker_info.get("id")
-                        
+
                         logger.info(f"😊 Sticker received from {phone}")
-                        
-                        # Stickers are not processable
-                        text = "[Sticker received]\n\nI can't understand stickers. Could you send text or images instead?"
-                    
+
+                        if sticker_id:
+                            sticker_bytes = download_whatsapp_media(sticker_id)
+                            if sticker_bytes:
+                                analysis = analyze_image(sticker_bytes)
+                                if analysis:
+                                    text = f"[Sticker Image Analysis]\n{analysis}"
+
+                        if not text:
+                            text = "[Sticker received]\n\nIf you’re sharing a gemstone photo, please resend it as an image (not sticker), or type your query so I can help."
+
                     elif msg_type == "location":
                         location_info = msg.get("location", {})
                         latitude = location_info.get("latitude")
@@ -9745,7 +9694,8 @@ def green_api_webhook_handler():
                     image_bytes = download_whatsapp_media(None, download_url)
                     if image_bytes:
                         analysis = analyze_image(image_bytes)
-                        if analysis:
+                        # Ensure analysis is not None and not empty
+                        if analysis and analysis.strip():
                             # Process image analysis (simplified - same logic as Meta handler)
                             is_call_for_price = "[CALL_FOR_PRICE]" in analysis
                             is_product_page = "[Product Page Screenshot]" in analysis
@@ -9807,15 +9757,29 @@ def green_api_webhook_handler():
                                     # Simplified language detection (English default)
                                     confirmation_msg = f"Hello, I'm Kushagra from GemPundit.\n\nI can see you've sent an image of a gemstone. It looks like a *{gemstone_type}*.\n\nIs that correct?"
                                     
-                                    send_whatsapp_text(phone, confirmation_msg)
-                                    
-                                    history.append({"role": "user", "content": f"[Image of {gemstone_type}]" + (f"\n\nUser Caption: {caption}" if caption else "")})
-                                    history.append({"role": "assistant", "content": confirmation_msg})
-                                    save_history(phone, history)
-                                    
-                                    return jsonify({"status": "ok"}), 200
+                                    try:
+                                        send_whatsapp_text(phone, confirmation_msg)
+                                        
+                                        history.append({"role": "user", "content": f"[Image of {gemstone_type}]" + (f"\n\nUser Caption: {caption}" if caption else "")})
+                                        history.append({"role": "assistant", "content": confirmation_msg})
+                                        save_history(phone, history)
+                                        
+                                        return jsonify({"status": "ok"}), 200
+                                    except Exception as send_err:
+                                        logger.error(f"❌ [GREEN] Failed to send gemstone confirmation to {phone}: {send_err}")
+                                        # If sending fails, process through normal flow instead
+                                        text = f"[Image Analysis]\n{analysis}" + (f"\n\nUser Caption: {caption}" if caption else "")
                                 else:
                                     text = f"[Image Analysis]\n{analysis}" + (f"\n\nUser Caption: {caption}" if caption else "")
+                        else:
+                            # Image analysis failed
+                            text = "[Image received]\n\nI received your image but couldn't analyze it. Please send a clear photo of the gemstone (or certificate/screenshot), or type your query so I can help!"
+                    else:
+                        # Image download failed
+                        text = "[Image received]\n\nI received your image but couldn't download it. Please try sending it again, or type your query (gemstone name, budget, purpose) so I can help!"
+            else:
+                # No download URL provided
+                text = "[Image received]\n\nPlease send a clear image of the gemstone, or type your query so I can help you better!"
         
         elif type_message == "documentMessage":
             doc_data = message_data.get("documentMessageData", {})
@@ -9845,22 +9809,55 @@ def green_api_webhook_handler():
                             mime_type = "image/png"
                         
                         analysis = analyze_document(doc_bytes, doc_filename, mime_type)
-                        text = analysis + (f"\n\nUser Caption: {doc_caption}" if doc_caption else "")
+                        if analysis:
+                            text = analysis + (f"\n\nUser Caption: {doc_caption}" if doc_caption else "")
+                        else:
+                            text = f"[Document received: {doc_filename}]\n\nI received your document but couldn't analyze it. Please tell me what you'd like to know about it."
                     else:
-                        text = f"[Document received: {doc_filename}. Please tell me what you'd like to know about it.]"
+                        text = f"[Document received: {doc_filename}]\n\nI couldn't download the document. Please try sending it again, or describe what you need help with."
+            else:
+                text = "[Document received]\n\nPlease send your document again or describe what you need help with."
         
         elif type_message == "audioMessage":
             logger.info(f"🎤 [GREEN] Voice note received from {phone}")
-            text = "[Voice note received]\n\nI can't process voice notes. Please send your message as text or images."
-        
+            download_url = message_data.get("downloadUrl")
+            if download_url:
+                audio_bytes = download_whatsapp_media(None, download_url)
+                if audio_bytes:
+                    transcript = transcribe_audio(audio_bytes)
+                    if transcript:
+                        text = f"[Voice Message]\n{transcript}"
+            if not text:
+                text = "[Voice note received]\n\nPlease type a short message (gemstone name, budget, and purpose), or send a clear image/screenshot so I can help you better!"
+
         elif type_message == "videoMessage":
             logger.info(f"🎥 [GREEN] Video received from {phone}")
-            text = "[Video received]\n\nI'm unable to analyze videos. Could you please take a clear photo or screenshot of the gemstone and send it as an image? That will help me assist you better!"
-        
+            download_url = message_data.get("downloadUrl")
+            video_caption = message_data.get("caption", "").strip()
+            if download_url:
+                video_bytes = download_whatsapp_media(None, download_url)
+                if video_bytes:
+                    frame = extract_first_video_frame(video_bytes)
+                    if frame:
+                        analysis = analyze_image(frame)
+                        if analysis:
+                            caption_suffix = f"\nUser Caption: {video_caption}" if video_caption else ""
+                            text = f"[Video Frame Analysis]\n{analysis}{caption_suffix}"
+            if not text:
+                text = "[Video received]\n\nI can’t fully analyze the whole video yet, but if you send a clear photo/screenshot of the gemstone (or certificate), I’ll help right away."
+
         elif type_message == "stickerMessage":
             logger.info(f"😊 [GREEN] Sticker received from {phone}")
-            text = "[Sticker received]\n\nI can't understand stickers. Could you send text or images instead?"
-        
+            download_url = message_data.get("downloadUrl")
+            if download_url:
+                sticker_bytes = download_whatsapp_media(None, download_url)
+                if sticker_bytes:
+                    analysis = analyze_image(sticker_bytes)
+                    if analysis:
+                        text = f"[Sticker Image Analysis]\n{analysis}"
+            if not text:
+                text = "[Sticker received]\n\nIf you’re sharing a gemstone photo, please resend it as an image (not sticker), or type your query so I can help."
+
         elif type_message == "locationMessage":
             loc_data = message_data.get("locationMessageData", {})
             latitude = loc_data.get("latitude")
@@ -9881,7 +9878,19 @@ def green_api_webhook_handler():
             ext_data = message_data.get("extendedTextMessageData", {})
             text = ext_data.get("text", "").strip()
         
+        else:
+            # Unknown message type - log it but try to process if there's caption or set fallback
+            logger.warning(f"⚠️ [GREEN] Unknown message type: {type_message} from {phone}")
+            if type_message and "Message" in type_message:
+                # It's some kind of message, try to get any text/caption
+                caption = message_data.get("caption", "").strip()
+                if caption:
+                    text = f"[{type_message}]\n{caption}"
+                else:
+                    text = f"[{type_message} received]\n\nI received your message but couldn't process this type. Please send text, image, or document."
+        
         if not text:
+            logger.warning(f"⚠️ [GREEN] No text extracted from {type_message} for {phone}")
             return jsonify({"status": "no text"}), 200
         
         if text.strip().lower() == "reset":
@@ -9909,6 +9918,21 @@ def green_api_webhook_handler():
     
     except Exception as e:
         logger.error(f"[GREEN] webhook_handler() error: {e}\n{traceback.format_exc()}")
+        
+        # Try to extract phone and send error message to user as last resort
+        try:
+            data = request.get_json()
+            sender_data = data.get("senderData", {})
+            chat_id = sender_data.get("chatId", "")
+            phone = chat_id.replace("@c.us", "").replace("@g.us", "")
+            
+            if phone:
+                error_msg = "I received your message but encountered a technical issue. Please try sending your message again, or type your query (gemstone name, budget, purpose) so I can help!"
+                send_whatsapp_text(phone, error_msg)
+                logger.info(f"📤 [GREEN] Sent error recovery message to {phone}")
+        except:
+            pass  # If recovery also fails, just log the original error
+        
         return jsonify({"status": "error"}), 500
 
 
@@ -10383,7 +10407,7 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                         <div className="flex items-center justify-between gap-4">
                             <div className="flex items-center gap-3">
                                 <span className="text-lg font-semibold text-gray-800">💬 Live Chats</span>
-                                <span className="text-xs text-gray-500">({total})</span>
+                                <span className="text-sm text-gray-400">({total})</span>
                                 {mutedCount > 0 && (
                                     <span className="px-2 py-0.5 bg-red-100 text-red-700 text-xs rounded font-medium">
                                         🔇 {mutedCount} muted
@@ -10435,7 +10459,7 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                     <div className="flex-1 overflow-auto">
                         <table className="w-full">
                             <thead className="bg-gray-50 sticky top-0">
-                                <tr className="text-left text-[11px] font-semibold text-gray-500 uppercase tracking-wider bg-gray-50">
+                                <tr className="text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                     <th className="px-4 py-3 border-b">Phone</th>
                                     <th className="px-4 py-3 border-b">Last Active</th>
                                     <th className="px-4 py-3 border-b">Messages</th>
@@ -10573,7 +10597,7 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
             };
 
             const getMenuCount = (menuId) => {
-                if (menuId === 'all') return (stats.total_qualified || 0) + (stats.total_disqualified || 0);
+                if (menuId === 'all') return stats.total_qualified || 0;
                 if (menuId === 'disqualified') return stats.total_disqualified || 0;
                 if (menuId === 'live-chats') return stats.live_chats_count || 0;
                 const item = MENU_ITEMS.find(m => m.id === menuId);
@@ -10584,13 +10608,13 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
             const isLiveChatsView = activeMenu === 'live-chats';
 
             return (
-                <div className="h-screen flex bg-gray-50">
+                <div className="h-screen flex bg-gray-100">
                     {/* Sidebar */}
-                    <div className="w-60 bg-white border-r border-gray-200 flex flex-col">
+                    <div className="w-56 bg-white border-r border-gray-200 flex flex-col">
                         {/* Logo */}
                         <div className="p-4 border-b border-gray-100">
                             <div className="flex items-center gap-2">
-                                <div className="w-8 h-8 bg-gradient-to-br from-purple-500 to-indigo-600 rounded-full flex items-center justify-center">
+                                <div className="w-8 h-8 bg-gradient-to-br from-purple-500 to-indigo-600 rounded-lg flex items-center justify-center">
                                     <span className="text-white text-sm">💎</span>
                                 </div>
                                 <span className="font-bold text-gray-800">GemPundit</span>
@@ -10604,13 +10628,13 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                 <button
                                     key={item.id}
                                     onClick={() => setActiveMenu(item.id)}
-                                    className={`w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-gray-50 transition ${activeMenu === item.id ? 'bg-blue-50 text-blue-600 border-l-2 border-blue-500' : 'text-gray-600'}`}
+                                    className={`w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-gray-50 transition ${activeMenu === item.id ? 'bg-blue-50 text-blue-600 border-r-2 border-blue-500' : 'text-gray-600'}`}
                                 >
                                     <span className="flex items-center gap-2">
                                         <span>{item.icon}</span>
                                         <span>{item.label}</span>
                                     </span>
-                                    <span className={`text-xs px-1.5 py-0.5 rounded ${activeMenu === item.id ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-600'}`}>
+                                    <span className={`text-xs px-1.5 py-0.5 rounded ${activeMenu === item.id ? 'bg-blue-100' : 'bg-gray-100'}`}>
                                         {getMenuCount(item.id)}
                                     </span>
                                 </button>
@@ -10640,8 +10664,8 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                         <div className="bg-white border-b border-gray-200 px-4 py-3">
                             <div className="flex items-center justify-between gap-4">
                                 <div className="flex items-center gap-2">
-                                    <span className="text-xl font-semibold text-gray-800">{currentMenuItem?.label || 'Leads'}</span>
-                                    <span className="text-xs text-gray-500">({total})</span>
+                                    <span className="text-lg font-semibold text-gray-800">{currentMenuItem?.label || 'Leads'}</span>
+                                    <span className="text-sm text-gray-400">({total})</span>
                                 </div>
 
                                 <div className="flex items-center gap-3">
@@ -10655,7 +10679,7 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                             placeholder="Filter by fields or search..."
                                             value={search}
                                             onChange={e => setSearch(e.target.value)}
-                                            className="w-72 pl-8 pr-3 py-2 border border-gray-200 rounded-md text-sm bg-white"
+                                            className="w-64 pl-8 pr-3 py-1.5 border border-gray-200 rounded text-sm"
                                         />
                                     </div>
 
@@ -10687,7 +10711,7 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                         <div className="flex-1 overflow-auto">
                             <table className="w-full">
                                 <thead className="bg-gray-50 sticky top-0">
-                                    <tr className="text-left text-[11px] font-semibold text-gray-500 uppercase tracking-wider bg-gray-50">
+                                    <tr className="text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                         <th className="px-4 py-3 border-b">Lead ID</th>
                                         <th className="px-4 py-3 border-b">Created At</th>
                                         <th className="px-4 py-3 border-b">Phone</th>
