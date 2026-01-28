@@ -10301,7 +10301,7 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                         <div className="flex items-center justify-between gap-4">
                             <div className="flex items-center gap-3">
                                 <span className="text-lg font-semibold text-gray-800">💬 Live Chats</span>
-                                <span className="text-sm text-gray-400">({total})</span>
+                                <span className="text-xs text-gray-500">({total})</span>
                                 {mutedCount > 0 && (
                                     <span className="px-2 py-0.5 bg-red-100 text-red-700 text-xs rounded font-medium">
                                         🔇 {mutedCount} muted
@@ -10491,7 +10491,7 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
             };
 
             const getMenuCount = (menuId) => {
-                if (menuId === 'all') return stats.total_qualified || 0;
+                if (menuId === 'all') return (stats.total_qualified || 0) + (stats.total_disqualified || 0);
                 if (menuId === 'disqualified') return stats.total_disqualified || 0;
                 if (menuId === 'live-chats') return stats.live_chats_count || 0;
                 const item = MENU_ITEMS.find(m => m.id === menuId);
@@ -10502,13 +10502,13 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
             const isLiveChatsView = activeMenu === 'live-chats';
 
             return (
-                <div className="h-screen flex bg-gray-100">
+                <div className="h-screen flex bg-white">
                     {/* Sidebar */}
-                    <div className="w-56 bg-white border-r border-gray-200 flex flex-col">
+                    <div className="w-64 bg-white border-r border-gray-200 flex flex-col">
                         {/* Logo */}
                         <div className="p-4 border-b border-gray-100">
                             <div className="flex items-center gap-2">
-                                <div className="w-8 h-8 bg-gradient-to-br from-purple-500 to-indigo-600 rounded-lg flex items-center justify-center">
+                                <div className="w-8 h-8 bg-gradient-to-br from-purple-500 to-indigo-600 rounded-full flex items-center justify-center">
                                     <span className="text-white text-sm">💎</span>
                                 </div>
                                 <span className="font-bold text-gray-800">GemPundit</span>
@@ -10522,13 +10522,13 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                 <button
                                     key={item.id}
                                     onClick={() => setActiveMenu(item.id)}
-                                    className={`w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-gray-50 transition ${activeMenu === item.id ? 'bg-blue-50 text-blue-600 border-r-2 border-blue-500' : 'text-gray-600'}`}
+                                    className={`w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-gray-50 transition ${activeMenu === item.id ? 'bg-blue-50 text-blue-600 border-l-2 border-blue-500' : 'text-gray-600'}`}
                                 >
                                     <span className="flex items-center gap-2">
                                         <span>{item.icon}</span>
                                         <span>{item.label}</span>
                                     </span>
-                                    <span className={`text-xs px-1.5 py-0.5 rounded ${activeMenu === item.id ? 'bg-blue-100' : 'bg-gray-100'}`}>
+                                    <span className={`text-xs px-1.5 py-0.5 rounded ${activeMenu === item.id ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-600'}`}>
                                         {getMenuCount(item.id)}
                                     </span>
                                 </button>
@@ -10559,7 +10559,7 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                             <div className="flex items-center justify-between gap-4">
                                 <div className="flex items-center gap-2">
                                     <span className="text-lg font-semibold text-gray-800">{currentMenuItem?.label || 'Leads'}</span>
-                                    <span className="text-sm text-gray-400">({total})</span>
+                                    <span className="text-xs text-gray-500">({total})</span>
                                 </div>
 
                                 <div className="flex items-center gap-3">
