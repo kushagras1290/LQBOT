@@ -7719,6 +7719,7 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
             { id: 'fresh', label: 'Fresh Leads', icon: '🆕', filter: 'Fresh' },
             { id: 'astro', label: 'Astro Sessions', icon: '🔮', filter: 'Astro Session' },
             { id: 'review', label: 'Manual Review', icon: '👁️', filter: 'Manual Review' },
+            { id: 'closed', label: 'Closed', icon: '✔️', filter: 'Closed' },
             { id: 'disqualified', label: 'Disqualified', icon: '❌', filter: 'Disqualified', includeDQ: true },
         ];
 
@@ -7736,6 +7737,7 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                 'Qualified': 'bg-green-100 text-green-700 border-green-200',
                 'Astro Session': 'bg-purple-100 text-purple-700 border-purple-200',
                 'Manual Review': 'bg-yellow-100 text-yellow-700 border-yellow-200',
+                'Closed': 'bg-gray-700 text-white border-gray-800',
                 'Disqualified': 'bg-red-100 text-red-700 border-red-200',
             };
             return (
@@ -7752,9 +7754,13 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
             const [isMuted, setIsMuted] = useState(false);
             const [newMessage, setNewMessage] = useState('');
             const [sending, setSending] = useState(false);
+            const [currentStatus, setCurrentStatus] = useState(lead?.state || 'Fresh');
+            const [statusUpdating, setStatusUpdating] = useState(false);
             const chatRef = useRef(null);
 
             const phone = (lead?.phone || '').replace(/[^0-9]/g, '');
+            
+            const LEAD_STATUSES = ['Fresh', 'Qualified', 'Astro Session', 'Manual Review', 'Proposal Pending', 'Open', 'Checkout Fresh', 'Closed', 'Disqualified'];
 
             useEffect(() => {
                 const fetchChat = async () => {
@@ -7786,6 +7792,28 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                     const data = await res.json();
                     setIsMuted(data.muted);
                 } catch (e) { console.error(e); }
+            };
+
+            const updateStatus = async (newStatus) => {
+                if (newStatus === currentStatus || statusUpdating) return;
+                setStatusUpdating(true);
+                try {
+                    const res = await fetch('/api/lead/update-status', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ lead_id: leadId, status: newStatus })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.success) {
+                        setCurrentStatus(newStatus);
+                    } else {
+                        alert(data.error || 'Failed to update status');
+                    }
+                } catch (e) { 
+                    console.error(e);
+                    alert('Failed to update status');
+                }
+                setStatusUpdating(false);
             };
 
             const sendMessage = async () => {
@@ -7820,7 +7848,23 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                 </div>
                             </div>
                             <div className="flex items-center gap-2">
-                                <StateBadge state={lead?.state} />
+                                {/* Status Dropdown */}
+                                <select 
+                                    value={currentStatus}
+                                    onChange={(e) => updateStatus(e.target.value)}
+                                    disabled={statusUpdating}
+                                    className={`px-2 py-1.5 text-xs rounded font-medium border cursor-pointer ${statusUpdating ? 'opacity-50' : ''} ${
+                                        currentStatus === 'Qualified' ? 'bg-green-100 text-green-700 border-green-200' :
+                                        currentStatus === 'Disqualified' ? 'bg-red-100 text-red-700 border-red-200' :
+                                        currentStatus === 'Astro Session' ? 'bg-purple-100 text-purple-700 border-purple-200' :
+                                        currentStatus === 'Manual Review' ? 'bg-yellow-100 text-yellow-700 border-yellow-200' :
+                                        currentStatus === 'Fresh' ? 'bg-blue-100 text-blue-700 border-blue-200' :
+                                        currentStatus === 'Closed' ? 'bg-gray-700 text-white border-gray-800' :
+                                        'bg-gray-100 text-gray-700 border-gray-200'
+                                    }`}
+                                >
+                                    {LEAD_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+                                </select>
                                 <button onClick={toggleMute}
                                     className={`px-3 py-1.5 text-xs rounded font-medium ${isMuted ? 'bg-red-500 hover:bg-red-600 text-white' : 'bg-yellow-500 hover:bg-yellow-600 text-white'}`}>
                                     {isMuted ? '🔇 Unmute Bot' : '🔊 Mute Bot'}
@@ -8483,11 +8527,12 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
 DASHBOARD_STATE_COLORS = {
     "Fresh": "#3182CE", "Qualified": "#38A169", "Proposal Pending": "#DD6B20",
     "Open": "#805AD5", "Checkout Fresh": "#00B5D8", "Manual Review": "#D69E2E",
-    "Disqualified": "#E53E3E", "Astro Session": "#9F7AEA",
+    "Disqualified": "#E53E3E", "Astro Session": "#9F7AEA", "Closed": "#1A202C",
 }
 
 def dashboard_determine_state(lead_data):
     qual = lead_data.get("lead_data", {}).get("Qualification Decision", "")
+    if "Closed" in qual: return "Closed"
     if "Disqualified" in qual: return "Disqualified"
     elif "Astro Session" in qual: return "Astro Session"
     elif "Manual Review" in qual or "Custom Design" in qual: return "Manual Review"
@@ -8637,6 +8682,204 @@ def api_mute_status(phone):
     phone_clean = phone.strip().lstrip('+')
     is_muted = phone_clean in muted_chats
     return jsonify({"phone": phone_clean, "muted": is_muted, "details": muted_chats.get(phone_clean)})
+
+# ============================================================================
+# LEAD STATUS MANAGEMENT API
+# ============================================================================
+
+ALLOWED_LEAD_STATUSES = [
+    "Fresh",
+    "Qualified", 
+    "Astro Session",
+    "Manual Review",
+    "Proposal Pending",
+    "Open",
+    "Checkout Fresh",
+    "Closed",
+    "Disqualified"
+]
+
+def update_lead_in_jsonl(filepath, lead_id, new_status):
+    """
+    Update a lead's status in JSONL file.
+    Returns (found, updated_record) or (False, None)
+    """
+    if not os.path.exists(filepath):
+        return False, None
+    
+    records = []
+    found_record = None
+    found_idx = None
+    
+    with open(filepath, 'r', encoding='utf-8') as f:
+        for idx, line in enumerate(f):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                record = json.loads(line)
+                ticket_id = record.get("lead_data", {}).get("Unique Ticket ID", "")
+                formatted_id = ticket_id if ticket_id else f"CHQ-{idx+1:06d}"
+                
+                if formatted_id == lead_id:
+                    # Update the qualification decision based on status
+                    if new_status == "Disqualified":
+                        record["lead_data"]["Qualification Decision"] = "Disqualified - Manual"
+                        record["lead_data"]["Disqualification Reason"] = "Manually set via dashboard"
+                    elif new_status == "Qualified":
+                        record["lead_data"]["Qualification Decision"] = "Qualified"
+                        record["lead_data"].pop("Disqualification Reason", None)
+                    elif new_status == "Astro Session":
+                        record["lead_data"]["Qualification Decision"] = "Astro Session"
+                    elif new_status == "Manual Review":
+                        record["lead_data"]["Qualification Decision"] = "Manual Review"
+                    elif new_status == "Fresh":
+                        record["lead_data"]["Qualification Decision"] = ""
+                    elif new_status == "Closed":
+                        record["lead_data"]["Qualification Decision"] = "Closed"
+                        record["lead_data"]["Closed At"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+                    else:
+                        # For other statuses, just set as-is
+                        record["lead_data"]["Qualification Decision"] = new_status
+                    
+                    record["lead_data"]["Status Updated At"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+                    record["lead_data"]["Status Updated By"] = "Dashboard"
+                    found_record = record
+                    found_idx = idx
+                
+                records.append(record)
+            except json.JSONDecodeError:
+                continue
+    
+    if found_record:
+        # Rewrite the file with updated records
+        with open(filepath, 'w', encoding='utf-8') as f:
+            for record in records:
+                f.write(json.dumps(record, ensure_ascii=False) + "\n")
+        return True, found_record
+    
+    return False, None
+
+def move_lead_between_files(source_file, dest_file, lead_id, new_status):
+    """Move a lead from one file to another (e.g., qualified -> disqualified)"""
+    if not os.path.exists(source_file):
+        return False, None
+    
+    records = []
+    found_record = None
+    
+    with open(source_file, 'r', encoding='utf-8') as f:
+        for idx, line in enumerate(f):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                record = json.loads(line)
+                ticket_id = record.get("lead_data", {}).get("Unique Ticket ID", "")
+                formatted_id = ticket_id if ticket_id else f"CHQ-{idx+1:06d}"
+                
+                if formatted_id == lead_id:
+                    # Update status
+                    if new_status == "Disqualified":
+                        record["lead_data"]["Qualification Decision"] = "Disqualified - Manual"
+                        record["lead_data"]["Disqualification Reason"] = "Manually set via dashboard"
+                    else:
+                        record["lead_data"]["Qualification Decision"] = new_status
+                        record["lead_data"].pop("Disqualification Reason", None)
+                    
+                    record["lead_data"]["Status Updated At"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+                    record["lead_data"]["Status Updated By"] = "Dashboard"
+                    found_record = record
+                else:
+                    records.append(record)
+            except json.JSONDecodeError:
+                continue
+    
+    if found_record:
+        # Rewrite source file without this record
+        with open(source_file, 'w', encoding='utf-8') as f:
+            for record in records:
+                f.write(json.dumps(record, ensure_ascii=False) + "\n")
+        
+        # Append to destination file
+        with open(dest_file, 'a', encoding='utf-8') as f:
+            f.write(json.dumps(found_record, ensure_ascii=False) + "\n")
+        
+        return True, found_record
+    
+    return False, None
+
+@app.route('/api/lead/update-status', methods=['POST'])
+def api_update_lead_status():
+    """Update lead status manually from dashboard"""
+    try:
+        data = request.json
+        lead_id = data.get('lead_id', '').strip()
+        new_status = data.get('status', '').strip()
+        
+        if not lead_id or not new_status:
+            return jsonify({"error": "lead_id and status required"}), 400
+        
+        if new_status not in ALLOWED_LEAD_STATUSES:
+            return jsonify({"error": f"Invalid status. Allowed: {ALLOWED_LEAD_STATUSES}"}), 400
+        
+        # First, find where this lead currently exists
+        found_in_qualified, _ = False, None
+        found_in_disqualified, _ = False, None
+        
+        # Check qualified leads
+        for idx, record in enumerate(parse_leads_jsonl(LEAD_LOG)):
+            ticket_id = record.get("lead_data", {}).get("Unique Ticket ID", "")
+            formatted_id = ticket_id if ticket_id else f"CHQ-{idx+1:06d}"
+            if formatted_id == lead_id:
+                found_in_qualified = True
+                break
+        
+        # Check disqualified leads
+        for idx, record in enumerate(parse_leads_jsonl(DISQUALIFIED_LEAD_LOG)):
+            ticket_id = record.get("lead_data", {}).get("Unique Ticket ID", "")
+            formatted_id = ticket_id if ticket_id else f"CHQ-{idx+1:06d}"
+            if formatted_id == lead_id:
+                found_in_disqualified = True
+                break
+        
+        if not found_in_qualified and not found_in_disqualified:
+            return jsonify({"error": "Lead not found"}), 404
+        
+        # Determine if we need to move between files
+        is_becoming_disqualified = new_status == "Disqualified"
+        is_currently_disqualified = found_in_disqualified
+        
+        if is_becoming_disqualified and not is_currently_disqualified:
+            # Move from qualified to disqualified
+            success, record = move_lead_between_files(LEAD_LOG, DISQUALIFIED_LEAD_LOG, lead_id, new_status)
+        elif not is_becoming_disqualified and is_currently_disqualified:
+            # Move from disqualified to qualified
+            success, record = move_lead_between_files(DISQUALIFIED_LEAD_LOG, LEAD_LOG, lead_id, new_status)
+        else:
+            # Update in place
+            target_file = DISQUALIFIED_LEAD_LOG if is_currently_disqualified else LEAD_LOG
+            success, record = update_lead_in_jsonl(target_file, lead_id, new_status)
+        
+        if success:
+            logger.info(f"✏️ Lead {lead_id} status updated to '{new_status}' via dashboard")
+            return jsonify({
+                "success": True, 
+                "lead_id": lead_id, 
+                "new_status": new_status,
+                "message": f"Lead status updated to {new_status}"
+            })
+        else:
+            return jsonify({"error": "Failed to update lead"}), 500
+            
+    except Exception as e:
+        logger.error(f"❌ Update lead status error: {e}")
+        return jsonify({"error": str(e)}), 500
+
+@app.route('/api/lead/statuses')
+def api_get_lead_statuses():
+    """Get list of allowed lead statuses"""
+    return jsonify({"statuses": ALLOWED_LEAD_STATUSES})
 
 @app.route('/api/chat/send', methods=['POST'])
 def api_send_message():
