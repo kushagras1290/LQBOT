@@ -2624,7 +2624,7 @@ Before sending ANY response, break it with \n\n:
 - CITRINE: 1,000 to 5,000+ per carat
 - IOLITE: 1,000 to 5,000+ per carat
 - GARNET: 1,000 to 5,000+ per carat
-- YELLOW TOPAZ: 500 to 1,000+ per carat
+- YELLOW TOPAZ: 500 to 1,000+ per carat - Good quality around 800-1000 per carat
 - BLUE TOPAZ: 1,000 to 5,000+ per carat
 - TOURMALINE: 2,000 to 50,000+ per carat
 - AQUAMARINE: 1,000 to 5,000+ per carat
