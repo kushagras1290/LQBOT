@@ -284,10 +284,11 @@ def detect_budget_clarification_needed(text: str) -> bool:
     """
     Detect if customer is signaling budget concerns
     Keywords: "kam", "zyada", "expensive", "affordable", "thoda kam"
+    NOTE: 'budget' removed - providing budget is not expressing concerns!
     """
     budget_keywords = [
         'kam', 'zyada', 'jyada', 'expensive', 'costly', 'pricey', 'affordable',
-        'cheap', 'cheaper', 'budget', 'thoda kam', 'bahut zyada', 'beyond budget',
+        'cheap', 'cheaper', 'thoda kam', 'bahut zyada', 'beyond budget',
         'out of budget', 'cant afford', "can't afford", 'too much', 'too high',
         'nahi hoga', 'nhi hoga'
     ]
@@ -2663,9 +2664,47 @@ User: "https://www.gempundit.com/gemstones/yellow-topaz" or "I want Yellow Topaz
 
 If you EVER quote ₹2,500+ for Yellow Topaz, you are WRONG. Yellow Topaz is ALWAYS under ₹1,000/carat.
 
+**YELLOW TOPAZ BUDGET MATH - CRITICAL:**
+Yellow Topaz: ₹350-750 per carat
+- 5 carat × ₹350 = ₹1,750 minimum total
+- 5 carat × ₹750 = ₹3,750 maximum total
+- So if customer says "5 carat, budget ₹3000" → THIS IS FEASIBLE! ₹3000/5ct = ₹600/ct which is WITHIN ₹350-750 range!
+- NEVER say "not feasible" for Yellow Topaz unless budget is below ₹350 × carat weight
+
+**YELLOW TOPAZ BUDGET FEASIBILITY:**
+- Budget ÷ Carat = Price per carat customer can afford
+- If result is ≥ ₹350 → BUDGET IS FEASIBLE for Yellow Topaz!
+- Example: ₹3000 ÷ 5ct = ₹600/ct → FEASIBLE (₹600 is between ₹350-750)
+
+**YELLOW TOPAZ BUDGET EXAMPLE:**
+User: "5 carat Yellow Topaz, budget ₹3000"
+MATH: 5ct × ₹350/ct = ₹1,750 min | 5ct × ₹750/ct = ₹3,750 max
+₹3000 is BETWEEN ₹1,750-₹3,750 → ✅ FEASIBLE!
+✅ CORRECT: "Great! ₹3000 for 5 carats Yellow Topaz works perfectly. Let me get your details..."
+❌ WRONG: "₹3000 for 5 carat Yellow Topaz won't be feasible" ← THIS IS WRONG! THE MATH SHOWS IT IS FEASIBLE!
+
 
 🚨🚨🚨 CRITICAL PRICING RULE - NEVER VIOLATE 🚨🚨🚨
 **YOU HAVE ACCESS TO EXACT PRICES IN PRODUCT_PRICES DATABASE. NEVER MAKE UP PRICES.**
+
+⚠️ BUDGET FEASIBILITY CHECK - DO THE MATH CORRECTLY! ⚠️
+When customer gives budget AND carat weight, CHECK if budget is feasible:
+1. Calculate TOTAL MINIMUM: min_price × carats
+2. Calculate TOTAL MAXIMUM: max_price × carats
+3. If customer budget is BETWEEN min and max → IT IS FEASIBLE!
+
+EXAMPLE - YELLOW TOPAZ (₹350-750/carat):
+Customer: "5 carat, budget ₹3000"
+- Total MINIMUM: ₹350 × 5 = ₹1,750
+- Total MAXIMUM: ₹750 × 5 = ₹3,750
+- Customer budget ₹3000 is BETWEEN ₹1,750 and ₹3,750 → ✅ FEASIBLE!
+✅ Say: "Great! ₹3000 for 5 carats Yellow Topaz works perfectly!"
+❌ WRONG: "₹3000 won't be feasible" ← THIS IS MATHEMATICALLY WRONG!
+
+EXAMPLE - YELLOW SAPPHIRE (₹2,500-5,00,000/carat):
+Customer: "5 carat, budget ₹5000"  
+- Total MINIMUM: ₹2,500 × 5 = ₹12,500
+- Customer budget ₹5000 is BELOW ₹12,500 minimum → ❌ NOT FEASIBLE
 
 ❌ NEVER CALCULATE TOTAL PRICE RANGES - IT SCARES CUSTOMERS AWAY!
 When customer gives carat/ratti, DO NOT multiply to show total range.
@@ -3277,6 +3316,12 @@ If they reject substitutes AND won't give any budget → Disqualify
 
 **SCENARIO 3: Budget is ABSURDLY low (impossible/typo)**
 If budget is less than ₹5,000 for premium gemstones (Paraiba Tourmaline, Kashmir Sapphire, Pigeon Blood Ruby, Burma Ruby) OR less than ₹1,000 for any gemstone:
+
+⚠️ EXCEPTION FOR CHEAP GEMSTONES (Yellow Topaz, Blue Topaz, Amethyst, etc.):
+These stones are ₹350-1000/carat. A ₹3000 budget for 5 carats = ₹600/carat which IS feasible!
+ALWAYS DO THE MATH: Budget ÷ Carats = Per-carat budget. Compare to price range.
+For Yellow Topaz: If per-carat budget is ₹350-750, it's feasible!
+
 1. FIRST TIME - Clarify and provide realistic price range: 
    "Just to confirm, did you mean ₹[amount with zeros added]? For [gemstone], realistic prices start from around ₹[realistic minimum] per carat. Your mentioned budget of ₹[stated amount] would not be feasible."
 2. Wait for clarification
@@ -9082,8 +9127,10 @@ def handle_combined_message(phone, text):
     else:
         logger.info(f"⏭️ Skipping budget extraction - system-generated content detected")
     
-    # 6. Budget clarification detection
-    if detect_budget_clarification_needed(text):
+    # 6. Budget clarification detection - ONLY if no budget was detected
+    # If customer already gave budget, don't add "price concerns" signal
+    has_budget = "[BUDGET DETECTED:" in text
+    if not has_budget and detect_budget_clarification_needed(text):
         logger.info(f"💸 BUDGET CLARIFICATION needed for {phone}: {text[:100]}")
         text = f"{text}\n\n[CUSTOMER SIGNAL: Price concerns detected - ask 'What budget would work for you?' immediately]"
     
