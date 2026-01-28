@@ -64,6 +64,79 @@ BUSINESS_DAYS = [0, 1, 2, 3, 4, 5, 6]  # Monday to Sunday (0=Monday, 6=Sunday)
 # NEW UTILITY FUNCTIONS FOR EDGE CASE FIXES
 # ============================================================================
 
+def sanitize_website_prefill(text: str) -> str:
+    """
+    Reduce website widget/prefill marketing blocks so the bot receives:
+      1) the user's intent line (e.g., "I'm interested in Yellow Topaz")
+      2) the first relevant product URL (if present)
+    """
+    if not text:
+        return text
+
+    raw_lines = [l.strip() for l in text.splitlines() if l.strip()]
+
+    # Capture first URL (prefer gempundit product/category URL)
+    url = ""
+    for l in raw_lines:
+        m = re.search(r'(https?://\S+)', l)
+        if m:
+            candidate = m.group(1)
+            if "gempundit.com" in candidate:
+                url = candidate
+                break
+            if not url:
+                url = candidate
+
+    cleaned_lines = []
+    for l in raw_lines:
+        low = l.lower()
+
+        # skip URLs inside main text block (we'll append one clean URL at the end)
+        if re.search(r'https?://\S+', l):
+            continue
+
+        # remove common promo/footer lines
+        if any(x in low for x in [
+            "fast delivery", "10-day returns", "returns", "google reviews",
+            "unlock whatsapp-only offers", "whatsapp-only offers"
+        ]):
+            continue
+
+        # remove benefit bullet lines
+        if l.startswith("✅"):
+            continue
+
+        # remove sparkle/promo lines
+        if l.startswith("✨"):
+            continue
+
+        # remove delivery/returns/review emoji lines
+        if l.startswith("🚚") or l.startswith("🔁") or l.startswith("⭐"):
+            continue
+
+        cleaned_lines.append(l)
+
+    # Pick the best intent line
+    intent = ""
+    for l in cleaned_lines:
+        if re.search(r"\b(i'?m|i am)\s+interested\b|\blooking\s+for\b|\bneed\b", l.lower()):
+            intent = l.strip()
+            break
+    if not intent and cleaned_lines:
+        intent = cleaned_lines[0].strip()
+    if not intent:
+        # fallback to first original non-empty line (without URL)
+        first = raw_lines[0]
+        first = re.sub(r'https?://\S+', '', first).strip()
+        intent = first
+
+    # Return intent + url (if found)
+    if url:
+        return f"{intent}\n{url}"
+    return intent
+
+
+
 def extract_weight_info(text: str) -> dict:
     """
     Extract weight information from text and convert between ratti/carat
@@ -9582,6 +9655,7 @@ def webhook_handler():
                     
                     if msg_type == "text":
                         text = msg.get("text", {}).get("body", "").strip()
+                        text = sanitize_website_prefill(text)
                         
                         # Check if there's a pending gemstone confirmation for this user
                         if phone in pending_confirmations:
@@ -9980,6 +10054,7 @@ def green_api_webhook_handler():
         
         if type_message == "textMessage":
             text = message_data.get("textMessageData", {}).get("textMessage", "").strip()
+            text = sanitize_website_prefill(text)
             
             # Check if there's a pending gemstone confirmation for this user
             if phone in pending_confirmations:
