@@ -2623,9 +2623,9 @@ Before sending ANY response, break it with \n\n:
 - AMETHYST: 600 to 8,000+ per carat
 - CITRINE: 1,000 to 5,000+ per carat
 - IOLITE: 1,000 to 5,000+ per carat
-- GARNET: 1,000 to 5,000+ per carat
+- GARNET: 1,000 to 5,000+ per carat - 
 - YELLOW TOPAZ: 500 to 1,000+ per carat - Good quality around 800-1000 per carat
-- BLUE TOPAZ: 1,000 to 5,000+ per carat
+- BLUE TOPAZ: 1,000 to 5,000+ per carat - 
 - TOURMALINE: 2,000 to 50,000+ per carat
 - AQUAMARINE: 1,000 to 5,000+ per carat
 
@@ -9941,9 +9941,15 @@ def green_api_webhook_handler():
                     del pending_confirmations[phone]
         
         elif type_message == "imageMessage":
-            image_data = message_data.get("imageMessageData", {})
-            download_url = message_data.get("downloadUrl")
-            caption = image_data.get("caption", "").strip() or message_data.get("caption", "").strip()
+            # Green API stores image data in fileMessageData, not imageMessageData
+            file_data = message_data.get("fileMessageData", {})
+            image_data = message_data.get("imageMessageData", file_data)  # Fallback for compatibility
+            # downloadUrl is inside fileMessageData for Green API
+            download_url = file_data.get("downloadUrl") or message_data.get("downloadUrl")
+            caption = file_data.get("caption", "").strip() or image_data.get("caption", "").strip() or message_data.get("caption", "").strip()
+            
+            # Debug logging for media extraction
+            logger.info(f"🖼️ [GREEN] Image message - downloadUrl found: {bool(download_url)}, fileMessageData keys: {list(file_data.keys()) if file_data else 'empty'}")
             
             if download_url:
                 # Initialize media set for this user if not exists
@@ -10046,12 +10052,15 @@ def green_api_webhook_handler():
                 text = "[Image received]\n\nPlease send a clear image of the gemstone, or type your query so I can help you better!"
         
         elif type_message == "documentMessage":
-            doc_data = message_data.get("documentMessageData", {})
-            download_url = message_data.get("downloadUrl")
-            doc_filename = doc_data.get("fileName", message_data.get("fileName", "document"))
-            doc_caption = doc_data.get("caption", "").strip()
+            # Green API stores document data in fileMessageData
+            file_data = message_data.get("fileMessageData", {})
+            doc_data = message_data.get("documentMessageData", file_data)  # Fallback for compatibility
+            # downloadUrl is inside fileMessageData for Green API
+            download_url = file_data.get("downloadUrl") or message_data.get("downloadUrl")
+            doc_filename = file_data.get("fileName") or doc_data.get("fileName", message_data.get("fileName", "document"))
+            doc_caption = file_data.get("caption", "").strip() or doc_data.get("caption", "").strip()
             
-            logger.info(f"📄 [GREEN] Document received: {doc_filename}")
+            logger.info(f"📄 [GREEN] Document received: {doc_filename}, downloadUrl found: {bool(download_url)}")
             
             if download_url:
                 if phone not in processed_media_ids:
@@ -10084,7 +10093,9 @@ def green_api_webhook_handler():
         
         elif type_message == "audioMessage":
             logger.info(f"🎤 [GREEN] Voice note received from {phone}")
-            download_url = message_data.get("downloadUrl")
+            # Green API stores audio data in fileMessageData
+            file_data = message_data.get("fileMessageData", {})
+            download_url = file_data.get("downloadUrl") or message_data.get("downloadUrl")
             if download_url:
                 audio_bytes = download_whatsapp_media(None, download_url)
                 if audio_bytes:
@@ -10111,8 +10122,10 @@ def green_api_webhook_handler():
 
         elif type_message == "videoMessage":
             logger.info(f"🎥 [GREEN] Video received from {phone}")
-            download_url = message_data.get("downloadUrl")
-            video_caption = message_data.get("caption", "").strip()
+            # Green API stores video data in fileMessageData
+            file_data = message_data.get("fileMessageData", {})
+            download_url = file_data.get("downloadUrl") or message_data.get("downloadUrl")
+            video_caption = file_data.get("caption", "").strip() or message_data.get("caption", "").strip()
             if download_url:
                 video_bytes = download_whatsapp_media(None, download_url)
                 if video_bytes:
@@ -10127,7 +10140,9 @@ def green_api_webhook_handler():
 
         elif type_message == "stickerMessage":
             logger.info(f"😊 [GREEN] Sticker received from {phone}")
-            download_url = message_data.get("downloadUrl")
+            # Green API stores sticker data in fileMessageData
+            file_data = message_data.get("fileMessageData", {})
+            download_url = file_data.get("downloadUrl") or message_data.get("downloadUrl")
             if download_url:
                 sticker_bytes = download_whatsapp_media(None, download_url)
                 if sticker_bytes:
