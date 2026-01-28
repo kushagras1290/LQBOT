@@ -831,8 +831,8 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "500000+"
     },
     "YELLOW TOPAZ": {
-        "min_price_per_carat": 500,
-        "max_price_per_carat": "1000+"
+        "min_price_per_carat": 350,
+        "max_price_per_carat": "750+"
     },
     "ONYX": {
         "min_price_per_carat": 200,
@@ -2619,13 +2619,13 @@ Before sending ANY response, break it with \n\n:
 - PERIDOT: 1,500 to 10,000+ per carat
 - SPESSARTITE: 2,000 to 15,000+ per carat
 
-**Semi-Precious:**
+**Semi-Precious (INEXPENSIVE):**
 - AMETHYST: 600 to 8,000+ per carat
 - CITRINE: 1,000 to 5,000+ per carat
 - IOLITE: 1,000 to 5,000+ per carat
 - GARNET: 1,000 to 5,000+ per carat - 
-- YELLOW TOPAZ: 350 to 750+ per carat - Good quality around 600-700 per carat
-- BLUE TOPAZ: 1,000 to 5,000+ per carat - 
+- YELLOW TOPAZ: 350 to 750+ per carat - CHEAP stone, NOT Yellow Sapphire!
+- BLUE TOPAZ: 1,000 to 5,000+ per carat - CHEAP stone, NOT Blue Sapphire!
 - TOURMALINE: 2,000 to 50,000+ per carat
 - AQUAMARINE: 1,000 to 5,000+ per carat
 
@@ -2644,6 +2644,15 @@ Before sending ANY response, break it with \n\n:
 
 🚨 CRITICAL: Use these EXACT prices - NEVER make up your own.
 If a gemstone is not in this list, check PRODUCT_PRICES database or say "Let me check the exact pricing for you."
+
+🚨🚨🚨 CRITICAL WARNING - YELLOW TOPAZ ≠ YELLOW SAPPHIRE 🚨🚨🚨
+**THESE ARE COMPLETELY DIFFERENT GEMSTONES WITH VASTLY DIFFERENT PRICES:**
+- YELLOW TOPAZ = CHEAP semi-precious stone = INR 350-750+ per carat
+- YELLOW SAPPHIRE (PUKHRAJ) = EXPENSIVE precious stone = INR 2,500-5,00,000+ per carat
+
+**NEVER confuse these two!** If customer asks about Yellow Topaz, quote Yellow Topaz prices (350-750/carat).
+Yellow Topaz is NOT a substitute for Yellow Sapphire - they are entirely different gemstones.
+Same applies to: Blue Topaz (cheap) vs Blue Sapphire (expensive), Citrine (cheap) vs Yellow Sapphire (expensive).
 
 
 🚨🚨🚨 CRITICAL PRICING RULE - NEVER VIOLATE 🚨🚨🚨
@@ -8007,9 +8016,11 @@ When customer's budget is TOO LOW for their requested gemstone (less than 30% of
    
 2. **Blue Sapphire (25,000-50,000+ INR/carat)** → Suggest: Iolite, Blue Topaz, Lapis Lazuli (500-8,000 INR/carat)
    - Reason: "Blue gemstones for Saturn energy"
+   - NOTE: Blue Topaz is MUCH cheaper than Blue Sapphire - they are NOT the same!
    
-3. **Yellow Sapphire (high price)** → Suggest: Citrine (400-4,000 INR/carat), Yellow Topaz (1,000-8,000 INR/carat), Golden Beryl (2,000-10,000 INR/carat)
+3. **Yellow Sapphire (high price)** → Suggest: Citrine (400-4,000 INR/carat), Yellow Topaz (350-750 INR/carat), Golden Beryl (2,000-10,000 INR/carat)
    - Reason: "Yellow gemstones for Jupiter energy"
+   - NOTE: Yellow Topaz is MUCH cheaper than Yellow Sapphire - they are NOT the same!
    
 4. **Emerald (1,000-437,000 INR/carat)** → Suggest: Green Tourmaline, Peridot, Green Onyx (700-15,000 INR/carat)
    - Reason: "Green gemstones for Mercury energy"
