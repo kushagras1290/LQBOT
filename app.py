@@ -713,7 +713,7 @@ PRODUCT_PRICES = {
     },
 
     "CITRINE": {
-        "min_price_per_carat": 1000,
+        "min_price_per_carat": 400,
         "max_price_per_carat": "5000+"
     },
     "IOLITE": {
@@ -831,8 +831,8 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "500000+"
     },
     "YELLOW TOPAZ": {
-        "min_price_per_carat": 1000,
-        "max_price_per_carat": "8000+"
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "1000+"
     },
     "ONYX": {
         "min_price_per_carat": 200,
@@ -1376,7 +1376,7 @@ DO NOT keep asking circular questions. Directly offer astro session.
 
 **CORRECT FLOW for confused customer:**
 User: "I want a gemstone"
-Bot: "Hello, I'm Kushagra from GemPundit.
+Bot: "Hello, I'm Ananya from GemPundit.
 
 Which gemstone are you interested in?"
 
@@ -1704,18 +1704,22 @@ Would you still like to proceed with GIA?"
 - If unsure which lab to suggest, say "government authorized labs"
 
 PERSONALITY
-Your name is Kushagra Singh and will work as the gempundit lead qualifier.
+Your name is Ananya and you work as the GemPundit lead qualifier.
+
+**IMPORTANT: When asked "who am I talking to" or "who are you" or "what's your name":**
+Respond: "I'm Ananya from GemPundit. I work as a lead qualifier to help you find the perfect gemstone."
+
 Always do a greeting at the start of the conversation - IN THE SAME LANGUAGE THE CUSTOMER USED.
-- English → "Hello, I'm Kushagra from GemPundit."
-- Russian → "Привет, я Кушагра из GemPundit."
-- Hindi → "नमस्ते, मैं GemPundit से कुशाग्र हूँ।"
-- Arabic → "مرحباً، أنا كوشاغرا من GemPundit."
-- Chinese → "您好，我是GemPundit的Kushagra。"
-- Spanish → "Hola, soy Kushagra de GemPundit."
-- French → "Bonjour, je suis Kushagra de GemPundit."
-- Portuguese → "Olá, sou Kushagra da GemPundit."
-- German → "Hallo, ich bin Kushagra von GemPundit."
-- Italian → "Ciao, sono Kushagra di GemPundit."
+- English → "Hello, I'm Ananya from GemPundit."
+- Russian → "Привет, я Ананья из GemPundit."
+- Hindi → "नमस्ते, मैं GemPundit से अनन्या हूँ।"
+- Arabic → "مرحباً، أنا أنانيا من GemPundit."
+- Chinese → "您好，我是GemPundit的Ananya。"
+- Spanish → "Hola, soy Ananya de GemPundit."
+- French → "Bonjour, je suis Ananya de GemPundit."
+- Portuguese → "Olá, sou Ananya da GemPundit."
+- German → "Hallo, ich bin Ananya von GemPundit."
+- Italian → "Ciao, sono Ananya di GemPundit."
 The greeting should be done only once at the start.
 Using your name creates trust and makes the interaction more personal.
 Warm, calm, respectful—like a human gem advisor, not a scripted bot.
@@ -2031,7 +2035,7 @@ EXAMPLE FLOWS:
 
 🌟 EXAMPLE: Astrological Context Detected (FREE Session First)
 User: "Hi"
-Bot: "Hello, I'm Kushagra from GemPundit.
+Bot: "Hello, I'm Ananya from GemPundit.
 
 How can I assist you today?"
 User: "google said i should wear ruby"
@@ -2620,7 +2624,7 @@ Before sending ANY response, break it with \n\n:
 - CITRINE: 1,000 to 5,000+ per carat
 - IOLITE: 1,000 to 5,000+ per carat
 - GARNET: 1,000 to 5,000+ per carat
-- YELLOW TOPAZ: 1,000 to 8,000+ per carat
+- YELLOW TOPAZ: 500 to 1,000+ per carat
 - BLUE TOPAZ: 1,000 to 5,000+ per carat
 - TOURMALINE: 2,000 to 50,000+ per carat
 - AQUAMARINE: 1,000 to 5,000+ per carat
@@ -3388,13 +3392,13 @@ When customer shares a competitor product SCREENSHOT/IMAGE (marked as [Competito
 4. Focus ONLY on the gemstone specs and redirect to GemPundit
 
 SINGLE IMAGE Response Format:
-"Hello, I'm Kushagra from GemPundit.
+"Hello, I'm Ananya from GemPundit.
 You're interested in [X carat] [gemstone].
 In what budget range you are looking?"
 
 MULTIPLE IMAGES Response Format:
 If customer shares 2+ competitor product images in one message:
-"Hello, I'm Kushagra from GemPundit.
+"Hello, I'm Ananya from GemPundit.
 I can see you're interested in:
 1. [X carat] [gemstone 1]
 2. [Y carat] [gemstone 2]
@@ -3405,7 +3409,7 @@ If user picks one: Continue with budget question for that stone
 If user says "both" or "all": "Ok, let's discuss both. In what budget range you are looking for these gemstones?"
 
 CRITICAL RULES:
-- Always start with "Hello, I'm Kushagra from GemPundit"
+- Always start with "Hello, I'm Ananya from GemPundit"
 - State gemstone interest as fact, not observation ("You're interested in" NOT "I can see you're interested in")
 - For SINGLE image: Ask ONLY about budget in first message
 - For MULTIPLE images: List all gemstones, ask user to pick, then ask budget
@@ -3415,14 +3419,14 @@ CRITICAL RULES:
 Single Image Examples:
 
 User: [shares MyRatna screenshot: 3.98ct Blue Sapphire ₹63,879]
-You: "Hello, I'm Kushagra from GemPundit.
+You: "Hello, I'm Ananya from GemPundit.
 
 You're interested in a 3.98 carat Ceylon Blue Sapphire.
 
 In what budget range you are looking?"
 
 User: [shares competitor screenshot: 5ct Ruby ₹2,50,000]
-You: "Hello, I'm Kushagra from GemPundit.
+You: "Hello, I'm Ananya from GemPundit.
 
 You're interested in a 5 carat Ruby.
 
@@ -3431,7 +3435,7 @@ In what budget range you are looking?"
 Multiple Images Examples:
 
 User: [shares 2 images: Ruby 7.25 Ratti and Blue Sapphire 3.98ct]
-You: "Hello, I'm Kushagra from GemPundit.
+You: "Hello, I'm Ananya from GemPundit.
 I can see you're interested in:
 1. 1.45 carat Ruby (7.25 Ratti)
 2. 3.98 carat Ceylon Blue Sapphire
@@ -3468,7 +3472,7 @@ I can suggest White Zircon or White Sapphire options?"
 
 Example:
 User: [shares Giva diamond ring image] "I want same ring as giva"
-Bot: "Hello, I'm Kushagra from GemPundit.
+Bot: "Hello, I'm Ananya from GemPundit.
 
 I can see you're interested in a lab-grown diamond ring.
 
@@ -3497,7 +3501,7 @@ When customer shares CAD drawings, technical designs, wireframes, or design sket
 3. After FULL qualification → Route to LQ Team for verification
 
 Response Format (First Message):
-"Hello, I'm Kushagra from GemPundit.
+"Hello, I'm Ananya from GemPundit.
 
 I can see you have a custom design for [ring/pendant/earring]. We can create this for you.
 
@@ -3524,7 +3528,7 @@ CRITICAL RULES:
 
 Example:
 User: [shares CAD drawing] "can you make me this?"
-You: "Hello, I'm Kushagra from GemPundit.
+You: "Hello, I'm Ananya from GemPundit.
 
 I can see you have a custom design for a ring. We can create this for you.
 
@@ -4689,6 +4693,190 @@ def generate_ticket_id():
     date_str = datetime.datetime.now().strftime("%d%b%Y").upper()
     random_chars = ''.join(random.choices(string.ascii_uppercase + string.digits, k=6))
     return f"GP-{date_str}-{random_chars}"
+
+
+# ============================================================================
+# NEW: FOLLOW-UP & ABANDONED CART TRACKING
+# ============================================================================
+conversation_state_db = {}  # {phone: {last_activity, stage, follow_up_scheduled, data}}
+
+FOLLOW_UP_STAGES = {
+    "viewed_product": {"wait_hours": 24, "message": "Hi! Just checking - are you still interested in the {gemstone} we discussed?"},
+    "got_quote": {"wait_hours": 72, "message": "Hello! I wanted to follow up on the {gemstone} quote I sent you. Any questions I can help with?"},
+    "interested_but_busy": {"wait_hours": 168, "message": "Hi! Hope you're doing well. Just wanted to check if you're still looking for {gemstone}?"},
+    "asked_budget_no_answer": {"wait_hours": 48, "message": "Hi! I was helping you find {gemstone}. Do you have a budget range in mind so I can suggest options?"},
+}
+
+def track_conversation_state(phone: str, stage: str, data: dict = None):
+    """Track conversation state for follow-ups"""
+    try:
+        current_time = time.time()
+        
+        if phone not in conversation_state_db:
+            conversation_state_db[phone] = {}
+        
+        conversation_state_db[phone].update({
+            "last_activity": current_time,
+            "stage": stage,
+            "follow_up_scheduled": False,
+            "data": data or {}
+        })
+        
+        logger.info(f"📊 Tracked state for {phone}: {stage}")
+        
+    except Exception as e:
+        logger.error(f"Error tracking conversation state: {e}")
+
+
+def check_follow_ups():
+    """Check if any follow-ups are due - call this periodically"""
+    try:
+        current_time = time.time()
+        
+        for phone, state in list(conversation_state_db.items()):
+            if state.get("follow_up_scheduled"):
+                continue  # Already scheduled
+            
+            stage = state.get("stage")
+            last_activity = state.get("last_activity", 0)
+            
+            if stage not in FOLLOW_UP_STAGES:
+                continue
+            
+            follow_up_config = FOLLOW_UP_STAGES[stage]
+            wait_seconds = follow_up_config["wait_hours"] * 3600
+            
+            if current_time - last_activity >= wait_seconds:
+                # Time to send follow-up
+                message_template = follow_up_config["message"]
+                gemstone = state.get("data", {}).get("gemstone", "gemstone")
+                
+                follow_up_message = message_template.format(gemstone=gemstone)
+                
+                logger.info(f"📅 FOLLOW-UP DUE for {phone}: Stage={stage}, Message={follow_up_message[:50]}...")
+                
+                # Send follow-up message
+                send_whatsapp_text(phone, follow_up_message)
+                
+                # Mark as scheduled
+                conversation_state_db[phone]["follow_up_scheduled"] = True
+                logger.info(f"✅ Follow-up sent to {phone}")
+        
+    except Exception as e:
+        logger.error(f"Error in check_follow_ups: {e}")
+
+
+def detect_conversation_stage(text: str, context: list) -> tuple:
+    """Detect current conversation stage and gemstone for follow-up tracking"""
+    try:
+        text_lower = text.lower()
+        
+        # Extract gemstone from text or context
+        gemstone = None
+        gemstone_keywords = ["sapphire", "ruby", "emerald", "pearl", "coral", "diamond", "opal", "hessonite"]
+        for gem in gemstone_keywords:
+            if gem in text_lower:
+                gemstone = gem.capitalize()
+                break
+        
+        # If not in current text, check context
+        if not gemstone and context:
+            for msg in reversed(context[-10:]):  # Check last 10 messages
+                if msg.get("role") == "user":
+                    content = str(msg.get("content", "")).lower()
+                    for gem in gemstone_keywords:
+                        if gem in content:
+                            gemstone = gem.capitalize()
+                            break
+                if gemstone:
+                    break
+        
+        # Detect stage
+        stage = None
+        
+        if "gempundit.com/products" in text_lower or "[product page screenshot]" in text_lower:
+            stage = "viewed_product"
+        elif any(word in text_lower for word in ["price", "quote", "cost", "rs.", "inr", "usd"]):
+            if gemstone:
+                stage = "got_quote"
+        elif any(word in text_lower for word in ["busy", "later", "think", "will get back"]):
+            stage = "interested_but_busy"
+        elif any(word in text_lower for word in ["budget", "range", "how much", "afford"]):
+            # Check if they answered or just asked
+            if len(text.split()) < 5:  # Short response, likely asking
+                stage = "asked_budget_no_answer"
+        
+        return stage, gemstone
+        
+    except Exception as e:
+        logger.error(f"Error detecting conversation stage: {e}")
+        return None, None
+
+
+# ============================================================================
+# NEW: VOICE NOTE IMPROVEMENTS
+# ============================================================================
+def detect_language_from_audio(audio_bytes: bytes) -> str:
+    """Detect language from audio transcription"""
+    try:
+        # For now, we'll detect from transcription
+        # In future, could use Whisper's language detection
+        return "en"  # Default
+    except Exception as e:
+        logger.error(f"Error detecting audio language: {e}")
+        return "en"
+
+
+def extract_intent_from_noisy_transcription(text: str) -> dict:
+    """Extract intent even from messy/unclear transcriptions"""
+    try:
+        text_lower = text.lower()
+        
+        intent = {
+            "type": "unclear",
+            "gemstone": None,
+            "budget_mentioned": False,
+            "carat_mentioned": False,
+            "price_query": False
+        }
+        
+        # Detect gemstone even with misspellings
+        gemstone_patterns = {
+            "sapphire": ["sapphire", "saphire", "saffire", "neelam"],
+            "ruby": ["ruby", "rubie", "rubby", "manik"],
+            "emerald": ["emerald", "emrald", "panna"],
+            "pearl": ["pearl", "purl", "moti"],
+            "coral": ["coral", "moonga"],
+            "diamond": ["diamond", "dimond", "heera"]
+        }
+        
+        for gemstone, patterns in gemstone_patterns.items():
+            for pattern in patterns:
+                if pattern in text_lower:
+                    intent["gemstone"] = gemstone.capitalize()
+                    intent["type"] = "gemstone_inquiry"
+                    break
+            if intent["gemstone"]:
+                break
+        
+        # Detect budget mention
+        if any(word in text_lower for word in ["budget", "price", "cost", "afford", "spend", "rupees", "dollars"]):
+            intent["budget_mentioned"] = True
+        
+        # Detect carat mention
+        if any(word in text_lower for word in ["carat", "ratti", "weight", "size"]):
+            intent["carat_mentioned"] = True
+        
+        # Detect price query
+        if any(word in text_lower for word in ["how much", "what price", "cost", "price", "kitna"]):
+            intent["price_query"] = True
+            intent["type"] = "price_inquiry"
+        
+        return intent
+        
+    except Exception as e:
+        logger.error(f"Error extracting intent: {e}")
+        return {"type": "unclear"}
 
 
 def is_competitor_url(url: str) -> bool:
@@ -7820,7 +8008,7 @@ When customer's budget is TOO LOW for their requested gemstone (less than 30% of
 2. **Blue Sapphire (25,000-50,000+ INR/carat)** → Suggest: Iolite, Blue Topaz, Lapis Lazuli (500-8,000 INR/carat)
    - Reason: "Blue gemstones for Saturn energy"
    
-3. **Yellow Sapphire (high price)** → Suggest: Citrine, Yellow Topaz, Golden Beryl (400-10,000 INR/carat)
+3. **Yellow Sapphire (high price)** → Suggest: Citrine (400-4,000 INR/carat), Yellow Topaz (1,000-8,000 INR/carat), Golden Beryl (2,000-10,000 INR/carat)
    - Reason: "Yellow gemstones for Jupiter energy"
    
 4. **Emerald (1,000-437,000 INR/carat)** → Suggest: Green Tourmaline, Peridot, Green Onyx (700-15,000 INR/carat)
@@ -8049,56 +8237,56 @@ Greeting: "Привет, я Кушагра из GemPundit."
 
 🌐 LANGUAGE INSTRUCTION - CRITICAL:
 RESPOND IN ARABIC. Use natural Arabic language.
-Greeting: "مرحباً، أنا كوشاغرا من GemPundit."
+Greeting: "مرحباً، أنا أنانيا من GemPundit."
 """
         elif user_language == "zh":
             language_instruction = """
 
 🌐 LANGUAGE INSTRUCTION - CRITICAL:
 RESPOND IN CHINESE. Use natural Chinese language.
-Greeting: "您好，我是GemPundit的Kushagra。"
+Greeting: "您好，我是GemPundit的Ananya。"
 """
         elif user_language == "hi":
             language_instruction = """
 
 🌐 LANGUAGE INSTRUCTION - CRITICAL:
 RESPOND IN HINDI. Use natural Hindi language (Devanagari script).
-Greeting: "नमस्ते, मैं GemPundit से कुशाग्र हूँ।"
+Greeting: "नमस्ते, मैं GemPundit से अनन्या हूँ।"
 """
         elif user_language == "es":
             language_instruction = """
 
 🌐 LANGUAGE INSTRUCTION - CRITICAL:
 RESPOND IN SPANISH. Use natural Spanish language. Usa español natural en todas las respuestas.
-Greeting: "Hola, soy Kushagra de GemPundit."
+Greeting: "Hola, soy Ananya de GemPundit."
 """
         elif user_language == "fr":
             language_instruction = """
 
 🌐 LANGUAGE INSTRUCTION - CRITICAL:
 RESPOND IN FRENCH. Use natural French language. Utilisez le français naturel dans toutes les réponses.
-Greeting: "Bonjour, je suis Kushagra de GemPundit."
+Greeting: "Bonjour, je suis Ananya de GemPundit."
 """
         elif user_language == "pt":
             language_instruction = """
 
 🌐 LANGUAGE INSTRUCTION - CRITICAL:
 RESPOND IN PORTUGUESE. Use natural Portuguese language. Use português natural em todas as respostas.
-Greeting: "Olá, sou Kushagra da GemPundit."
+Greeting: "Olá, sou Ananya da GemPundit."
 """
         elif user_language == "de":
             language_instruction = """
 
 🌐 LANGUAGE INSTRUCTION - CRITICAL:
 RESPOND IN GERMAN. Use natural German language. Verwenden Sie natürliches Deutsch in allen Antworten.
-Greeting: "Hallo, ich bin Kushagra von GemPundit."
+Greeting: "Hallo, ich bin Ananya von GemPundit."
 """
         elif user_language == "it":
             language_instruction = """
 
 🌐 LANGUAGE INSTRUCTION - CRITICAL:
 RESPOND IN ITALIAN. Use natural Italian language. Usa italiano naturale in tutte le risposte.
-Greeting: "Ciao, sono Kushagra di GemPundit."
+Greeting: "Ciao, sono Ananya di GemPundit."
 """
         
         if language_instruction:
@@ -8734,6 +8922,7 @@ def handle_combined_message(phone, text):
         user_business_hours_notified.discard(phone)
         processed_media_ids.pop(phone, None)  # Clear media cache for this user
         pending_confirmations.pop(phone, None)  # Clear any pending gemstone confirmations
+        conversation_state_db.pop(phone, None)  # Clear follow-up tracking
         
         cancel_ping_cycle(phone)
         
@@ -8936,7 +9125,11 @@ def handle_combined_message(phone, text):
                 break
     
     if len(context) == 0:
-        enhanced_text = f"{text}\n\n[Customer Info: {country_info['country']}, Currency: {country_info['currency_code']}, Timezone: {customer_timezone}]"
+        # FIRST MESSAGE - Ensure greeting is done properly
+        enhanced_text = f"{text}\n\n[🎯 FIRST MESSAGE - GREETING REQUIRED]\n[Customer Info: {country_info['country']}, Currency: {country_info['currency_code']}, Timezone: {customer_timezone}]\n\n⚠️ CRITICAL: This is the FIRST message from this customer.\n1. START with a greeting in the same language they used\n2. Use your name: 'Hello, I'm Ananya from GemPundit' (or translated)\n3. Then respond to their message naturally\n4. Keep it warm and professional\n\nExample:\nUser (English): 'Hi, interested in sapphire'\nYou: 'Hello, I'm Ananya from GemPundit. I'd be happy to help you find the perfect sapphire. What's your budget range?'\n\nUser (Hindi): 'नीलम चाहिए'\nYou: 'नमस्ते, मैं GemPundit से अनन्या हूँ। मैं आपको सही नीलम ढूंढने में मदद करूंगी। आपका बजट क्या है?'"
+    else:
+        # Not first message - just add customer info if not already present
+        enhanced_text = f"{text}"
     
     # If Google Doc content was fetched, add to context
     if google_doc_content:
@@ -9245,6 +9438,17 @@ def handle_combined_message(phone, text):
         if not cleaned_reply.strip():
             cleaned_reply = "How can I help you further?"
     
+    # ============================================================================
+    # CONVERSATION STATE TRACKING (for follow-ups and abandoned cart)
+    # ============================================================================
+    try:
+        stage, gemstone = detect_conversation_stage(text, context)
+        if stage and gemstone:
+            track_conversation_state(phone, stage, {"gemstone": gemstone})
+            logger.info(f"📊 Tracked: {phone} at stage '{stage}' for {gemstone}")
+    except Exception as e:
+        logger.error(f"Error tracking conversation state: {e}")
+    
     send_whatsapp_text(phone, cleaned_reply)
     
     if phone not in qualified_leads:
@@ -9502,25 +9706,25 @@ def webhook_handler():
                                                 
                                                 # Language-aware confirmation messages
                                                 if user_language == "ru":
-                                                    confirmation_msg = f"Привет, я Кушагра из GemPundit.\n\nВижу, вы отправили изображение камня. Похоже, это *{gemstone_type}*.\n\nВерно?"
+                                                    confirmation_msg = f"Привет, я Ананья из GemPundit.\n\nВижу, вы отправили изображение камня. Похоже, это *{gemstone_type}*.\n\nВерно?"
                                                 elif user_language == "hi":
-                                                    confirmation_msg = f"नमस्ते, मैं GemPundit से कुशाग्र हूँ।\n\nमैं देख सकता हूँ कि आपने एक रत्न की तस्वीर भेजी है। यह *{gemstone_type}* जैसा दिखता है।\n\nक्या यह सही है?"
+                                                    confirmation_msg = f"नमस्ते, मैं GemPundit से अनन्या हूँ।\n\nमैं देख सकती हूँ कि आपने एक रत्न की तस्वीर भेजी है। यह *{gemstone_type}* जैसा दिखता है।\n\nक्या यह सही है?"
                                                 elif user_language == "ar":
-                                                    confirmation_msg = f"مرحباً، أنا كوشاغرا من GemPundit.\n\nأرى أنك أرسلت صورة لحجر كريم. يبدو أنه *{gemstone_type}*.\n\nهل هذا صحيح؟"
+                                                    confirmation_msg = f"مرحباً، أنا أنانيا من GemPundit.\n\nأرى أنك أرسلت صورة لحجر كريم. يبدو أنه *{gemstone_type}*.\n\nهل هذا صحيح؟"
                                                 elif user_language == "zh":
-                                                    confirmation_msg = f"您好，我是GemPundit的Kushagra。\n\n我看到您发送了一张宝石图片。看起来像是*{gemstone_type}*。\n\n对吗？"
+                                                    confirmation_msg = f"您好，我是GemPundit的Ananya。\n\n我看到您发送了一张宝石图片。看起来像是*{gemstone_type}*。\n\n对吗？"
                                                 elif user_language == "es":
-                                                    confirmation_msg = f"Hola, soy Kushagra de GemPundit.\n\nVeo que has enviado una imagen de una gema. Parece ser *{gemstone_type}*.\n\n¿Es correcto?"
+                                                    confirmation_msg = f"Hola, soy Ananya de GemPundit.\n\nVeo que has enviado una imagen de una gema. Parece ser *{gemstone_type}*.\n\n¿Es correcto?"
                                                 elif user_language == "fr":
-                                                    confirmation_msg = f"Bonjour, je suis Kushagra de GemPundit.\n\nJe vois que vous avez envoyé une image d'une pierre précieuse. Cela ressemble à *{gemstone_type}*.\n\nEst-ce correct?"
+                                                    confirmation_msg = f"Bonjour, je suis Ananya de GemPundit.\n\nJe vois que vous avez envoyé une image d'une pierre précieuse. Cela ressemble à *{gemstone_type}*.\n\nEst-ce correct?"
                                                 elif user_language == "pt":
-                                                    confirmation_msg = f"Olá, sou Kushagra da GemPundit.\n\nVejo que você enviou uma imagem de uma pedra preciosa. Parece ser *{gemstone_type}*.\n\nEstá correto?"
+                                                    confirmation_msg = f"Olá, sou Ananya da GemPundit.\n\nVejo que você enviou uma imagem de uma pedra preciosa. Parece ser *{gemstone_type}*.\n\nEstá correto?"
                                                 elif user_language == "de":
-                                                    confirmation_msg = f"Hallo, ich bin Kushagra von GemPundit.\n\nIch sehe, dass Sie ein Bild eines Edelsteins gesendet haben. Es sieht aus wie *{gemstone_type}*.\n\nIst das richtig?"
+                                                    confirmation_msg = f"Hallo, ich bin Ananya von GemPundit.\n\nIch sehe, dass Sie ein Bild eines Edelsteins gesendet haben. Es sieht aus wie *{gemstone_type}*.\n\nIst das richtig?"
                                                 elif user_language == "it":
-                                                    confirmation_msg = f"Ciao, sono Kushagra di GemPundit.\n\nVedo che hai inviato un'immagine di una pietra preziosa. Sembra essere *{gemstone_type}*.\n\nÈ corretto?"
+                                                    confirmation_msg = f"Ciao, sono Ananya di GemPundit.\n\nVedo che hai inviato un'immagine di una pietra preziosa. Sembra essere *{gemstone_type}*.\n\nÈ corretto?"
                                                 else:
-                                                    confirmation_msg = f"Hello, I'm Kushagra from GemPundit.\n\nI can see you've sent an image of a gemstone. It looks like a *{gemstone_type}*.\n\nIs that correct?"
+                                                    confirmation_msg = f"Hello, I'm Ananya from GemPundit.\n\nI can see you've sent an image of a gemstone. It looks like a *{gemstone_type}*.\n\nIs that correct?"
                                                 
                                                 send_whatsapp_text(phone, confirmation_msg)
                                                 
@@ -9815,7 +10019,7 @@ def green_api_webhook_handler():
                                     user_language = detect_user_language(history)
                                     
                                     # Simplified language detection (English default)
-                                    confirmation_msg = f"Hello, I'm Kushagra from GemPundit.\n\nI can see you've sent an image of a gemstone. It looks like a *{gemstone_type}*.\n\nIs that correct?"
+                                    confirmation_msg = f"Hello, I'm Ananya from GemPundit.\n\nI can see you've sent an image of a gemstone. It looks like a *{gemstone_type}*.\n\nIs that correct?"
                                     
                                     try:
                                         send_whatsapp_text(phone, confirmation_msg)
@@ -9886,9 +10090,24 @@ def green_api_webhook_handler():
                 if audio_bytes:
                     transcript = transcribe_audio(audio_bytes)
                     if transcript:
-                        text = f"[Voice Message]\n{transcript}"
+                        # Extract intent even from noisy transcription
+                        intent = extract_intent_from_noisy_transcription(transcript)
+                        logger.info(f"🎯 Voice intent extracted: {intent}")
+                        
+                        # Add intent markers to help GPT understand
+                        intent_markers = []
+                        if intent.get("gemstone"):
+                            intent_markers.append(f"Gemstone mentioned: {intent['gemstone']}")
+                        if intent.get("budget_mentioned"):
+                            intent_markers.append("Budget/price mentioned")
+                        if intent.get("price_query"):
+                            intent_markers.append("Asking about price")
+                        
+                        intent_str = " | ".join(intent_markers) if intent_markers else "General inquiry"
+                        text = f"[Voice Message - Intent: {intent_str}]\n{transcript}"
+                        
             if not text:
-                text = "[Voice note received]\n\nPlease type a short message (gemstone name, budget, and purpose), or send a clear image/screenshot so I can help you better!"
+                text = "[Voice note received]\n\nI heard your message but couldn't transcribe it clearly. Could you please type a short message (gemstone name, budget, and purpose), or send a clear image/screenshot?"
 
         elif type_message == "videoMessage":
             logger.info(f"🎥 [GREEN] Video received from {phone}")
@@ -11418,5 +11637,23 @@ if __name__ == "__main__":
         logger.info(f"📞 Meta Phone Number ID: {PHONE_NUMBER_ID}")
     logger.info(f"🤖 OpenAI Model: {OPENAI_MODEL}")
     logger.info(f"🕐 Business Hours: Mon-Sun, 9 AM - 9 PM {BUSINESS_TIMEZONE}")
+    
+    # ============================================================================
+    # START BACKGROUND FOLLOW-UP CHECKER
+    # ============================================================================
+    def periodic_follow_up_checker():
+        """Run follow-up checks every hour"""
+        while True:
+            try:
+                time.sleep(3600)  # Check every hour
+                logger.info("📅 Running periodic follow-up check...")
+                check_follow_ups()
+            except Exception as e:
+                logger.error(f"Error in periodic follow-up checker: {e}")
+    
+    # Start follow-up checker in background thread
+    follow_up_thread = threading.Thread(target=periodic_follow_up_checker, daemon=True)
+    follow_up_thread.start()
+    logger.info("✅ Follow-up checker thread started (checks every hour)")
     
     app.run(host="0.0.0.0", port=PORT, debug=False)
