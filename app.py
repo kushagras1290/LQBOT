@@ -7161,25 +7161,94 @@ def is_category_url(url: str) -> bool:
     return "gempundit.com/gemstones/" in url.lower()
 
 
-def fetch_html(url: str, timeout=15):
+def get_region_headers(phone: str, url: str) -> dict:
+    """Get region-specific headers based on user's phone number"""
+    base_headers = {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+        'DNT': '1',
+        'Connection': 'keep-alive',
+        'Upgrade-Insecure-Requests': '1',
+        'Sec-Fetch-Dest': 'document',
+        'Sec-Fetch-Mode': 'navigate',
+        'Sec-Fetch-Site': 'none',
+        'Cache-Control': 'max-age=0'
+    }
+    
+    # Only customize for GemPundit URLs
+    if 'gempundit' not in url.lower():
+        base_headers['Accept-Language'] = 'en-US,en;q=0.9'
+        base_headers['Accept-Encoding'] = 'gzip, deflate, br'
+        return base_headers
+    
+    # Detect user's country from phone
+    country_info = extract_country_code(phone) if phone else {}
+    country = country_info.get('country', 'India')
+    
+    # Region-specific configurations for GemPundit
+    region_config = {
+        'India': {
+            'Accept-Language': 'en-IN,en-US;q=0.9,en;q=0.8,hi;q=0.7',
+            'X-Forwarded-For': '103.21.126.10',  # Mumbai IP
+            'X-Real-IP': '103.21.126.10'
+        },
+        'Australia': {
+            'Accept-Language': 'en-AU,en-GB;q=0.9,en-US;q=0.8,en;q=0.7',
+            'X-Forwarded-For': '1.128.0.1',  # Sydney IP range
+            'X-Real-IP': '1.128.0.1'
+        },
+        'New Zealand': {
+            'Accept-Language': 'en-NZ,en-AU;q=0.9,en-GB;q=0.8,en;q=0.7',
+            'X-Forwarded-For': '49.50.0.1',  # Auckland IP range
+            'X-Real-IP': '49.50.0.1'
+        },
+        'United States': {
+            'Accept-Language': 'en-US,en;q=0.9',
+            'X-Forwarded-For': '8.8.8.8',  # US IP
+            'X-Real-IP': '8.8.8.8'
+        },
+        'United Kingdom': {
+            'Accept-Language': 'en-GB,en-US;q=0.9,en;q=0.8',
+            'X-Forwarded-For': '81.2.69.0',  # London IP range
+            'X-Real-IP': '81.2.69.0'
+        },
+        'Canada': {
+            'Accept-Language': 'en-CA,en-US;q=0.9,en;q=0.8,fr-CA;q=0.7',
+            'X-Forwarded-For': '24.48.0.1',  # Toronto IP range
+            'X-Real-IP': '24.48.0.1'
+        },
+        'Singapore': {
+            'Accept-Language': 'en-SG,en-US;q=0.9,en;q=0.8',
+            'X-Forwarded-For': '1.0.128.1',  # Singapore IP range
+            'X-Real-IP': '1.0.128.1'
+        },
+        'United Arab Emirates': {
+            'Accept-Language': 'en-AE,ar-AE;q=0.9,en-US;q=0.8,en;q=0.7',
+            'X-Forwarded-For': '5.0.0.1',  # UAE IP range
+            'X-Real-IP': '5.0.0.1'
+        }
+    }
+    
+    # Get config for user's country, default to India
+    config = region_config.get(country, region_config['India'])
+    
+    base_headers.update(config)
+    base_headers['Accept-Encoding'] = 'gzip, deflate, br'
+    base_headers['Referer'] = 'https://www.gempundit.com/'
+    base_headers['Origin'] = 'https://www.gempundit.com'
+    
+    logger.info(f"🌍 Using {country} headers for GemPundit (Phone: {phone[:5]}...)")
+    
+    return base_headers
+
+
+def fetch_html(url: str, timeout=15, phone: str = None):
     """Fetch HTML with proper headers to avoid bot detection"""
     try:
-        # Enhanced headers to bypass bot detection (especially for Amazon)
-        headers = {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
-            'Accept-Language': 'en-US,en;q=0.9',
-            'Accept-Encoding': 'gzip, deflate, br',
-            'DNT': '1',
-            'Connection': 'keep-alive',
-            'Upgrade-Insecure-Requests': '1',
-            'Sec-Fetch-Dest': 'document',
-            'Sec-Fetch-Mode': 'navigate',
-            'Sec-Fetch-Site': 'none',
-            'Cache-Control': 'max-age=0'
-        }
+        # Get region-specific headers based on user's phone number
+        headers = get_region_headers(phone or "", url)
         
-        # Amazon-specific headers
+        # Amazon-specific headers (override if Amazon)
         if 'amazon' in url.lower():
             headers.update({
                 'Authority': 'www.amazon.in' if 'amazon.in' in url else 'www.amazon.com',
@@ -7195,13 +7264,17 @@ def fetch_html(url: str, timeout=15):
 
 
 def parse_product(html: str, url: str) -> dict:
-    """Extract product details - merged price3 logic with per-carat support"""
+    """Extract product details - SIMPLIFIED: No price scraping, will ask for screenshot"""
     soup = BeautifulSoup(html, "html.parser")
     out = {"url": url, "type": "product"}
+    
+    # Debug: Log HTML snippet for debugging
+    logger.debug(f"🔍 HTML length: {len(html)} chars")
 
     h1 = soup.select_one("h1, .product-name, .page-title")
     if h1:
         out["name"] = h1.get_text(strip=True)
+        logger.debug(f"📝 Product name: {out['name']}")
 
     sku_node = soup.find(string=re.compile(r"\bGP\d{4,6}\b", re.I))
     if sku_node:
@@ -7211,6 +7284,7 @@ def parse_product(html: str, url: str) -> dict:
 
     page_text = soup.get_text(" ", strip=True)
 
+    # Only check for "Call for Price" products (special case)
     call_for_price_text = (
         "This is an exclusive and rare category of the gemstone. "
         "The price for this category starts from USD 30,000. "
@@ -7222,49 +7296,15 @@ def parse_product(html: str, url: str) -> dict:
         out["is_call_for_price"] = True
         logger.info("🔍 Detected 'Call for Price' product using exact text match")
     else:
-        is_per_carat = False
-        lowered = page_text.lower()
-        if "per carat" in lowered or "/carat" in lowered:
-            is_per_carat = True
-            logger.info("🔍 Detected 'per carat' pricing indicator")
+        # NEW APPROACH: Don't scrape price, will ask user for screenshot
+        out["price_requires_screenshot"] = True
+        out["ask_for_screenshot"] = "Please share a screenshot of the product page so I can see the exact price"
+        logger.info("📸 Price will be extracted from screenshot - asking user")
 
-        price_meta = soup.select_one('meta[itemprop="price"]')
-        if price_meta and price_meta.get("content"):
-            price_raw = re.sub(r"[^\d.]", "", price_meta["content"])
-            price_raw = price_raw.strip(".")
-            if price_raw and price_raw.replace(".", "").isdigit():
-                out["price"] = price_raw
-                if is_per_carat:
-                    out["is_per_carat_price"] = True
-                    logger.info(f"💰 Price {price_raw} is PER CARAT (not total)")
-        else:
-            price_text = ""
-            for sel in [".price", ".final-price", ".product-price", "[data-price-amount]"]:
-                n = soup.select_one(sel)
-                if n:
-                    price_text = n.get("data-price-amount") or n.get_text(" ", strip=True)
-                    break
-            if price_text:
-                digits = re.sub(r"[^\d.]", "", price_text)
-                digits = digits.strip(".")
-                if digits and digits.replace(".", "").isdigit():
-                    out["price"] = digits
-                    if is_per_carat:
-                        out["is_per_carat_price"] = True
-                        logger.info(f"💰 Price {digits} is PER CARAT (not total)")
-
-    cur_meta = soup.select_one('meta[itemprop="priceCurrency"]')
-    if cur_meta and cur_meta.get("content"):
-        out["currency"] = cur_meta["content"]
-    else:
-        out["currency"] = "INR"
-
-    avail = soup.select_one('link[itemprop="availability"]')
-    if avail and avail.get("href"):
-        out["availability"] = avail["href"]
-
+    # Extract all other details (these are reliable)
     spec_text = page_text
 
+    # Extract weight/carat
     m = re.search(r"(\d+(\.\d+)?)\s*(carat|ct|ratti)s?\b", spec_text, re.I)
     if m:
         out["carat"] = m.group(1)
@@ -7285,14 +7325,17 @@ def parse_product(html: str, url: str) -> dict:
             else:
                 out["unit"] = "carat"
 
+    # Extract origin
     m = re.search(r"\bOrigin\s*[:\-]\s*([A-Za-z\s()]+)", spec_text, re.I)
     if m:
         out["origin"] = m.group(1).strip()
 
+    # Extract color
     m = re.search(r"\bColor\s*[:\-]\s*([A-Za-z\s()]+)", spec_text, re.I)
     if m:
         out["color"] = m.group(1).strip()
 
+    # Extract shape
     m = re.search(r"\bShape\s*[:\-]\s*([A-Za-z\s()]+)", spec_text, re.I)
     if m:
         out["shape"] = m.group(1).strip()
@@ -7302,6 +7345,7 @@ def parse_product(html: str, url: str) -> dict:
                 out["shape"] = sh
                 break
 
+    # Extract treatment
     m = re.search(r"\bTreatment\s*[:\-]\s*([A-Za-z\s()]+)", spec_text, re.I)
     if m:
         out["treatment"] = m.group(1).strip()
@@ -7311,6 +7355,7 @@ def parse_product(html: str, url: str) -> dict:
         elif re.search(r"\b(Heated|Heat Treatment)\b", spec_text, re.I):
             out["treatment"] = "Heated"
 
+    # Extract gemstone type
     gemstone_keywords = [
         "Blue Sapphire", "Yellow Sapphire", "Pink Sapphire", "White Sapphire",
         "Ruby", "Emerald", "Pearl", "Coral", "Hessonite", "Cat's Eye",
@@ -7331,6 +7376,7 @@ def parse_product(html: str, url: str) -> dict:
                 out["gemstone"] = gem
                 break
 
+    # Extract certification
     cert_block = None
     for sel in ["#certificate", ".certificate", ".certification", "[name='certificate']"]:
         n = soup.select_one(sel)
@@ -7340,6 +7386,7 @@ def parse_product(html: str, url: str) -> dict:
     if cert_block:
         out["certification"] = cert_block
 
+    logger.info(f"✅ Extracted product details (price will be from screenshot): {out.get('name', 'Unknown')}")
     return out
 
 
@@ -7366,7 +7413,7 @@ def parse_category(html: str, url: str) -> dict:
     return out
 
 
-def scrape_url(url: str) -> dict:
+def scrape_url(url: str, phone: str = None) -> dict:
     """Main scraping function"""
     try:
         logger.info(f"🔍 Scraping URL: {url}")
@@ -7381,7 +7428,7 @@ def scrape_url(url: str) -> dict:
         if not is_gempundit_url(url):
             return {"error": "Not a GemPundit URL"}
         
-        html = fetch_html(url)
+        html = fetch_html(url, phone=phone)
         if not html:
             return {"error": "Failed to fetch page"}
         
@@ -7411,7 +7458,7 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
     
     if data.get("type") == "product":
         parts = ["[PRODUCT DETAILS FROM URL - USER IS VIEWING THIS SPECIFIC PRODUCT]"]
-        parts.append("IMPORTANT: Customer is looking at THIS EXACT product. Confirm the details and ask if they want to proceed.")
+        parts.append("IMPORTANT: Customer is looking at THIS EXACT product. Confirm the details.")
         parts.append("")
         if data.get("name"):
             parts.append(f"Product Name: {data['name']}")
@@ -7433,45 +7480,34 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
         if data.get("certification"):
             parts.append(f"Certification / Lab Report: {data['certification']}")
         
-        if data.get("is_call_for_price"):
-            parts.append("Price: Call for Price (Premium/High-value gemstone)")
-        elif data.get("price"):
-            original_currency = data.get("currency", "INR")
-            price_value = data["price"]
-            
-            if data.get("is_per_carat_price"):
-                parts.append(f"Price per Carat: {original_currency} {price_value}")
-                parts.append("⚠️ IMPORTANT: This is the PER CARAT price, NOT the total price!")
-                
-                if data.get("carat"):
-                    try:
-                        carat_weight = float(str(data["carat"]).replace(",", ""))
-                        price_float = float(str(price_value).replace(",", ""))
-                        total_price = carat_weight * price_float
-                        parts.append(f"Total Price: {original_currency} {total_price:,.0f} (for {carat_weight} carat)")
-                        parts.append("IMPORTANT: When discussing with customer, mention BOTH per carat AND total price.")
-                    except Exception:
-                        pass
-            else:
-                parts.append(f"Total Price: {original_currency} {price_value}")
-            
-            parts.append(f"IMPORTANT: Convert prices to {currency_code} when discussing with customer")
-        
         parts.append("")
-        parts.append("RESPONSE INSTRUCTION:")
-        parts.append("1. Acknowledge: 'I can see you're viewing [gemstone name] - [weight] carat'")
-        parts.append("2. Confirm details: Briefly mention 1-2 key features (origin, treatment, or color)")
-        parts.append(f"3. Quote price in {currency_code} (converted from {data.get('currency', 'INR')})")
-        if data.get("is_per_carat_price") and data.get("carat"):
-            parts.append("4. CRITICAL: Mention BOTH per-carat price AND total price clearly")
-            parts.append("   Example: 'The price is [X] per carat, so for [Y] carat the total is [Z]'")
-            parts.append("5. Ask ONLY: 'Would you like to proceed with this gemstone, or would you like to see similar options?'")
-            parts.append("6. DO NOT ask about weight/carat - it's already specified!")
-            parts.append("7. DO NOT ask which gemstone - they're viewing a specific product!")
+        
+        # Handle pricing based on type
+        if data.get("is_call_for_price"):
+            parts.append("⚠️ SPECIAL PRODUCT - CALL FOR PRICE")
+            parts.append("Price: Call for Price (Premium/High-value gemstone - starts from USD 30,000)")
+            parts.append("")
+            parts.append("RESPONSE TO CUSTOMER:")
+            parts.append("1. Acknowledge the product details (gemstone, weight, origin)")
+            parts.append("2. Explain this is a premium category with pricing starting from USD 30,000")
+            parts.append("3. Ask for their contact details (name, email, phone) so an expert can call them")
+        elif data.get("price_requires_screenshot"):
+            parts.append("📸 PRICE REQUIRES SCREENSHOT")
+            parts.append(f"Product URL: {data.get('url', 'N/A')}")
+            parts.append("")
+            parts.append("RESPONSE TO CUSTOMER (use this EXACT format):")
+            parts.append("1. Acknowledge the product: 'I can see you're viewing [gemstone name] - [weight] carat'")
+            parts.append("2. Mention key details: '[origin], [shape] cut' (if available)")
+            parts.append("3. Request screenshot: 'To give you the most accurate price quote, could you please send me a screenshot of the product page showing the price?'")
+            parts.append("4. Be friendly: 'Just open the link and take a screenshot - it helps me see exactly what you're looking at!'")
+            parts.append("")
+            parts.append("⚠️ IMPORTANT: DO NOT make up or guess the price!")
+            parts.append("⚠️ WAIT for the screenshot before discussing price")
+            parts.append("✓ Once screenshot is received, the image analysis will extract the price automatically")
         else:
-            parts.append("4. Ask ONLY: 'Would you like to proceed with this gemstone, or would you like to see similar options?'")
-            parts.append("5. DO NOT ask about weight/carat - it's already specified!")
-            parts.append("6. DO NOT ask which gemstone - they're viewing a specific product!")
+            # This shouldn't happen with new approach, but keep as fallback
+            parts.append("⚠️ Price: Information not available")
+            parts.append("ACTION: Ask customer to send screenshot of product page")
         
         return "\n".join(parts)
     
@@ -8851,6 +8887,7 @@ def handle_combined_message(phone, text):
     
     # Business hours info is provided to GPT in the prompt - GPT will handle it naturally
     
+    enhanced_text = text  # Initialize enhanced_text
     urls, skus = extract_urls_and_skus(text)
     scraped_data = None
     competitor_data = None
@@ -8859,22 +8896,45 @@ def handle_combined_message(phone, text):
     if urls:
         for url in urls:
             if is_gempundit_url(url):
-                scraped_data = scrape_url(url)
+                # NEW STRATEGY: Always ask for screenshot (100% reliable)
+                # Extract basic product details from URL for context
+                logger.info(f"📸 GemPundit URL detected - requesting screenshot from user")
+                
+                # Try to extract basic info (NOT price) to provide context
+                scraped_data = scrape_url(url, phone=phone)
                 if scraped_data and not scraped_data.get("error"):
-                    logger.info(f"📦 Scraped GemPundit Data: {json.dumps(scraped_data, ensure_ascii=False)}")
+                    logger.info(f"📦 Extracted product metadata: {scraped_data.get('name', 'Unknown')}, {scraped_data.get('carat', '?')} carat")
+                    # Format without price, asking for screenshot
+                    enhanced_text = f"{text}\n\n{format_scraped_data(scraped_data, country_info.get('currency_code', 'USD'))}"
+                else:
+                    # Even if scraping fails, still ask for screenshot
+                    logger.warning(f"⚠️ Could not extract details from {url} - will request screenshot")
+                    enhanced_text = f"{text}\n\n[PRODUCT LINK DETECTED]\nUser sent GemPundit product link: {url}\n\nINSTRUCTION: Request screenshot:\n'I can see the product link. To give you the most accurate details and current price, could you please send me a screenshot of the product page? Just open the link and take a screenshot showing the product image, price, and specifications.'"
                 break
             elif is_google_docs_link(url):
                 google_doc_content = handle_google_docs_link(url)
                 logger.info(f"📄 Google Docs link processed: {url[:50]}...")
                 break
             elif is_competitor_url(url):
-                # Scrape for gemstone name only
+                # For competitor sites: Extract gemstone, then do regular lead qualification
+                logger.info(f"🔗 Competitor URL detected from {get_competitor_name(url)}")
+                
+                # Try to extract gemstone name from competitor site
                 competitor_data = scrape_gemstone_name(url)
-                gemstone = competitor_data.get('gemstone', 'NOT DETECTED')
-                logger.info(f"🔗 Competitor link from {get_competitor_name(url)}: Gemstone={gemstone}")
+                competitor_name = get_competitor_name(url)
+                
+                if competitor_data and not competitor_data.get("error"):
+                    gemstone = competitor_data.get('gemstone', 'NOT DETECTED')
+                    logger.info(f"🔗 Detected gemstone from {competitor_name}: {gemstone}")
+                    
+                    if gemstone and gemstone != 'NOT DETECTED':
+                        enhanced_text = f"{text}\n\n[COMPETITOR PRODUCT DETECTED]\nCompetitor: {competitor_name}\nDetected Gemstone: {gemstone}\n\nINSTRUCTION: Customer is interested in {gemstone} from a competitor.\n1. Acknowledge: 'I can see you're interested in {gemstone} from {competitor_name}'\n2. Transition to GemPundit: 'We have excellent {gemstone} options at GemPundit with certified quality'\n3. Start qualification: Ask about their requirements - budget, carat weight, origin preference, treatment preference\n4. DO NOT ask for screenshot from competitor site\n5. Focus on matching their needs with GemPundit products"
+                    else:
+                        enhanced_text = f"{text}\n\n[COMPETITOR LINK DETECTED]\nCompetitor: {competitor_name}\n\nINSTRUCTION: Customer sent a competitor link but gemstone type unclear.\n1. Acknowledge: 'I can see you're browsing {competitor_name}'\n2. Ask: 'Which gemstone are you interested in?'\n3. Then start regular qualification: budget, carat, requirements\n4. Suggest GemPundit alternatives\n5. DO NOT ask for screenshot"
+                else:
+                    enhanced_text = f"{text}\n\n[COMPETITOR LINK DETECTED]\nCompetitor: {competitor_name}\n\nINSTRUCTION: Customer sent a competitor link.\n1. Acknowledge interest\n2. Ask which gemstone they're looking for\n3. Start regular lead qualification\n4. DO NOT ask for screenshot from competitor"
                 break
     
-    enhanced_text = text
     if len(context) == 0:
         enhanced_text = f"{text}\n\n[Customer Info: {country_info['country']}, Currency: {country_info['currency_code']}, Timezone: {customer_timezone}]"
     
