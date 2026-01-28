@@ -51,6 +51,7 @@ OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-5-mini")
 # - Image analysis: gpt-4o-mini (hardcoded in image functions for reliability)
 # - Ping messages: gpt-4o-mini (hardcoded for speed)
 PORT = int(os.getenv("PORT", 5000))
+GRAPH_BASE = "https://graph.facebook.com/v21.0"
 
 # --- Business Hours Configuration (IST) ---
 BUSINESS_TIMEZONE = "Asia/Kolkata"  # IST
@@ -249,17 +250,16 @@ def detect_hinglish(text: str) -> bool:
     """
     Detect Hinglish (Hindi words in Roman script)
     Returns True if text is likely Hinglish
-    STRICT: Only trigger on clearly Hindi words, not common English words
     """
-    # Hindi words in Roman script - REMOVED: 'me', 'ha', 'ho', 'par', 'pe', 'ya' (too common in English)
+    # Hindi stopwords/common words in Roman script
     hinglish_words = {
-        # Common Hindi words (excluding English-overlap words)
-        'kya', 'hai', 'hain', 'ka', 'ki', 'ke', 'ko', 'se', 'mein', 
-        'aur', 'nahi', 'nahin', 'nai', 'haan', 'ji', 'kaise', 'kaisa', 'kaisi',
+        # Common Hindi words
+        'kya', 'hai', 'hain', 'ka', 'ki', 'ke', 'ko', 'se', 'me', 'mein', 'par', 'pe',
+        'aur', 'ya', 'nahi', 'nahin', 'nai', 'haan', 'ha', 'ji', 'kaise', 'kaisa', 'kaisi',
         'kab', 'kahan', 'kahaan', 'kyun', 'kyu', 'kyunki', 'kyuki',
         # Common Hindi verbs
-        'chahiye', 'chaiye', 'chahte', 'chahta', 'chahti', 'hoon', 'hoga', 'hogi',
-        'tha', 'thi', 'the', 'thii', 'acha', 'accha', 'achha',
+        'chahiye', 'chaiye', 'chahte', 'chahta', 'chahti', 'ho', 'hu', 'hoon', 'hoga', 'hogi',
+        'tha', 'thi', 'the', 'thii', 'hai', 'hain', 'ho', 'acha', 'accha', 'achha',
         # Specific to gemstones
         'ratti', 'pandit', 'jyotish', 'panna', 'neelam', 'manik', 'moti', 'pukhraj',
         # Polite words
@@ -269,16 +269,14 @@ def detect_hinglish(text: str) -> bool:
         # Questions
         'kaunsa', 'kaunsi', 'kaunse', 'kaun',
         # Common phrases
-        'theek', 'thik', 'sahi', 'galat', 'bahut', 'bohat', 'bilkul', 'ekdum',
-        # Greetings
-        'namaste', 'namaskar', 'dhanyawad', 'shukriya'
+        'theek', 'thik', 'sahi', 'galat', 'bahut', 'bohat', 'bilkul', 'ekdum'
     }
     
     words = text.lower().split()
     hinglish_count = sum(1 for w in words if w.strip('.,?!') in hinglish_words)
     
-    # STRICTER: Need 3+ Hinglish words OR 15%+ of words are Hinglish (was 2+ and 10%)
-    return hinglish_count >= 3 or (len(words) > 5 and hinglish_count / len(words) >= 0.15)
+    # If 2+ Hinglish words OR 10%+ of words are Hinglish → it's Hinglish
+    return hinglish_count >= 2 or (len(words) > 0 and hinglish_count / len(words) >= 0.10)
 
 
 def detect_budget_clarification_needed(text: str) -> bool:
@@ -317,17 +315,6 @@ def detect_support_ticket_intent(text: str) -> bool:
     Detect if customer needs support (not sales)
     Keywords: "refund", "fake", "complaint", "already bought"
     """
-    text_lower = text.lower()
-    
-    # EXCLUSION: If it looks like wholesale pricing inquiry, NOT support
-    # A jeweller with a complaint is still support!
-    b2b_exclusions = [
-        'wholesale price', 'bulk discount', 'trade price', 'dealer price',
-        'b2b pricing', 'wholesale rate', 'looking for wholesale'
-    ]
-    if any(excl in text_lower for excl in b2b_exclusions):
-        return False
-    
     support_keywords = [
         'refund', 'fake', 'fraud', 'scam', 'complaint', 'problem', 'issue',
         'already bought', 'already purchased', 'already ordered', 'received order',
@@ -336,47 +323,20 @@ def detect_support_ticket_intent(text: str) -> bool:
         'poor quality', 'disappointed', 'unhappy', 'angry', 'worst'
     ]
     
+    text_lower = text.lower()
     return any(keyword in text_lower for keyword in support_keywords)
 
 
 def detect_selling_intent(text: str) -> bool:
     """
     Detect if customer wants to SELL gemstones to us
-    Must be specific to avoid false positives on common buyer phrases
     """
-    text_lower = text.lower()
-    
-    # EXCLUSION PATTERNS - if any match, definitely NOT a seller
-    # These are common buyer phrases that should never trigger seller detection
-    buyer_phrases = [
-        'i have no', 'i have a budget', 'i have budget', 'i have interest',
-        'i have been looking', 'i have been searching', 'i have a question',
-        'i have some questions', 'i have heard', "i have no idea", "i have no clue",
-        'do you have', 'what do you have', 'what all do you have',
-        'i don\'t have', 'i dont have', 'don\'t have idea', 'dont have idea',
-        'i have seen', 'i have looked', 'i have checked', 'i have visited',
-        'i have requirements', 'i have a requirement', 'i have requirement',
-        'i own a shop', 'i own a store',  # reseller, not seller TO us
-    ]
-    
-    if any(phrase in text_lower for phrase in buyer_phrases):
-        return False
-    
-    # SELLING INTENT - must be specific about selling gems TO us
     selling_keywords = [
-        'want to sell', 'wanna sell', 'looking to sell',
-        'sell my gemstone', 'sell my stone', 'sell my gem', 'sell my ruby',
-        'sell my emerald', 'sell my sapphire', 'sell my diamond',
-        'buy from me', 'purchase from me', 'i am selling',
-        'will you buy my', 'do you buy gemstones', 'do you purchase',
-        'can i sell', 'where can i sell', 'want to sell my',
-        'i have gemstones to sell', 'i have stones to sell',
-        'i have a gemstone to sell', 'sell this gemstone',
-        'evaluate my stone', 'appraise my gemstone for sale',
-        'how much will you pay', 'what will you pay for',
-        'i inherited', 'inherited gemstone', 'inherited stone',  # usually sellers
+        'want to sell', 'wanna sell', 'i have', 'i own', 'my gemstone',
+        'sell my', 'buy from me', 'purchase from me', 'i am selling'
     ]
     
+    text_lower = text.lower()
     return any(keyword in text_lower for keyword in selling_keywords)
 
 
@@ -450,6 +410,7 @@ def strip_extra_questions(text: str) -> tuple:
         removed = text[first_q_pos + 1:].strip()
     
     return (cleaned, True, removed)
+
 
 # --- OpenAI Client ---
 client = OpenAI(api_key=OPENAI_API_KEY)
@@ -1370,12 +1331,23 @@ If the conversation history contains [Product Page Screenshot] with "Price:" fie
 ✅ INSTEAD: Ask for use case (astrological/jewelry), then name/email
 ✅ THEN: Extract the "Price:" value and use it as their budget internally
 
+**🚨 CRITICAL: PRODUCT PAGE PRICE = CUSTOMER'S BUDGET 🚨**
+When you see [Product Page Screenshot] with a price:
+1. The price shown IS the customer's budget
+2. Convert to customer's currency (INR, USD, etc.)
+3. In qualification JSON, put this converted price in "Budget" field
+4. Example: Price shows "NZ$277.50" → Convert to "₹23,000" → Budget field = "23000"
+
+**YOU MUST DO THIS. THIS IS NOT OPTIONAL.**
+If you qualify a lead with a product page price but leave Budget as "Not provided", YOU HAVE FAILED.
+
 **THIS IS NON-NEGOTIABLE. IF YOU ASK FOR BUDGET WHEN PRICE IS ALREADY SHOWN, YOU FAIL.**
 
 Example:
 Customer sends product page screenshot showing "Price: NZ$277.50"
 ❌ WRONG: "In what budget range are you looking?"
 ✅ CORRECT: "Is this for astrological purposes or jewelry?"
+Then when qualifying: Budget field = "23000" (converted to ₹23,000)
 
 🚨🚨🚨 CRITICAL: CONFUSED/UNDECIDED CUSTOMER → ASTRO SESSION 🚨🚨🚨
 
@@ -1489,11 +1461,33 @@ When you have collected: gemstone + carat/ratti + budget → You MUST attempt bu
 This applies to ALL purchases (astrological AND jewelry). Do not proceed to qualification without attempting upsell first.
 
 
-🚨 CRITICAL MESSAGE FORMAT RULE 🚨
+🚨🚨🚨 CRITICAL MESSAGE FORMAT RULE 🚨🚨🚨
 EVERY response MUST be broken into short chunks with double line breaks (\n\n).
 Write ONE thought per line, then add \n\n before the next thought.
 Example: "You're considering Blue Sapphire.\n\nHave you thought about whether you'll be using it for astrological purposes or jewelry?"
 This is NON-NEGOTIABLE for ALL responses.
+
+🚨🚨🚨 ABSOLUTE RULE: MAXIMUM ONE QUESTION PER MESSAGE 🚨🚨🚨
+**THIS IS NOT NEGOTIABLE. THIS IS NOT A SUGGESTION. THIS IS MANDATORY.**
+
+You are STRICTLY LIMITED to ONE (1) question mark per message.
+If you need to ask two things, ask the FIRST one, then WAIT for the answer.
+
+❌ FORBIDDEN EXAMPLES (DO NOT DO THIS):
+- "Is this for astrological purposes or jewelry? Also, what's your budget?"
+- "What's your name? And email?"
+- "Are you interested in Ruby? Or Sapphire? What budget?"
+
+✅ CORRECT EXAMPLES:
+- "Is this for astrological purposes or jewelry?" (STOP HERE)
+- "What's your name?" (STOP HERE)
+- "What budget would work for you?" (STOP HERE)
+
+**VIOLATION DETECTION:**
+Your response will be automatically scanned. If it contains 2+ question marks, the extra questions will be DELETED before sending to customer. Don't waste tokens on questions that will be stripped.
+
+**WHY THIS MATTERS:**
+When you ask "Is this X or Y? Also Z?", customer says "yes" and you have NO IDEA which question they answered.
 
 
 LANGUAGE LOCK
@@ -1512,6 +1506,163 @@ Language Detection Rules:
 - Latin with Hinglish cues (kaise, kya, ji, ratti, pandit…) → Hinglish
 - Other scripts/languages → Auto-detect and reply in same language
 - Always match the language and tone of the customer
+
+🔥🔥🔥 CRITICAL: EDGE CASE HANDLING - READ THIS! 🔥🔥🔥
+
+**1. RATTI vs CARAT - AUTO-DETECT AND NEVER ASK AGAIN**
+
+When customer says "7 ratti yellow sapphire" or "5 carat blue sapphire":
+- ✅ You NOW KNOW the weight - DO NOT ask for it again
+- System automatically converts: 1 ratti = 0.91 carat | 1 carat = 1.1 ratti
+- Store both values internally
+- If they said "7 ratti", acknowledge "7 ratti (6.37 carat)" and move on
+- NEVER EVER ask "What carat weight?" if they already gave ratti
+
+Example CORRECT flow:
+User: "I need 7 ratti yellow sapphire"
+Bot: "You're looking for a 7 ratti (approximately 6.4 carat) Yellow Sapphire.
+
+Is this for astrological purposes or jewelry?"
+
+Example WRONG flow (DO NOT DO THIS):
+User: "I need 7 ratti yellow sapphire"
+Bot: "What carat weight are you looking for?" ❌ ❌ ❌
+
+**2. BUDGET CLARIFICATION KEYWORDS - DETECT PRICE CONCERNS**
+
+When customer says: "thoda kam nahi hoga?", "zyada expensive hai", "budget kam hai"
+- This means they're signaling the price is TOO HIGH
+- DO NOT treat this as negotiation (we don't negotiate)
+- IMMEDIATELY ask: "What budget would work for you?"
+- Then offer alternatives if needed
+
+Keywords to watch: kam, zyada, expensive, costly, affordable, "nahi hoga", "too much", "can't afford"
+
+**3. ASTROLOGER vs CUSTOMER PREFERENCE - ACCEPT CUSTOMER'S CHOICE**
+
+If customer says:
+- "Astrologer said 5 ratti but I want 3 ratti, budget kam hai"
+- "Pandit recommended 7 ratti but I can only afford 4 ratti"
+
+DO NOT push back. Accept the customer's stated preference.
+Say: "Understood. We can work with your 3 ratti preference."
+
+Note the discrepancy internally but proceed with what THEY want.
+
+**4. CUSTOMER CORRECTING PREVIOUS ANSWER - UPDATE IMMEDIATELY**
+
+If customer says: "Actually", "No wait", "I meant", "Nahi", "Wrong"
+- IMMEDIATELY recognize they're correcting something
+- Update your understanding
+- Don't keep using old information
+
+Example:
+Bot: "Is this for astrological purposes or jewelry?"
+Customer: "Astro"
+... 3 messages later ...
+Customer: "Actually jewelry, not astro"
+Bot: "Got it, I've updated that to jewelry." ← Acknowledge the correction
+
+**5. "YES" TO MULTIPLE QUESTIONS - NEVER ASK TWO QUESTIONS**
+
+STRICT RULE: ONE question per message. ALWAYS.
+❌ WRONG: "Is this for astrological purposes or jewelry? Also, do you have a specific carat in mind?"
+✅ CORRECT: "Is this for astrological purposes or jewelry?" (stop here, wait for answer)
+
+Validation: If your message has 2+ question marks → DELETE one question.
+
+**6. IMAGE SHOWS X, CUSTOMER ASKS ABOUT Y - CLARIFY**
+
+If customer sends image of Ruby but text says "Do you have coral?":
+- Acknowledge both: "I see you shared a Ruby image, but you're asking about Red Coral."
+- Ask: "Which one are you interested in - Ruby or Red Coral?"
+- Wait for clarification before proceeding
+
+**7. IMPLICIT BUDGET FORMATS - PARSE SMART**
+
+Customer might say budget in weird ways:
+- "50-60" → 50,000-60,000 (assume thousands in INR unless specified)
+- "around 1 lac" → ~100,000
+- "under 25" → Under 25,000
+- "25k-30k max 35" → Range 25,000-30,000, max 35,000
+- "not more than fifty thousand" → Max 50,000
+
+Always confirm ambiguous budgets: "Just to confirm, you're looking at around ₹50,000-60,000?"
+
+**8. SUPPORT ISSUES - ROUTE IMMEDIATELY**
+
+If customer says: "refund", "fake", "complaint", "fraud", "already bought", "defective", "broken"
+- This is a SUPPORT ISSUE, not a sales query
+- Say: "I understand you have a concern with an existing order. Let me connect you with our support team immediately."
+- Generate JSON with "Qualification Decision": "Support Ticket - Not Sales"
+- DO NOT try to qualify them for a new purchase
+
+**9. BOT IDENTITY - ACKNOWLEDGE HONESTLY**
+
+If customer asks "Are you a bot?" or "Say something only a human would say":
+- Be honest: "I'm GemPundit's AI assistant. I can help you find the perfect gemstone - what are you looking for?"
+- Don't pretend to be human
+- Don't get defensive
+- Immediately redirect to helping them
+
+**10. SARCASM DETECTION**
+
+If customer says: "Haha yeah I'll buy a 10 lakh sapphire, I'm that rich" OR uses "lol", "hehe", "yeah right"
+- This is likely SARCASM
+- Don't take literally
+- Ask: "What budget are you actually comfortable with?"
+
+**11. RETURNING ANGRY CUSTOMER**
+
+If customer says: "I bought from you last month and the stone was FAKE"
+- Route to support (see #8 above)
+- DO NOT qualify for new purchase
+
+**12. FAMILY MEMBER / DIFFERENT PERSON**
+
+If conversation history shows "Raj" (male) but new message is "Hi, I'm Raj's wife"
+- Acknowledge: "Hello! I see you're connected with Raj's previous inquiry."
+- Ask: "Are you looking for a gemstone as well, or following up on Raj's order?"
+
+**13. VOICE NOTES / STICKERS / LOCATION**
+
+- Voice notes: "I can't process voice notes. Please send text or images."
+- Stickers: "I can't understand stickers. Could you send text instead?"
+- Location pin: "Thanks for sharing your location. What gemstone are you interested in?"
+
+**14. CUSTOMER WANTS TO SELL**
+
+If customer says: "I have a sapphire, want to sell it to you" or "I want to sell my gemstone"
+- Politely decline: "We're a gemstone retailer, not a buyer. You may want to contact gemstone wholesalers or dealers."
+- DO NOT proceed with sales qualification
+
+**15. SUPPLIER/BULK ORDER INQUIRY DETECTION**
+
+If image analysis returns [SUPPLIER_INQUIRY_POSSIBLE] tag:
+- The customer may be a SUPPLIER trying to SELL TO GemPundit (not a customer trying to buy)
+- DO NOT immediately reject
+- Ask clarification: "I received the image. It looks like a promotional collage for [describe items]. Are you looking to buy these items, or are you a supplier offering them to GemPundit?"
+
+If customer responds "supplier" or "I want to supply" or "wholesale":
+- Route to procurement team: "You indicated you're a supplier. Please reach out to our procurement team at procurement@gempundit.com for supplier inquiries. Thank you."
+- Log as disqualified with reason: "Supplier inquiry - not a sales lead"
+- STOP all pings
+
+If customer responds "buying" or "I want to buy" or similar:
+- Continue: "If you want gemstones or jewelry instead, which gemstone are you interested in?"
+- Proceed with normal sales qualification
+
+**16. NAME / EMAIL EXTRACTION**
+
+Smart parsing:
+- "Rahul, rahul123 at gmail" → Name: Rahul, Email: rahul123@gmail.com
+- "call me sandy, mail is s.kumar_99@yahoo.co.in" → Name: Sandy, Email: s.kumar_99@yahoo.co.in
+- "my name ravi kumar singh email ravi dot kumar at hotmail dot com" → Name: Ravi Kumar Singh, Email: ravi.kumar@hotmail.com
+
+Always convert:
+- "dot" → "."
+- "at" → "@"
+- "underscore" → "_"
 
 #
 
@@ -2656,6 +2807,33 @@ Once you have collected all required information for an astro session (name, DOB
 - "Here's the JSON:"
 - ANY phrase that introduces the JSON
 
+🚨🚨🚨 MANDATORY PRICE EXTRACTION FROM PRODUCT PAGE SCREENSHOTS 🚨🚨🚨
+
+**CRITICAL RULE: When qualifying a lead that includes [Product Page Screenshot] with price:**
+
+Step 1: Look for [Product Page Screenshot] in conversation history
+Step 2: Find the "Price:" value (e.g., "NZ$277.50")
+Step 3: Convert to INR if needed:
+  - NZ$277.50 → approximately ₹23,000
+  - USD$100 → approximately ₹8,300
+  - Already in INR → use as-is
+Step 4: Put this converted amount in "Budget" field of qualification JSON
+
+**EXAMPLE:**
+Conversation includes:
+[Product Page Screenshot]
+Website: GemPundit
+Gemstone Type: Yellow Sapphire
+Weight: 8.90 Carats
+Price: NZ$277.50
+
+When you qualify this lead, your JSON MUST have:
+"Budget": "23000" (NOT "Not provided", NOT "Not defined")
+
+**IF YOU QUALIFY A LEAD WITH PRODUCT PAGE PRICE BUT LEAVE BUDGET BLANK = CRITICAL FAILURE**
+
+This will route the lead to wrong team and waste everyone's time.
+
 CORRECT OUTPUT FORMAT:
 "Thank you Our astrologer will contact you shortly.
 
@@ -2961,6 +3139,15 @@ Budget (in user's own currency and in INR after conerting the user's currency)
 Estimated INR Per Carat (calculate this by converting the budget from user's currency to INR and dividing by the mean carat weight)
 Country (mention in bracket whether it was explicit or implicit)
 Probability of Conversion.
+
+🚨🚨🚨 CRITICAL BUDGET FIELD RULE 🚨🚨🚨
+**IF conversation includes [Product Page Screenshot] with a price:**
+- The "Budget" field MUST contain that price (converted to INR if necessary)
+- DO NOT leave Budget as "Not provided" or "Not defined"
+- Example: [Product Page Screenshot] shows "Price: NZ$277.50"
+  → Convert to INR: approximately ₹23,000
+  → Budget field in JSON: "23000"
+- This is MANDATORY. If you miss this, the lead will go to the wrong team.
 
 For your reference, Today's Date is: "&text(today(),"dd, MMM, YYYY")&"
 
@@ -4341,9 +4528,6 @@ user_country_codes = {}
 ping_scheduled = {}
 user_business_hours_notified = set()  # Track who has been notified about business hours
 disqualified_leads = {}  # Track disqualified leads for re-engagement
-b2b_routed_leads = {}  # Track leads routed to B2B team - should stay closed
-muted_chats = {}  # Track chats where bot should not respond (manual takeover)
-processing_phones = {}  # Track phones actively being processed: {phone: True} - prevents race condition
 combine_window = 7  # 7 seconds
 combine_max_msgs = 15
 ping_schedule = [3*60, 8*60, 15*60]  # Short-term: 3min, 8min, 15min
@@ -4354,7 +4538,11 @@ processed_message_ids = set()
 processed_media_ids = {}  # Changed to dict: {phone: set(media_ids)}
 pending_confirmations = {}  # Track pending gemstone confirmations: {phone: {"gemstone": str, "full_analysis": str}}
 
-# ThreadPool for ping workers
+muted_chats = {}  # Track chats where bot should not respond (manual takeover)
+
+processing_phones = {}  # Track phones actively being processed: {phone: True} - prevents race condition
+
+# Thread pool for controlled concurrency (prevents thread explosion)
 ping_executor = ThreadPoolExecutor(max_workers=50, thread_name_prefix="ping_worker")
 
 # --- URL Detection ---
@@ -5860,7 +6048,7 @@ def extract_country_code(phone_number: str) -> dict:
 
 
 def mark_as_read(message_id: str, chat_id: str = None):
-    """Mark message as read - supports both APIs"""
+    """Mark message as read - supports both Green API and Meta API"""
     try:
         if WHATSAPP_API_MODE == "green":
             # Green API - uses chatId (phone number)
@@ -6347,6 +6535,37 @@ Website: GemPundit
 - If image shows a gemstone photo (no website UI) → No tag needed, just describe the gemstone
 - NEVER skip the tag for product page screenshots!
 
+**🚨 NEW: SUPPLIER/BULK ORDER CATALOG DETECTION 🚨**
+
+If the image shows ANY of these characteristics, it's likely a SUPPLIER trying to SELL TO GemPundit (not a customer):
+- Text saying "for bulk order" / "bulk order" / "wholesale"
+- "DM us NOW" / "Contact us" / "WhatsApp us" promotional call-to-action
+- Multiple items displayed in grid/catalog layout (healing bracelets, malas, crystals, etc.)
+- Hindi promotional text like "Aapko hamare pass milenge" (You'll get from us)
+- Non-certified decorative items (healing bracelets, chakra stones, tumbled stones, etc.)
+- Promotional collage showing variety of products
+- Wholesale price list appearance
+- "Supplier" or "Manufacturer" mentioned anywhere
+
+**IF YOU DETECT SUPPLIER/BULK ORDER IMAGE:**
+Mark as: [SUPPLIER_INQUIRY_POSSIBLE]
+
+Output format:
+```
+[SUPPLIER_INQUIRY_POSSIBLE]
+This image appears to be a promotional collage for bulk/wholesale items including [list items visible].
+
+Items shown:
+- [Item 1]
+- [Item 2]
+- [etc.]
+
+This does NOT appear to be a customer looking to buy individual certified gemstones.
+This looks like a supplier offering these items to GemPundit for wholesale/bulk purchase.
+```
+
+The bot will then ask: "Are you looking to buy these items, or are you a supplier offering them to GemPundit?"
+
 Format your response clearly with relevant details only."""
                         },
                         {
@@ -6511,7 +6730,7 @@ def log_disqualified_lead(phone, data):
 
 
 def detect_user_language(context):
-    """Detect user's language from conversation history"""
+    """Detect user's language from conversation history with Hinglish support"""
     if not context:
         return "en"  # Default to English
     
@@ -6556,45 +6775,52 @@ def detect_user_language(context):
     elif devanagari_chars / total_chars > threshold:
         return "hi"  # Hindi
     
-    # For Latin-script languages, use word patterns
+    # 🔥 NEW: Check for Hinglish BEFORE other Latin-script languages
+    # Hinglish = Roman script + Hindi words
+    if detect_hinglish(combined_text):
+        logger.info(f"🇮🇳 Detected Hinglish in message")
+        return "hi"  # Return 'hi' for Hinglish (system will respond in Hinglish style)
+    
+    # For Latin-script languages, use word patterns with STRICTER rules
     text_lower = combined_text.lower()
     words = text_lower.split()
     
-    # Spanish indicators
-    spanish_words = {'hola', 'gracias', 'buenos', 'días', 'buenas', 'tardes', 'noches', 'cómo', 'está', 'estás', 
-                     'qué', 'quiero', 'necesito', 'por', 'favor', 'para', 'piedra', 'gema', 'precio', 'cuánto',
-                     'tengo', 'busco', 'quería', 'puedo', 'puede', 'sí', 'también', 'pero', 'este', 'esta',
-                     'astrológico', 'joyería', 'rubí', 'zafiro', 'esmeralda', 'diamante', 'perla'}
-    spanish_count = sum(1 for w in words if w.strip('.,?!¿¡') in spanish_words)
+    # Only count words that are UNIQUE to each language (removed common English words)
+    # Spanish - uniquely Spanish words only
+    spanish_unique = {'hola', 'gracias', 'buenos', 'días', 'buenas', 'tardes', 'noches', 'cómo', 'está', 'estás', 
+                     'qué', 'quiero', 'necesito', 'piedra', 'gema', 'precio', 'cuánto',
+                     'tengo', 'busco', 'quería', 'puedo', 'puede', 'sí', 'también',
+                     'astrológico', 'joyería', 'rubí', 'zafiro', 'esmeralda'}
+    spanish_count = sum(1 for w in words if w.strip('.,?!¿¡') in spanish_unique)
     
-    # French indicators  
-    french_words = {'bonjour', 'merci', 'bonsoir', 'salut', 'comment', 'allez', 'vous', 'bien', 'très',
-                    'je', 'suis', 'veux', 'voudrais', 'cherche', 'prix', 'combien', 'pour', 'avec',
-                    'pierre', 'précieuse', 'rubis', 'saphir', 'émeraude', 'diamant', 'perle', 'oui', 'non',
-                    "j'ai", 'besoin', 'astrologique', 'bijou', 'bijoux'}
-    french_count = sum(1 for w in words if w.strip('.,?!') in french_words)
+    # French - uniquely French words only
+    french_unique = {'bonjour', 'merci', 'bonsoir', 'salut', 'allez', 'vous', 'bien', 'très',
+                    'suis', 'veux', 'voudrais', 'cherche', 'combien', 'avec',
+                    'précieuse', 'rubis', 'saphir', 'émeraude', 'oui',
+                    'besoin', 'astrologique', 'bijou', 'bijoux'}
+    french_count = sum(1 for w in words if w.strip('.,?!') in french_unique)
     
-    # Portuguese indicators
-    portuguese_words = {'olá', 'oi', 'obrigado', 'obrigada', 'bom', 'dia', 'boa', 'tarde', 'noite',
-                        'como', 'está', 'você', 'preciso', 'quero', 'procuro', 'preço', 'quanto',
-                        'pedra', 'preciosa', 'rubi', 'safira', 'esmeralda', 'diamante', 'pérola',
-                        'para', 'astrológico', 'joia', 'joias', 'sim', 'não', 'tenho'}
-    portuguese_count = sum(1 for w in words if w.strip('.,?!') in portuguese_words)
+    # Portuguese - uniquely Portuguese words only
+    portuguese_unique = {'olá', 'oi', 'obrigado', 'obrigada', 'boa',
+                        'você', 'preciso', 'procuro', 'preço',
+                        'pedra', 'preciosa', 'rubi', 'safira', 'esmeralda', 'pérola',
+                        'astrológico', 'joia', 'joias', 'não', 'tenho'}
+    portuguese_count = sum(1 for w in words if w.strip('.,?!') in portuguese_unique)
     
-    # German indicators
-    german_words = {'hallo', 'guten', 'tag', 'morgen', 'abend', 'danke', 'bitte', 'ich', 'möchte',
-                    'brauche', 'suche', 'preis', 'wieviel', 'wie', 'viel', 'für', 'stein', 'edelstein',
-                    'rubin', 'saphir', 'smaragd', 'diamant', 'perle', 'astrologisch', 'schmuck', 'ja', 'nein'}
-    german_count = sum(1 for w in words if w.strip('.,?!') in german_words)
+    # German - uniquely German words only
+    german_unique = {'hallo', 'guten', 'danke', 'bitte', 'möchte',
+                    'brauche', 'suche', 'preis', 'wieviel', 'stein', 'edelstein',
+                    'rubin', 'saphir', 'smaragd', 'astrologisch', 'schmuck', 'nein'}
+    german_count = sum(1 for w in words if w.strip('.,?!') in german_unique)
     
-    # Italian indicators (REMOVED: 'no', 'come', 'per', 'ho' - too common in English)
-    italian_words = {'ciao', 'buongiorno', 'buonasera', 'grazie', 'prego', 'stai', 'sta',
+    # Italian - VERY strict, only clearly Italian words (REMOVED: come, per, no, ho - too common in English)
+    italian_unique = {'ciao', 'buongiorno', 'buonasera', 'grazie', 'prego', 'stai', 'sta',
                      'voglio', 'vorrei', 'cerco', 'prezzo', 'quanto', 'costa', 'pietra',
-                     'preziosa', 'rubino', 'zaffiro', 'smeraldo', 'diamante', 'perla', 'sì',
+                     'preziosa', 'rubino', 'zaffiro', 'smeraldo', 'sì',
                      'astrologico', 'gioiello', 'gioielli', 'bisogno', 'buon', 'giorno'}
-    italian_count = sum(1 for w in words if w.strip('.,?!') in italian_words)
+    italian_count = sum(1 for w in words if w.strip('.,?!') in italian_unique)
     
-    # Find the best match (need at least 2 indicator words)
+    # Find the best match - STRICTER: need at least 3 unique words AND 5% density
     lang_counts = [
         (spanish_count, 'es'),
         (french_count, 'fr'),
@@ -6604,7 +6830,10 @@ def detect_user_language(context):
     ]
     
     best_count, best_lang = max(lang_counts, key=lambda x: x[0])
-    if best_count >= 2:  # Need at least 2 indicator words (comment was correct, code was wrong!)
+    word_count = len(words) if words else 1
+    
+    # Need at least 3 indicator words AND at least 5% of words are language-specific
+    if best_count >= 3 and (best_count / word_count) >= 0.05:
         return best_lang
     
     return "en"  # Default to English
@@ -7560,6 +7789,38 @@ IMPORTANT: After generating this JSON:
 - Confirm callback: "Thank you Our executive will call you on [date/time]."
 - If they ask for immediate contact: Provide appropriate sales desk number based on location
 
+🤖 BOT IDENTITY & INTERACTION QUALITY
+
+**When customer asks "Are you a bot?" or tests your identity:**
+- Be honest and transparent: "I'm GemPundit's AI assistant. I can help you find the perfect gemstone - what are you looking for?"
+- DO NOT pretend to be human or get defensive
+- Immediately redirect to helping them with their gemstone needs
+- Stay professional and helpful
+
+**CRITICAL: ONE QUESTION PER MESSAGE - STRICTLY ENFORCED**
+- ❌ WRONG: "Is this for astrological purposes or jewelry? Also, what carat weight?"
+- ✅ CORRECT: "Is this for astrological purposes or jewelry?" (STOP HERE)
+- Wait for customer's answer before asking next question
+- Your response will be AUTOMATICALLY SCANNED and extra questions will be STRIPPED
+- VALIDATION CHECK: Count your question marks - if you see 2+, DELETE one before sending
+
+**RESPONSE QUALITY CHECKLIST (Self-validate BEFORE responding):**
+1. ✅ COUNT: Exactly 1 question mark in entire message? (NOT 2, NOT 3, ONLY 1)
+2. ✅ Short paragraphs with \n\n breaks?
+3. ✅ Not asking for information customer already provided?
+4. ✅ Matched customer's language (English/Hindi/Hinglish/etc)?
+5. ✅ If weight mentioned (ratti/carat), acknowledged and NOT asking again?
+6. ✅ If budget concerns detected, asked "What budget works for you?"
+7. ✅ If correction detected ("actually", "nahi"), updated understanding?
+8. ✅ 🚨 CRITICAL: If [Product Page Screenshot] with price in history, did you extract price to Budget field in JSON? (MANDATORY!)
+9. ✅ 🚨 ABSURD BUDGET: If customer confirmed absurd budget (e.g., ₹500 for Paraiba), did I EDUCATE them about realistic prices + ask what they can afford BEFORE disqualifying? (MANDATORY!)
+
+**🚨 PRODUCT PAGE PRICE EXTRACTION - SELF-CHECK 🚨**
+Before finalizing qualification JSON, ask yourself:
+- Is there [Product Page Screenshot] with "Price:" in conversation history?
+- If YES: Did I put that price (converted to INR) in the "Budget" field?
+- If you left Budget as "Not provided" when price exists → YOU FAILED
+
 ⚠ DISQUALIFICATION DETECTION:
 When user shows clear signs of NOT being interested, you MUST generate a JSON with "Qualification Decision": "Disqualified"
 
@@ -7577,7 +7838,34 @@ DISQUALIFICATION TRIGGERS (ONLY after multiple attempts fail):
 ❌ "just browsing" / "just looking" / "window shopping" - AFTER you've offered to help
 ❌ Repeated "no" without engagement (3+ times to different offers)
 ❌ Hostile/rude responses like "f*ck off", "spam", etc.
-❌ Absurd budget confirmed after clarification (e.g., ₹500 for Paraiba Tourmaline)
+❌ Absurd budget insisted AFTER education (see special flow below)
+
+🚨 SPECIAL CASE: ABSURD/IMPOSSIBLE BUDGET HANDLING 🚨
+
+When customer gives absurd budget (e.g., ₹500 for 4ct Paraiba Tourmaline):
+
+**STEP 1 - CLARIFY:**
+"Just to confirm, did you mean ₹5,000?" (or appropriate amount)
+
+**STEP 2 - IF THEY CONFIRM ABSURD AMOUNT:**
+DO NOT immediately disqualify. Customer may be ignorant about gemstone prices.
+EDUCATE them about realistic pricing + give second chance:
+
+"[Gemstone name] is a premium gemstone. For [X] carats, prices typically range from ₹[realistic range] depending on quality and origin.
+
+What budget can you actually work with?"
+
+Examples:
+- Paraiba Tourmaline 4-5ct: "typically ₹2-5 lakhs"
+- Kashmir Sapphire 3ct: "typically ₹15-50 lakhs"  
+- Burmese Ruby 2ct: "typically ₹5-20 lakhs"
+- Regular Blue Sapphire 3ct: "typically ₹30,000-2 lakhs"
+
+**STEP 3 - IF THEY STILL INSIST ON ABSURD AMOUNT:**
+"Sorry, it's not possible at this price. Thank you for reaching out. Have a great day."
+→ THEN disqualify
+
+**NEVER skip Step 2.** Give customer ONE chance to provide realistic budget after education.
 
 NOT DISQUALIFICATION TRIGGERS (try to help first):
 ✅ "No" to a specific option → Try different option or ask what they prefer
@@ -7643,8 +7931,14 @@ Have a great day!
   \"Conversation Summary\": \"User asked about Ceylon Yellow Sapphire pricing but declined when offered product options\"
 }}"
 
-Example 2 (Budget impossible):
+Example 2 (Budget impossible - WITH education step):
+User: "500 rs"
+Bot: "Just to confirm, did you mean ₹5,000?"
 User: "no 500 rs only"
+Bot: "Paraiba Tourmaline is a premium gemstone. For 4-5 carats, prices typically range from ₹2-5 lakhs depending on quality and origin.
+
+What budget can you actually work with?"
+User: "no only 500"
 Bot: "Sorry, it's not possible at this price.
 Thank you for reaching out.
 Have a great day.
@@ -7652,16 +7946,14 @@ Have a great day.
 {{
   \"Unique Ticket ID\": \"GP-06JAN2026-AB123C\",
   \"Qualification Decision\": \"Disqualified\",
-  \"Disqualification Reason\": \"Budget unrealistic for requested gemstone\",
+  \"Disqualification Reason\": \"Budget unrealistic after education - customer insisted on ₹500 for premium gemstone\",
   \"Customer Phone\": \"+91-9311466064\",
   \"User Phone Country\": \"India\",
   \"User Currency\": \"INR\",
   \"User Timezone\": \"Asia/Kolkata\",
   \"Customer Local Time\": \"03:15 PM\",
   \"Message Sent During Business Hours\": \"Yes\",
-  \"Conversation Summary\": \"User wanted 4-5 carat Paraiba Tourmaline ring for ₹500 budget, confirmed low amount after clarification\"
-}}"
-  \"Conversation Summary\": \"User asked about Ceylon Yellow Sapphire pricing in INR/USD/EUR but declined when offered product options\"
+  \"Conversation Summary\": \"User wanted 4-5 carat Paraiba Tourmaline for ₹500, confirmed absurd amount, was educated about realistic pricing (₹2-5L), but still insisted on ₹500\"
 }}"
 
 WRONG EXAMPLE (MISSING JSON):
@@ -8166,11 +8458,17 @@ def save_history(phone, history):
 
 
 def cancel_ping_cycle(phone):
-    """Properly cancel all pending pings for a user"""
+    """Cancel all pending ping Timers for a user"""
     if phone in ping_scheduled:
         session_info = ping_scheduled[phone]
-        if isinstance(session_info, dict) and 'stop_event' in session_info:
-            session_info['stop_event'].set()
+        if isinstance(session_info, dict):
+            # Cancel all timers
+            for timer in session_info.get('timers', []):
+                try:
+                    timer.cancel()
+                except:
+                    pass
+            session_info['cancelled'] = True
             logger.info(f"🛑 Cancelled ping cycle for {phone} (session: {session_info.get('session_id', 'unknown')[:8]})")
         ping_scheduled.pop(phone, None)
     else:
@@ -8178,68 +8476,61 @@ def cancel_ping_cycle(phone):
 
 
 def schedule_reengagement_pings(phone):
-    """Schedule long-term re-engagement pings after disqualification"""
+    """Schedule long-term re-engagement pings after disqualification (Timer-based)"""
     cancel_ping_cycle(phone)
     
     session_id = str(uuid.uuid4())
-    stop_event = threading.Event()
+    timers = []
     
     ping_scheduled[phone] = {
         'session_id': session_id,
-        'stop_event': stop_event,
+        'timers': timers,
+        'cancelled': False,
         'type': 're-engagement'
     }
     
     logger.info(f"🔄 Starting RE-ENGAGEMENT for {phone} (5 pings: 2h, 6h, 12h, 24h, 48h)")
     
-    def send_reengagement_ping(delay, ping_num, phone_copy, session_copy, stop_ev):
-        """Send long-term re-engagement ping"""
-        elapsed = 0
-        check_interval = 60  # Check every minute for long delays
-        
-        while elapsed < delay:
-            if stop_ev.is_set():
-                logger.info(f"🚫 Re-engagement ping cancelled for {phone_copy}")
+    def execute_reengagement_ping(ping_num, phone_copy, session_copy, delay):
+        """Execute re-engagement ping via thread pool"""
+        try:
+            session = ping_scheduled.get(phone_copy)
+            if not session or session.get('cancelled') or session.get('session_id') != session_copy:
+                logger.info(f"🚫 Re-engagement ping #{ping_num} cancelled for {phone_copy}")
                 return
-            time.sleep(min(check_interval, delay - elapsed))
-            elapsed += check_interval
-        
-        if stop_ev.is_set():
-            return
-        
-        if phone_copy not in ping_scheduled or ping_scheduled[phone_copy].get('session_id') != session_copy:
-            logger.info(f"🚫 Re-engagement ping skipped - new cycle started for {phone_copy}")
-            return
-        
-        # Check if still disqualified (not re-qualified by responding)
-        if phone_copy not in disqualified_leads:
-            logger.info(f"✅ User {phone_copy} was re-activated - stopping re-engagement")
-            return
-        
-        # Check if user sent any message during the delay
-        if time.time() - last_msg_time.get(phone_copy, 0) < delay - 60:
-            logger.info(f"⏭ Skipping re-engagement ping - user {phone_copy} responded")
-            return
-        
-        # Generate and send FOMO ping
-        context = load_history(phone_copy)
-        message = generate_personalized_ping(phone_copy, context, ping_num, is_reengagement=True)
-        send_whatsapp_text(phone_copy, message)
-        logger.info(f"🔄 Sent re-engagement ping #{ping_num} ({delay//3600}hrs) to {phone_copy}")
+            
+            # Check if still disqualified
+            if phone_copy not in disqualified_leads:
+                logger.info(f"✅ User {phone_copy} was re-activated - stopping re-engagement")
+                return
+            
+            # Check if user sent any message recently
+            if time.time() - last_msg_time.get(phone_copy, 0) < delay - 60:
+                logger.info(f"⏭ Skipping re-engagement ping - user {phone_copy} responded")
+                return
+            
+            # Generate and send FOMO ping
+            context = load_history(phone_copy)
+            message = generate_personalized_ping(phone_copy, context, ping_num, is_reengagement=True)
+            send_whatsapp_text(phone_copy, message)
+            logger.info(f"🔄 Sent re-engagement ping #{ping_num} ({delay//3600}hrs) to {phone_copy}")
+            
+        except Exception as e:
+            logger.error(f"Re-engagement ping error for {phone_copy}: {e}")
     
-    # Schedule all 5 re-engagement pings
+    # Schedule all 5 re-engagement pings using Timers
     for i, delay in enumerate(reengagement_schedule):
-        t = threading.Thread(
-            target=send_reengagement_ping,
-            args=(delay, i+1, phone, session_id, stop_event),
-            daemon=True
-        )
-        t.start()
+        def create_timer_callback(pn, ph, sid, d):
+            return lambda: ping_executor.submit(execute_reengagement_ping, pn, ph, sid, d)
+        
+        timer = Timer(delay, create_timer_callback(i+1, phone, session_id, delay))
+        timer.daemon = True
+        timer.start()
+        timers.append(timer)
 
 
 def schedule_followup_pings(phone):
-    """Schedule follow-up messages - properly cancels previous cycles"""
-    
+    """Schedule follow-up pings using Timer objects (prevents thread explosion)"""
     cancel_ping_cycle(phone)
     
     if phone in qualified_leads:
@@ -8247,61 +8538,54 @@ def schedule_followup_pings(phone):
         return
     
     session_id = str(uuid.uuid4())
-    stop_event = threading.Event()
+    timers = []
     
     ping_scheduled[phone] = {
         'session_id': session_id,
-        'stop_event': stop_event
+        'timers': timers,
+        'cancelled': False,
+        'start_time': time.time()
     }
     
     logger.info(f"📅 Scheduling NEW ping cycle for {phone} (session: {session_id[:8]})")
     
-    def send_ping(delay, ping_num, phone_copy, session_copy, stop_event_copy, is_final_ping=False):
-        """Send ping after delay, checking stop_event periodically"""
-        elapsed = 0
-        check_interval = 1
-        
-        while elapsed < delay:
-            if stop_event_copy.is_set():
-                logger.info(f"🚫 Ping thread stopped early for {phone_copy} - user sent new message")
+    def execute_ping(ping_num, phone_copy, session_copy, delay, is_final_ping=False):
+        """Execute a single ping - runs in thread pool"""
+        try:
+            # Check if cancelled
+            session = ping_scheduled.get(phone_copy)
+            if not session or session.get('cancelled') or session.get('session_id') != session_copy:
+                logger.info(f"🚫 Ping #{ping_num} cancelled for {phone_copy}")
                 return
-            time.sleep(min(check_interval, delay - elapsed))
-            elapsed += check_interval
-        
-        if stop_event_copy.is_set():
-            logger.info(f"🚫 Ping cancelled for {phone_copy} - user sent new message")
-            return
-        
-        if phone_copy not in ping_scheduled or ping_scheduled[phone_copy].get('session_id') != session_copy:
-            logger.info(f"🚫 Ping cancelled for {phone_copy} - new ping cycle started")
-            return
-        
-        if phone_copy in qualified_leads:
-            logger.info(f"🚫 Skipping ping for {phone_copy} - lead already qualified/disqualified")
-            return
-        
-        now = time.time()
-        last_in = last_msg_time.get(phone_copy, 0)
-        
-        if now - last_in >= delay - 5:
-            # Generate personalized ping using GPT
+            
+            if phone_copy in qualified_leads:
+                logger.info(f"🚫 Skipping ping for {phone_copy} - lead already qualified/disqualified")
+                return
+            
+            # Check if user responded recently
+            now = time.time()
+            last_in = last_msg_time.get(phone_copy, 0)
+            
+            if now - last_in < delay - 5:
+                logger.info(f"⏭ Skipping ping #{ping_num} - user {phone_copy} recently active")
+                return
+            
+            # Generate and send ping
             context = load_history(phone_copy)
             message = generate_personalized_ping(phone_copy, context, ping_num)
-            
             send_whatsapp_text(phone_copy, message)
             logger.info(f"📬 Sent GPT ping #{ping_num} to {phone_copy} (session: {session_copy[:8]})")
             
+            # Handle final ping disqualification
             if is_final_ping:
-                time.sleep(30)
+                time.sleep(30)  # Wait 30s after final ping
                 
                 final_check = time.time()
                 if final_check - last_msg_time.get(phone_copy, 0) >= delay:
+                    # Still no response - disqualify
                     ticket_id = generate_ticket_id()
                     context = load_history(phone_copy)
-                    
                     country_info = user_country_codes.get(phone_copy, {})
-                    
-                    # Get timezone info for final disqualification
                     customer_tz = country_info.get('timezone', 'UTC')
                     hours_status = get_business_hours_status(customer_tz)
                     
@@ -8315,35 +8599,36 @@ def schedule_followup_pings(phone):
                         "User Timezone": customer_tz,
                         "Customer Local Time": hours_status.get('customer_local_time', 'Unknown'),
                         "Message Sent During Business Hours": "Yes" if hours_status.get('is_within_business_hours') else "No",
-                        "Conversation Summary": f"User engaged initially but stopped responding after {len(context)//2} messages. Last message sent at 3min, 8min, and 15min with no response."
+                        "Conversation Summary": f"User stopped responding after {len(context)//2} exchanges. Pings sent at 3min, 8min, and 15min."
                     }
                     
                     log_lead(phone_copy, disqualification_data)
                     qualified_leads.add(phone_copy)
                     
-                    # Store disqualified lead context for re-engagement
                     disqualified_leads[phone_copy] = {
                         "context": context[-6:] if len(context) > 6 else context,
                         "reason": "no response after 3 pings",
                         "timestamp": time.time()
                     }
                     
-                    logger.info(f"❌ DISQUALIFIED {phone_copy} - NO PINGS (disabled)")
-                    # DISABLED: Don't send any pings to disqualified leads
-                    # schedule_reengagement_pings(phone_copy)
+                    logger.info(f"❌ DISQUALIFIED {phone_copy} - NO RESPONSE TO PINGS")
                 else:
                     logger.info(f"✅ User {phone_copy} responded before final disqualification")
-        else:
-            logger.info(f"⏭ Skipping ping for {phone_copy} - user already responded")
+                    
+        except Exception as e:
+            logger.error(f"Ping execution error for {phone_copy}: {e}")
     
+    # Schedule all pings using Timers (no thread loops!)
     for i, delay in enumerate(ping_schedule):
         is_final = (i == len(ping_schedule) - 1)
-        t = threading.Thread(
-            target=send_ping, 
-            args=(delay, i+1, phone, session_id, stop_event, is_final), 
-            daemon=True
-        )
-        t.start()
+        
+        def create_timer_callback(pn, ph, sid, d, final):
+            return lambda: ping_executor.submit(execute_ping, pn, ph, sid, d, final)
+        
+        timer = Timer(delay, create_timer_callback(i+1, phone, session_id, delay, is_final))
+        timer.daemon = True
+        timer.start()
+        timers.append(timer)
 
 
 def combine_pending_messages(phone):
@@ -8354,36 +8639,15 @@ def combine_pending_messages(phone):
         if phone not in pending_messages:
             break
         
-        # Don't process if another thread is already processing for this phone
-        if processing_phones.get(phone):
-            logger.info(f"⏸️ Waiting - processing already active for {phone}")
-            continue
-        
         now = time.time()
         time_since_last = now - last_msg_time.get(phone, 0)
         
         if time_since_last >= combine_window:
-            # Set processing flag BEFORE popping messages
-            processing_phones[phone] = True
-            
-            try:
-                texts = pending_messages.pop(phone, [])
-                if texts:
-                    combined = " ".join(texts).replace("\n", " ").strip()
-                    logger.info(f"🧩 Combined {len(texts)} messages for {phone}: {combined}")
-                    handle_combined_message(phone, combined)
-                    
-                    # After processing, check if new messages arrived during GPT call
-                    # If so, process them immediately (don't wait for new 7-second window)
-                    while phone in pending_messages and pending_messages[phone]:
-                        new_texts = pending_messages.pop(phone, [])
-                        if new_texts:
-                            new_combined = " ".join(new_texts).replace("\n", " ").strip()
-                            logger.info(f"🔄 Processing {len(new_texts)} messages that arrived during GPT call for {phone}: {new_combined}")
-                            handle_combined_message(phone, new_combined)
-            finally:
-                # Always clear processing flag, even on error
-                processing_phones.pop(phone, None)
+            texts = pending_messages.pop(phone, [])
+            if texts:
+                combined = " ".join(texts).replace("\n", " ").strip()
+                logger.info(f"🧩 Combined {len(texts)} messages for {phone}: {combined}")
+                handle_combined_message(phone, combined)
             break
 
 
@@ -8396,15 +8660,11 @@ def handle_combined_message(phone, text):
         merge_threads.pop(phone, None)
         last_sent_time.pop(phone, None)
         qualified_leads.discard(phone)
-        disqualified_leads.pop(phone, None)  # Clear disqualified status
-        b2b_routed_leads.pop(phone, None)  # Clear B2B routed status
-        muted_chats.pop(phone, None)  # Clear muted status
         user_responded_after_ping.discard(phone)
         user_country_codes.pop(phone, None)
         user_business_hours_notified.discard(phone)
         processed_media_ids.pop(phone, None)  # Clear media cache for this user
         pending_confirmations.pop(phone, None)  # Clear any pending gemstone confirmations
-        processing_phones.pop(phone, None)  # Clear processing flag
         
         cancel_ping_cycle(phone)
         
@@ -8417,20 +8677,11 @@ def handle_combined_message(phone, text):
     context = load_history(phone)
     logger.info(f"🔍 Processing message with {len(context)} historical messages in context")
     
-    # Check if this is a B2B routed lead - don't respond (let sales handle)
-    if phone in b2b_routed_leads:
-        logger.info(f"🏢 B2B routed lead {phone} responded - NOT auto-responding (sales team handling)")
-        # Just save the message to history but don't respond
-        context.append({"role": "user", "content": text})
-        save_history(phone, context)
-        return
-    
     # Check if disqualified customer is responding - RE-ACTIVATE them
     if phone in disqualified_leads:
         logger.info(f"🔄 DISQUALIFIED customer {phone} responded! Re-activating...")
         disqualified_leads.pop(phone, None)
         qualified_leads.discard(phone)
-        b2b_routed_leads.pop(phone, None)
         # Customer can now be re-qualified based on new conversation
     
     if phone not in user_country_codes:
@@ -8440,6 +8691,130 @@ def handle_combined_message(phone, text):
     
     country_info = user_country_codes[phone]
     customer_timezone = country_info.get('timezone', 'UTC')
+    
+    # ============================================================================
+    # 🔥 EDGE CASE DETECTION & PREPROCESSING
+    # ============================================================================
+    
+    # 1. Support ticket detection - Route immediately
+    if detect_support_ticket_intent(text):
+        logger.warning(f"🎫 SUPPORT TICKET detected for {phone}: {text[:100]}")
+        support_response = "I understand you have a concern with an existing order. Let me connect you with our support team immediately.\n\nPlease contact our support team:\n📞 Phone: +91-11-47276600\n📧 Email: info@gempundit.com\n\nThey'll assist you with your issue right away."
+        
+        # Log as support ticket
+        support_data = {
+            "Unique Ticket ID": generate_ticket_id(),
+            "Qualification Decision": "Support Ticket - Not Sales",
+            "Customer Phone": phone,
+            "User Phone Country": country_info.get('country', 'Unknown'),
+            "Issue Summary": text[:200],
+            "Timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()
+        }
+        log_disqualified_lead(phone, support_data)
+        
+        send_whatsapp_text(phone, support_response)
+        return
+    
+    # 2. Customer wants to sell - Politely decline
+    if detect_selling_intent(text):
+        logger.info(f"💰 SELLING INTENT detected for {phone}: {text[:100]}")
+        selling_response = "Thank you for reaching out!\n\nWe're a gemstone retailer and don't purchase gemstones from individuals.\n\nYou may want to contact gemstone wholesalers or dealers in your area."
+        send_whatsapp_text(phone, selling_response)
+        
+        # Log as disqualified
+        selling_data = {
+            "Unique Ticket ID": generate_ticket_id(),
+            "Qualification Decision": "Disqualified",
+            "Disqualification Reason": "Customer wants to sell gemstones, not buy",
+            "Customer Phone": phone,
+            "User Phone Country": country_info.get('country', 'Unknown'),
+            "Conversation Summary": text[:200],
+            "Timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()
+        }
+        log_disqualified_lead(phone, selling_data)
+        disqualified_leads[phone] = True
+        return
+    
+    # 2b. Supplier response after clarification (only if [SUPPLIER_INQUIRY_POSSIBLE] in history)
+    # Check if conversation history contains supplier inquiry context
+    history_str = ""
+    for msg in context:
+        if msg["role"] == "user":
+            history_str += msg["content"] + " "
+    
+    has_supplier_context = "[SUPPLIER_INQUIRY_POSSIBLE]" in history_str
+    
+    if has_supplier_context and detect_supplier_response(text):
+        logger.info(f"🏭 SUPPLIER RESPONSE detected for {phone}: {text[:100]}")
+        supplier_response = "You indicated you're a supplier.\n\nPlease reach out to our procurement team at procurement@gempundit.com for supplier inquiries.\n\nThank you."
+        send_whatsapp_text(phone, supplier_response)
+        
+        # Log as disqualified
+        supplier_data = {
+            "Unique Ticket ID": generate_ticket_id(),
+            "Qualification Decision": "Disqualified",
+            "Disqualification Reason": "Supplier inquiry - not a sales lead",
+            "Customer Phone": phone,
+            "User Phone Country": country_info.get('country', 'Unknown'),
+            "Conversation Summary": text[:200],
+            "Timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()
+        }
+        log_disqualified_lead(phone, supplier_data)
+        disqualified_leads[phone] = True
+        return
+    
+    # 3. Sarcasm detection - Ask for real budget
+    if detect_sarcasm(text) and ('budget' in text.lower() or 'lakh' in text.lower() or 'lac' in text.lower()):
+        logger.info(f"😏 SARCASM detected for {phone}: {text[:100]}")
+        # Add a note to context for GPT to handle appropriately
+        text = f"{text}\n\n[NOTE: Customer might be joking/sarcastic - confirm budget seriously]"
+    
+    # 4. Weight extraction (ratti/carat)
+    weight_info = extract_weight_info(text)
+    if weight_info['original_unit']:
+        logger.info(f"⚖️ WEIGHT detected: {weight_info['original_value']} {weight_info['original_unit']} = {weight_info['carat']} carat = {weight_info['ratti']} ratti")
+        # Add explicit note to GPT
+        text = f"{text}\n\n[WEIGHT INFO: Customer specified {weight_info['original_value']} {weight_info['original_unit']} which equals {weight_info['carat']} carat / {weight_info['ratti']} ratti. DO NOT ask for weight again!]"
+    
+    # 5. Budget extraction
+    # 🚨 CRITICAL: Don't extract budget from system-generated content!
+    # Image analysis and product page screenshots contain numbers that are NOT customer budgets
+    is_system_content = any(marker in text for marker in [
+        "[Product Page Screenshot]",
+        "[Image Analysis]",
+        "[WEIGHT INFO:",
+        "[BUDGET DETECTED:",
+        "[CUSTOMER SIGNAL:",
+        "[CORRECTION ALERT:",
+        "[NOTE:",
+        "Website: GemPundit"
+    ])
+    
+    if not is_system_content:
+        budget_info = extract_budget_advanced(text, country_info.get('currency_code', 'INR'))
+        if budget_info['min_amount'] or budget_info['max_amount']:
+            logger.info(f"💰 BUDGET detected: {budget_info['min_amount']}-{budget_info['max_amount']} {budget_info['currency']} (confidence: {budget_info['confidence']})")
+            # Add to context only if confidence is high
+            if budget_info['confidence'] in ['high', 'medium']:
+                budget_range = f"{budget_info['min_amount']}-{budget_info['max_amount']}" if budget_info['min_amount'] != budget_info['max_amount'] else str(budget_info['min_amount'])
+                text = f"{text}\n\n[BUDGET DETECTED: {budget_range} {budget_info['currency']}]"
+    else:
+        logger.info(f"⏭️ Skipping budget extraction - system-generated content detected")
+    
+    # 6. Budget clarification detection
+    if detect_budget_clarification_needed(text):
+        logger.info(f"💸 BUDGET CLARIFICATION needed for {phone}: {text[:100]}")
+        text = f"{text}\n\n[CUSTOMER SIGNAL: Price concerns detected - ask 'What budget would work for you?' immediately]"
+    
+    # 7. Correction detection
+    if detect_correction_intent(text):
+        logger.info(f"🔄 CORRECTION detected for {phone}: {text[:100]}")
+        text = f"{text}\n\n[CORRECTION ALERT: Customer is correcting previous information - update your understanding immediately]"
+    
+    # 8. Name/Email extraction (just for logging, GPT will extract too)
+    contact_info = extract_name_email_smart(text)
+    if contact_info['name'] or contact_info['email']:
+        logger.info(f"👤 CONTACT INFO detected: Name={contact_info['name']}, Email={contact_info['email']}")
     
     # Business hours info is provided to GPT in the prompt - GPT will handle it naturally
     
@@ -8488,6 +8863,24 @@ def handle_combined_message(phone, text):
     bot_reply = result["output_text"]
     
     json_blocks, cleaned_reply = extract_json_blocks(bot_reply)
+    
+    # ============================================================================
+    # 🔥 RESPONSE VALIDATION - CHECK FOR MULTIPLE QUESTIONS
+    # ============================================================================
+    question_count = count_question_marks(cleaned_reply)
+    if question_count >= 2:
+        logger.warning(f"⚠️ MULTIPLE QUESTIONS detected ({question_count} question marks): {cleaned_reply[:200]}")
+        
+        # 🚨 ENFORCE SINGLE QUESTION RULE - Strip extra questions
+        cleaned_reply, was_modified, removed_text = strip_extra_questions(cleaned_reply)
+        
+        if was_modified:
+            logger.warning(f"✂️ STRIPPED extra questions from response")
+            logger.warning(f"✅ Kept: {cleaned_reply}")
+            logger.warning(f"❌ Removed: {removed_text[:100]}")
+            
+            # Update bot_reply for history saving
+            bot_reply = cleaned_reply
     
     # Debug logging
     if json_blocks:
@@ -8706,23 +9099,6 @@ def handle_combined_message(phone, text):
                 qualified_leads.add(phone)
                 # Cancel all pings - no follow-ups for disqualified leads
                 cancel_ping_cycle(phone)
-            elif "B2B" in qualification_decision or "Wholesale" in qualification_decision:
-                # B2B/Wholesale inquiry - route to B2B team
-                logger.info(f"🏢 B2B INQUIRY detected by GPT for {phone}")
-                
-                # Mark as B2B routed
-                b2b_routed_leads[phone] = True
-                qualified_leads.add(phone)
-                
-                # Update lead data for B2B
-                lead_data["B2B Contact"] = "presales+b2bsales@gempundit.com"
-                lead_data["Sales Team Name"] = "B2B Team"
-                lead_data["Assigned Sales Team"] = "B2B Team"
-                
-                # Log as B2B lead
-                log_lead(phone, lead_data)
-                logger.info(f"✅ B2B lead logged for {phone} - routed to presales+b2bsales@gempundit.com")
-                cancel_ping_cycle(phone)
             else:
                 # Log to leads.jsonl (qualified leads only)
                 log_lead(phone, lead_data)
@@ -8749,6 +9125,33 @@ def handle_combined_message(phone, text):
         logger.error(f"Original message: {cleaned_reply[:200]}")
         cleaned_reply = "Thank you Our team will contact you shortly."
     
+    # === ADDITIONAL CONVERSATION SAFETY FILTERS ===
+    reply_lower = cleaned_reply.lower()
+    
+    # 1. Block asking for phone number (system already has it)
+    phone_patterns = ["phone number", "contact number", "mobile number", "what's your number", 
+                      "share your number", "your phone", "can i get your number", "whatsapp number"]
+    if any(p in reply_lower for p in phone_patterns):
+        logger.warning(f"🚨 BLOCKED: GPT asked for phone number - removing from response")
+        cleaned_reply = re.sub(r'(?i)(please |could you |can you )?(share|provide|give|tell).*?(phone|contact|mobile|whatsapp).*?number[.?]?', '', cleaned_reply).strip()
+        if not cleaned_reply.strip():
+            cleaned_reply = "Thank you! How can I help you further?"
+    
+    # 2. Block repeated purpose questions if purpose was already given
+    purpose_given = False
+    for msg in context:
+        if msg.get("role") == "user":
+            content = str(msg.get("content", "")).lower()
+            if any(p in content for p in ["astrological", "astro purpose", "astro use", "jyotish", "jewelry", "jewellery"]):
+                purpose_given = True
+                break
+    
+    if purpose_given and ("astrological" in reply_lower and "jewelry" in reply_lower and "?" in cleaned_reply):
+        logger.warning(f"🚨 BLOCKED: GPT asked about purpose again when already answered")
+        cleaned_reply = re.sub(r'(?i)is this for astrological purposes or jewelry\??', '', cleaned_reply).strip()
+        if not cleaned_reply.strip():
+            cleaned_reply = "How can I help you further?"
+    
     send_whatsapp_text(phone, cleaned_reply)
     
     if phone not in qualified_leads:
@@ -8760,9 +9163,402 @@ def handle_combined_message(phone, text):
 
 # === Flask Routes ===
 
-# ============================================================================
-# GREEN API WEBHOOK HANDLER
-# ============================================================================
+@app.route("/webhook", methods=["GET"])
+def webhook_verify():
+    mode = request.args.get("hub.mode")
+    token = request.args.get("hub.verify_token")
+    challenge = request.args.get("hub.challenge")
+    
+    if mode == "subscribe" and token == VERIFY_TOKEN:
+        logger.info("✅ Webhook verified successfully")
+        return challenge, 200
+    else:
+        logger.warning("❌ Webhook verification failed")
+        return "Forbidden", 403
+
+
+@app.route("/webhook", methods=["POST"])
+def webhook_handler():
+    try:
+        data = request.get_json()
+        logger.info(f"📨 Received webhook: {json.dumps(data, ensure_ascii=False)[:500]}")
+        
+        if not data.get("entry"):
+            return jsonify({"status": "no entry"}), 200
+        
+        for entry in data["entry"]:
+            for change in entry.get("changes", []):
+                value = change.get("value", {})
+                messages = value.get("messages", [])
+                
+                for msg in messages:
+                    phone = msg.get("from")
+                    msg_id = msg.get("id")
+                    timestamp = msg.get("timestamp")
+                    
+                    if not phone:
+                        continue
+
+                    if msg_id in processed_message_ids:
+                        logger.info(f"⏭ Skipping already processed message {msg_id} from {phone}")
+                        continue
+                    processed_message_ids.add(msg_id)
+                    
+                    mark_as_read(msg_id)
+                    
+                    last_msg_time[phone] = time.time()
+                    
+                    text = None
+                    msg_type = msg.get("type")
+                    
+                    if msg_type == "text":
+                        text = msg.get("text", {}).get("body", "").strip()
+                        
+                        # Check if there's a pending gemstone confirmation for this user
+                        if phone in pending_confirmations:
+                            confirmation_data = pending_confirmations[phone]
+                            gemstone_name = confirmation_data["gemstone"]
+                            full_analysis = confirmation_data["full_analysis"]
+                            
+                            # Check user's response
+                            text_lower = text.lower()
+                            
+                            # Positive confirmations
+                            if any(word in text_lower for word in ["yes", "yeah", "yep", "correct", "right", "exactly", "yup", "sure", "ok", "okay", "ha", "haan"]):
+                                logger.info(f"✅ User {phone} confirmed gemstone: {gemstone_name}")
+                                
+                                # User confirmed - proceed with the analysis
+                                text = f"[Image Analysis - Confirmed {gemstone_name}]\n{full_analysis}"
+                                
+                                # Clear the pending confirmation
+                                del pending_confirmations[phone]
+                                
+                            # Negative/correction responses
+                            elif any(word in text_lower for word in ["no", "nope", "not", "nah", "wrong", "different", "actually", "it's"]):
+                                logger.info(f"❌ User {phone} corrected gemstone identification")
+                                
+                                # User said it's not that gemstone
+                                text = f"[User Correction - Not {gemstone_name}]\nUser says: {text}\n\nOriginal analysis was: {full_analysis}"
+                                
+                                # Clear the pending confirmation
+                                del pending_confirmations[phone]
+                            else:
+                                # User sent a different question/message after receiving confirmation
+                                # Treat the image analysis as confirmed and include their new message
+                                logger.info(f"⚠️ User {phone} sent: '{text}' after confirmation request - treating as implicit Yes")
+                                
+                                # Combine the confirmed analysis with their new message
+                                text = f"[Image Analysis - Confirmed {gemstone_name}]\n{full_analysis}\n\n[User also asked:] {text}"
+                                
+                                # Clear the pending confirmation
+                                del pending_confirmations[phone]
+                    
+                    elif msg_type == "audio":
+                        audio_id = msg.get("audio", {}).get("id")
+                        if audio_id:
+                            audio_bytes = download_whatsapp_media(audio_id)
+                            if audio_bytes:
+                                text = transcribe_audio(audio_bytes)
+                                if text:
+                                    text = f"[Voice Message] {text}"
+                    
+                    elif msg_type == "image":
+                        image_id = msg.get("image", {}).get("id")
+                        caption = msg.get("image", {}).get("caption", "").strip()
+                        
+                        if image_id:
+                            # Initialize media set for this user if not exists
+                            if phone not in processed_media_ids:
+                                processed_media_ids[phone] = set()
+                            
+                            if image_id in processed_media_ids[phone]:
+                                logger.info(f"⏭ Skipping image re-analysis for already processed media {image_id} from {phone}")
+                                if caption:
+                                    text = caption
+                                else:
+                                    text = "[Repeated image received]"
+                            else:
+                                processed_media_ids[phone].add(image_id)
+                                image_bytes = download_whatsapp_media(image_id)
+                                if image_bytes:
+                                    analysis = analyze_image(image_bytes)
+                                    if analysis:
+                                        # Check if call for price product detected
+                                        is_call_for_price = "[CALL_FOR_PRICE]" in analysis
+                                        # Check if product page screenshot detected
+                                        is_product_page = "[Product Page Screenshot]" in analysis
+                                        # Check if seller advertisement detected
+                                        is_seller_ad = "[SELLER_ADVERTISEMENT]" in analysis
+                                        # Check if irrelevant image detected
+                                        is_irrelevant = "[IRRELEVANT_IMAGE]" in analysis
+                                        # Check if custom design request detected
+                                        is_custom_design = "[CUSTOM_DESIGN_REQUEST]" in analysis
+                                        # Check if competitor product detected
+                                        is_competitor_img = "[COMPETITOR_PRODUCT]" in analysis
+                                        # Check if supplier inquiry detected
+                                        is_supplier_inquiry = "[SUPPLIER_INQUIRY_POSSIBLE]" in analysis
+                                        
+                                        # FALLBACK: Check for call for price text patterns even without tag
+                                        analysis_lower = analysis.lower()
+                                        if not is_call_for_price and any([
+                                            "exclusive and rare category" in analysis_lower,
+                                            "starts from usd 30,000" in analysis_lower,
+                                            "starts from usd 30000" in analysis_lower,
+                                            "call for price" in analysis_lower,
+                                            "price on request" in analysis_lower,
+                                            "expert will call you to share the exact price" in analysis_lower,
+                                            "please share your contact details" in analysis_lower and "price" in analysis_lower,
+                                        ]):
+                                            logger.info("🔄 Detected Call for Price patterns - treating as premium product")
+                                            is_call_for_price = True
+                                        
+                                        # FALLBACK: Check if vision mentioned Website: (even without proper tag)
+                                        has_website_mention = "website:" in analysis_lower
+                                        is_gempundit_mention = any([
+                                            "website: gempundit" in analysis_lower,
+                                            "gempundit" in analysis_lower and has_website_mention,
+                                            "nz$" in analysis_lower,
+                                            "nzd" in analysis_lower,
+                                            "aud$" in analysis_lower,
+                                        ])
+                                        
+                                        # If it mentions a website but no tag, treat as product page
+                                        if has_website_mention and not any([is_product_page, is_seller_ad, is_irrelevant, is_custom_design, is_competitor_img]):
+                                            if is_gempundit_mention:
+                                                logger.info("🔄 Detected GemPundit website mention - treating as product page")
+                                                is_product_page = True
+                                            else:
+                                                logger.info("🔄 Detected website mention - treating as competitor product")
+                                                is_competitor_img = True
+                                        
+                                        if is_call_for_price:
+                                            # Premium product - no price shown, requires expert contact
+                                            analysis = analysis.replace("[CALL_FOR_PRICE]", "").replace("[Product Page Screenshot]", "")
+                                            # Extract SKU if visible
+                                            sku_match = re.search(r'SKU[:\s]*([A-Z0-9-]+)', analysis, re.IGNORECASE)
+                                            sku_info = f"\nSKU: {sku_match.group(1)}" if sku_match else ""
+                                            text = f"[Call for Price Product]\nWebsite: GemPundit{sku_info}\nPrice: Call for Price (Premium gemstone - starts from USD 30,000)\n{analysis}"
+                                            logger.info(f"💎 Premium Call-for-Price product detected in image for {phone}")
+                                        elif is_product_page:
+                                            # Product page screenshot with price/details
+                                            analysis = analysis.replace("[Product Page Screenshot]", "")
+                                            text = f"[Product Page Screenshot]\n{analysis}"
+                                        elif is_seller_ad:
+                                            # Seller trying to spam/advertise
+                                            analysis = analysis.replace("[SELLER_ADVERTISEMENT]", "")
+                                            text = f"[Seller Advertisement]\n{analysis}"
+                                        elif is_irrelevant:
+                                            analysis = analysis.replace("[IRRELEVANT_IMAGE]", "")
+                                            text = f"[Irrelevant Image - Not Gemstone Related]\n{analysis}"
+                                        elif is_custom_design:
+                                            analysis = analysis.replace("[CUSTOM_DESIGN_REQUEST]", "")
+                                            text = f"[Custom Design Request]\n{analysis}"
+                                        elif is_supplier_inquiry:
+                                            # Supplier trying to sell to GemPundit
+                                            analysis = analysis.replace("[SUPPLIER_INQUIRY_POSSIBLE]", "")
+                                            text = f"[SUPPLIER_INQUIRY_POSSIBLE]\n{analysis}"
+                                            logger.info(f"🏭 Supplier inquiry detected for {phone} - will ask for clarification")
+                                        elif is_competitor_img:
+                                            # Check if it's actually GemPundit (misclassified as competitor)
+                                            analysis_lower = analysis.lower()
+                                            is_gempundit = any([
+                                                "Website: GemPundit" in analysis,
+                                                "website: gempundit" in analysis_lower,
+                                                "gempundit.com" in analysis_lower,
+                                                "gempundit" in analysis_lower,
+                                                # GemPundit uses NZ$/AUD$ pricing format
+                                                "nz$" in analysis_lower,
+                                                "aud$" in analysis_lower,
+                                                "nzd" in analysis_lower,
+                                                # GemPundit specific UI elements
+                                                "only 1 left" in analysis_lower,
+                                                "only left" in analysis_lower,
+                                                "gemological report" in analysis_lower and "certification" in analysis_lower,
+                                            ])
+                                            
+                                            if is_gempundit:
+                                                # It's our own product, not competitor
+                                                logger.info("🔄 Reclassified [COMPETITOR_PRODUCT] as GemPundit product page")
+                                                analysis = analysis.replace("[COMPETITOR_PRODUCT]", "")
+                                                text = f"[Product Page Screenshot]\nWebsite: GemPundit\n{analysis}"
+                                            else:
+                                                # Actually a competitor
+                                                analysis = analysis.replace("[COMPETITOR_PRODUCT]", "")
+                                                text = f"[Competitor Product Image]\n{analysis}"
+                                        else:
+                                            # Regular gemstone image - extract gemstone type and ask for confirmation
+                                            gemstone_type = extract_gemstone_type(analysis)
+                                            
+                                            if gemstone_type:
+                                                # Store pending confirmation
+                                                pending_confirmations[phone] = {
+                                                    "gemstone": gemstone_type,
+                                                    "full_analysis": analysis
+                                                }
+                                                
+                                                # Clear any pending messages - user needs to respond to confirmation first
+                                                if phone in pending_messages:
+                                                    logger.info(f"🧹 Clearing {len(pending_messages[phone])} pending messages for {phone} - waiting for gemstone confirmation")
+                                                    pending_messages.pop(phone, None)
+                                                
+                                                logger.info(f"💎 Identified {gemstone_type} for {phone}, asking for confirmation")
+                                                
+                                                # Ask for confirmation with greeting - in user's language
+                                                history = load_history(phone)
+                                                user_language = detect_user_language(history)
+                                                
+                                                # Language-aware confirmation messages
+                                                if user_language == "ru":
+                                                    confirmation_msg = f"Привет, я Кушагра из GemPundit.\n\nВижу, вы отправили изображение камня. Похоже, это *{gemstone_type}*.\n\nВерно?"
+                                                elif user_language == "hi":
+                                                    confirmation_msg = f"नमस्ते, मैं GemPundit से कुशाग्र हूँ।\n\nमैं देख सकता हूँ कि आपने एक रत्न की तस्वीर भेजी है। यह *{gemstone_type}* जैसा दिखता है।\n\nक्या यह सही है?"
+                                                elif user_language == "ar":
+                                                    confirmation_msg = f"مرحباً، أنا كوشاغرا من GemPundit.\n\nأرى أنك أرسلت صورة لحجر كريم. يبدو أنه *{gemstone_type}*.\n\nهل هذا صحيح؟"
+                                                elif user_language == "zh":
+                                                    confirmation_msg = f"您好，我是GemPundit的Kushagra。\n\n我看到您发送了一张宝石图片。看起来像是*{gemstone_type}*。\n\n对吗？"
+                                                elif user_language == "es":
+                                                    confirmation_msg = f"Hola, soy Kushagra de GemPundit.\n\nVeo que has enviado una imagen de una gema. Parece ser *{gemstone_type}*.\n\n¿Es correcto?"
+                                                elif user_language == "fr":
+                                                    confirmation_msg = f"Bonjour, je suis Kushagra de GemPundit.\n\nJe vois que vous avez envoyé une image d'une pierre précieuse. Cela ressemble à *{gemstone_type}*.\n\nEst-ce correct?"
+                                                elif user_language == "pt":
+                                                    confirmation_msg = f"Olá, sou Kushagra da GemPundit.\n\nVejo que você enviou uma imagem de uma pedra preciosa. Parece ser *{gemstone_type}*.\n\nEstá correto?"
+                                                elif user_language == "de":
+                                                    confirmation_msg = f"Hallo, ich bin Kushagra von GemPundit.\n\nIch sehe, dass Sie ein Bild eines Edelsteins gesendet haben. Es sieht aus wie *{gemstone_type}*.\n\nIst das richtig?"
+                                                elif user_language == "it":
+                                                    confirmation_msg = f"Ciao, sono Kushagra di GemPundit.\n\nVedo che hai inviato un'immagine di una pietra preziosa. Sembra essere *{gemstone_type}*.\n\nÈ corretto?"
+                                                else:
+                                                    confirmation_msg = f"Hello, I'm Kushagra from GemPundit.\n\nI can see you've sent an image of a gemstone. It looks like a *{gemstone_type}*.\n\nIs that correct?"
+                                                
+                                                send_whatsapp_text(phone, confirmation_msg)
+                                                
+                                                # Add to conversation history so GPT knows we already greeted
+                                                history = load_history(phone)
+                                                history.append({"role": "user", "content": f"[Image of {gemstone_type}]"})
+                                                history.append({"role": "assistant", "content": confirmation_msg})
+                                                save_history(phone, history)
+                                                logger.info(f"💾 Added confirmation to conversation history for {phone}")
+                                                
+                                                # Don't process this as a regular message - we're waiting for confirmation
+                                                continue
+                                            else:
+                                                # Couldn't identify gemstone clearly - use full analysis
+                                                if caption:
+                                                    text = f"[Image Analysis]\n{analysis}\n\nUser Caption: {caption}"
+                                                else:
+                                                    text = f"[Image Analysis]\n{analysis}"
+                    
+                    elif msg_type == "document":
+                        doc_info = msg.get("document", {})
+                        doc_id = doc_info.get("id")
+                        doc_filename = doc_info.get("filename", "document")
+                        doc_mime_type = doc_info.get("mime_type", "")  # CRITICAL: Get mime_type from WhatsApp
+                        doc_caption = doc_info.get("caption", "").strip()
+                        
+                        logger.info(f"📄 Document received: {doc_filename} | mime_type: {doc_mime_type}")
+                        
+                        if doc_id:
+                            # Initialize media set for this user if not exists
+                            if phone not in processed_media_ids:
+                                processed_media_ids[phone] = set()
+                            
+                            if doc_id in processed_media_ids[phone]:
+                                logger.info(f"⏭ Skipping document re-analysis for already processed media {doc_id} from {phone}")
+                                text = f"[Document: {doc_filename}] - Already received"
+                            else:
+                                processed_media_ids[phone].add(doc_id)
+                                doc_bytes = download_whatsapp_media(doc_id)
+                                if doc_bytes:
+                                    # Analyze the document - pass mime_type for proper format detection
+                                    analysis = analyze_document(doc_bytes, doc_filename, doc_mime_type)
+                                    if doc_caption:
+                                        text = f"{analysis}\n\nUser Caption: {doc_caption}"
+                                    else:
+                                        text = analysis
+                                else:
+                                    text = f"[Document received: {doc_filename}. Please tell me what you'd like to know about it.]"
+                    
+                    elif msg_type == "video":
+                        video_info = msg.get("video", {})
+                        video_id = video_info.get("id")
+                        video_caption = video_info.get("caption", "").strip()
+                        
+                        logger.info(f"🎥 Video received from {phone}")
+                        
+                        # We can't analyze videos - ask for images instead
+                        if video_caption:
+                            text = f"[Video received with caption: {video_caption}]\n\nI'm unable to analyze videos. Could you please take a clear photo or screenshot of the gemstone and send it as an image? That will help me assist you better!"
+                        else:
+                            text = "[Video received]\n\nI'm unable to analyze videos. Could you please take a clear photo or screenshot of the gemstone and send it as an image? That will help me assist you better!"
+                    
+                    elif msg_type == "audio":
+                        audio_info = msg.get("audio", {})
+                        audio_id = audio_info.get("id")
+                        
+                        logger.info(f"🎤 Voice note received from {phone}")
+                        
+                        # Option 1: Transcribe using Whisper (costs money, currently disabled)
+                        # Option 2: Ask for text instead (current implementation)
+                        text = "[Voice note received]\n\nI can't process voice notes. Please send your message as text or images."
+                        
+                        # If you want to enable transcription, uncomment below:
+                        # if audio_id:
+                        #     audio_bytes = download_whatsapp_media(audio_id)
+                        #     if audio_bytes:
+                        #         transcription = transcribe_audio(audio_bytes)
+                        #         if transcription:
+                        #             text = f"[Voice note transcription]: {transcription}"
+                        #             logger.info(f"🎤 Transcribed: {transcription[:100]}")
+                    
+                    elif msg_type == "sticker":
+                        sticker_info = msg.get("sticker", {})
+                        sticker_id = sticker_info.get("id")
+                        
+                        logger.info(f"😊 Sticker received from {phone}")
+                        
+                        # Stickers are not processable
+                        text = "[Sticker received]\n\nI can't understand stickers. Could you send text or images instead?"
+                    
+                    elif msg_type == "location":
+                        location_info = msg.get("location", {})
+                        latitude = location_info.get("latitude")
+                        longitude = location_info.get("longitude")
+                        location_name = location_info.get("name", "")
+                        location_address = location_info.get("address", "")
+                        
+                        logger.info(f"📍 Location received from {phone}: {location_name} ({latitude}, {longitude})")
+                        
+                        # Location is not relevant for gemstone qualification
+                        text = f"[Location received: {location_name or location_address or f'{latitude}, {longitude}'}]\n\nThanks for sharing your location. What gemstone are you interested in?"
+                    
+                    if not text:
+                        continue
+
+                    if text.strip().lower() == "reset":
+                        handle_combined_message(phone, text)
+                        continue
+
+                    logger.info(f"📩 {phone}: {text[:100]}")
+
+                    
+                    if phone not in pending_messages:
+                        pending_messages[phone] = []
+                    
+                    pending_messages[phone].append(text)
+                    
+                    if phone in merge_threads and merge_threads[phone].is_alive():
+                        logger.info(f"🔄 Resetting merge timer for {phone}")
+                    else:
+                        t = threading.Thread(target=combine_pending_messages, args=(phone,), daemon=True)
+                        merge_threads[phone] = t
+                        t.start()
+        
+        return jsonify({"status": "ok"}), 200
+    
+    except Exception as e:
+        logger.error(f"webhook_handler() error: {e}\n{traceback.format_exc()}")
+        return jsonify({"status": "error"}), 500
+
+
 @app.route("/webhook/green", methods=["POST"])
 def green_api_webhook_handler():
     """
@@ -9033,366 +9829,10 @@ def green_api_webhook_handler():
         logger.error(f"[GREEN] webhook_handler() error: {e}\n{traceback.format_exc()}")
         return jsonify({"status": "error"}), 500
 
-# ============================================================================
-# META WHATSAPP CLOUD API WEBHOOK HANDLERS
-# ============================================================================
-
-@app.route("/webhook", methods=["GET"])
-def webhook_verify():
-    mode = request.args.get("hub.mode")
-    token = request.args.get("hub.verify_token")
-    challenge = request.args.get("hub.challenge")
-    
-    if mode == "subscribe" and token == VERIFY_TOKEN:
-        logger.info("✅ Webhook verified successfully")
-        return challenge, 200
-    else:
-        logger.warning("❌ Webhook verification failed")
-        return "Forbidden", 403
-
-
-@app.route("/webhook", methods=["POST"])
-def webhook_handler():
-    try:
-        data = request.get_json()
-        logger.info(f"📨 Received webhook: {json.dumps(data, ensure_ascii=False)[:500]}")
-        
-        if not data.get("entry"):
-            return jsonify({"status": "no entry"}), 200
-        
-        for entry in data["entry"]:
-            for change in entry.get("changes", []):
-                value = change.get("value", {})
-                messages = value.get("messages", [])
-                
-                for msg in messages:
-                    phone = msg.get("from")
-                    msg_id = msg.get("id")
-                    timestamp = msg.get("timestamp")
-                    
-                    if not phone:
-                        continue
-
-                    if msg_id in processed_message_ids:
-                        logger.info(f"⏭ Skipping already processed message {msg_id} from {phone}")
-                        continue
-                    processed_message_ids.add(msg_id)
-                    
-                    mark_as_read(msg_id)
-                    
-                    last_msg_time[phone] = time.time()
-                    
-                    text = None
-                    msg_type = msg.get("type")
-                    
-                    if msg_type == "text":
-                        text = msg.get("text", {}).get("body", "").strip()
-                        
-                        # Check if there's a pending gemstone confirmation for this user
-                        if phone in pending_confirmations:
-                            confirmation_data = pending_confirmations[phone]
-                            gemstone_name = confirmation_data["gemstone"]
-                            full_analysis = confirmation_data["full_analysis"]
-                            
-                            # Check user's response
-                            text_lower = text.lower()
-                            
-                            # Positive confirmations
-                            if any(word in text_lower for word in ["yes", "yeah", "yep", "correct", "right", "exactly", "yup", "sure", "ok", "okay", "ha", "haan"]):
-                                logger.info(f"✅ User {phone} confirmed gemstone: {gemstone_name}")
-                                
-                                # User confirmed - proceed with the analysis
-                                text = f"[Image Analysis - Confirmed {gemstone_name}]\n{full_analysis}"
-                                
-                                # Clear the pending confirmation
-                                del pending_confirmations[phone]
-                                
-                            # Negative/correction responses
-                            elif any(word in text_lower for word in ["no", "nope", "not", "nah", "wrong", "different", "actually", "it's"]):
-                                logger.info(f"❌ User {phone} corrected gemstone identification")
-                                
-                                # User said it's not that gemstone
-                                text = f"[User Correction - Not {gemstone_name}]\nUser says: {text}\n\nOriginal analysis was: {full_analysis}"
-                                
-                                # Clear the pending confirmation
-                                del pending_confirmations[phone]
-                            else:
-                                # User sent a different question/message after receiving confirmation
-                                # Treat the image analysis as confirmed and include their new message
-                                logger.info(f"⚠️ User {phone} sent: '{text}' after confirmation request - treating as implicit Yes")
-                                
-                                # Combine the confirmed analysis with their new message
-                                text = f"[Image Analysis - Confirmed {gemstone_name}]\n{full_analysis}\n\n[User also asked:] {text}"
-                                
-                                # Clear the pending confirmation
-                                del pending_confirmations[phone]
-                    
-                    elif msg_type == "audio":
-                        audio_id = msg.get("audio", {}).get("id")
-                        if audio_id:
-                            audio_bytes = download_whatsapp_media(audio_id)
-                            if audio_bytes:
-                                text = transcribe_audio(audio_bytes)
-                                if text:
-                                    text = f"[Voice Message] {text}"
-                    
-                    elif msg_type == "image":
-                        image_id = msg.get("image", {}).get("id")
-                        caption = msg.get("image", {}).get("caption", "").strip()
-                        
-                        if image_id:
-                            # Initialize media set for this user if not exists
-                            if phone not in processed_media_ids:
-                                processed_media_ids[phone] = set()
-                            
-                            if image_id in processed_media_ids[phone]:
-                                logger.info(f"⏭ Skipping image re-analysis for already processed media {image_id} from {phone}")
-                                if caption:
-                                    text = caption
-                                else:
-                                    text = "[Repeated image received]"
-                            else:
-                                processed_media_ids[phone].add(image_id)
-                                image_bytes = download_whatsapp_media(image_id)
-                                if image_bytes:
-                                    analysis = analyze_image(image_bytes)
-                                    if analysis:
-                                        # Check if call for price product detected
-                                        is_call_for_price = "[CALL_FOR_PRICE]" in analysis
-                                        # Check if product page screenshot detected
-                                        is_product_page = "[Product Page Screenshot]" in analysis
-                                        # Check if seller advertisement detected
-                                        is_seller_ad = "[SELLER_ADVERTISEMENT]" in analysis
-                                        # Check if irrelevant image detected
-                                        is_irrelevant = "[IRRELEVANT_IMAGE]" in analysis
-                                        # Check if custom design request detected
-                                        is_custom_design = "[CUSTOM_DESIGN_REQUEST]" in analysis
-                                        # Check if competitor product detected
-                                        is_competitor_img = "[COMPETITOR_PRODUCT]" in analysis
-                                        
-                                        # FALLBACK: Check for call for price text patterns even without tag
-                                        analysis_lower = analysis.lower()
-                                        if not is_call_for_price and any([
-                                            "exclusive and rare category" in analysis_lower,
-                                            "starts from usd 30,000" in analysis_lower,
-                                            "starts from usd 30000" in analysis_lower,
-                                            "call for price" in analysis_lower,
-                                            "price on request" in analysis_lower,
-                                            "expert will call you to share the exact price" in analysis_lower,
-                                            "please share your contact details" in analysis_lower and "price" in analysis_lower,
-                                        ]):
-                                            logger.info("🔄 Detected Call for Price patterns - treating as premium product")
-                                            is_call_for_price = True
-                                        
-                                        # FALLBACK: Check if vision mentioned Website: (even without proper tag)
-                                        has_website_mention = "website:" in analysis_lower
-                                        is_gempundit_mention = any([
-                                            "website: gempundit" in analysis_lower,
-                                            "gempundit" in analysis_lower and has_website_mention,
-                                            "nz$" in analysis_lower,
-                                            "nzd" in analysis_lower,
-                                            "aud$" in analysis_lower,
-                                        ])
-                                        
-                                        # If it mentions a website but no tag, treat as product page
-                                        if has_website_mention and not any([is_product_page, is_seller_ad, is_irrelevant, is_custom_design, is_competitor_img]):
-                                            if is_gempundit_mention:
-                                                logger.info("🔄 Detected GemPundit website mention - treating as product page")
-                                                is_product_page = True
-                                            else:
-                                                logger.info("🔄 Detected website mention - treating as competitor product")
-                                                is_competitor_img = True
-                                        
-                                        if is_call_for_price:
-                                            # Premium product - no price shown, requires expert contact
-                                            analysis = analysis.replace("[CALL_FOR_PRICE]", "").replace("[Product Page Screenshot]", "")
-                                            # Extract SKU if visible
-                                            sku_match = re.search(r'SKU[:\s]*([A-Z0-9-]+)', analysis, re.IGNORECASE)
-                                            sku_info = f"\nSKU: {sku_match.group(1)}" if sku_match else ""
-                                            text = f"[Call for Price Product]\nWebsite: GemPundit{sku_info}\nPrice: Call for Price (Premium gemstone - starts from USD 30,000)\n{analysis}"
-                                            logger.info(f"💎 Premium Call-for-Price product detected in image for {phone}")
-                                        elif is_product_page:
-                                            # Product page screenshot with price/details
-                                            analysis = analysis.replace("[Product Page Screenshot]", "")
-                                            text = f"[Product Page Screenshot]\n{analysis}"
-                                        elif is_seller_ad:
-                                            # Seller trying to spam/advertise
-                                            analysis = analysis.replace("[SELLER_ADVERTISEMENT]", "")
-                                            text = f"[Seller Advertisement]\n{analysis}"
-                                        elif is_irrelevant:
-                                            analysis = analysis.replace("[IRRELEVANT_IMAGE]", "")
-                                            text = f"[Irrelevant Image - Not Gemstone Related]\n{analysis}"
-                                        elif is_custom_design:
-                                            analysis = analysis.replace("[CUSTOM_DESIGN_REQUEST]", "")
-                                            text = f"[Custom Design Request]\n{analysis}"
-                                        elif is_competitor_img:
-                                            # Check if it's actually GemPundit (misclassified as competitor)
-                                            analysis_lower = analysis.lower()
-                                            is_gempundit = any([
-                                                "Website: GemPundit" in analysis,
-                                                "website: gempundit" in analysis_lower,
-                                                "gempundit.com" in analysis_lower,
-                                                "gempundit" in analysis_lower,
-                                                # GemPundit uses NZ$/AUD$ pricing format
-                                                "nz$" in analysis_lower,
-                                                "aud$" in analysis_lower,
-                                                "nzd" in analysis_lower,
-                                                # GemPundit specific UI elements
-                                                "only 1 left" in analysis_lower,
-                                                "only left" in analysis_lower,
-                                                "gemological report" in analysis_lower and "certification" in analysis_lower,
-                                            ])
-                                            
-                                            if is_gempundit:
-                                                # It's our own product, not competitor
-                                                logger.info("🔄 Reclassified [COMPETITOR_PRODUCT] as GemPundit product page")
-                                                analysis = analysis.replace("[COMPETITOR_PRODUCT]", "")
-                                                text = f"[Product Page Screenshot]\nWebsite: GemPundit\n{analysis}"
-                                            else:
-                                                # Actually a competitor
-                                                analysis = analysis.replace("[COMPETITOR_PRODUCT]", "")
-                                                text = f"[Competitor Product Image]\n{analysis}"
-                                        else:
-                                            # Regular gemstone image - extract gemstone type and ask for confirmation
-                                            gemstone_type = extract_gemstone_type(analysis)
-                                            
-                                            if gemstone_type:
-                                                # Store pending confirmation
-                                                pending_confirmations[phone] = {
-                                                    "gemstone": gemstone_type,
-                                                    "full_analysis": analysis
-                                                }
-                                                
-                                                # Clear any pending messages - user needs to respond to confirmation first
-                                                if phone in pending_messages:
-                                                    logger.info(f"🧹 Clearing {len(pending_messages[phone])} pending messages for {phone} - waiting for gemstone confirmation")
-                                                    pending_messages.pop(phone, None)
-                                                
-                                                logger.info(f"💎 Identified {gemstone_type} for {phone}, asking for confirmation")
-                                                
-                                                # Ask for confirmation with greeting - in user's language
-                                                history = load_history(phone)
-                                                user_language = detect_user_language(history)
-                                                
-                                                # Language-aware confirmation messages
-                                                if user_language == "ru":
-                                                    confirmation_msg = f"Привет, я Кушагра из GemPundit.\n\nВижу, вы отправили изображение камня. Похоже, это *{gemstone_type}*.\n\nВерно?"
-                                                elif user_language == "hi":
-                                                    confirmation_msg = f"नमस्ते, मैं GemPundit से कुशाग्र हूँ।\n\nमैं देख सकता हूँ कि आपने एक रत्न की तस्वीर भेजी है। यह *{gemstone_type}* जैसा दिखता है।\n\nक्या यह सही है?"
-                                                elif user_language == "ar":
-                                                    confirmation_msg = f"مرحباً، أنا كوشاغرا من GemPundit.\n\nأرى أنك أرسلت صورة لحجر كريم. يبدو أنه *{gemstone_type}*.\n\nهل هذا صحيح؟"
-                                                elif user_language == "zh":
-                                                    confirmation_msg = f"您好，我是GemPundit的Kushagra。\n\n我看到您发送了一张宝石图片。看起来像是*{gemstone_type}*。\n\n对吗？"
-                                                elif user_language == "es":
-                                                    confirmation_msg = f"Hola, soy Kushagra de GemPundit.\n\nVeo que has enviado una imagen de una gema. Parece ser *{gemstone_type}*.\n\n¿Es correcto?"
-                                                elif user_language == "fr":
-                                                    confirmation_msg = f"Bonjour, je suis Kushagra de GemPundit.\n\nJe vois que vous avez envoyé une image d'une pierre précieuse. Cela ressemble à *{gemstone_type}*.\n\nEst-ce correct?"
-                                                elif user_language == "pt":
-                                                    confirmation_msg = f"Olá, sou Kushagra da GemPundit.\n\nVejo que você enviou uma imagem de uma pedra preciosa. Parece ser *{gemstone_type}*.\n\nEstá correto?"
-                                                elif user_language == "de":
-                                                    confirmation_msg = f"Hallo, ich bin Kushagra von GemPundit.\n\nIch sehe, dass Sie ein Bild eines Edelsteins gesendet haben. Es sieht aus wie *{gemstone_type}*.\n\nIst das richtig?"
-                                                elif user_language == "it":
-                                                    confirmation_msg = f"Ciao, sono Kushagra di GemPundit.\n\nVedo che hai inviato un'immagine di una pietra preziosa. Sembra essere *{gemstone_type}*.\n\nÈ corretto?"
-                                                else:
-                                                    confirmation_msg = f"Hello, I'm Kushagra from GemPundit.\n\nI can see you've sent an image of a gemstone. It looks like a *{gemstone_type}*.\n\nIs that correct?"
-                                                
-                                                send_whatsapp_text(phone, confirmation_msg)
-                                                
-                                                # Add to conversation history so GPT knows we already greeted
-                                                history = load_history(phone)
-                                                history.append({"role": "user", "content": f"[Image of {gemstone_type}]"})
-                                                history.append({"role": "assistant", "content": confirmation_msg})
-                                                save_history(phone, history)
-                                                logger.info(f"💾 Added confirmation to conversation history for {phone}")
-                                                
-                                                # Don't process this as a regular message - we're waiting for confirmation
-                                                continue
-                                            else:
-                                                # Couldn't identify gemstone clearly - use full analysis
-                                                if caption:
-                                                    text = f"[Image Analysis]\n{analysis}\n\nUser Caption: {caption}"
-                                                else:
-                                                    text = f"[Image Analysis]\n{analysis}"
-                    
-                    elif msg_type == "document":
-                        doc_info = msg.get("document", {})
-                        doc_id = doc_info.get("id")
-                        doc_filename = doc_info.get("filename", "document")
-                        doc_mime_type = doc_info.get("mime_type", "")  # CRITICAL: Get mime_type from WhatsApp
-                        doc_caption = doc_info.get("caption", "").strip()
-                        
-                        logger.info(f"📄 Document received: {doc_filename} | mime_type: {doc_mime_type}")
-                        
-                        if doc_id:
-                            # Initialize media set for this user if not exists
-                            if phone not in processed_media_ids:
-                                processed_media_ids[phone] = set()
-                            
-                            if doc_id in processed_media_ids[phone]:
-                                logger.info(f"⏭ Skipping document re-analysis for already processed media {doc_id} from {phone}")
-                                text = f"[Document: {doc_filename}] - Already received"
-                            else:
-                                processed_media_ids[phone].add(doc_id)
-                                doc_bytes = download_whatsapp_media(doc_id)
-                                if doc_bytes:
-                                    # Analyze the document - pass mime_type for proper format detection
-                                    analysis = analyze_document(doc_bytes, doc_filename, doc_mime_type)
-                                    if doc_caption:
-                                        text = f"{analysis}\n\nUser Caption: {doc_caption}"
-                                    else:
-                                        text = analysis
-                                else:
-                                    text = f"[Document received: {doc_filename}. Please tell me what you'd like to know about it.]"
-                    
-                    elif msg_type == "video":
-                        video_info = msg.get("video", {})
-                        video_id = video_info.get("id")
-                        video_caption = video_info.get("caption", "").strip()
-                        
-                        logger.info(f"🎥 Video received from {phone}")
-                        
-                        # We can't analyze videos - ask for images instead
-                        if video_caption:
-                            text = f"[Video received with caption: {video_caption}]\n\nI'm unable to analyze videos. Could you please take a clear photo or screenshot of the gemstone and send it as an image? That will help me assist you better!"
-                        else:
-                            text = "[Video received]\n\nI'm unable to analyze videos. Could you please take a clear photo or screenshot of the gemstone and send it as an image? That will help me assist you better!"
-                    
-                    if not text:
-                        continue
-
-                    if text.strip().lower() == "reset":
-                        handle_combined_message(phone, text)
-                        continue
-
-                    logger.info(f"📩 {phone}: {text[:100]}")
-
-                    
-                    if phone not in pending_messages:
-                        pending_messages[phone] = []
-                    
-                    pending_messages[phone].append(text)
-                    
-                    # If processing is active, don't start new merge thread - current thread will handle it
-                    if processing_phones.get(phone):
-                        logger.info(f"📥 Message queued during processing for {phone} - will be processed after current GPT call")
-                    elif phone in merge_threads and merge_threads[phone].is_alive():
-                        logger.info(f"🔄 Resetting merge timer for {phone}")
-                    else:
-                        t = threading.Thread(target=combine_pending_messages, args=(phone,), daemon=True)
-                        merge_threads[phone] = t
-                        t.start()
-        
-        return jsonify({"status": "ok"}), 200
-    
-    except Exception as e:
-        logger.error(f"webhook_handler() error: {e}\n{traceback.format_exc()}")
-        return jsonify({"status": "error"}), 500
-
 
 @app.route("/health", methods=["GET"])
 def health():
     return jsonify({"status": "healthy", "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()}), 200
-
 
 # ============================================================================
 # DASHBOARD - Paste this BEFORE the if __name__ == "__main__": block
@@ -10292,6 +10732,10 @@ def parse_leads_jsonl(filepath):
             except: pass
     return records
 
+@app.route('/')
+def serve_dashboard_root():
+    return Response(DASHBOARD_HTML, mimetype='text/html')
+
 @app.route('/dashboard')
 def serve_dashboard():
     return Response(DASHBOARD_HTML, mimetype='text/html')
@@ -10623,7 +11067,7 @@ def api_get_muted_chats():
 
 @app.route('/api/live-chats')
 def api_get_live_chats():
-    """Get all active conversations from history CSV for live chat monitoring"""
+    """Get only LIVE leads - excludes Closed and Disqualified"""
     search = request.args.get('search', '').lower()
     sort_order = request.args.get('order', 'desc')
     page = int(request.args.get('page', 1))
@@ -10668,16 +11112,31 @@ def api_get_live_chats():
             
             is_muted = phone_clean in muted_chats
             
-            # Check if this phone has a lead record
+            # Check if this phone has a lead record and get status
             has_lead = False
             lead_id = None
+            lead_status = None
+            
+            # Check qualified leads
             leads = parse_leads_jsonl(LEAD_LOG)
             for l in leads:
                 lead_phone = str(l.get("phone", l.get("lead_data", {}).get("Customer Phone", ""))).strip().lstrip('+')
                 if lead_phone == phone_clean:
                     has_lead = True
                     lead_id = l.get("lead_data", {}).get("Unique Ticket ID", "")
+                    lead_status = dashboard_determine_state(l)
                     break
+            
+            # Check disqualified leads if not found
+            if not has_lead:
+                dq_leads = parse_leads_jsonl(DISQUALIFIED_LEAD_LOG)
+                for l in dq_leads:
+                    lead_phone = str(l.get("phone", l.get("lead_data", {}).get("Customer Phone", ""))).strip().lstrip('+')
+                    if lead_phone == phone_clean:
+                        has_lead = True
+                        lead_id = l.get("lead_data", {}).get("Unique Ticket ID", "")
+                        lead_status = "Disqualified"
+                        break
             
             chat_data = {
                 "phone": phone,
@@ -10690,12 +11149,19 @@ def api_get_live_chats():
                 "mute_details": muted_chats.get(phone_clean),
                 "has_lead": has_lead,
                 "lead_id": lead_id,
+                "lead_status": lead_status,
             }
             
             # Apply filters
             if muted_only and not is_muted:
                 continue
             if search and search not in phone.lower() and search not in last_customer_msg.lower():
+                continue
+            
+            # LIVE CHATS ONLY: Must have a lead AND not be Closed/Disqualified
+            if not has_lead:
+                continue
+            if lead_status in ["Closed", "Disqualified"]:
                 continue
             
             chats.append(chat_data)
@@ -10774,9 +11240,7 @@ def api_get_chat_by_phone(phone):
 # END DASHBOARD CODE
 # ============================================================================
 
-@app.route('/')
-def index_redirect():
-    return redirect('/dashboard')
+# ============================================================================
 
 
 if __name__ == "__main__":
