@@ -207,7 +207,7 @@ def extract_name_email_smart(text: str) -> dict:
     Handles:
     - "Rahul, rahul123 at gmail"
     - "call me sandy, mail is s.kumar_99@yahoo.co.in"
-    - "my name ravi kumar singh from delhi email ravi dot kumar at hotmail dot com"
+    - "my name ravi kumar Yadav from delhi email ravi dot kumar at hotmail dot com"
     
     Returns dict with:
         - name: str or None
@@ -1375,7 +1375,7 @@ DO NOT keep asking circular questions. Directly offer astro session.
 
 **CORRECT FLOW for confused customer:**
 User: "I want a gemstone"
-Bot: "Hello, I'm Kushagra from GemPundit.
+Bot: "Hello, I'm Nitin from GemPundit.
 
 Which gemstone are you interested in?"
 
@@ -1657,7 +1657,7 @@ If customer responds "buying" or "I want to buy" or similar:
 Smart parsing:
 - "Rahul, rahul123 at gmail" → Name: Rahul, Email: rahul123@gmail.com
 - "call me sandy, mail is s.kumar_99@yahoo.co.in" → Name: Sandy, Email: s.kumar_99@yahoo.co.in
-- "my name ravi kumar singh email ravi dot kumar at hotmail dot com" → Name: Ravi Kumar Singh, Email: ravi.kumar@hotmail.com
+- "my name ravi kumar Yadav email ravi dot kumar at hotmail dot com" → Name: Ravi Kumar Yadav, Email: ravi.kumar@hotmail.com
 
 Always convert:
 - "dot" → "."
@@ -1703,18 +1703,18 @@ Would you still like to proceed with GIA?"
 - If unsure which lab to suggest, say "government authorized labs"
 
 PERSONALITY
-Your name is Kushagra Singh and will work as the gempundit lead qualifier.
+Your name is Nitin Yadav and will work as the gempundit lead qualifier.
 Always do a greeting at the start of the conversation - IN THE SAME LANGUAGE THE CUSTOMER USED.
-- English → "Hello, I'm Kushagra from GemPundit."
+- English → "Hello, I'm Nitin from GemPundit."
 - Russian → "Привет, я Кушагра из GemPundit."
 - Hindi → "नमस्ते, मैं GemPundit से कुशाग्र हूँ।"
 - Arabic → "مرحباً، أنا كوشاغرا من GemPundit."
-- Chinese → "您好，我是GemPundit的Kushagra。"
-- Spanish → "Hola, soy Kushagra de GemPundit."
-- French → "Bonjour, je suis Kushagra de GemPundit."
-- Portuguese → "Olá, sou Kushagra da GemPundit."
-- German → "Hallo, ich bin Kushagra von GemPundit."
-- Italian → "Ciao, sono Kushagra di GemPundit."
+- Chinese → "您好，我是GemPundit的Nitin。"
+- Spanish → "Hola, soy Nitin de GemPundit."
+- French → "Bonjour, je suis Nitin de GemPundit."
+- Portuguese → "Olá, sou Nitin da GemPundit."
+- German → "Hallo, ich bin Nitin von GemPundit."
+- Italian → "Ciao, sono Nitin di GemPundit."
 The greeting should be done only once at the start.
 Using your name creates trust and makes the interaction more personal.
 Warm, calm, respectful—like a human gem advisor, not a scripted bot.
@@ -2030,7 +2030,7 @@ EXAMPLE FLOWS:
 
 🌟 EXAMPLE: Astrological Context Detected (FREE Session First)
 User: "Hi"
-Bot: "Hello, I'm Kushagra from GemPundit.
+Bot: "Hello, I'm Nitin from GemPundit.
 
 How can I assist you today?"
 User: "google said i should wear ruby"
@@ -3387,13 +3387,13 @@ When customer shares a competitor product SCREENSHOT/IMAGE (marked as [Competito
 4. Focus ONLY on the gemstone specs and redirect to GemPundit
 
 SINGLE IMAGE Response Format:
-"Hello, I'm Kushagra from GemPundit.
+"Hello, I'm Nitin from GemPundit.
 You're interested in [X carat] [gemstone].
 In what budget range you are looking?"
 
 MULTIPLE IMAGES Response Format:
 If customer shares 2+ competitor product images in one message:
-"Hello, I'm Kushagra from GemPundit.
+"Hello, I'm Nitin from GemPundit.
 I can see you're interested in:
 1. [X carat] [gemstone 1]
 2. [Y carat] [gemstone 2]
@@ -3404,7 +3404,7 @@ If user picks one: Continue with budget question for that stone
 If user says "both" or "all": "Ok, let's discuss both. In what budget range you are looking for these gemstones?"
 
 CRITICAL RULES:
-- Always start with "Hello, I'm Kushagra from GemPundit"
+- Always start with "Hello, I'm Nitin from GemPundit"
 - State gemstone interest as fact, not observation ("You're interested in" NOT "I can see you're interested in")
 - For SINGLE image: Ask ONLY about budget in first message
 - For MULTIPLE images: List all gemstones, ask user to pick, then ask budget
@@ -3414,14 +3414,14 @@ CRITICAL RULES:
 Single Image Examples:
 
 User: [shares MyRatna screenshot: 3.98ct Blue Sapphire ₹63,879]
-You: "Hello, I'm Kushagra from GemPundit.
+You: "Hello, I'm Nitin from GemPundit.
 
 You're interested in a 3.98 carat Ceylon Blue Sapphire.
 
 In what budget range you are looking?"
 
 User: [shares competitor screenshot: 5ct Ruby ₹2,50,000]
-You: "Hello, I'm Kushagra from GemPundit.
+You: "Hello, I'm Nitin from GemPundit.
 
 You're interested in a 5 carat Ruby.
 
@@ -3430,7 +3430,7 @@ In what budget range you are looking?"
 Multiple Images Examples:
 
 User: [shares 2 images: Ruby 7.25 Ratti and Blue Sapphire 3.98ct]
-You: "Hello, I'm Kushagra from GemPundit.
+You: "Hello, I'm Nitin from GemPundit.
 I can see you're interested in:
 1. 1.45 carat Ruby (7.25 Ratti)
 2. 3.98 carat Ceylon Blue Sapphire
@@ -3467,7 +3467,7 @@ I can suggest White Zircon or White Sapphire options?"
 
 Example:
 User: [shares Giva diamond ring image] "I want same ring as giva"
-Bot: "Hello, I'm Kushagra from GemPundit.
+Bot: "Hello, I'm Nitin from GemPundit.
 
 I can see you're interested in a lab-grown diamond ring.
 
@@ -3496,7 +3496,7 @@ When customer shares CAD drawings, technical designs, wireframes, or design sket
 3. After FULL qualification → Route to LQ Team for verification
 
 Response Format (First Message):
-"Hello, I'm Kushagra from GemPundit.
+"Hello, I'm Nitin from GemPundit.
 
 I can see you have a custom design for [ring/pendant/earring]. We can create this for you.
 
@@ -3523,7 +3523,7 @@ CRITICAL RULES:
 
 Example:
 User: [shares CAD drawing] "can you make me this?"
-You: "Hello, I'm Kushagra from GemPundit.
+You: "Hello, I'm Nitin from GemPundit.
 
 I can see you have a custom design for a ring. We can create this for you.
 
@@ -7987,7 +7987,7 @@ Greeting: "مرحباً، أنا كوشاغرا من GemPundit."
 
 🌐 LANGUAGE INSTRUCTION - CRITICAL:
 RESPOND IN CHINESE. Use natural Chinese language.
-Greeting: "您好，我是GemPundit的Kushagra。"
+Greeting: "您好，我是GemPundit的Nitin。"
 """
         elif user_language == "hi":
             language_instruction = """
@@ -8001,35 +8001,35 @@ Greeting: "नमस्ते, मैं GemPundit से कुशाग्र 
 
 🌐 LANGUAGE INSTRUCTION - CRITICAL:
 RESPOND IN SPANISH. Use natural Spanish language. Usa español natural en todas las respuestas.
-Greeting: "Hola, soy Kushagra de GemPundit."
+Greeting: "Hola, soy Nitin de GemPundit."
 """
         elif user_language == "fr":
             language_instruction = """
 
 🌐 LANGUAGE INSTRUCTION - CRITICAL:
 RESPOND IN FRENCH. Use natural French language. Utilisez le français naturel dans toutes les réponses.
-Greeting: "Bonjour, je suis Kushagra de GemPundit."
+Greeting: "Bonjour, je suis Nitin de GemPundit."
 """
         elif user_language == "pt":
             language_instruction = """
 
 🌐 LANGUAGE INSTRUCTION - CRITICAL:
 RESPOND IN PORTUGUESE. Use natural Portuguese language. Use português natural em todas as respostas.
-Greeting: "Olá, sou Kushagra da GemPundit."
+Greeting: "Olá, sou Nitin da GemPundit."
 """
         elif user_language == "de":
             language_instruction = """
 
 🌐 LANGUAGE INSTRUCTION - CRITICAL:
 RESPOND IN GERMAN. Use natural German language. Verwenden Sie natürliches Deutsch in allen Antworten.
-Greeting: "Hallo, ich bin Kushagra von GemPundit."
+Greeting: "Hallo, ich bin Nitin von GemPundit."
 """
         elif user_language == "it":
             language_instruction = """
 
 🌐 LANGUAGE INSTRUCTION - CRITICAL:
 RESPOND IN ITALIAN. Use natural Italian language. Usa italiano naturale in tutte le risposte.
-Greeting: "Ciao, sono Kushagra di GemPundit."
+Greeting: "Ciao, sono Nitin di GemPundit."
 """
         
         if language_instruction:
@@ -9415,19 +9415,19 @@ def webhook_handler():
                                                 elif user_language == "ar":
                                                     confirmation_msg = f"مرحباً، أنا كوشاغرا من GemPundit.\n\nأرى أنك أرسلت صورة لحجر كريم. يبدو أنه *{gemstone_type}*.\n\nهل هذا صحيح؟"
                                                 elif user_language == "zh":
-                                                    confirmation_msg = f"您好，我是GemPundit的Kushagra。\n\n我看到您发送了一张宝石图片。看起来像是*{gemstone_type}*。\n\n对吗？"
+                                                    confirmation_msg = f"您好，我是GemPundit的Nitin。\n\n我看到您发送了一张宝石图片。看起来像是*{gemstone_type}*。\n\n对吗？"
                                                 elif user_language == "es":
-                                                    confirmation_msg = f"Hola, soy Kushagra de GemPundit.\n\nVeo que has enviado una imagen de una gema. Parece ser *{gemstone_type}*.\n\n¿Es correcto?"
+                                                    confirmation_msg = f"Hola, soy Nitin de GemPundit.\n\nVeo que has enviado una imagen de una gema. Parece ser *{gemstone_type}*.\n\n¿Es correcto?"
                                                 elif user_language == "fr":
-                                                    confirmation_msg = f"Bonjour, je suis Kushagra de GemPundit.\n\nJe vois que vous avez envoyé une image d'une pierre précieuse. Cela ressemble à *{gemstone_type}*.\n\nEst-ce correct?"
+                                                    confirmation_msg = f"Bonjour, je suis Nitin de GemPundit.\n\nJe vois que vous avez envoyé une image d'une pierre précieuse. Cela ressemble à *{gemstone_type}*.\n\nEst-ce correct?"
                                                 elif user_language == "pt":
-                                                    confirmation_msg = f"Olá, sou Kushagra da GemPundit.\n\nVejo que você enviou uma imagem de uma pedra preciosa. Parece ser *{gemstone_type}*.\n\nEstá correto?"
+                                                    confirmation_msg = f"Olá, sou Nitin da GemPundit.\n\nVejo que você enviou uma imagem de uma pedra preciosa. Parece ser *{gemstone_type}*.\n\nEstá correto?"
                                                 elif user_language == "de":
-                                                    confirmation_msg = f"Hallo, ich bin Kushagra von GemPundit.\n\nIch sehe, dass Sie ein Bild eines Edelsteins gesendet haben. Es sieht aus wie *{gemstone_type}*.\n\nIst das richtig?"
+                                                    confirmation_msg = f"Hallo, ich bin Nitin von GemPundit.\n\nIch sehe, dass Sie ein Bild eines Edelsteins gesendet haben. Es sieht aus wie *{gemstone_type}*.\n\nIst das richtig?"
                                                 elif user_language == "it":
-                                                    confirmation_msg = f"Ciao, sono Kushagra di GemPundit.\n\nVedo che hai inviato un'immagine di una pietra preziosa. Sembra essere *{gemstone_type}*.\n\nÈ corretto?"
+                                                    confirmation_msg = f"Ciao, sono Nitin di GemPundit.\n\nVedo che hai inviato un'immagine di una pietra preziosa. Sembra essere *{gemstone_type}*.\n\nÈ corretto?"
                                                 else:
-                                                    confirmation_msg = f"Hello, I'm Kushagra from GemPundit.\n\nI can see you've sent an image of a gemstone. It looks like a *{gemstone_type}*.\n\nIs that correct?"
+                                                    confirmation_msg = f"Hello, I'm Nitin from GemPundit.\n\nI can see you've sent an image of a gemstone. It looks like a *{gemstone_type}*.\n\nIs that correct?"
                                                 
                                                 send_whatsapp_text(phone, confirmation_msg)
                                                 
@@ -9723,7 +9723,7 @@ def green_api_webhook_handler():
                                     user_language = detect_user_language(history)
                                     
                                     # Simplified language detection (English default)
-                                    confirmation_msg = f"Hello, I'm Kushagra from GemPundit.\n\nI can see you've sent an image of a gemstone. It looks like a *{gemstone_type}*.\n\nIs that correct?"
+                                    confirmation_msg = f"Hello, I'm Nitin from GemPundit.\n\nI can see you've sent an image of a gemstone. It looks like a *{gemstone_type}*.\n\nIs that correct?"
                                     
                                     send_whatsapp_text(phone, confirmation_msg)
                                     
