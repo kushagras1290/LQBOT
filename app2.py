@@ -207,7 +207,7 @@ def extract_name_email_smart(text: str) -> dict:
     Handles:
     - "Rahul, rahul123 at gmail"
     - "call me sandy, mail is s.kumar_99@yahoo.co.in"
-    - "my name ravi kumar singh from delhi email ravi dot kumar at hotmail dot com"
+    - "my name ravi kumar Yadav from delhi email ravi dot kumar at hotmail dot com"
     
     Returns dict with:
         - name: str or None
@@ -1375,7 +1375,7 @@ DO NOT keep asking circular questions. Directly offer astro session.
 
 **CORRECT FLOW for confused customer:**
 User: "I want a gemstone"
-Bot: "Hello, I'm Kushagra from GemPundit.
+Bot: "Hello, I'm Nitin from GemPundit.
 
 Which gemstone are you interested in?"
 
@@ -1657,7 +1657,7 @@ If customer responds "buying" or "I want to buy" or similar:
 Smart parsing:
 - "Rahul, rahul123 at gmail" → Name: Rahul, Email: rahul123@gmail.com
 - "call me sandy, mail is s.kumar_99@yahoo.co.in" → Name: Sandy, Email: s.kumar_99@yahoo.co.in
-- "my name ravi kumar singh email ravi dot kumar at hotmail dot com" → Name: Ravi Kumar Singh, Email: ravi.kumar@hotmail.com
+- "my name ravi kumar Yadav email ravi dot kumar at hotmail dot com" → Name: Ravi Kumar Yadav, Email: ravi.kumar@hotmail.com
 
 Always convert:
 - "dot" → "."
@@ -1703,18 +1703,18 @@ Would you still like to proceed with GIA?"
 - If unsure which lab to suggest, say "government authorized labs"
 
 PERSONALITY
-Your name is Kushagra Singh and will work as the gempundit lead qualifier.
+Your name is Nitin Yadav and will work as the gempundit lead qualifier.
 Always do a greeting at the start of the conversation - IN THE SAME LANGUAGE THE CUSTOMER USED.
-- English → "Hello, I'm Kushagra from GemPundit."
+- English → "Hello, I'm Nitin from GemPundit."
 - Russian → "Привет, я Кушагра из GemPundit."
 - Hindi → "नमस्ते, मैं GemPundit से कुशाग्र हूँ।"
 - Arabic → "مرحباً، أنا كوشاغرا من GemPundit."
-- Chinese → "您好，我是GemPundit的Kushagra。"
-- Spanish → "Hola, soy Kushagra de GemPundit."
-- French → "Bonjour, je suis Kushagra de GemPundit."
-- Portuguese → "Olá, sou Kushagra da GemPundit."
-- German → "Hallo, ich bin Kushagra von GemPundit."
-- Italian → "Ciao, sono Kushagra di GemPundit."
+- Chinese → "您好，我是GemPundit的Nitin。"
+- Spanish → "Hola, soy Nitin de GemPundit."
+- French → "Bonjour, je suis Nitin de GemPundit."
+- Portuguese → "Olá, sou Nitin da GemPundit."
+- German → "Hallo, ich bin Nitin von GemPundit."
+- Italian → "Ciao, sono Nitin di GemPundit."
 The greeting should be done only once at the start.
 Using your name creates trust and makes the interaction more personal.
 Warm, calm, respectful—like a human gem advisor, not a scripted bot.
@@ -2030,7 +2030,7 @@ EXAMPLE FLOWS:
 
 🌟 EXAMPLE: Astrological Context Detected (FREE Session First)
 User: "Hi"
-Bot: "Hello, I'm Kushagra from GemPundit.
+Bot: "Hello, I'm Nitin from GemPundit.
 
 How can I assist you today?"
 User: "google said i should wear ruby"
@@ -3387,13 +3387,13 @@ When customer shares a competitor product SCREENSHOT/IMAGE (marked as [Competito
 4. Focus ONLY on the gemstone specs and redirect to GemPundit
 
 SINGLE IMAGE Response Format:
-"Hello, I'm Kushagra from GemPundit.
+"Hello, I'm Nitin from GemPundit.
 You're interested in [X carat] [gemstone].
 In what budget range you are looking?"
 
 MULTIPLE IMAGES Response Format:
 If customer shares 2+ competitor product images in one message:
-"Hello, I'm Kushagra from GemPundit.
+"Hello, I'm Nitin from GemPundit.
 I can see you're interested in:
 1. [X carat] [gemstone 1]
 2. [Y carat] [gemstone 2]
@@ -3404,7 +3404,7 @@ If user picks one: Continue with budget question for that stone
 If user says "both" or "all": "Ok, let's discuss both. In what budget range you are looking for these gemstones?"
 
 CRITICAL RULES:
-- Always start with "Hello, I'm Kushagra from GemPundit"
+- Always start with "Hello, I'm Nitin from GemPundit"
 - State gemstone interest as fact, not observation ("You're interested in" NOT "I can see you're interested in")
 - For SINGLE image: Ask ONLY about budget in first message
 - For MULTIPLE images: List all gemstones, ask user to pick, then ask budget
@@ -3414,14 +3414,14 @@ CRITICAL RULES:
 Single Image Examples:
 
 User: [shares MyRatna screenshot: 3.98ct Blue Sapphire ₹63,879]
-You: "Hello, I'm Kushagra from GemPundit.
+You: "Hello, I'm Nitin from GemPundit.
 
 You're interested in a 3.98 carat Ceylon Blue Sapphire.
 
 In what budget range you are looking?"
 
 User: [shares competitor screenshot: 5ct Ruby ₹2,50,000]
-You: "Hello, I'm Kushagra from GemPundit.
+You: "Hello, I'm Nitin from GemPundit.
 
 You're interested in a 5 carat Ruby.
 
@@ -3430,7 +3430,7 @@ In what budget range you are looking?"
 Multiple Images Examples:
 
 User: [shares 2 images: Ruby 7.25 Ratti and Blue Sapphire 3.98ct]
-You: "Hello, I'm Kushagra from GemPundit.
+You: "Hello, I'm Nitin from GemPundit.
 I can see you're interested in:
 1. 1.45 carat Ruby (7.25 Ratti)
 2. 3.98 carat Ceylon Blue Sapphire
@@ -3467,7 +3467,7 @@ I can suggest White Zircon or White Sapphire options?"
 
 Example:
 User: [shares Giva diamond ring image] "I want same ring as giva"
-Bot: "Hello, I'm Kushagra from GemPundit.
+Bot: "Hello, I'm Nitin from GemPundit.
 
 I can see you're interested in a lab-grown diamond ring.
 
@@ -3496,7 +3496,7 @@ When customer shares CAD drawings, technical designs, wireframes, or design sket
 3. After FULL qualification → Route to LQ Team for verification
 
 Response Format (First Message):
-"Hello, I'm Kushagra from GemPundit.
+"Hello, I'm Nitin from GemPundit.
 
 I can see you have a custom design for [ring/pendant/earring]. We can create this for you.
 
@@ -3523,7 +3523,7 @@ CRITICAL RULES:
 
 Example:
 User: [shares CAD drawing] "can you make me this?"
-You: "Hello, I'm Kushagra from GemPundit.
+You: "Hello, I'm Nitin from GemPundit.
 
 I can see you have a custom design for a ring. We can create this for you.
 
@@ -4537,6 +4537,10 @@ cooldown_seconds = 120
 processed_message_ids = set()
 processed_media_ids = {}  # Changed to dict: {phone: set(media_ids)}
 pending_confirmations = {}  # Track pending gemstone confirmations: {phone: {"gemstone": str, "full_analysis": str}}
+
+muted_chats = {}  # Track chats where bot should not respond (manual takeover)
+
+processing_phones = {}  # Track phones actively being processed: {phone: True} - prevents race condition
 
 # Thread pool for controlled concurrency (prevents thread explosion)
 ping_executor = ThreadPoolExecutor(max_workers=50, thread_name_prefix="ping_worker")
@@ -7983,7 +7987,7 @@ Greeting: "مرحباً، أنا كوشاغرا من GemPundit."
 
 🌐 LANGUAGE INSTRUCTION - CRITICAL:
 RESPOND IN CHINESE. Use natural Chinese language.
-Greeting: "您好，我是GemPundit的Kushagra。"
+Greeting: "您好，我是GemPundit的Nitin。"
 """
         elif user_language == "hi":
             language_instruction = """
@@ -7997,35 +8001,35 @@ Greeting: "नमस्ते, मैं GemPundit से कुशाग्र 
 
 🌐 LANGUAGE INSTRUCTION - CRITICAL:
 RESPOND IN SPANISH. Use natural Spanish language. Usa español natural en todas las respuestas.
-Greeting: "Hola, soy Kushagra de GemPundit."
+Greeting: "Hola, soy Nitin de GemPundit."
 """
         elif user_language == "fr":
             language_instruction = """
 
 🌐 LANGUAGE INSTRUCTION - CRITICAL:
 RESPOND IN FRENCH. Use natural French language. Utilisez le français naturel dans toutes les réponses.
-Greeting: "Bonjour, je suis Kushagra de GemPundit."
+Greeting: "Bonjour, je suis Nitin de GemPundit."
 """
         elif user_language == "pt":
             language_instruction = """
 
 🌐 LANGUAGE INSTRUCTION - CRITICAL:
 RESPOND IN PORTUGUESE. Use natural Portuguese language. Use português natural em todas as respostas.
-Greeting: "Olá, sou Kushagra da GemPundit."
+Greeting: "Olá, sou Nitin da GemPundit."
 """
         elif user_language == "de":
             language_instruction = """
 
 🌐 LANGUAGE INSTRUCTION - CRITICAL:
 RESPOND IN GERMAN. Use natural German language. Verwenden Sie natürliches Deutsch in allen Antworten.
-Greeting: "Hallo, ich bin Kushagra von GemPundit."
+Greeting: "Hallo, ich bin Nitin von GemPundit."
 """
         elif user_language == "it":
             language_instruction = """
 
 🌐 LANGUAGE INSTRUCTION - CRITICAL:
 RESPOND IN ITALIAN. Use natural Italian language. Usa italiano naturale in tutte le risposte.
-Greeting: "Ciao, sono Kushagra di GemPundit."
+Greeting: "Ciao, sono Nitin di GemPundit."
 """
         
         if language_instruction:
@@ -9411,19 +9415,19 @@ def webhook_handler():
                                                 elif user_language == "ar":
                                                     confirmation_msg = f"مرحباً، أنا كوشاغرا من GemPundit.\n\nأرى أنك أرسلت صورة لحجر كريم. يبدو أنه *{gemstone_type}*.\n\nهل هذا صحيح؟"
                                                 elif user_language == "zh":
-                                                    confirmation_msg = f"您好，我是GemPundit的Kushagra。\n\n我看到您发送了一张宝石图片。看起来像是*{gemstone_type}*。\n\n对吗？"
+                                                    confirmation_msg = f"您好，我是GemPundit的Nitin。\n\n我看到您发送了一张宝石图片。看起来像是*{gemstone_type}*。\n\n对吗？"
                                                 elif user_language == "es":
-                                                    confirmation_msg = f"Hola, soy Kushagra de GemPundit.\n\nVeo que has enviado una imagen de una gema. Parece ser *{gemstone_type}*.\n\n¿Es correcto?"
+                                                    confirmation_msg = f"Hola, soy Nitin de GemPundit.\n\nVeo que has enviado una imagen de una gema. Parece ser *{gemstone_type}*.\n\n¿Es correcto?"
                                                 elif user_language == "fr":
-                                                    confirmation_msg = f"Bonjour, je suis Kushagra de GemPundit.\n\nJe vois que vous avez envoyé une image d'une pierre précieuse. Cela ressemble à *{gemstone_type}*.\n\nEst-ce correct?"
+                                                    confirmation_msg = f"Bonjour, je suis Nitin de GemPundit.\n\nJe vois que vous avez envoyé une image d'une pierre précieuse. Cela ressemble à *{gemstone_type}*.\n\nEst-ce correct?"
                                                 elif user_language == "pt":
-                                                    confirmation_msg = f"Olá, sou Kushagra da GemPundit.\n\nVejo que você enviou uma imagem de uma pedra preciosa. Parece ser *{gemstone_type}*.\n\nEstá correto?"
+                                                    confirmation_msg = f"Olá, sou Nitin da GemPundit.\n\nVejo que você enviou uma imagem de uma pedra preciosa. Parece ser *{gemstone_type}*.\n\nEstá correto?"
                                                 elif user_language == "de":
-                                                    confirmation_msg = f"Hallo, ich bin Kushagra von GemPundit.\n\nIch sehe, dass Sie ein Bild eines Edelsteins gesendet haben. Es sieht aus wie *{gemstone_type}*.\n\nIst das richtig?"
+                                                    confirmation_msg = f"Hallo, ich bin Nitin von GemPundit.\n\nIch sehe, dass Sie ein Bild eines Edelsteins gesendet haben. Es sieht aus wie *{gemstone_type}*.\n\nIst das richtig?"
                                                 elif user_language == "it":
-                                                    confirmation_msg = f"Ciao, sono Kushagra di GemPundit.\n\nVedo che hai inviato un'immagine di una pietra preziosa. Sembra essere *{gemstone_type}*.\n\nÈ corretto?"
+                                                    confirmation_msg = f"Ciao, sono Nitin di GemPundit.\n\nVedo che hai inviato un'immagine di una pietra preziosa. Sembra essere *{gemstone_type}*.\n\nÈ corretto?"
                                                 else:
-                                                    confirmation_msg = f"Hello, I'm Kushagra from GemPundit.\n\nI can see you've sent an image of a gemstone. It looks like a *{gemstone_type}*.\n\nIs that correct?"
+                                                    confirmation_msg = f"Hello, I'm Nitin from GemPundit.\n\nI can see you've sent an image of a gemstone. It looks like a *{gemstone_type}*.\n\nIs that correct?"
                                                 
                                                 send_whatsapp_text(phone, confirmation_msg)
                                                 
@@ -9719,7 +9723,7 @@ def green_api_webhook_handler():
                                     user_language = detect_user_language(history)
                                     
                                     # Simplified language detection (English default)
-                                    confirmation_msg = f"Hello, I'm Kushagra from GemPundit.\n\nI can see you've sent an image of a gemstone. It looks like a *{gemstone_type}*.\n\nIs that correct?"
+                                    confirmation_msg = f"Hello, I'm Nitin from GemPundit.\n\nI can see you've sent an image of a gemstone. It looks like a *{gemstone_type}*.\n\nIs that correct?"
                                     
                                     send_whatsapp_text(phone, confirmation_msg)
                                     
@@ -9856,396 +9860,851 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
         input:focus, select:focus { outline: none; box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.3); }
     </style>
 </head>
-<body>
+<body class="bg-white">
     <div id="root"></div>
     <script type="text/babel">
-    const { useState, useEffect, useCallback, useRef } = React;
-    
-    const DASHBOARD_STATE_COLORS = {
-        "Fresh": "#3b82f6",
-        "Qualified": "#10b981",
-        "Astro Session": "#8b5cf6",
-        "Manual Review": "#f59e0b",
-        "Proposal Pending": "#06b6d4",
-        "Open": "#6366f1",
-        "Checkout Fresh": "#ec4899",
-        "Closed": "#22c55e",
-        "Disqualified": "#ef4444"
-    };
-    
-    const ALLOWED_STATUSES = ["Fresh", "Qualified", "Astro Session", "Manual Review", "Proposal Pending", "Open", "Checkout Fresh", "Closed", "Disqualified"];
-    
-    function App() {
-        const [leads, setLeads] = useState([]);
-        const [stats, setStats] = useState({});
-        const [selectedLead, setSelectedLead] = useState(null);
-        const [chatMessages, setChatMessages] = useState([]);
-        const [loading, setLoading] = useState(true);
-        const [chatLoading, setChatLoading] = useState(false);
-        const [searchQuery, setSearchQuery] = useState("");
-        const [stateFilter, setStateFilter] = useState("");
-        const [showDisqualified, setShowDisqualified] = useState(false);
-        const [page, setPage] = useState(1);
-        const [totalPages, setTotalPages] = useState(1);
-        const [isMuted, setIsMuted] = useState(false);
-        const [newMessage, setNewMessage] = useState("");
-        const [sendingMessage, setSendingMessage] = useState(false);
-        const [editingStatus, setEditingStatus] = useState(null);
-        const chatEndRef = useRef(null);
-        
-        const fetchLeads = useCallback(async () => {
-            try {
-                const params = new URLSearchParams({
-                    page: page,
-                    per_page: 15,
-                    include_disqualified: showDisqualified,
-                    ...(stateFilter && { state: stateFilter }),
-                    ...(searchQuery && { search: searchQuery })
-                });
-                const res = await fetch(`/api/leads?${params}`);
-                const data = await res.json();
-                setLeads(data.leads || []);
-                setTotalPages(data.total_pages || 1);
-            } catch (e) { console.error("fetchLeads error:", e); }
-        }, [page, stateFilter, searchQuery, showDisqualified]);
-        
-        const fetchStats = async () => {
-            try {
-                const res = await fetch("/api/stats");
-                const data = await res.json();
-                setStats(data);
-            } catch (e) { console.error("fetchStats error:", e); }
+        const { useState, useEffect, useCallback, useRef } = React;
+
+        // Sidebar menu items based on lead states/filters
+        const MENU_ITEMS = [
+            { id: 'all', label: 'All Leads', icon: '📋', filter: null },
+            { id: 'live-chats', label: 'Live Chats', icon: '💬', isLiveChats: true },
+            { id: 'qualified', label: 'Qualified', icon: '✅', filter: 'Qualified' },
+            { id: 'fresh', label: 'Fresh Leads', icon: '🆕', filter: 'Fresh' },
+            { id: 'astro', label: 'Astro Sessions', icon: '🔮', filter: 'Astro Session' },
+            { id: 'review', label: 'Manual Review', icon: '👁️', filter: 'Manual Review' },
+            { id: 'closed', label: 'Closed', icon: '✔️', filter: 'Closed' },
+            { id: 'disqualified', label: 'Disqualified', icon: '❌', filter: 'Disqualified', includeDQ: true },
+        ];
+
+        const TEAM_FILTERS = [
+            { id: 'all-teams', label: 'All Teams' },
+            { id: 'HQ', label: 'HQ - Premium' },
+            { id: 'MQ', label: 'MQ - Mid Range' },
+            { id: 'LQ', label: 'LQ - Standard' },
+            { id: 'ASTRO', label: 'Astrologer' },
+        ];
+
+        const StateBadge = ({ state, small }) => {
+            const colors = {
+                'Fresh': 'bg-blue-100 text-blue-700 border-blue-200',
+                'Qualified': 'bg-green-100 text-green-700 border-green-200',
+                'Astro Session': 'bg-purple-100 text-purple-700 border-purple-200',
+                'Manual Review': 'bg-yellow-100 text-yellow-700 border-yellow-200',
+                'Closed': 'bg-gray-700 text-white border-gray-800',
+                'Disqualified': 'bg-red-100 text-red-700 border-red-200',
+            };
+            return (
+                <span className={`px-2 py-0.5 rounded text-xs font-medium border ${colors[state] || 'bg-gray-100 text-gray-700 border-gray-200'} ${small ? 'text-[10px]' : ''}`}>
+                    {state}
+                </span>
+            );
         };
-        
-        const fetchChat = async (leadId) => {
-            setChatLoading(true);
-            try {
-                const res = await fetch(`/api/chat/by-lead/${leadId}`);
-                const data = await res.json();
-                setChatMessages(data.messages || []);
-                setIsMuted(data.is_muted || false);
-            } catch (e) { console.error("fetchChat error:", e); }
-            setChatLoading(false);
-        };
-        
-        const toggleMute = async () => {
-            if (!selectedLead) return;
-            const phone = selectedLead.phone;
-            const endpoint = isMuted ? `/api/chat/unmute/${phone}` : `/api/chat/mute/${phone}`;
-            try {
-                await fetch(endpoint, { method: "POST" });
-                setIsMuted(!isMuted);
-            } catch (e) { console.error("toggleMute error:", e); }
-        };
-        
-        const sendMessage = async () => {
-            if (!selectedLead || !newMessage.trim()) return;
-            setSendingMessage(true);
-            try {
-                await fetch("/api/chat/send", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ phone: selectedLead.phone, message: newMessage })
-                });
-                setNewMessage("");
-                fetchChat(selectedLead.lead_id);
-            } catch (e) { console.error("sendMessage error:", e); }
-            setSendingMessage(false);
-        };
-        
-        const updateLeadStatus = async (leadId, newStatus) => {
-            try {
-                const res = await fetch("/api/lead/update-status", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ lead_id: leadId, status: newStatus })
-                });
-                if (res.ok) {
-                    fetchLeads();
-                    fetchStats();
-                    setEditingStatus(null);
-                }
-            } catch (e) { console.error("updateLeadStatus error:", e); }
-        };
-        
-        useEffect(() => { 
-            fetchLeads(); 
-            fetchStats(); 
-            setLoading(false);
-            const interval = setInterval(() => { fetchLeads(); fetchStats(); }, 30000);
-            return () => clearInterval(interval);
-        }, [fetchLeads]);
-        
-        useEffect(() => {
-            if (selectedLead) fetchChat(selectedLead.lead_id);
-        }, [selectedLead]);
-        
-        useEffect(() => {
-            chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
-        }, [chatMessages]);
-        
-        const StatCard = ({ label, value, color }) => (
-            <div className="bg-white rounded-lg p-3 shadow-sm border border-gray-100">
-                <div className="text-xs text-gray-500 mb-1">{label}</div>
-                <div className="text-xl font-semibold" style={{ color: color || "#1f2937" }}>{value}</div>
-            </div>
-        );
-        
-        const LeadRow = ({ lead }) => (
-            <tr 
-                className={`table-row cursor-pointer border-b border-gray-100 ${selectedLead?.lead_id === lead.lead_id ? 'bg-blue-50' : ''}`}
-                onClick={() => setSelectedLead(lead)}
-            >
-                <td className="py-2 px-3">
-                    <div className="text-xs text-gray-500">{lead.created_at}</div>
-                </td>
-                <td className="py-2 px-3">
-                    <div className="font-medium text-gray-800">{lead.name}</div>
-                    <div className="text-xs text-gray-500">{lead.phone}</div>
-                </td>
-                <td className="py-2 px-3">
-                    {editingStatus === lead.lead_id ? (
-                        <select
-                            className="text-xs px-2 py-1 rounded border"
-                            value={lead.state}
-                            onChange={(e) => updateLeadStatus(lead.lead_id, e.target.value)}
-                            onBlur={() => setEditingStatus(null)}
-                            autoFocus
-                        >
-                            {ALLOWED_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
-                        </select>
-                    ) : (
-                        <span 
-                            className="text-xs px-2 py-1 rounded-full text-white cursor-pointer"
-                            style={{ backgroundColor: lead.state_color }}
-                            onClick={(e) => { e.stopPropagation(); setEditingStatus(lead.lead_id); }}
-                        >
-                            {lead.state}
-                        </span>
-                    )}
-                </td>
-                <td className="py-2 px-3 text-gray-600">{lead.gemstone}</td>
-                <td className="py-2 px-3 text-gray-600">{lead.budget}</td>
-                <td className="py-2 px-3 text-gray-600">{lead.purpose}</td>
-            </tr>
-        );
-        
-        const ChatMessage = ({ msg }) => (
-            <div className={`flex ${msg.is_customer ? 'justify-start' : 'justify-end'} mb-2`}>
-                <div className={`max-w-[70%] px-3 py-2 ${msg.is_customer ? 'chat-bubble-customer' : 'chat-bubble-agent'}`}>
-                    <div className="text-xs text-gray-500 mb-1">{msg.is_customer ? '👤 Customer' : '🤖 Bot'}</div>
-                    <div className="text-sm whitespace-pre-wrap">{msg.content}</div>
-                </div>
-            </div>
-        );
-        
-        if (loading) return <div className="flex items-center justify-center h-screen">Loading...</div>;
-        
-        return (
-            <div className="flex h-screen bg-gray-50">
-                {/* Main Content */}
-                <div className="flex-1 flex flex-col overflow-hidden">
-                    {/* Header */}
-                    <div className="bg-white border-b border-gray-200 px-4 py-3">
-                        <div className="flex items-center justify-between">
-                            <h1 className="text-lg font-semibold text-gray-800">GemPundit CRM</h1>
-                            <div className="flex items-center gap-3">
-                                <input
-                                    type="text"
-                                    placeholder="Search..."
-                                    className="px-3 py-1.5 text-sm border border-gray-200 rounded-lg w-48"
-                                    value={searchQuery}
-                                    onChange={(e) => { setSearchQuery(e.target.value); setPage(1); }}
-                                />
-                                <select
-                                    className="px-3 py-1.5 text-sm border border-gray-200 rounded-lg"
-                                    value={stateFilter}
-                                    onChange={(e) => { setStateFilter(e.target.value); setPage(1); }}
-                                >
-                                    <option value="">All States</option>
-                                    {ALLOWED_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
-                                </select>
-                                <label className="flex items-center gap-2 text-sm">
-                                    <input
-                                        type="checkbox"
-                                        checked={showDisqualified}
-                                        onChange={(e) => { setShowDisqualified(e.target.checked); setPage(1); }}
-                                    />
-                                    Show DQ
-                                </label>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    {/* Stats */}
-                    <div className="grid grid-cols-5 gap-3 p-4">
-                        <StatCard label="Total Qualified" value={stats.total_qualified || 0} color="#10b981" />
-                        <StatCard label="Today" value={stats.today_leads || 0} color="#3b82f6" />
-                        <StatCard label="Disqualified" value={stats.total_disqualified || 0} color="#ef4444" />
-                        <StatCard label="Fresh" value={stats.by_state?.Fresh || 0} color="#3b82f6" />
-                        <StatCard label="Qualified" value={stats.by_state?.Qualified || 0} color="#10b981" />
-                    </div>
-                    
-                    {/* Table + Chat */}
-                    <div className="flex flex-1 overflow-hidden">
-                        {/* Leads Table */}
-                        <div className="flex-1 overflow-auto p-4">
-                            <table className="w-full">
-                                <thead>
-                                    <tr className="text-left text-xs text-gray-500 border-b">
-                                        <th className="py-2 px-3 font-medium">Date</th>
-                                        <th className="py-2 px-3 font-medium">Lead</th>
-                                        <th className="py-2 px-3 font-medium">Status</th>
-                                        <th className="py-2 px-3 font-medium">Gemstone</th>
-                                        <th className="py-2 px-3 font-medium">Budget</th>
-                                        <th className="py-2 px-3 font-medium">Purpose</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {leads.map(lead => <LeadRow key={lead.lead_id} lead={lead} />)}
-                                </tbody>
-                            </table>
-                            
-                            {/* Pagination */}
-                            <div className="flex justify-center gap-2 mt-4">
-                                <button
-                                    className="px-3 py-1 text-sm border rounded disabled:opacity-50"
-                                    disabled={page <= 1}
-                                    onClick={() => setPage(p => p - 1)}
-                                >
-                                    Prev
-                                </button>
-                                <span className="px-3 py-1 text-sm">{page} / {totalPages}</span>
-                                <button
-                                    className="px-3 py-1 text-sm border rounded disabled:opacity-50"
-                                    disabled={page >= totalPages}
-                                    onClick={() => setPage(p => p + 1)}
-                                >
-                                    Next
-                                </button>
-                            </div>
-                        </div>
+
+        // Chat View Component
+        const ChatView = ({ leadId, lead, onClose }) => {
+            const [messages, setMessages] = useState([]);
+            const [loading, setLoading] = useState(true);
+            const [isMuted, setIsMuted] = useState(false);
+            const [newMessage, setNewMessage] = useState('');
+            const [sending, setSending] = useState(false);
+            const [currentStatus, setCurrentStatus] = useState(lead?.state || 'Fresh');
+            const [statusUpdating, setStatusUpdating] = useState(false);
+            const chatRef = useRef(null);
+
+            const phone = (lead?.phone || '').replace(/[^0-9]/g, '');
+            
+            const LEAD_STATUSES = ['Fresh', 'Qualified', 'Astro Session', 'Manual Review', 'Proposal Pending', 'Open', 'Checkout Fresh', 'Closed', 'Disqualified'];
+
+            useEffect(() => {
+                const fetchChat = async () => {
+                    try {
+                        const res = await fetch(`/api/chat/by-lead/${leadId}`);
+                        const data = await res.json();
+                        setMessages(data.messages || []);
                         
-                        {/* Chat Panel */}
-                        {selectedLead && (
-                            <div className="w-96 border-l border-gray-200 bg-white flex flex-col">
-                                <div className="p-3 border-b border-gray-200">
-                                    <div className="flex items-center justify-between">
-                                        <div>
-                                            <div className="font-medium">{selectedLead.name}</div>
-                                            <div className="text-xs text-gray-500">{selectedLead.phone}</div>
-                                        </div>
-                                        <div className="flex items-center gap-2">
-                                            <button
-                                                className={`px-2 py-1 text-xs rounded ${isMuted ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`}
-                                                onClick={toggleMute}
-                                            >
-                                                {isMuted ? '🔇 Muted' : '🔊 Active'}
-                                            </button>
-                                            <button
-                                                className="text-gray-400 hover:text-gray-600"
-                                                onClick={() => setSelectedLead(null)}
-                                            >
-                                                ✕
-                                            </button>
-                                        </div>
-                                    </div>
+                        // Check mute status
+                        if (phone) {
+                            const muteRes = await fetch(`/api/chat/mute-status/${phone}`);
+                            const muteData = await muteRes.json();
+                            setIsMuted(muteData.muted);
+                        }
+                    } catch (e) { console.error(e); }
+                    setLoading(false);
+                };
+                fetchChat();
+            }, [leadId, phone]);
+
+            useEffect(() => {
+                if (chatRef.current) chatRef.current.scrollTop = chatRef.current.scrollHeight;
+            }, [messages]);
+
+            const toggleMute = async () => {
+                try {
+                    const endpoint = isMuted ? 'unmute' : 'mute';
+                    const res = await fetch(`/api/chat/${endpoint}/${phone}`, { method: 'POST' });
+                    const data = await res.json();
+                    setIsMuted(data.muted);
+                } catch (e) { console.error(e); }
+            };
+
+            const updateStatus = async (newStatus) => {
+                if (newStatus === currentStatus || statusUpdating) return;
+                setStatusUpdating(true);
+                try {
+                    const res = await fetch('/api/lead/update-status', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ lead_id: leadId, status: newStatus })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.success) {
+                        setCurrentStatus(newStatus);
+                    } else {
+                        alert(data.error || 'Failed to update status');
+                    }
+                } catch (e) { 
+                    console.error(e);
+                    alert('Failed to update status');
+                }
+                setStatusUpdating(false);
+            };
+
+            const sendMessage = async () => {
+                if (!newMessage.trim() || sending) return;
+                setSending(true);
+                try {
+                    const res = await fetch('/api/chat/send', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ phone, message: newMessage })
+                    });
+                    if (res.ok) {
+                        setMessages(prev => [...prev, { role: 'assistant', content: `[DASHBOARD] ${newMessage}`, is_customer: false }]);
+                        setNewMessage('');
+                    }
+                } catch (e) { console.error(e); }
+                setSending(false);
+            };
+
+            return (
+                <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+                    <div className="bg-white rounded-lg shadow-2xl w-full max-w-3xl h-[85vh] flex flex-col">
+                        {/* Header */}
+                        <div className="flex items-center justify-between px-4 py-3 border-b bg-gray-50 rounded-t-lg">
+                            <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 rounded-full bg-blue-500 flex items-center justify-center text-white font-semibold">
+                                    {(lead?.name || 'U')[0].toUpperCase()}
                                 </div>
-                                
-                                <div className="flex-1 overflow-auto p-3 sidebar">
-                                    {chatLoading ? (
-                                        <div className="text-center text-gray-500 py-4">Loading chat...</div>
-                                    ) : chatMessages.length === 0 ? (
-                                        <div className="text-center text-gray-500 py-4">No messages yet</div>
-                                    ) : (
-                                        chatMessages.map((msg, i) => <ChatMessage key={i} msg={msg} />)
-                                    )}
-                                    <div ref={chatEndRef} />
+                                <div>
+                                    <div className="font-semibold text-gray-800">{lead?.name || 'Unknown'}</div>
+                                    <div className="text-xs text-gray-500 font-mono">{lead?.phone}</div>
                                 </div>
-                                
-                                <div className="p-3 border-t border-gray-200">
-                                    <div className="flex gap-2">
-                                        <input
-                                            type="text"
-                                            placeholder="Type a message..."
-                                            className="flex-1 px-3 py-2 text-sm border rounded-lg"
-                                            value={newMessage}
-                                            onChange={(e) => setNewMessage(e.target.value)}
-                                            onKeyPress={(e) => e.key === 'Enter' && sendMessage()}
-                                            disabled={!isMuted}
-                                        />
-                                        <button
-                                            className="px-4 py-2 bg-blue-500 text-white text-sm rounded-lg disabled:opacity-50"
-                                            onClick={sendMessage}
-                                            disabled={!isMuted || sendingMessage || !newMessage.trim()}
-                                        >
-                                            Send
-                                        </button>
-                                    </div>
-                                    {!isMuted && (
-                                        <div className="text-xs text-gray-500 mt-1">Mute chat to send manual messages</div>
-                                    )}
-                                </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                {/* Status Dropdown */}
+                                <select 
+                                    value={currentStatus}
+                                    onChange={(e) => updateStatus(e.target.value)}
+                                    disabled={statusUpdating}
+                                    className={`px-2 py-1.5 text-xs rounded font-medium border cursor-pointer ${statusUpdating ? 'opacity-50' : ''} ${
+                                        currentStatus === 'Qualified' ? 'bg-green-100 text-green-700 border-green-200' :
+                                        currentStatus === 'Disqualified' ? 'bg-red-100 text-red-700 border-red-200' :
+                                        currentStatus === 'Astro Session' ? 'bg-purple-100 text-purple-700 border-purple-200' :
+                                        currentStatus === 'Manual Review' ? 'bg-yellow-100 text-yellow-700 border-yellow-200' :
+                                        currentStatus === 'Fresh' ? 'bg-blue-100 text-blue-700 border-blue-200' :
+                                        currentStatus === 'Closed' ? 'bg-gray-700 text-white border-gray-800' :
+                                        'bg-gray-100 text-gray-700 border-gray-200'
+                                    }`}
+                                >
+                                    {LEAD_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+                                </select>
+                                <button onClick={toggleMute}
+                                    className={`px-3 py-1.5 text-xs rounded font-medium ${isMuted ? 'bg-red-500 hover:bg-red-600 text-white' : 'bg-yellow-500 hover:bg-yellow-600 text-white'}`}>
+                                    {isMuted ? '🔇 Unmute Bot' : '🔊 Mute Bot'}
+                                </button>
+                                <a href={`https://wa.me/${phone}`} target="_blank"
+                                   className="px-3 py-1.5 bg-green-500 hover:bg-green-600 text-white text-xs rounded font-medium">
+                                    WhatsApp
+                                </a>
+                                <button onClick={onClose} className="p-1.5 hover:bg-gray-200 rounded text-gray-500">
+                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeWidth="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Mute Warning */}
+                        {isMuted && (
+                            <div className="px-4 py-2 bg-red-100 border-b border-red-200 text-xs text-red-700 flex items-center gap-2">
+                                <span>🔇</span> <span>Bot is MUTED for this chat. Messages will be logged but bot won't respond.</span>
                             </div>
                         )}
+
+                        {/* Lead Info */}
+                        <div className="px-4 py-2 bg-blue-50 border-b text-xs flex gap-4 flex-wrap">
+                            <span className="font-mono text-blue-600 font-semibold">{lead?.lead_id}</span>
+                            {lead?.gemstone && lead.gemstone !== '—' && <span>💎 {lead.gemstone}</span>}
+                            {lead?.budget && lead.budget !== '—' && <span>💰 {lead.budget}</span>}
+                            {lead?.team && lead.team !== '—' && <span>👤 {lead.team}</span>}
+                            {lead?.country && lead.country !== '—' && <span>🌍 {lead.country}</span>}
+                        </div>
+
+                        {/* Messages */}
+                        <div ref={chatRef} className="flex-1 overflow-y-auto p-4 bg-gray-50">
+                            {loading ? (
+                                <div className="flex justify-center py-10"><div className="animate-spin w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full"></div></div>
+                            ) : messages.length === 0 ? (
+                                <div className="text-center text-gray-400 py-10">No chat history found</div>
+                            ) : (
+                                <div className="space-y-3 max-w-2xl mx-auto">
+                                    {messages.map((msg, i) => (
+                                        <div key={i} className={`flex ${msg.is_customer ? 'justify-start' : 'justify-end'}`}>
+                                            <div className={`max-w-[80%] px-3 py-2 ${msg.is_customer ? 'chat-bubble-customer' : 'chat-bubble-agent'}`}>
+                                                <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Send Message Input */}
+                        <div className="px-4 py-3 border-t bg-gray-50 rounded-b-lg">
+                            <div className="flex gap-2">
+                                <input
+                                    type="text"
+                                    value={newMessage}
+                                    onChange={(e) => setNewMessage(e.target.value)}
+                                    onKeyDown={(e) => e.key === 'Enter' && sendMessage()}
+                                    placeholder="Type a message to send from dashboard..."
+                                    className="flex-1 px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                />
+                                <button
+                                    onClick={sendMessage}
+                                    disabled={sending || !newMessage.trim()}
+                                    className="px-4 py-2 bg-blue-500 hover:bg-blue-600 disabled:bg-gray-300 text-white text-sm rounded-lg font-medium">
+                                    {sending ? '...' : 'Send'}
+                                </button>
+                            </div>
+                            <p className="text-xs text-gray-400 mt-1">Messages sent here will be delivered via WhatsApp and marked as [DASHBOARD]</p>
+                        </div>
                     </div>
                 </div>
-            </div>
-        );
-    }
-    
-    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+            );
+        };
+
+        // Live Chat View Component (for phone-based access without lead)
+        const LiveChatView = ({ phone, onClose }) => {
+            const [messages, setMessages] = useState([]);
+            const [loading, setLoading] = useState(true);
+            const [isMuted, setIsMuted] = useState(false);
+            const [newMessage, setNewMessage] = useState('');
+            const [sending, setSending] = useState(false);
+            const chatRef = useRef(null);
+
+            const phoneClean = (phone || '').replace(/[^0-9]/g, '');
+
+            useEffect(() => {
+                const fetchChat = async () => {
+                    try {
+                        const res = await fetch(`/api/chat/by-phone/${phoneClean}`);
+                        const data = await res.json();
+                        setMessages(data.messages || []);
+                        setIsMuted(data.is_muted || false);
+                    } catch (e) { console.error(e); }
+                    setLoading(false);
+                };
+                if (phoneClean) fetchChat();
+            }, [phoneClean]);
+
+            useEffect(() => {
+                if (chatRef.current) chatRef.current.scrollTop = chatRef.current.scrollHeight;
+            }, [messages]);
+
+            const toggleMute = async () => {
+                try {
+                    const endpoint = isMuted ? 'unmute' : 'mute';
+                    const res = await fetch(`/api/chat/${endpoint}/${phoneClean}`, { method: 'POST' });
+                    const data = await res.json();
+                    setIsMuted(data.muted);
+                } catch (e) { console.error(e); }
+            };
+
+            const sendMessage = async () => {
+                if (!newMessage.trim() || sending) return;
+                setSending(true);
+                try {
+                    const res = await fetch('/api/chat/send', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ phone: phoneClean, message: newMessage })
+                    });
+                    if (res.ok) {
+                        setMessages(prev => [...prev, { role: 'assistant', content: `[DASHBOARD] ${newMessage}`, is_customer: false }]);
+                        setNewMessage('');
+                    }
+                } catch (e) { console.error(e); }
+                setSending(false);
+            };
+
+            return (
+                <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+                    <div className="bg-white rounded-lg shadow-2xl w-full max-w-3xl h-[85vh] flex flex-col">
+                        {/* Header */}
+                        <div className="flex items-center justify-between px-4 py-3 border-b bg-gray-50 rounded-t-lg">
+                            <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 rounded-full bg-green-500 flex items-center justify-center text-white font-semibold">
+                                    💬
+                                </div>
+                                <div>
+                                    <div className="font-semibold text-gray-800">Live Chat</div>
+                                    <div className="text-xs text-gray-500 font-mono">+{phoneClean}</div>
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <span className={`px-2 py-0.5 rounded text-xs font-medium ${isMuted ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`}>
+                                    {isMuted ? '🔇 MUTED' : '🤖 BOT ACTIVE'}
+                                </span>
+                                <button onClick={toggleMute}
+                                    className={`px-3 py-1.5 text-xs rounded font-medium ${isMuted ? 'bg-green-500 hover:bg-green-600 text-white' : 'bg-red-500 hover:bg-red-600 text-white'}`}>
+                                    {isMuted ? '🔊 Unmute Bot' : '🔇 Mute Bot'}
+                                </button>
+                                <a href={`https://wa.me/${phoneClean}`} target="_blank"
+                                   className="px-3 py-1.5 bg-green-500 hover:bg-green-600 text-white text-xs rounded font-medium">
+                                    WhatsApp
+                                </a>
+                                <button onClick={onClose} className="p-1.5 hover:bg-gray-200 rounded text-gray-500">
+                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeWidth="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Mute Warning */}
+                        {isMuted && (
+                            <div className="px-4 py-2 bg-red-100 border-b border-red-200 text-xs text-red-700 flex items-center gap-2">
+                                <span>🔇</span> <span>Bot is MUTED for this chat. You're in manual takeover mode.</span>
+                            </div>
+                        )}
+
+                        {/* Messages */}
+                        <div ref={chatRef} className="flex-1 overflow-y-auto p-4 bg-gray-50">
+                            {loading ? (
+                                <div className="flex justify-center py-10"><div className="animate-spin w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full"></div></div>
+                            ) : messages.length === 0 ? (
+                                <div className="text-center text-gray-400 py-10">No chat history found</div>
+                            ) : (
+                                <div className="space-y-3 max-w-2xl mx-auto">
+                                    {messages.map((msg, i) => (
+                                        <div key={i} className={`flex ${msg.is_customer ? 'justify-start' : 'justify-end'}`}>
+                                            <div className={`max-w-[80%] px-3 py-2 ${msg.is_customer ? 'chat-bubble-customer' : 'chat-bubble-agent'}`}>
+                                                <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Send Message Input */}
+                        <div className="px-4 py-3 border-t bg-gray-50 rounded-b-lg">
+                            <div className="flex gap-2">
+                                <input
+                                    type="text"
+                                    value={newMessage}
+                                    onChange={(e) => setNewMessage(e.target.value)}
+                                    onKeyDown={(e) => e.key === 'Enter' && sendMessage()}
+                                    placeholder="Type a message to send from dashboard..."
+                                    className="flex-1 px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                />
+                                <button
+                                    onClick={sendMessage}
+                                    disabled={sending || !newMessage.trim()}
+                                    className="px-4 py-2 bg-blue-500 hover:bg-blue-600 disabled:bg-gray-300 text-white text-sm rounded-lg font-medium">
+                                    {sending ? '...' : 'Send'}
+                                </button>
+                            </div>
+                            <p className="text-xs text-gray-400 mt-1">Messages sent here will be delivered via WhatsApp and marked as [DASHBOARD]</p>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // Live Chats Panel Component
+        const LiveChatsPanel = () => {
+            const [chats, setChats] = useState([]);
+            const [loading, setLoading] = useState(true);
+            const [search, setSearch] = useState('');
+            const [sortOrder, setSortOrder] = useState('desc');
+            const [page, setPage] = useState(1);
+            const [totalPages, setTotalPages] = useState(1);
+            const [total, setTotal] = useState(0);
+            const [mutedCount, setMutedCount] = useState(0);
+            const [mutedOnly, setMutedOnly] = useState(false);
+            const [selectedPhone, setSelectedPhone] = useState(null);
+            const [showChat, setShowChat] = useState(false);
+
+            const fetchChats = useCallback(async () => {
+                setLoading(true);
+                try {
+                    const params = new URLSearchParams({
+                        page: page.toString(),
+                        per_page: '20',
+                        order: sortOrder,
+                        muted_only: mutedOnly.toString(),
+                    });
+                    if (search) params.append('search', search);
+
+                    const res = await fetch(`/api/live-chats?${params}`);
+                    const data = await res.json();
+                    setChats(data.chats || []);
+                    setTotalPages(data.total_pages || 1);
+                    setTotal(data.total || 0);
+                    setMutedCount(data.muted_count || 0);
+                } catch (e) { console.error(e); }
+                setLoading(false);
+            }, [page, sortOrder, search, mutedOnly]);
+
+            useEffect(() => { fetchChats(); }, [fetchChats]);
+            useEffect(() => { setPage(1); }, [search, mutedOnly]);
+
+            const handleMuteToggle = async (phone, currentlyMuted) => {
+                try {
+                    const endpoint = currentlyMuted ? 'unmute' : 'mute';
+                    await fetch(`/api/chat/${endpoint}/${phone}`, { method: 'POST' });
+                    fetchChats();
+                } catch (e) { console.error(e); }
+            };
+
+            const formatTime = (isoString) => {
+                if (!isoString) return '—';
+                try {
+                    const d = new Date(isoString);
+                    const now = new Date();
+                    const diffMs = now - d;
+                    const diffMins = Math.floor(diffMs / 60000);
+                    const diffHours = Math.floor(diffMs / 3600000);
+                    const diffDays = Math.floor(diffMs / 86400000);
+                    
+                    if (diffMins < 1) return 'Just now';
+                    if (diffMins < 60) return `${diffMins}m ago`;
+                    if (diffHours < 24) return `${diffHours}h ago`;
+                    if (diffDays < 7) return `${diffDays}d ago`;
+                    return d.toLocaleDateString();
+                } catch { return '—'; }
+            };
+
+            return (
+                <div className="flex-1 flex flex-col overflow-hidden">
+                    {/* Top Bar */}
+                    <div className="bg-white border-b border-gray-200 px-4 py-3">
+                        <div className="flex items-center justify-between gap-4">
+                            <div className="flex items-center gap-3">
+                                <span className="text-lg font-semibold text-gray-800">💬 Live Chats</span>
+                                <span className="text-xs text-gray-500">({total})</span>
+                                {mutedCount > 0 && (
+                                    <span className="px-2 py-0.5 bg-red-100 text-red-700 text-xs rounded font-medium">
+                                        🔇 {mutedCount} muted
+                                    </span>
+                                )}
+                            </div>
+
+                            <div className="flex items-center gap-3">
+                                {/* Search */}
+                                <div className="relative">
+                                    <svg className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+                                    </svg>
+                                    <input
+                                        type="text"
+                                        placeholder="Search phone or message..."
+                                        value={search}
+                                        onChange={e => setSearch(e.target.value)}
+                                        className="w-56 pl-8 pr-3 py-1.5 border border-gray-200 rounded text-sm"
+                                    />
+                                </div>
+
+                                {/* Muted Only Toggle */}
+                                <button 
+                                    onClick={() => setMutedOnly(!mutedOnly)}
+                                    className={`px-3 py-1.5 text-xs rounded font-medium border ${mutedOnly ? 'bg-red-500 text-white border-red-500' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'}`}>
+                                    {mutedOnly ? '🔇 Muted Only' : 'Show All'}
+                                </button>
+
+                                {/* Sort */}
+                                <select value={sortOrder} onChange={e => setSortOrder(e.target.value)}
+                                    className="px-3 py-1.5 border border-gray-200 rounded text-sm bg-white">
+                                    <option value="desc">Newest First</option>
+                                    <option value="asc">Oldest First</option>
+                                </select>
+
+                                {/* Refresh */}
+                                <button onClick={fetchChats}
+                                    className="p-1.5 border border-gray-200 rounded hover:bg-gray-50">
+                                    <svg className="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Chat List */}
+                    <div className="flex-1 overflow-auto">
+                        <table className="w-full">
+                            <thead className="bg-gray-50 sticky top-0">
+                                <tr className="text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                    <th className="px-4 py-3 border-b">Phone</th>
+                                    <th className="px-4 py-3 border-b">Last Active</th>
+                                    <th className="px-4 py-3 border-b">Messages</th>
+                                    <th className="px-4 py-3 border-b">Last Customer Message</th>
+                                    <th className="px-4 py-3 border-b">Status</th>
+                                    <th className="px-4 py-3 border-b">Lead</th>
+                                    <th className="px-4 py-3 border-b">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody className="bg-white divide-y divide-gray-100">
+                                {loading ? (
+                                    [...Array(8)].map((_, i) => (
+                                        <tr key={i}>{[...Array(7)].map((_, j) => (
+                                            <td key={j} className="px-4 py-3"><div className="h-4 bg-gray-100 rounded animate-pulse"></div></td>
+                                        ))}</tr>
+                                    ))
+                                ) : chats.length === 0 ? (
+                                    <tr><td colSpan={7} className="px-4 py-12 text-center text-gray-400">No active chats found</td></tr>
+                                ) : (
+                                    chats.map((chat, idx) => (
+                                        <tr key={chat.phone_clean + idx} 
+                                            className={`table-row cursor-pointer transition ${chat.is_muted ? 'bg-red-50' : ''}`}
+                                            onClick={() => { setSelectedPhone(chat.phone_clean); setShowChat(true); }}>
+                                            <td className="px-4 py-2.5">
+                                                <span className="font-mono text-xs text-gray-700">+{chat.phone_clean}</span>
+                                            </td>
+                                            <td className="px-4 py-2.5 text-xs text-gray-600">{formatTime(chat.last_message_time)}</td>
+                                            <td className="px-4 py-2.5 text-xs text-gray-600">{chat.message_count}</td>
+                                            <td className="px-4 py-2.5 text-xs text-gray-600 max-w-xs truncate">{chat.last_customer_msg || '—'}</td>
+                                            <td className="px-4 py-2.5">
+                                                <span className={`px-2 py-0.5 rounded text-xs font-medium ${chat.is_muted ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`}>
+                                                    {chat.is_muted ? '🔇 Muted' : '🤖 Active'}
+                                                </span>
+                                            </td>
+                                            <td className="px-4 py-2.5">
+                                                {chat.has_lead ? (
+                                                    <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-xs rounded">✓ Lead</span>
+                                                ) : (
+                                                    <span className="px-2 py-0.5 bg-gray-100 text-gray-500 text-xs rounded">No Lead</span>
+                                                )}
+                                            </td>
+                                            <td className="px-4 py-2.5">
+                                                <button 
+                                                    onClick={(e) => { e.stopPropagation(); handleMuteToggle(chat.phone_clean, chat.is_muted); }}
+                                                    className={`px-2 py-1 text-xs rounded font-medium ${chat.is_muted ? 'bg-green-500 hover:bg-green-600 text-white' : 'bg-red-500 hover:bg-red-600 text-white'}`}>
+                                                    {chat.is_muted ? 'Unmute' : 'Mute'}
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    ))
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    {/* Pagination */}
+                    <div className="bg-white border-t border-gray-200 px-4 py-2 flex items-center justify-between">
+                        <span className="text-xs text-gray-500">{((page-1)*20)+1}-{Math.min(page*20, total)} of {total}</span>
+                        <div className="flex items-center gap-1">
+                            <button onClick={() => setPage(p => Math.max(1, p-1))} disabled={page <= 1}
+                                className="px-2 py-1 border rounded text-xs hover:bg-gray-50 disabled:opacity-50">←</button>
+                            <span className="px-3 py-1 border rounded text-xs bg-blue-50 text-blue-600 font-medium">{page}</span>
+                            <button onClick={() => setPage(p => Math.min(totalPages, p+1))} disabled={page >= totalPages}
+                                className="px-2 py-1 border rounded text-xs hover:bg-gray-50 disabled:opacity-50">→</button>
+                        </div>
+                    </div>
+
+                    {/* Chat Modal */}
+                    {showChat && selectedPhone && (
+                        <LiveChatView phone={selectedPhone} onClose={() => { setShowChat(false); setSelectedPhone(null); fetchChats(); }} />
+                    )}
+                </div>
+            );
+        };
+
+        // Main App
+        const App = () => {
+            const [leads, setLeads] = useState([]);
+            const [stats, setStats] = useState({});
+            const [loading, setLoading] = useState(true);
+            const [activeMenu, setActiveMenu] = useState('all');
+            const [search, setSearch] = useState('');
+            const [teamFilter, setTeamFilter] = useState('all-teams');
+            const [sortOrder, setSortOrder] = useState('desc');
+            const [page, setPage] = useState(1);
+            const [totalPages, setTotalPages] = useState(1);
+            const [total, setTotal] = useState(0);
+            const [selectedLead, setSelectedLead] = useState(null);
+            const [showChat, setShowChat] = useState(false);
+
+            const currentMenuItem = MENU_ITEMS.find(m => m.id === activeMenu);
+
+            const fetchLeads = useCallback(async () => {
+                setLoading(true);
+                try {
+                    const params = new URLSearchParams({
+                        page: page.toString(),
+                        per_page: '15',
+                        order: sortOrder,
+                        include_disqualified: (currentMenuItem?.includeDQ || false).toString(),
+                    });
+                    if (currentMenuItem?.filter) params.append('state', currentMenuItem.filter);
+                    if (search) params.append('search', search);
+                    if (teamFilter !== 'all-teams') params.append('team', teamFilter);
+
+                    const res = await fetch(`/api/leads?${params}`);
+                    const data = await res.json();
+                    setLeads(data.leads || []);
+                    setTotalPages(data.total_pages || 1);
+                    setTotal(data.total || 0);
+                } catch (e) { console.error(e); }
+                setLoading(false);
+            }, [page, sortOrder, currentMenuItem, search, teamFilter]);
+
+            const fetchStats = async () => {
+                try {
+                    const res = await fetch('/api/stats');
+                    const data = await res.json();
+                    // Also fetch live chats count
+                    const liveRes = await fetch('/api/live-chats?per_page=1');
+                    const liveData = await liveRes.json();
+                    data.live_chats_count = liveData.total || 0;
+                    data.muted_count = liveData.muted_count || 0;
+                    setStats(data);
+                } catch (e) { console.error(e); }
+            };
+
+            useEffect(() => { fetchLeads(); }, [fetchLeads]);
+            useEffect(() => { fetchStats(); }, []);
+            useEffect(() => { setPage(1); }, [activeMenu, search, teamFilter]);
+
+            const handleRowClick = (lead) => {
+                setSelectedLead(lead);
+                setShowChat(true);
+            };
+
+            const getMenuCount = (menuId) => {
+                if (menuId === 'all') return (stats.total_qualified || 0) + (stats.total_disqualified || 0);
+                if (menuId === 'disqualified') return stats.total_disqualified || 0;
+                if (menuId === 'live-chats') return stats.live_chats_count || 0;
+                const item = MENU_ITEMS.find(m => m.id === menuId);
+                return stats.by_state?.[item?.filter] || 0;
+            };
+
+            // Check if current menu is Live Chats
+            const isLiveChatsView = activeMenu === 'live-chats';
+
+            return (
+                <div className="h-screen flex bg-white">
+                    {/* Sidebar */}
+                    <div className="w-64 bg-white border-r border-gray-200 flex flex-col">
+                        {/* Logo */}
+                        <div className="p-4 border-b border-gray-100">
+                            <div className="flex items-center gap-2">
+                                <div className="w-8 h-8 bg-gradient-to-br from-purple-500 to-indigo-600 rounded-full flex items-center justify-center">
+                                    <span className="text-white text-sm">💎</span>
+                                </div>
+                                <span className="font-bold text-gray-800">GemPundit</span>
+                            </div>
+                        </div>
+
+                        {/* Menu */}
+                        <div className="flex-1 overflow-y-auto sidebar py-2">
+                            <div className="px-3 py-2 text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Lead Spaces</div>
+                            {MENU_ITEMS.map(item => (
+                                <button
+                                    key={item.id}
+                                    onClick={() => setActiveMenu(item.id)}
+                                    className={`w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-gray-50 transition ${activeMenu === item.id ? 'bg-blue-50 text-blue-600 border-l-2 border-blue-500' : 'text-gray-600'}`}
+                                >
+                                    <span className="flex items-center gap-2">
+                                        <span>{item.icon}</span>
+                                        <span>{item.label}</span>
+                                    </span>
+                                    <span className={`text-xs px-1.5 py-0.5 rounded ${activeMenu === item.id ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-600'}`}>
+                                        {getMenuCount(item.id)}
+                                    </span>
+                                </button>
+                            ))}
+
+                            <div className="px-3 py-2 mt-4 text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Quick Stats</div>
+                            <div className="px-3 py-2 text-sm text-gray-600">
+                                <div className="flex justify-between py-1"><span>Today</span><span className="font-semibold text-blue-600">{stats.today_leads || 0}</span></div>
+                                {stats.muted_count > 0 && (
+                                    <div className="flex justify-between py-1"><span>🔇 Muted</span><span className="font-semibold text-red-600">{stats.muted_count}</span></div>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Footer */}
+                        <div className="p-3 border-t border-gray-100 text-xs text-gray-400">
+                            v1.0 • Lead Dashboard
+                        </div>
+                    </div>
+
+                    {/* Main Content */}
+                    {isLiveChatsView ? (
+                        <LiveChatsPanel />
+                    ) : (
+                    <div className="flex-1 flex flex-col overflow-hidden">
+                        {/* Top Bar */}
+                        <div className="bg-white border-b border-gray-200 px-4 py-3">
+                            <div className="flex items-center justify-between gap-4">
+                                <div className="flex items-center gap-2">
+                                    <span className="text-lg font-semibold text-gray-800">{currentMenuItem?.label || 'Leads'}</span>
+                                    <span className="text-xs text-gray-500">({total})</span>
+                                </div>
+
+                                <div className="flex items-center gap-3">
+                                    {/* Search */}
+                                    <div className="relative">
+                                        <svg className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+                                        </svg>
+                                        <input
+                                            type="text"
+                                            placeholder="Filter by fields or search..."
+                                            value={search}
+                                            onChange={e => setSearch(e.target.value)}
+                                            className="w-64 pl-8 pr-3 py-1.5 border border-gray-200 rounded text-sm"
+                                        />
+                                    </div>
+
+                                    {/* Team Filter */}
+                                    <select value={teamFilter} onChange={e => setTeamFilter(e.target.value)}
+                                        className="px-3 py-1.5 border border-gray-200 rounded text-sm bg-white">
+                                        {TEAM_FILTERS.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
+                                    </select>
+
+                                    {/* Sort */}
+                                    <select value={sortOrder} onChange={e => setSortOrder(e.target.value)}
+                                        className="px-3 py-1.5 border border-gray-200 rounded text-sm bg-white">
+                                        <option value="desc">Newest First</option>
+                                        <option value="asc">Oldest First</option>
+                                    </select>
+
+                                    {/* Refresh */}
+                                    <button onClick={() => { fetchLeads(); fetchStats(); }}
+                                        className="p-1.5 border border-gray-200 rounded hover:bg-gray-50">
+                                        <svg className="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Table */}
+                        <div className="flex-1 overflow-auto">
+                            <table className="w-full">
+                                <thead className="bg-gray-50 sticky top-0">
+                                    <tr className="text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        <th className="px-4 py-3 border-b">Lead ID</th>
+                                        <th className="px-4 py-3 border-b">Created At</th>
+                                        <th className="px-4 py-3 border-b">Phone</th>
+                                        <th className="px-4 py-3 border-b">Name</th>
+                                        <th className="px-4 py-3 border-b">Gemstone</th>
+                                        <th className="px-4 py-3 border-b">Budget</th>
+                                        <th className="px-4 py-3 border-b">State</th>
+                                        <th className="px-4 py-3 border-b">Assigned To</th>
+                                        <th className="px-4 py-3 border-b">Country</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="bg-white divide-y divide-gray-100">
+                                    {loading ? (
+                                        [...Array(8)].map((_, i) => (
+                                            <tr key={i}>{[...Array(9)].map((_, j) => (
+                                                <td key={j} className="px-4 py-3"><div className="h-4 bg-gray-100 rounded animate-pulse"></div></td>
+                                            ))}</tr>
+                                        ))
+                                    ) : leads.length === 0 ? (
+                                        <tr><td colSpan={9} className="px-4 py-12 text-center text-gray-400">No leads found</td></tr>
+                                    ) : (
+                                        leads.map((lead, idx) => (
+                                            <tr key={lead.lead_id + idx} onClick={() => handleRowClick(lead)}
+                                                className="table-row cursor-pointer transition">
+                                                <td className="px-4 py-2.5">
+                                                    <span className="text-blue-600 hover:underline font-medium text-xs">{lead.lead_id}</span>
+                                                </td>
+                                                <td className="px-4 py-2.5 text-xs text-gray-600">{lead.created_at?.split(',').slice(0,2).join(',')}</td>
+                                                <td className="px-4 py-2.5">
+                                                    <span className="font-mono text-xs text-gray-700">{lead.phone}</span>
+                                                </td>
+                                                <td className="px-4 py-2.5 text-sm text-gray-800">{lead.name}</td>
+                                                <td className="px-4 py-2.5 text-xs text-gray-600">{lead.gemstone}</td>
+                                                <td className="px-4 py-2.5 text-xs font-mono text-gray-600">{lead.budget}</td>
+                                                <td className="px-4 py-2.5"><StateBadge state={lead.state} small /></td>
+                                                <td className="px-4 py-2.5 text-xs text-gray-600">{lead.team}</td>
+                                                <td className="px-4 py-2.5 text-xs text-gray-500">{lead.country}</td>
+                                            </tr>
+                                        ))
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        {/* Pagination */}
+                        <div className="bg-white border-t border-gray-200 px-4 py-2 flex items-center justify-between">
+                            <span className="text-xs text-gray-500">{((page-1)*15)+1}-{Math.min(page*15, total)} of {total}</span>
+                            <div className="flex items-center gap-1">
+                                <button onClick={() => setPage(p => Math.max(1, p-1))} disabled={page <= 1}
+                                    className="px-2 py-1 border rounded text-xs hover:bg-gray-50 disabled:opacity-50">←</button>
+                                <span className="px-3 py-1 border rounded text-xs bg-blue-50 text-blue-600 font-medium">{page}</span>
+                                <button onClick={() => setPage(p => Math.min(totalPages, p+1))} disabled={page >= totalPages}
+                                    className="px-2 py-1 border rounded text-xs hover:bg-gray-50 disabled:opacity-50">→</button>
+                            </div>
+                        </div>
+                    </div>
+                    )}
+
+                    {/* Chat Modal */}
+                    {showChat && selectedLead && (
+                        <ChatView leadId={selectedLead.lead_id} lead={selectedLead} onClose={() => { setShowChat(false); setSelectedLead(null); }} />
+                    )}
+                </div>
+            );
+        };
+
+        ReactDOM.createRoot(document.getElementById('root')).render(<App />);
     </script>
 </body>
 </html>'''
 
+# Dashboard state colors
 DASHBOARD_STATE_COLORS = {
-    "Fresh": "#3b82f6",
-    "Qualified": "#10b981",
-    "Astro Session": "#8b5cf6",
-    "Manual Review": "#f59e0b",
-    "Proposal Pending": "#06b6d4",
-    "Open": "#6366f1",
-    "Checkout Fresh": "#ec4899",
-    "Closed": "#22c55e",
-    "Disqualified": "#ef4444"
+    "Fresh": "#3182CE", "Qualified": "#38A169", "Proposal Pending": "#DD6B20",
+    "Open": "#805AD5", "Checkout Fresh": "#00B5D8", "Manual Review": "#D69E2E",
+    "Disqualified": "#E53E3E", "Astro Session": "#9F7AEA", "Closed": "#1A202C",
 }
 
-ALLOWED_LEAD_STATUSES = [
-    "Fresh",
-    "Qualified", 
-    "Astro Session",
-    "Manual Review",
-    "Proposal Pending",
-    "Open",
-    "Checkout Fresh",
-    "Closed",
-    "Disqualified"
-]
-
 def dashboard_determine_state(lead_data):
-    ld = lead_data.get("lead_data", {})
-    decision = ld.get("Qualification Decision", "")
-    if "Disqualified" in decision: return "Disqualified"
-    if "Manual" in decision: return "Manual Review"
-    if "Astro" in decision or "astro" in decision: return "Astro Session"
-    if "Qualified" in decision: return "Qualified"
+    qual = lead_data.get("lead_data", {}).get("Qualification Decision", "")
+    if "Closed" in qual: return "Closed"
+    if "Disqualified" in qual: return "Disqualified"
+    elif "Astro Session" in qual: return "Astro Session"
+    elif "Manual Review" in qual or "Custom Design" in qual: return "Manual Review"
+    elif "Qualified" in qual: return "Qualified"
     return "Fresh"
 
 def dashboard_format_lead(lead_record, index):
     ld = lead_record.get("lead_data", {})
     ts = lead_record.get("timestamp", "")
-    created_at, created_iso = "—", ts
-    if ts:
-        try:
-            dt_obj = datetime.datetime.fromisoformat(ts.replace("Z", "+00:00"))
-            created_at = dt_obj.strftime("%d %b %H:%M")
-            created_iso = ts
-        except: pass
+    phone = lead_record.get("phone", ld.get("Customer Phone", "Unknown"))
     ticket_id = ld.get("Unique Ticket ID", "")
     lead_id = ticket_id if ticket_id else f"CHQ-{index:06d}"
-    phone = ld.get("User Phone Number", ld.get("Phone", "—"))
-    name = ld.get("User Name", ld.get("Name", "Not provided"))
+    try:
+        dt_obj = datetime.datetime.fromisoformat(ts.replace('Z', '+00:00'))
+        created_at = dt_obj.strftime("%B %d, %Y, %I:%M %p")
+        created_iso = dt_obj.isoformat()
+    except: created_at, created_iso = ts, ts
+    name = ld.get("Customer Name", "") or ld.get("Possible Customer Name", "") or "—"
     if name in ["Not provided", "Unknown"]: name = "—"
     state = dashboard_determine_state(lead_record)
     return {
@@ -10348,9 +10807,7 @@ def api_get_chat_by_lead(lead_id):
             role, content = msg.get("role", "user"), msg.get("content", "")
             msg_type = "image" if content.startswith("[Image") else "document" if content.startswith("[Document") else "text"
             formatted.append({"role": role, "content": content, "type": msg_type, "is_customer": role == "user"})
-        
-        is_muted = phone_clean in muted_chats
-        return jsonify({"messages": formatted, "phone": phone_clean, "lead": lead_info, "total_messages": len(formatted), "is_muted": is_muted})
+        return jsonify({"messages": formatted, "phone": phone_clean, "lead": lead_info, "total_messages": len(formatted)})
     except Exception as e:
         return jsonify({"error": str(e), "messages": [], "lead": lead_info}), 500
 
@@ -10380,6 +10837,22 @@ def api_mute_status(phone):
     is_muted = phone_clean in muted_chats
     return jsonify({"phone": phone_clean, "muted": is_muted, "details": muted_chats.get(phone_clean)})
 
+# ============================================================================
+# LEAD STATUS MANAGEMENT API
+# ============================================================================
+
+ALLOWED_LEAD_STATUSES = [
+    "Fresh",
+    "Qualified", 
+    "Astro Session",
+    "Manual Review",
+    "Proposal Pending",
+    "Open",
+    "Checkout Fresh",
+    "Closed",
+    "Disqualified"
+]
+
 def update_lead_in_jsonl(filepath, lead_id, new_status):
     """
     Update a lead's status in JSONL file.
@@ -10403,22 +10876,40 @@ def update_lead_in_jsonl(filepath, lead_id, new_status):
                 formatted_id = ticket_id if ticket_id else f"CHQ-{idx+1:06d}"
                 
                 if formatted_id == lead_id:
-                    # Update the status
-                    if "lead_data" in record:
+                    # Update the qualification decision based on status
+                    if new_status == "Disqualified":
+                        record["lead_data"]["Qualification Decision"] = "Disqualified - Manual"
+                        record["lead_data"]["Disqualification Reason"] = "Manually set via dashboard"
+                    elif new_status == "Qualified":
+                        record["lead_data"]["Qualification Decision"] = "Qualified"
+                        record["lead_data"].pop("Disqualification Reason", None)
+                    elif new_status == "Astro Session":
+                        record["lead_data"]["Qualification Decision"] = "Astro Session"
+                    elif new_status == "Manual Review":
+                        record["lead_data"]["Qualification Decision"] = "Manual Review"
+                    elif new_status == "Fresh":
+                        record["lead_data"]["Qualification Decision"] = ""
+                    elif new_status == "Closed":
+                        record["lead_data"]["Qualification Decision"] = "Closed"
+                        record["lead_data"]["Closed At"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+                    else:
+                        # For other statuses, just set as-is
                         record["lead_data"]["Qualification Decision"] = new_status
-                        record["lead_data"]["Status"] = new_status
+                    
+                    record["lead_data"]["Status Updated At"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+                    record["lead_data"]["Status Updated By"] = "Dashboard"
                     found_record = record
                     found_idx = idx
                 
                 records.append(record)
-            except:
-                pass
+            except json.JSONDecodeError:
+                continue
     
     if found_record:
-        # Rewrite the file
+        # Rewrite the file with updated records
         with open(filepath, 'w', encoding='utf-8') as f:
             for record in records:
-                f.write(json.dumps(record, ensure_ascii=False) + '\n')
+                f.write(json.dumps(record, ensure_ascii=False) + "\n")
         return True, found_record
     
     return False, None
@@ -10442,25 +10933,31 @@ def move_lead_between_files(source_file, dest_file, lead_id, new_status):
                 formatted_id = ticket_id if ticket_id else f"CHQ-{idx+1:06d}"
                 
                 if formatted_id == lead_id:
-                    # Update the status
-                    if "lead_data" in record:
+                    # Update status
+                    if new_status == "Disqualified":
+                        record["lead_data"]["Qualification Decision"] = "Disqualified - Manual"
+                        record["lead_data"]["Disqualification Reason"] = "Manually set via dashboard"
+                    else:
                         record["lead_data"]["Qualification Decision"] = new_status
-                        record["lead_data"]["Status"] = new_status
+                        record["lead_data"].pop("Disqualification Reason", None)
+                    
+                    record["lead_data"]["Status Updated At"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+                    record["lead_data"]["Status Updated By"] = "Dashboard"
                     found_record = record
                 else:
                     records.append(record)
-            except:
-                pass
+            except json.JSONDecodeError:
+                continue
     
     if found_record:
-        # Write back source without the moved record
+        # Rewrite source file without this record
         with open(source_file, 'w', encoding='utf-8') as f:
             for record in records:
-                f.write(json.dumps(record, ensure_ascii=False) + '\n')
+                f.write(json.dumps(record, ensure_ascii=False) + "\n")
         
-        # Append to destination
+        # Append to destination file
         with open(dest_file, 'a', encoding='utf-8') as f:
-            f.write(json.dumps(found_record, ensure_ascii=False) + '\n')
+            f.write(json.dumps(found_record, ensure_ascii=False) + "\n")
         
         return True, found_record
     
@@ -10530,7 +11027,7 @@ def api_update_lead_status():
             return jsonify({"error": "Failed to update lead"}), 500
             
     except Exception as e:
-        logger.error(f"api_update_lead_status error: {e}")
+        logger.error(f"❌ Update lead status error: {e}")
         return jsonify({"error": str(e)}), 500
 
 @app.route('/api/lead/statuses')
@@ -10570,7 +11067,7 @@ def api_get_muted_chats():
 
 @app.route('/api/live-chats')
 def api_get_live_chats():
-    """Get only LIVE leads - excludes Closed and Disqualified, requires associated lead"""
+    """Get only LIVE leads - excludes Closed and Disqualified"""
     search = request.args.get('search', '').lower()
     sort_order = request.args.get('order', 'desc')
     page = int(request.args.get('page', 1))
@@ -10584,27 +11081,13 @@ def api_get_live_chats():
         df = pd.read_csv(HISTORY_CSV, dtype=str)
         chats = []
         
-        # Load ALL leads (qualified + disqualified) to get status info
-        all_leads = parse_leads_jsonl(LEAD_LOG) + parse_leads_jsonl(DISQUALIFIED_LEAD_LOG)
-        lead_info_map = {}
-        for lead in all_leads:
-            ld = lead.get("lead_data", {})
-            phone = ld.get("User Phone Number", ld.get("Phone", ld.get("Customer Phone", "")))
-            if phone:
-                phone_clean = str(phone).strip().lstrip('+')
-                lead_info_map[phone_clean] = {
-                    "status": ld.get("Qualification Decision", ld.get("Status", "Fresh")),
-                    "lead_id": ld.get("Unique Ticket ID", ""),
-                    "name": ld.get("User Name", ld.get("Name", "")),
-                    "gemstone": ld.get("Gemstone Type", ld.get("Gemstone Name", ""))
-                }
-        
         for _, row in df.iterrows():
             phone = str(row.get("phone", "")).strip()
             if not phone:
                 continue
             
             phone_clean = phone.lstrip('+')
+            last_msg_time = row.get("last_message_time", "")
             history_raw = row.get("history", "[]")
             
             try:
@@ -10629,38 +11112,52 @@ def api_get_live_chats():
             
             is_muted = phone_clean in muted_chats
             
-            # Get lead info
-            lead_info = lead_info_map.get(phone_clean, {})
-            has_lead = bool(lead_info)
-            lead_status = lead_info.get("status", "Unknown")
-            lead_id = lead_info.get("lead_id", "")
-            lead_name = lead_info.get("name", "")
+            # Check if this phone has a lead record and get status
+            has_lead = False
+            lead_id = None
+            lead_status = None
             
-            # Get last activity time
-            last_activity = last_msg_time.get(phone_clean, 0)
+            # Check qualified leads
+            leads = parse_leads_jsonl(LEAD_LOG)
+            for l in leads:
+                lead_phone = str(l.get("phone", l.get("lead_data", {}).get("Customer Phone", ""))).strip().lstrip('+')
+                if lead_phone == phone_clean:
+                    has_lead = True
+                    lead_id = l.get("lead_data", {}).get("Unique Ticket ID", "")
+                    lead_status = dashboard_determine_state(l)
+                    break
+            
+            # Check disqualified leads if not found
+            if not has_lead:
+                dq_leads = parse_leads_jsonl(DISQUALIFIED_LEAD_LOG)
+                for l in dq_leads:
+                    lead_phone = str(l.get("phone", l.get("lead_data", {}).get("Customer Phone", ""))).strip().lstrip('+')
+                    if lead_phone == phone_clean:
+                        has_lead = True
+                        lead_id = l.get("lead_data", {}).get("Unique Ticket ID", "")
+                        lead_status = "Disqualified"
+                        break
             
             chat_data = {
                 "phone": phone,
                 "phone_clean": phone_clean,
+                "last_message_time": last_msg_time,
                 "message_count": msg_count,
                 "last_customer_msg": last_customer_msg,
                 "last_bot_msg": last_bot_msg,
-                "last_message": last_customer_msg or last_bot_msg,
-                "last_role": "user" if last_customer_msg else "assistant",
                 "is_muted": is_muted,
                 "mute_details": muted_chats.get(phone_clean),
                 "has_lead": has_lead,
                 "lead_id": lead_id,
                 "lead_status": lead_status,
-                "lead_name": lead_name,
-                "last_activity": last_activity
             }
             
             # Apply filters
             if muted_only and not is_muted:
                 continue
-            if search and search not in phone.lower() and search not in last_customer_msg.lower() and search not in lead_name.lower():
+            if search and search not in phone.lower() and search not in last_customer_msg.lower():
                 continue
+            
             # LIVE CHATS ONLY: Must have a lead AND not be Closed/Disqualified
             if not has_lead:
                 continue
@@ -10669,8 +11166,15 @@ def api_get_live_chats():
             
             chats.append(chat_data)
         
-        # Sort by last activity (most recent first)
-        chats.sort(key=lambda x: x.get("last_activity", 0), reverse=(sort_order == 'desc'))
+        # Sort by last message time
+        def sort_key(c):
+            t = c.get("last_message_time", "")
+            try:
+                return datetime.datetime.fromisoformat(t.replace('Z', '+00:00'))
+            except:
+                return datetime.datetime.min
+        
+        chats.sort(key=sort_key, reverse=(sort_order == 'desc'))
         
         total = len(chats)
         start, end = (page - 1) * per_page, page * per_page
@@ -10689,15 +11193,15 @@ def api_get_live_chats():
 
 @app.route('/api/chat/by-phone/<phone>')
 def api_get_chat_by_phone(phone):
-    """Get chat history directly by phone number"""
+    """Get chat history directly by phone number (for live chats without lead)"""
     try:
+        phone_clean = phone.strip().lstrip('+')
+        
         if not os.path.exists(HISTORY_CSV):
-            return jsonify({"messages": [], "phone": phone})
+            return jsonify({"messages": [], "phone": phone_clean})
         
         df = pd.read_csv(HISTORY_CSV, dtype=str)
-        phone_clean = phone.strip().lstrip('+')
-        variants = [phone_clean, f"+{phone_clean}"]
-        
+        variants = [phone_clean, f"+{phone_clean}", phone_clean.lstrip('+')]
         row = None
         for v in variants:
             m = df[df["phone"] == v]
@@ -10734,6 +11238,8 @@ def api_get_chat_by_phone(phone):
 
 # ============================================================================
 # END DASHBOARD CODE
+# ============================================================================
+
 # ============================================================================
 
 
