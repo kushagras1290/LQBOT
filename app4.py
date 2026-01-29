@@ -2982,8 +2982,8 @@ Before sending ANY response, break it with \n\n:
 - SPESSARTITE: 2,000 to 15,000+ per carat
 
 **Semi-Precious (INEXPENSIVE - INCLUDING YELLOW TOPAZ!):**
-⭐ YELLOW TOPAZ: 350 to 750+ per carat (USD $4 to $10+ per carat) ⭐ ← THIS IS THE CORRECT PRICE FOR YELLOW TOPAZ!
-- AMETHYST: 600 to 8,000+ per carat
+⭐ YELLOW TOPAZ: 350 to 750+ per carat (USD $4 to $10+ per carat) - Good quality betweem 600-700 Rs per carat (USD $7 - $8)
+- AMETHYST: 200 to 3,000+ per carat (USD $3 to $35+ per carat) - Good quality betweem 800-2000 Rs per carat (USD $10 - $30)
 - CITRINE: 1,000 to 5,000+ per carat
 - IOLITE: 1,000 to 5,000+ per carat
 - GARNET: 1,000 to 5,000+ per carat
