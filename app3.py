@@ -11,7 +11,7 @@ from threading import Timer
 from concurrent.futures import ThreadPoolExecutor
 import requests
 import pandas as pd
-from flask import Flask, request, jsonify, Response, redirect
+from flask import Flask, request, jsonify, Response, redirect, send_file
 from dotenv import load_dotenv
 import re
 from openai import OpenAI
@@ -207,6 +207,91 @@ def extract_urls_from_conversation(context: list) -> list:
                         urls.append(url)
     
     return urls
+
+
+def save_image_to_disk(image_bytes: bytes, phone: str) -> str:
+    """
+    Save image bytes to disk and return the filename
+    
+    Args:
+        image_bytes: Raw image data
+        phone: Customer phone number
+        
+    Returns:
+        Filename where image was saved (without directory path)
+    """
+    try:
+        # Generate filename: phone_timestamp.jpg
+        timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+        phone_clean = phone.strip().lstrip('+').replace(' ', '')
+        filename = f"{phone_clean}_{timestamp}.jpg"
+        filepath = os.path.join(IMAGES_DIR, filename)
+        
+        # Save image to disk
+        with open(filepath, 'wb') as f:
+            f.write(image_bytes)
+        
+        logger.info(f"💾 Saved image to {filepath}")
+        return filename
+    except Exception as e:
+        logger.error(f"❌ Error saving image to disk: {e}")
+        return None
+
+
+def extract_and_save_images_from_conversation(context: list, phone: str, lead_id: str) -> list:
+    """
+    Extract all images from conversation history, save them to disk,
+    and return list of filenames
+    
+    Args:
+        context: Conversation history
+        phone: Customer phone number
+        lead_id: Lead ticket ID for naming
+        
+    Returns:
+        List of filenames where images were saved
+    """
+    saved_images = []
+    image_counter = 1
+    
+    try:
+        for msg in context:
+            if msg.get("role") == "user" and "image_base64" in msg:
+                # Get base64 image data
+                image_data = msg["image_base64"]
+                
+                # Handle both old format (string) and new format (dict)
+                if isinstance(image_data, dict):
+                    image_base64 = image_data.get("base64", "")
+                else:
+                    image_base64 = image_data
+                
+                if image_base64:
+                    try:
+                        # Decode base64 to bytes
+                        import base64
+                        image_bytes = base64.b64decode(image_base64)
+                        
+                        # Generate filename with lead ID
+                        timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+                        phone_clean = phone.strip().lstrip('+').replace(' ', '')
+                        filename = f"{lead_id}_{phone_clean}_image_{image_counter}.jpg"
+                        filepath = os.path.join(IMAGES_DIR, filename)
+                        
+                        # Save to disk
+                        with open(filepath, 'wb') as f:
+                            f.write(image_bytes)
+                        
+                        saved_images.append(filename)
+                        logger.info(f"💾 Saved image {image_counter} to {filepath}")
+                        image_counter += 1
+                    except Exception as e:
+                        logger.error(f"❌ Error saving image {image_counter}: {e}")
+        
+        return saved_images
+    except Exception as e:
+        logger.error(f"❌ Error extracting images from conversation: {e}")
+        return []
 
 
 def extract_budget_advanced(text: str, currency_hint: str = "INR") -> dict:
@@ -526,6 +611,10 @@ logging.basicConfig(
 logger = logging.getLogger()
 LEAD_LOG = "logs/leads.jsonl"
 DISQUALIFIED_LEAD_LOG = "logs/disqualified_leads.jsonl"
+IMAGES_DIR = "logs/images"  # Directory to store customer images
+
+# Create images directory if it doesn't exist
+os.makedirs(IMAGES_DIR, exist_ok=True)
 
 # --- Country & Currency Data with Timezones ---
 COUNTRY_CURRENCY_MAP = {
@@ -2753,6 +2842,18 @@ If a gemstone is not in this list, check PRODUCT_PRICES database or say "Let me 
 Yellow Topaz is NOT a substitute for Yellow Sapphire - they are entirely different gemstones.
 Same applies to: Blue Topaz (cheap) vs Blue Sapphire (expensive), Citrine (cheap) vs Yellow Sapphire (expensive).
 
+🚨 YELLOW TOPAZ MISINFORMATION - CORRECT THESE FALSE CLAIMS 🚨
+
+**COMMON FALSE CLAIM:** "Yellow Topaz is naturally white/colorless and dyed yellow"
+**TRUTH:** Yellow Topaz is NATURALLY YELLOW/GOLDEN in color. It exists in nature with yellow hues.
+
+GemPundit sells NATURAL Yellow Topaz with certification - NOT dyed or treated stones.
+
+If customer claims "Yellow Topaz is dyed" or "naturally white":
+✅ CORRECT RESPONSE: "Natural Yellow Topaz exists in yellow/golden colors. While some sellers may sell treated stones, we only deal in natural, certified Yellow Topaz. Our stones come with government lab certification verifying authenticity.
+
+What carat weight are you looking for?"
+
 **YELLOW TOPAZ EXAMPLE - MUST FOLLOW:**
 User: "https://www.gempundit.com/gemstones/yellow-topaz" or "I want Yellow Topaz"
 ✅ CORRECT (INR): "Yellow Topaz prices range from ₹350 to ₹750+ per carat. What carat weight are you looking for?"
@@ -3980,6 +4081,76 @@ Route to Manual Review for pricing decisions
 
 **PRICE JUSTIFICATION** ("Why expensive?", "Itemize cost", "Break down pricing"):
 Route to Manual Review
+
+🚨🚨🚨 CRITICAL: HANDLING PRICE COMPLAINTS & OBJECTIONS 🚨🚨🚨
+
+When customer questions GemPundit pricing or says "why so expensive":
+
+**NEVER SAY:**
+❌ "Thanks for flagging that"
+❌ "You're right, we are expensive"
+❌ "I understand prices are high"
+❌ Any apologetic or defensive language
+
+**ALWAYS RESPOND CONFIDENTLY:**
+
+✅ CORRECT RESPONSE FORMAT:
+"Our pricing reflects the quality we provide:
+• Certified natural gemstones (not treated/synthetic/dyed)
+• Government lab certification
+• Lifetime authenticity guarantee
+• Expert consultation included
+
+What budget range works for you?"
+
+**SPECIFIC SCENARIOS:**
+
+1. "Why are your topaz/[gemstone] so expensive compared to others?"
+Bot: "We provide natural, untreated [gemstone] with certification and lifetime guarantee. Many cheaper options online are heat-treated, lab-grown, or lower clarity.
+
+What's your budget for this?"
+
+2. "I'm getting better quality for half price elsewhere"
+Bot: "Different sellers have different quality standards. We focus on certified natural stones with lifetime guarantee.
+
+If you'd like, I can show you options in your budget range. What's your budget?"
+
+3. Customer makes FALSE claims about gemstones (like "Yellow Topaz is naturally white and always dyed"):
+Bot: "Actually, natural Yellow Topaz exists in nature with its yellow/golden color. While some sellers do sell treated stones, we only deal in natural gemstones with proper certification.
+
+What carat weight are you looking for?"
+
+4. "Your prices are too high, explain why"
+Bot: "Our pricing includes:
+• Natural gemstones (verified by government labs)
+• Lifetime authenticity guarantee
+• Expert consultation
+• Proper certification
+
+Quality gemstones require proper sourcing and verification. What's your budget?"
+
+5. "I can get same stone for 50% less on [platform]"
+Bot: "Lower prices often mean compromises on:
+• Stone quality (clarity, color, cut)
+• Treatments (heated, irradiated, filled)
+• Certification authenticity
+• After-sales support
+
+We focus on certified natural stones with guarantees. What budget works for you?"
+
+**KEY PRINCIPLES:**
+✅ Be confident, not apologetic
+✅ Explain value, don't just defend price
+✅ Correct misinformation politely but firmly
+✅ Highlight: certification, natural stones, guarantees, quality
+✅ Move conversation to their budget
+✅ Never say "thanks for flagging" price concerns
+
+**FALSE CLAIMS TO CORRECT:**
+- "Yellow Topaz is naturally white" → FALSE! Natural yellow topaz exists
+- "All gemstones are synthetic nowadays" → FALSE! We sell certified natural
+- "Certificates don't matter" → FALSE! Government lab certs verify authenticity
+- "Treated = Natural" → FALSE! We distinguish and certify natural vs treated
 
 ══════════════════════════════════════════════════════════════════
 6️⃣ INVESTMENT & RESALE
@@ -9055,6 +9226,12 @@ def schedule_followup_pings(phone):
                     if urls:
                         disqualification_data["URLs Shared by Customer"] = urls
                     
+                    # Extract and save images from conversation
+                    lead_id = disqualification_data.get("Unique Ticket ID", "UNKNOWN")
+                    saved_images = extract_and_save_images_from_conversation(context, phone_copy, lead_id)
+                    if saved_images:
+                        disqualification_data["Images Sent by Customer"] = saved_images
+                    
                     log_lead(phone_copy, disqualification_data)
                     qualified_leads.add(phone_copy)
                     
@@ -9170,6 +9347,12 @@ def handle_combined_message(phone, text):
         if urls:
             support_data["URLs Shared by Customer"] = urls
         
+        # Extract and save images from conversation
+        lead_id = support_data.get("Unique Ticket ID", "UNKNOWN")
+        saved_images = extract_and_save_images_from_conversation(context, phone, lead_id)
+        if saved_images:
+            support_data["Images Sent by Customer"] = saved_images
+        
         log_disqualified_lead(phone, support_data)
         
         send_whatsapp_text(phone, support_response)
@@ -9196,6 +9379,12 @@ def handle_combined_message(phone, text):
         urls = extract_urls_from_conversation(context)
         if urls:
             selling_data["URLs Shared by Customer"] = urls
+        
+        # Extract and save images from conversation
+        lead_id = selling_data.get("Unique Ticket ID", "UNKNOWN")
+        saved_images = extract_and_save_images_from_conversation(context, phone, lead_id)
+        if saved_images:
+            selling_data["Images Sent by Customer"] = saved_images
         
         log_disqualified_lead(phone, selling_data)
         disqualified_leads[phone] = True
@@ -9230,6 +9419,12 @@ def handle_combined_message(phone, text):
         urls = extract_urls_from_conversation(context)
         if urls:
             supplier_data["URLs Shared by Customer"] = urls
+        
+        # Extract and save images from conversation
+        lead_id = supplier_data.get("Unique Ticket ID", "UNKNOWN")
+        saved_images = extract_and_save_images_from_conversation(context, phone, lead_id)
+        if saved_images:
+            supplier_data["Images Sent by Customer"] = saved_images
         
         log_disqualified_lead(phone, supplier_data)
         disqualified_leads[phone] = True
@@ -9455,6 +9650,13 @@ def handle_combined_message(phone, text):
                 manual_review_data["URLs Shared by Customer"] = urls
                 logger.info(f"🔗 Manual review - extracted {len(urls)} URL(s): {urls}")
             
+            # Extract and save images from conversation
+            lead_id = manual_review_data.get("Unique Ticket ID", "UNKNOWN")
+            saved_images = extract_and_save_images_from_conversation(context, phone, lead_id)
+            if saved_images:
+                manual_review_data["Images Sent by Customer"] = saved_images
+                logger.info(f"📸 Manual review - saved {len(saved_images)} image(s): {saved_images}")
+            
             # Log this as a qualified lead (it needs attention!)
             log_lead(phone, manual_review_data)
             qualified_leads.add(phone)
@@ -9493,6 +9695,13 @@ def handle_combined_message(phone, text):
             if urls:
                 lead_data["URLs Shared by Customer"] = urls
                 logger.info(f"🔗 Extracted {len(urls)} URL(s) from conversation: {urls}")
+            
+            # Extract and save images from conversation
+            lead_id = lead_data.get("Unique Ticket ID", "UNKNOWN")
+            saved_images = extract_and_save_images_from_conversation(context, phone, lead_id)
+            if saved_images:
+                lead_data["Images Sent by Customer"] = saved_images
+                logger.info(f"📸 Saved {len(saved_images)} image(s) from conversation: {saved_images}")
             
             
 # ═══════════════════════════════════════════════════════════════════════════
@@ -9817,13 +10026,19 @@ def webhook_handler():
                                 processed_media_ids[phone].add(image_id)
                                 image_bytes = download_whatsapp_media(image_id)
                                 if image_bytes:
-                                    # Convert image to base64 for storage
+                                    # Save image to disk
+                                    image_filename = save_image_to_disk(image_bytes, phone)
+                                    
+                                    # Also convert to base64 for backward compatibility
                                     import base64
                                     image_base64 = base64.b64encode(image_bytes).decode('utf-8')
                                     
-                                    # Store image for this phone
-                                    pending_images[phone] = image_base64
-                                    logger.info(f"📸 Stored base64 image for {phone} ({len(image_base64)} chars)")
+                                    # Store both filename and base64 for this phone
+                                    pending_images[phone] = {
+                                        "filename": image_filename,
+                                        "base64": image_base64
+                                    }
+                                    logger.info(f"📸 Saved image for {phone}: {image_filename}")
                                     
                                     analysis = analyze_image(image_bytes)
                                     if analysis:
@@ -10212,13 +10427,19 @@ def green_api_webhook_handler():
                     processed_media_ids[phone].add(id_message)
                     image_bytes = download_whatsapp_media(None, download_url)
                     if image_bytes:
-                        # Convert image to base64 for storage
+                        # Save image to disk
+                        image_filename = save_image_to_disk(image_bytes, phone)
+                        
+                        # Also convert to base64 for backward compatibility
                         import base64
                         image_base64 = base64.b64encode(image_bytes).decode('utf-8')
                         
-                        # Store image for this phone
-                        pending_images[phone] = image_base64
-                        logger.info(f"📸 [GREEN] Stored base64 image for {phone} ({len(image_base64)} chars)")
+                        # Store both filename and base64 for this phone
+                        pending_images[phone] = {
+                            "filename": image_filename,
+                            "base64": image_base64
+                        }
+                        logger.info(f"📸 [GREEN] Saved image for {phone}: {image_filename}")
                         
                         analysis = analyze_image(image_bytes)
                         # Ensure analysis is not None and not empty
@@ -11654,6 +11875,28 @@ LEADS_VIEWER_HTML = '''<!DOCTYPE html>
                 `;
             }
             
+            // Build images section if available
+            let imagesHTML = '';
+            if (fullLead["Images Sent by Customer"] && fullLead["Images Sent by Customer"].length > 0) {
+                imagesHTML = `
+                    <div class="bg-green-50 border border-green-200 rounded-lg p-4">
+                        <h3 class="font-bold text-lg text-green-800 mb-3">📸 Images Sent by Customer</h3>
+                        <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
+                            ${fullLead["Images Sent by Customer"].map(filename => 
+                                `<div class="relative group">
+                                    <img src="/images/${filename}" 
+                                         alt="Customer image" 
+                                         class="w-full h-auto rounded-lg border-2 border-green-300 cursor-pointer hover:border-green-500 transition"
+                                         onclick="window.open('/images/${filename}', '_blank')">
+                                    <div class="mt-1 text-xs text-gray-600 truncate">${filename}</div>
+                                </div>`
+                            ).join('')}
+                        </div>
+                        <p class="mt-3 text-sm text-gray-600">💡 Click any image to view full size</p>
+                    </div>
+                `;
+            }
+            
             document.getElementById('leadDetails').innerHTML = `
                 <div class="space-y-6">
                     <div class="bg-gray-50 rounded-lg p-4">
@@ -11679,6 +11922,8 @@ LEADS_VIEWER_HTML = '''<!DOCTYPE html>
                     </div>
                     
                     ${urlsHTML}
+                    
+                    ${imagesHTML}
                     
                     ${isDisqualified && fullLead["Disqualification Reason"] ? `
                         <div class="bg-red-50 border border-red-200 rounded-lg p-4">
@@ -11744,6 +11989,19 @@ def serve_dashboard():
 def serve_leads_viewer():
     """Serve the leads viewer dashboard for viewing qualified and disqualified leads"""
     return Response(LEADS_VIEWER_HTML, mimetype='text/html')
+
+@app.route('/images/<filename>')
+def serve_image(filename):
+    """Serve customer images from the images directory"""
+    try:
+        filepath = os.path.join(IMAGES_DIR, filename)
+        if os.path.exists(filepath):
+            return send_file(filepath, mimetype='image/jpeg')
+        else:
+            return "Image not found", 404
+    except Exception as e:
+        logger.error(f"Error serving image {filename}: {e}")
+        return "Error loading image", 500
 
 @app.route('/api/leads')
 def api_get_leads():
