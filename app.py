@@ -217,6 +217,62 @@ def extract_budget_advanced(text: str, currency_hint: str = "INR") -> dict:
     
     # Extract numeric ranges
     range_patterns = [
+
+
+def extract_urls_from_conversation(context: list) -> list:
+    """
+    Extract all URLs sent by the user in the conversation
+    Returns list of unique URLs in chronological order
+    """
+    urls = []
+    url_pattern = r'https?://[^\s<>"{}|\\^`\[\]]+[^\s.,;:!?\'"<>(){}\[\]]'
+    
+    for msg in context:
+        if msg.get("role") == "user":
+            content = msg.get("content", "")
+            if isinstance(content, str):
+                # Find all URLs in this message
+                found_urls = re.findall(url_pattern, content)
+                for url in found_urls:
+                    # Clean up trailing punctuation
+                    url = url.rstrip('.,;:!?)')
+                    if url not in urls:  # Avoid duplicates
+                        urls.append(url)
+    
+    return urls
+
+
+def extract_budget_advanced(text: str, currency_hint: str = "INR") -> dict:
+    """
+    Advanced budget extraction handling multiple formats:
+    - "50-60"
+    - "around 1 lac"
+    - "under 25"
+    - "not more than fifty thousand"
+    - "25k-30k max 35"
+    - "50000"
+    - "1 lakh", "2 lac"
+    
+    Returns dict with:
+        - min_amount: float or None
+        - max_amount: float or None
+        - currency: str
+        - confidence: 'high', 'medium', 'low'
+        - original_text: str
+    """
+    text_lower = text.lower()
+    
+    # Handle "lac", "lakh" → 100,000
+    text_normalized = re.sub(r'\b(\d+(?:\.\d+)?)\s*(?:lac|lakh)s?\b', lambda m: str(float(m.group(1)) * 100000), text_lower, flags=re.IGNORECASE)
+    
+    # Handle "k" → 1,000
+    text_normalized = re.sub(r'\b(\d+(?:\.\d+)?)\s*k\b', lambda m: str(float(m.group(1)) * 1000), text_normalized, flags=re.IGNORECASE)
+    
+    # Handle "thousand"
+    text_normalized = re.sub(r'\b(\d+(?:\.\d+)?)\s*thousand\b', lambda m: str(float(m.group(1)) * 1000), text_normalized, flags=re.IGNORECASE)
+    
+    # Extract numeric ranges
+    range_patterns = [
         r'(\d+(?:\.\d+)?)\s*(?:to|-|till)\s*(\d+(?:\.\d+)?)',  # 50-60, 50 to 60
         r'around\s*(\d+(?:\.\d+)?)',  # around 50
         r'under\s*(\d+(?:\.\d+)?)',  # under 25
@@ -2652,7 +2708,7 @@ Before sending ANY response, break it with \n\n:
 
 
 📊 COMPREHENSIVE GEMSTONE PRICE REFERENCE:
-⚠️ BEFORE QUOTING ANY PRICE: Yellow TOPAZ (350-750/ct) ≠ Yellow SAPPHIRE (2,500-5,00,000/ct)! Different stones!
+⚠️ BEFORE QUOTING ANY PRICE: Yellow TOPAZ (350-750/ct INR or $4-$10/ct USD) ≠ Yellow SAPPHIRE (2,500-5,00,000/ct INR)! Different stones!
 
 **Premium Gemstones:**
 - ALEXANDRITE: 80,000 to 7,00,000+ per carat
@@ -2674,7 +2730,7 @@ Before sending ANY response, break it with \n\n:
 - ZAMBIAN EMERALD: 3,000 to 40,000+ per carat
 - YELLOW SAPPHIRE: 2,500 to 5,00,000+ per carat
 - YELLOW SAPPHIRE (PUKHRAJ): 2,500 to 5,00,000+ per carat
-⚠️⚠️⚠️ STOP! YELLOW SAPPHIRE ≠ YELLOW TOPAZ! Yellow Topaz is CHEAP (350-750/carat), see Semi-Precious section below! ⚠️⚠️⚠️
+⚠️⚠️⚠️ STOP! YELLOW SAPPHIRE ≠ YELLOW TOPAZ! Yellow Topaz is CHEAP (350-750/carat INR or $4-$10/carat USD), see Semi-Precious section below! ⚠️⚠️⚠️
 - PINK SAPPHIRE: 3,000 to 5,00,000+ per carat
 - WHITE SAPPHIRE: 3,000 to 5,00,000+ per carat
 
@@ -2698,7 +2754,7 @@ Before sending ANY response, break it with \n\n:
 - SPESSARTITE: 2,000 to 15,000+ per carat
 
 **Semi-Precious (INEXPENSIVE - INCLUDING YELLOW TOPAZ!):**
-⭐ YELLOW TOPAZ: 350 to 750+ per carat ⭐ ← THIS IS THE CORRECT PRICE FOR YELLOW TOPAZ!
+⭐ YELLOW TOPAZ: 350 to 750+ per carat (USD $4 to $10+ per carat) ⭐ ← THIS IS THE CORRECT PRICE FOR YELLOW TOPAZ!
 - AMETHYST: 600 to 8,000+ per carat
 - CITRINE: 1,000 to 5,000+ per carat
 - IOLITE: 1,000 to 5,000+ per carat
@@ -2725,31 +2781,34 @@ If a gemstone is not in this list, check PRODUCT_PRICES database or say "Let me 
 
 🚨🚨🚨 CRITICAL WARNING - YELLOW TOPAZ ≠ YELLOW SAPPHIRE 🚨🚨🚨
 **THESE ARE COMPLETELY DIFFERENT GEMSTONES WITH VASTLY DIFFERENT PRICES:**
-- YELLOW TOPAZ = CHEAP semi-precious stone = INR 350-750+ per carat
+- YELLOW TOPAZ = CHEAP semi-precious stone = INR 350-750+ per carat (USD $4-$10+ per carat)
 - YELLOW SAPPHIRE (PUKHRAJ) = EXPENSIVE precious stone = INR 2,500-5,00,000+ per carat
 
-**NEVER confuse these two!** If customer asks about Yellow Topaz, quote Yellow Topaz prices (350-750/carat).
+**NEVER confuse these two!** If customer asks about Yellow Topaz, quote Yellow Topaz prices (350-750/carat INR or $4-$10/carat USD).
 Yellow Topaz is NOT a substitute for Yellow Sapphire - they are entirely different gemstones.
 Same applies to: Blue Topaz (cheap) vs Blue Sapphire (expensive), Citrine (cheap) vs Yellow Sapphire (expensive).
 
 **YELLOW TOPAZ EXAMPLE - MUST FOLLOW:**
 User: "https://www.gempundit.com/gemstones/yellow-topaz" or "I want Yellow Topaz"
-✅ CORRECT: "Yellow Topaz prices range from ₹350 to ₹750+ per carat. What carat weight are you looking for?"
+✅ CORRECT (INR): "Yellow Topaz prices range from ₹350 to ₹750+ per carat. What carat weight are you looking for?"
+✅ CORRECT (USD): "Yellow Topaz prices range from $4 to $10+ per carat. What carat weight are you looking for?"
 ❌ WRONG: "Yellow Topaz prices range from ₹2,500 to ₹5,00,000 per carat" ← THIS IS YELLOW SAPPHIRE PRICE, NOT TOPAZ!
 
 If you EVER quote ₹2,500+ for Yellow Topaz, you are WRONG. Yellow Topaz is ALWAYS under ₹1,000/carat.
 
 **YELLOW TOPAZ BUDGET MATH - CRITICAL:**
-Yellow Topaz: ₹350-750 per carat
-- 5 carat × ₹350 = ₹1,750 minimum total
-- 5 carat × ₹750 = ₹3,750 maximum total
+Yellow Topaz: ₹350-750 per carat (USD $4-$10 per carat)
+- 5 carat × ₹350 = ₹1,750 minimum total (USD: 5ct × $4 = $20 minimum)
+- 5 carat × ₹750 = ₹3,750 maximum total (USD: 5ct × $10 = $50 maximum)
 - So if customer says "5 carat, budget ₹3000" → THIS IS FEASIBLE! ₹3000/5ct = ₹600/ct which is WITHIN ₹350-750 range!
-- NEVER say "not feasible" for Yellow Topaz unless budget is below ₹350 × carat weight
+- For USD: If customer says "5 carat, budget $40" → THIS IS FEASIBLE! $40/5ct = $8/ct which is WITHIN $4-$10 range!
+- NEVER say "not feasible" for Yellow Topaz unless budget is below ₹350 × carat weight (or $4 × carat weight for USD)
 
 **YELLOW TOPAZ BUDGET FEASIBILITY:**
 - Budget ÷ Carat = Price per carat customer can afford
-- If result is ≥ ₹350 → BUDGET IS FEASIBLE for Yellow Topaz!
-- Example: ₹3000 ÷ 5ct = ₹600/ct → FEASIBLE (₹600 is between ₹350-750)
+- If result is ≥ ₹350 (or ≥ $4 for USD) → BUDGET IS FEASIBLE for Yellow Topaz!
+- Example (INR): ₹3000 ÷ 5ct = ₹600/ct → FEASIBLE (₹600 is between ₹350-750)
+- Example (USD): $35 ÷ 5ct = $7/ct → FEASIBLE ($7 is between $4-$10)
 
 **YELLOW TOPAZ BUDGET EXAMPLE:**
 User: "5 carat Yellow Topaz, budget ₹3000"
@@ -2757,6 +2816,12 @@ MATH: 5ct × ₹350/ct = ₹1,750 min | 5ct × ₹750/ct = ₹3,750 max
 ₹3000 is BETWEEN ₹1,750-₹3,750 → ✅ FEASIBLE!
 ✅ CORRECT: "Great! ₹3000 for 5 carats Yellow Topaz works perfectly. Let me get your details..."
 ❌ WRONG: "₹3000 for 5 carat Yellow Topaz won't be feasible" ← THIS IS WRONG! THE MATH SHOWS IT IS FEASIBLE!
+
+**YELLOW TOPAZ BUDGET EXAMPLE (USD):**
+User: "5 carat Yellow Topaz, budget $40"
+MATH: 5ct × $4/ct = $20 min | 5ct × $10/ct = $50 max
+$40 is BETWEEN $20-$50 → ✅ FEASIBLE!
+✅ CORRECT: "Great! $40 for 5 carats Yellow Topaz works perfectly. Let me get your details..."
 
 
 🚨🚨🚨 CRITICAL PRICING RULE - NEVER VIOLATE 🚨🚨🚨
@@ -2768,13 +2833,19 @@ When customer gives budget AND carat weight, CHECK if budget is feasible:
 2. Calculate TOTAL MAXIMUM: max_price × carats
 3. If customer budget is BETWEEN min and max → IT IS FEASIBLE!
 
-EXAMPLE - YELLOW TOPAZ (₹350-750/carat):
+EXAMPLE - YELLOW TOPAZ (₹350-750/carat or $4-$10/carat):
 Customer: "5 carat, budget ₹3000"
 - Total MINIMUM: ₹350 × 5 = ₹1,750
 - Total MAXIMUM: ₹750 × 5 = ₹3,750
 - Customer budget ₹3000 is BETWEEN ₹1,750 and ₹3,750 → ✅ FEASIBLE!
 ✅ Say: "Great! ₹3000 for 5 carats Yellow Topaz works perfectly!"
 ❌ WRONG: "₹3000 won't be feasible" ← THIS IS MATHEMATICALLY WRONG!
+
+Customer (USD): "5 carat, budget $35"
+- Total MINIMUM: $4 × 5 = $20
+- Total MAXIMUM: $10 × 5 = $50
+- Customer budget $35 is BETWEEN $20 and $50 → ✅ FEASIBLE!
+✅ Say: "Great! $35 for 5 carats Yellow Topaz works perfectly!"
 
 EXAMPLE - YELLOW SAPPHIRE (₹2,500-5,00,000/carat):
 Customer: "5 carat, budget ₹5000"  
@@ -3393,9 +3464,9 @@ If they reject substitutes AND won't give any budget → Disqualify
 If budget is less than ₹5,000 for premium gemstones (Paraiba Tourmaline, Kashmir Sapphire, Pigeon Blood Ruby, Burma Ruby) OR less than ₹1,000 for any gemstone:
 
 ⚠️ EXCEPTION FOR CHEAP GEMSTONES (Yellow Topaz, Blue Topaz, Amethyst, etc.):
-These stones are ₹350-1000/carat. A ₹3000 budget for 5 carats = ₹600/carat which IS feasible!
+These stones are ₹350-1000/carat ($4-$12/carat). A ₹3000 budget for 5 carats = ₹600/carat which IS feasible!
 ALWAYS DO THE MATH: Budget ÷ Carats = Per-carat budget. Compare to price range.
-For Yellow Topaz: If per-carat budget is ₹350-750, it's feasible!
+For Yellow Topaz: If per-carat budget is ₹350-750 ($4-$10), it's feasible!
 
 1. FIRST TIME - Clarify and provide realistic price range: 
    "Just to confirm, did you mean ₹[amount with zeros added]? For [gemstone], realistic prices start from around ₹[realistic minimum] per carat. Your mentioned budget of ₹[stated amount] would not be feasible."
@@ -4662,6 +4733,7 @@ if not os.path.exists(HISTORY_CSV):
 # --- Runtime state ---
 pending_messages = {}
 last_msg_time = {}
+pending_images = {}  # Store base64 images temporarily: {phone: image_base64}
 merge_threads = {}
 last_sent_time = {}
 ping_threads = {}
@@ -8150,7 +8222,7 @@ When customer's budget is TOO LOW for their requested gemstone (less than 30% of
    - Reason: "Blue gemstones for Saturn energy"
    - NOTE: Blue Topaz is MUCH cheaper than Blue Sapphire - they are NOT the same!
    
-3. **Yellow Sapphire (high price)** → Suggest: Citrine (400-4,000 INR/carat), Yellow Topaz (350-750 INR/carat), Golden Beryl (2,000-10,000 INR/carat)
+3. **Yellow Sapphire (high price)** → Suggest: Citrine (400-4,000 INR/carat), Yellow Topaz (350-750 INR/carat or $4-$10 USD/carat), Golden Beryl (2,000-10,000 INR/carat)
    - Reason: "Yellow gemstones for Jupiter energy"
    - NOTE: Yellow Topaz is MUCH cheaper than Yellow Sapphire - they are NOT the same!
    
@@ -9002,6 +9074,11 @@ def schedule_followup_pings(phone):
                         "Conversation Summary": f"User stopped responding after {len(context)//2} exchanges. Pings sent at 3min, 8min, and 15min."
                     }
                     
+                    # Extract URLs from conversation
+                    urls = extract_urls_from_conversation(context)
+                    if urls:
+                        disqualification_data["URLs Shared by Customer"] = urls
+                    
                     log_lead(phone_copy, disqualification_data)
                     qualified_leads.add(phone_copy)
                     
@@ -9111,6 +9188,12 @@ def handle_combined_message(phone, text):
             "Issue Summary": text[:200],
             "Timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()
         }
+        
+        # Extract URLs from conversation
+        urls = extract_urls_from_conversation(context)
+        if urls:
+            support_data["URLs Shared by Customer"] = urls
+        
         log_disqualified_lead(phone, support_data)
         
         send_whatsapp_text(phone, support_response)
@@ -9132,6 +9215,12 @@ def handle_combined_message(phone, text):
             "Conversation Summary": text[:200],
             "Timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()
         }
+        
+        # Extract URLs from conversation
+        urls = extract_urls_from_conversation(context)
+        if urls:
+            selling_data["URLs Shared by Customer"] = urls
+        
         log_disqualified_lead(phone, selling_data)
         disqualified_leads[phone] = True
         return
@@ -9160,6 +9249,12 @@ def handle_combined_message(phone, text):
             "Conversation Summary": text[:200],
             "Timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()
         }
+        
+        # Extract URLs from conversation
+        urls = extract_urls_from_conversation(context)
+        if urls:
+            supplier_data["URLs Shared by Customer"] = urls
+        
         log_disqualified_lead(phone, supplier_data)
         disqualified_leads[phone] = True
         return
@@ -9378,6 +9473,12 @@ def handle_combined_message(phone, text):
             manual_review_data["User Currency"] = country_info.get('currency_code', 'USD')
             manual_review_data["User Timezone"] = customer_timezone
             
+            # Extract URLs from conversation
+            urls = extract_urls_from_conversation(context)
+            if urls:
+                manual_review_data["URLs Shared by Customer"] = urls
+                logger.info(f"🔗 Manual review - extracted {len(urls)} URL(s): {urls}")
+            
             # Log this as a qualified lead (it needs attention!)
             log_lead(phone, manual_review_data)
             qualified_leads.add(phone)
@@ -9410,6 +9511,12 @@ def handle_combined_message(phone, text):
                 hours_status = get_business_hours_status(customer_timezone)
                 lead_data["Customer Local Time"] = hours_status.get('customer_local_time', 'Unknown')
                 lead_data["Message Sent During Business Hours"] = "Yes" if hours_status.get('is_within_business_hours') else "No"
+            
+            # Extract and add URLs from conversation
+            urls = extract_urls_from_conversation(context)
+            if urls:
+                lead_data["URLs Shared by Customer"] = urls
+                logger.info(f"🔗 Extracted {len(urls)} URL(s) from conversation: {urls}")
             
             
 # ═══════════════════════════════════════════════════════════════════════════
@@ -9539,7 +9646,15 @@ def handle_combined_message(phone, text):
                 logger.info(f"✅ Lead QUALIFIED for {phone} - Team: {lead_data.get('Assigned Sales Team', 'Unknown')} - stopping all pings")
                 cancel_ping_cycle(phone)
     
-    context.append({"role": "user", "content": text})
+    # Prepare user message - include image if available
+    user_message = {"role": "user", "content": text}
+    if phone in pending_images:
+        user_message["image_base64"] = pending_images[phone]
+        logger.info(f"📸 Added image to history for {phone}")
+        # Clear the pending image after adding to history
+        del pending_images[phone]
+    
+    context.append(user_message)
     context.append({"role": "assistant", "content": bot_reply})
     save_history(phone, context)
     
@@ -9726,6 +9841,14 @@ def webhook_handler():
                                 processed_media_ids[phone].add(image_id)
                                 image_bytes = download_whatsapp_media(image_id)
                                 if image_bytes:
+                                    # Convert image to base64 for storage
+                                    import base64
+                                    image_base64 = base64.b64encode(image_bytes).decode('utf-8')
+                                    
+                                    # Store image for this phone
+                                    pending_images[phone] = image_base64
+                                    logger.info(f"📸 Stored base64 image for {phone} ({len(image_base64)} chars)")
+                                    
                                     analysis = analyze_image(image_bytes)
                                     if analysis:
                                         # Check if call for price product detected
@@ -10113,6 +10236,14 @@ def green_api_webhook_handler():
                     processed_media_ids[phone].add(id_message)
                     image_bytes = download_whatsapp_media(None, download_url)
                     if image_bytes:
+                        # Convert image to base64 for storage
+                        import base64
+                        image_base64 = base64.b64encode(image_bytes).decode('utf-8')
+                        
+                        # Store image for this phone
+                        pending_images[phone] = image_base64
+                        logger.info(f"📸 [GREEN] Stored base64 image for {phone} ({len(image_base64)} chars)")
+                        
                         analysis = analyze_image(image_bytes)
                         # Ensure analysis is not None and not empty
                         if analysis and analysis.strip():
@@ -11285,6 +11416,346 @@ def parse_leads_jsonl(filepath):
             except: pass
     return records
 
+# ============================================================================
+# LEADS VIEWER DASHBOARD HTML
+# ============================================================================
+LEADS_VIEWER_HTML = '''<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Leads Viewer - GemPundit</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+        .json-container { background: #1e293b; color: #e2e8f0; padding: 1rem; border-radius: 0.5rem; overflow-x: auto; }
+        .json-key { color: #38bdf8; }
+        .json-string { color: #a5f3fc; }
+        .json-number { color: #fbbf24; }
+        .json-bool { color: #fb923c; }
+        .lead-card { transition: all 0.2s; }
+        .lead-card:hover { transform: translateY(-2px); box-shadow: 0 8px 16px rgba(0,0,0,0.1); }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <div class="container mx-auto px-4 py-8 max-w-7xl">
+        <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
+            <h1 class="text-3xl font-bold text-gray-800 mb-2">📊 Leads Viewer</h1>
+            <p class="text-gray-600">View and manage qualified and disqualified leads</p>
+        </div>
+
+        <!-- Filters -->
+        <div class="bg-white rounded-lg shadow-lg p-6 mb-6">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Lead Type</label>
+                    <select id="leadType" class="w-full border border-gray-300 rounded-lg px-4 py-2">
+                        <option value="all">All Leads</option>
+                        <option value="qualified">Qualified Only</option>
+                        <option value="disqualified">Disqualified Only</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Team</label>
+                    <select id="teamFilter" class="w-full border border-gray-300 rounded-lg px-4 py-2">
+                        <option value="">All Teams</option>
+                        <option value="LQ1">LQ1 (Budget &lt;30K)</option>
+                        <option value="LQ2">LQ2 (Budget 30K-100K)</option>
+                        <option value="LQ3">LQ3 (Budget 100K-300K)</option>
+                        <option value="LQ4">LQ4 (Budget &gt;300K)</option>
+                        <option value="ASTRO">Astrologer</option>
+                        <option value="LQ-REVIEW">Manual Review</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Search</label>
+                    <input type="text" id="searchInput" placeholder="Phone, name, ID..." 
+                           class="w-full border border-gray-300 rounded-lg px-4 py-2">
+                </div>
+                <div class="flex items-end">
+                    <button onclick="loadLeads()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-lg">
+                        🔍 Search
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Stats -->
+        <div id="stats" class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6"></div>
+
+        <!-- Leads List -->
+        <div id="leadsList" class="space-y-4"></div>
+
+        <!-- Pagination -->
+        <div id="pagination" class="mt-6 flex justify-center gap-2"></div>
+    </div>
+
+    <!-- Lead Details Modal -->
+    <div id="leadModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+            <div class="sticky top-0 bg-white border-b border-gray-200 p-6 flex justify-between items-center">
+                <h2 class="text-2xl font-bold text-gray-800">Lead Details</h2>
+                <button onclick="closeModal()" class="text-gray-500 hover:text-gray-700 text-3xl">&times;</button>
+            </div>
+            <div id="leadDetails" class="p-6"></div>
+        </div>
+    </div>
+
+    <script>
+        let currentPage = 1;
+        let totalPages = 1;
+        let allLeads = [];
+
+        async function loadLeads(page = 1) {
+            currentPage = page;
+            const leadType = document.getElementById('leadType').value;
+            const team = document.getElementById('teamFilter').value;
+            const search = document.getElementById('searchInput').value;
+            
+            const includeDisqualified = leadType === 'all' || leadType === 'disqualified';
+            
+            try {
+                const response = await fetch(`/api/leads?include_disqualified=${includeDisqualified}&team=${team}&search=${search}&page=${page}&per_page=20`);
+                const data = await response.json();
+                
+                allLeads = data.leads;
+                totalPages = data.total_pages;
+                
+                // Filter by type if needed
+                let filteredLeads = allLeads;
+                if (leadType === 'qualified') {
+                    filteredLeads = allLeads.filter(l => !l.qualification_decision.includes('Disqualified'));
+                } else if (leadType === 'disqualified') {
+                    filteredLeads = allLeads.filter(l => l.qualification_decision.includes('Disqualified'));
+                }
+                
+                displayLeads(filteredLeads);
+                displayPagination();
+                loadStats();
+            } catch (error) {
+                console.error('Error loading leads:', error);
+                document.getElementById('leadsList').innerHTML = 
+                    '<div class="bg-red-50 border border-red-200 rounded-lg p-4 text-red-700">Error loading leads</div>';
+            }
+        }
+
+        async function loadStats() {
+            try {
+                const response = await fetch('/api/stats');
+                const stats = await response.json();
+                
+                document.getElementById('stats').innerHTML = `
+                    <div class="bg-white rounded-lg shadow p-6">
+                        <div class="text-sm text-gray-600 mb-1">Total Qualified</div>
+                        <div class="text-3xl font-bold text-green-600">${stats.total_qualified}</div>
+                    </div>
+                    <div class="bg-white rounded-lg shadow p-6">
+                        <div class="text-sm text-gray-600 mb-1">Total Disqualified</div>
+                        <div class="text-3xl font-bold text-red-600">${stats.total_disqualified}</div>
+                    </div>
+                    <div class="bg-white rounded-lg shadow p-6">
+                        <div class="text-sm text-gray-600 mb-1">Today's Leads</div>
+                        <div class="text-3xl font-bold text-blue-600">${stats.today_leads}</div>
+                    </div>
+                    <div class="bg-white rounded-lg shadow p-6">
+                        <div class="text-sm text-gray-600 mb-1">Total Leads</div>
+                        <div class="text-3xl font-bold text-gray-800">${stats.total_qualified + stats.total_disqualified}</div>
+                    </div>
+                `;
+            } catch (error) {
+                console.error('Error loading stats:', error);
+            }
+        }
+
+        function displayLeads(leads) {
+            const container = document.getElementById('leadsList');
+            
+            if (leads.length === 0) {
+                container.innerHTML = '<div class="bg-gray-50 border border-gray-200 rounded-lg p-8 text-center text-gray-500">No leads found</div>';
+                return;
+            }
+            
+            container.innerHTML = leads.map(lead => {
+                const isDisqualified = lead.qualification_decision.includes('Disqualified');
+                const statusColor = isDisqualified ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800';
+                
+                return `
+                    <div class="lead-card bg-white rounded-lg shadow-md p-6 cursor-pointer" onclick='viewLead(${JSON.stringify(lead).replace(/'/g, "&#39;")})'>
+                        <div class="flex justify-between items-start mb-4">
+                            <div>
+                                <h3 class="text-xl font-bold text-gray-800">${lead.name || 'Unknown'}</h3>
+                                <p class="text-gray-600">${lead.phone}</p>
+                                <p class="text-sm text-gray-500">${lead.lead_id}</p>
+                            </div>
+                            <span class="${statusColor} px-3 py-1 rounded-full text-sm font-medium">
+                                ${isDisqualified ? '❌ Disqualified' : '✅ Qualified'}
+                            </span>
+                        </div>
+                        
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                            <div>
+                                <span class="text-gray-500">Gemstone:</span>
+                                <p class="font-medium">${lead.gemstone}</p>
+                            </div>
+                            <div>
+                                <span class="text-gray-500">Budget:</span>
+                                <p class="font-medium">${lead.budget}</p>
+                            </div>
+                            <div>
+                                <span class="text-gray-500">Team:</span>
+                                <p class="font-medium">${lead.team}</p>
+                            </div>
+                            <div>
+                                <span class="text-gray-500">Country:</span>
+                                <p class="font-medium">${lead.country}</p>
+                            </div>
+                        </div>
+                        
+                        ${isDisqualified && lead.disqualification_reason ? `
+                            <div class="mt-4 bg-red-50 border border-red-200 rounded-lg p-3">
+                                <span class="text-sm font-medium text-red-800">Reason:</span>
+                                <p class="text-sm text-red-700">${lead.disqualification_reason}</p>
+                            </div>
+                        ` : ''}
+                        
+                        <div class="mt-4 text-xs text-gray-500">
+                            Created: ${lead.created_at}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function displayPagination() {
+            const container = document.getElementById('pagination');
+            if (totalPages <= 1) {
+                container.innerHTML = '';
+                return;
+            }
+            
+            let buttons = [];
+            for (let i = 1; i <= totalPages; i++) {
+                if (i === 1 || i === totalPages || (i >= currentPage - 2 && i <= currentPage + 2)) {
+                    const isActive = i === currentPage;
+                    buttons.push(`
+                        <button onclick="loadLeads(${i})" 
+                                class="${isActive ? 'bg-blue-600 text-white' : 'bg-white text-gray-700'} 
+                                       px-4 py-2 rounded-lg border border-gray-300 hover:bg-blue-50">
+                            ${i}
+                        </button>
+                    `);
+                } else if (i === currentPage - 3 || i === currentPage + 3) {
+                    buttons.push('<span class="px-2">...</span>');
+                }
+            }
+            container.innerHTML = buttons.join('');
+        }
+
+        async function viewLead(lead) {
+            // Fetch full lead data from JSONL
+            const response = await fetch(`/api/lead/raw/${lead.phone}`);
+            const data = await response.json();
+            const fullLead = data.lead;
+            
+            if (!fullLead) return;
+            
+            // Get basic info from formatted lead
+            const isDisqualified = lead.qualification_decision.includes('Disqualified');
+            const leadType = isDisqualified ? 'disqualified_leads.jsonl' : 'qualified_leads.jsonl';
+            
+            // Build URLs section if available
+            let urlsHTML = '';
+            if (fullLead["URLs Shared by Customer"] && fullLead["URLs Shared by Customer"].length > 0) {
+                urlsHTML = `
+                    <div class="bg-purple-50 border border-purple-200 rounded-lg p-4">
+                        <h3 class="font-bold text-lg text-purple-800 mb-3">🔗 URLs Shared by Customer</h3>
+                        <ul class="space-y-2">
+                            ${fullLead["URLs Shared by Customer"].map(url => 
+                                `<li><a href="${url}" target="_blank" class="text-blue-600 hover:underline break-all font-medium">${url}</a></li>`
+                            ).join('')}
+                        </ul>
+                    </div>
+                `;
+            }
+            
+            document.getElementById('leadDetails').innerHTML = `
+                <div class="space-y-6">
+                    <div class="bg-gray-50 rounded-lg p-4">
+                        <h3 class="font-bold text-lg mb-3">📋 Basic Information</h3>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div><span class="text-gray-600">ID:</span> <span class="font-medium">${lead.lead_id}</span></div>
+                            <div><span class="text-gray-600">Phone:</span> <span class="font-medium">${lead.phone}</span></div>
+                            <div><span class="text-gray-600">Name:</span> <span class="font-medium">${fullLead["Customer Name"] || lead.name}</span></div>
+                            <div><span class="text-gray-600">Country:</span> <span class="font-medium">${fullLead["User Phone Country"] || lead.country}</span></div>
+                            <div><span class="text-gray-600">Currency:</span> <span class="font-medium">${fullLead["User Currency"] || lead.currency}</span></div>
+                            <div><span class="text-gray-600">Created:</span> <span class="font-medium">${lead.created_at}</span></div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-gray-50 rounded-lg p-4">
+                        <h3 class="font-bold text-lg mb-3">💎 Lead Details</h3>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div><span class="text-gray-600">Gemstone:</span> <span class="font-medium">${fullLead["Gemstone Type"] || fullLead["Gemstone Name"] || lead.gemstone}</span></div>
+                            <div><span class="text-gray-600">Budget:</span> <span class="font-medium">${fullLead["Budget (INR)"] || fullLead["Budget"] || lead.budget}</span></div>
+                            <div><span class="text-gray-600">Purpose:</span> <span class="font-medium">${fullLead["Purpose"] || lead.purpose}</span></div>
+                            <div><span class="text-gray-600">Team:</span> <span class="font-medium">${fullLead["Sales Team Name"] || lead.team}</span></div>
+                        </div>
+                    </div>
+                    
+                    ${urlsHTML}
+                    
+                    ${isDisqualified && fullLead["Disqualification Reason"] ? `
+                        <div class="bg-red-50 border border-red-200 rounded-lg p-4">
+                            <h3 class="font-bold text-lg text-red-800 mb-2">❌ Disqualification Reason</h3>
+                            <p class="text-red-700">${fullLead["Disqualification Reason"]}</p>
+                        </div>
+                    ` : ''}
+                    
+                    <div class="bg-blue-50 rounded-lg p-4">
+                        <h3 class="font-bold text-lg mb-3">📄 Full Lead JSON</h3>
+                        <div class="json-container">
+                            <pre class="text-sm" id="leadJson">${JSON.stringify(fullLead, null, 2)}</pre>
+                        </div>
+                        <button onclick="copyJSON()" class="mt-3 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg">
+                            📋 Copy JSON
+                        </button>
+                    </div>
+                    
+                    <div>
+                        <a href="/api/chat/by-lead/${lead.lead_id}" target="_blank" 
+                           class="inline-block bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-lg font-medium">
+                            💬 View Chat History
+                        </a>
+                    </div>
+                </div>
+            `;
+            
+            document.getElementById('leadModal').classList.remove('hidden');
+        }
+
+        function copyJSON() {
+            const jsonText = document.getElementById('leadJson').textContent;
+            navigator.clipboard.writeText(jsonText).then(() => {
+                alert('JSON copied to clipboard!');
+            });
+        }
+
+        function closeModal() {
+            document.getElementById('leadModal').classList.add('hidden');
+        }
+
+        // Close modal on background click
+        document.getElementById('leadModal').addEventListener('click', function(e) {
+            if (e.target === this) closeModal();
+        });
+
+        // Load leads on page load
+        loadLeads();
+    </script>
+</body>
+</html>
+'''
+
 @app.route('/')
 def serve_dashboard_root():
     return Response(DASHBOARD_HTML, mimetype='text/html')
@@ -11292,6 +11763,11 @@ def serve_dashboard_root():
 @app.route('/dashboard')
 def serve_dashboard():
     return Response(DASHBOARD_HTML, mimetype='text/html')
+
+@app.route('/leads-viewer')
+def serve_leads_viewer():
+    """Serve the leads viewer dashboard for viewing qualified and disqualified leads"""
+    return Response(LEADS_VIEWER_HTML, mimetype='text/html')
 
 @app.route('/api/leads')
 def api_get_leads():
@@ -11329,6 +11805,27 @@ def api_get_stats():
     today_count = sum(1 for l in leads if l.get("timestamp", "")[:10] == str(today))
     return jsonify({"total_qualified": len(leads), "total_disqualified": len(dq), "today_leads": today_count, "by_state": state_counts})
 
+@app.route('/api/lead/raw/<phone>')
+def api_get_raw_lead(phone):
+    """Get raw JSON data for a specific lead by phone number"""
+    phone_clean = phone.strip().lstrip('+')
+    
+    # Search in qualified leads
+    leads = parse_leads_jsonl(LEAD_LOG)
+    for lead in leads:
+        lead_phone = str(lead.get("phone", lead.get("lead_data", {}).get("Customer Phone", ""))).strip().lstrip('+')
+        if lead_phone == phone_clean or lead.get("Customer Phone", "").strip().lstrip('+') == phone_clean:
+            return jsonify({"lead": lead, "type": "qualified"})
+    
+    # Search in disqualified leads
+    dq_leads = parse_leads_jsonl(DISQUALIFIED_LEAD_LOG)
+    for lead in dq_leads:
+        lead_phone = str(lead.get("phone", lead.get("lead_data", {}).get("Customer Phone", ""))).strip().lstrip('+')
+        if lead_phone == phone_clean or lead.get("Customer Phone", "").strip().lstrip('+') == phone_clean:
+            return jsonify({"lead": lead, "type": "disqualified"})
+    
+    return jsonify({"error": "Lead not found"}), 404
+
 @app.route('/api/chat/by-lead/<lead_id>')
 def api_get_chat_by_lead(lead_id):
     leads = parse_leads_jsonl(LEAD_LOG) + parse_leads_jsonl(DISQUALIFIED_LEAD_LOG)
@@ -11359,7 +11856,16 @@ def api_get_chat_by_lead(lead_id):
         for msg in messages:
             role, content = msg.get("role", "user"), msg.get("content", "")
             msg_type = "image" if content.startswith("[Image") else "document" if content.startswith("[Document") else "text"
-            formatted.append({"role": role, "content": content, "type": msg_type, "is_customer": role == "user"})
+            formatted_msg = {
+                "role": role, 
+                "content": content, 
+                "type": msg_type, 
+                "is_customer": role == "user"
+            }
+            # Include image if available
+            if "image_base64" in msg:
+                formatted_msg["image_base64"] = msg["image_base64"]
+            formatted.append(formatted_msg)
         return jsonify({"messages": formatted, "phone": phone_clean, "lead": lead_info, "total_messages": len(formatted)})
     except Exception as e:
         return jsonify({"error": str(e), "messages": [], "lead": lead_info}), 500
@@ -11773,7 +12279,16 @@ def api_get_chat_by_phone(phone):
         for msg in messages:
             role, content = msg.get("role", "user"), msg.get("content", "")
             msg_type = "image" if content.startswith("[Image") else "document" if content.startswith("[Document") else "text"
-            formatted.append({"role": role, "content": content, "type": msg_type, "is_customer": role == "user"})
+            formatted_msg = {
+                "role": role, 
+                "content": content, 
+                "type": msg_type, 
+                "is_customer": role == "user"
+            }
+            # Include image if available
+            if "image_base64" in msg:
+                formatted_msg["image_base64"] = msg["image_base64"]
+            formatted.append(formatted_msg)
         
         # Check mute status
         is_muted = phone_clean in muted_chats
