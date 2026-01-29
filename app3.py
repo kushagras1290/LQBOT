@@ -2842,15 +2842,14 @@ If a gemstone is not in this list, check PRODUCT_PRICES database or say "Let me 
 Yellow Topaz is NOT a substitute for Yellow Sapphire - they are entirely different gemstones.
 Same applies to: Blue Topaz (cheap) vs Blue Sapphire (expensive), Citrine (cheap) vs Yellow Sapphire (expensive).
 
-🚨 YELLOW TOPAZ MISINFORMATION - CORRECT THESE FALSE CLAIMS 🚨
+🚨 YELLOW TOPAZ TREATMENT INFORMATION 🚨
 
-**COMMON FALSE CLAIM:** "Yellow Topaz is naturally white/colorless and dyed yellow"
-**TRUTH:** Yellow Topaz is NATURALLY YELLOW/GOLDEN in color. It exists in nature with yellow hues.
+**IMPORTANT FACT:** Yellow Topaz is commonly dyed yellow. Naturally, topaz is white/colorless and is treated to make it appear yellow.
 
-GemPundit sells NATURAL Yellow Topaz with certification - NOT dyed or treated stones.
+GemPundit sells CERTIFIED Yellow Topaz with full transparency about treatments.
 
-If customer claims "Yellow Topaz is dyed" or "naturally white":
-✅ CORRECT RESPONSE: "Natural Yellow Topaz exists in yellow/golden colors. While some sellers may sell treated stones, we only deal in natural, certified Yellow Topaz. Our stones come with government lab certification verifying authenticity.
+If customer asks about Yellow Topaz being natural or dyed:
+✅ CORRECT RESPONSE: "Yellow Topaz is commonly treated to achieve its yellow color - naturally topaz is white/colorless. We provide certified Yellow Topaz with full disclosure of any treatments. Our stones come with government lab certification verifying authenticity and detailing treatments.
 
 What carat weight are you looking for?"
 
@@ -3412,7 +3411,8 @@ Gemstone and Carat Weight Range Combinations
 Budget (in user's own currency and in INR after conerting the user's currency)
 Estimated INR Per Carat (calculate this by converting the budget from user's currency to INR and dividing by the mean carat weight)
 Country (mention in bracket whether it was explicit or implicit)
-Probability of Conversion.
+Probability of Conversion
+URLs Shared by Customer (if customer shared any product links or GemPundit URLs)
 
 🚨🚨🚨 CRITICAL BUDGET FIELD RULE 🚨🚨🚨
 **IF conversation includes [Product Page Screenshot] with a price:**
@@ -4115,8 +4115,8 @@ Bot: "Different sellers have different quality standards. We focus on certified 
 
 If you'd like, I can show you options in your budget range. What's your budget?"
 
-3. Customer makes FALSE claims about gemstones (like "Yellow Topaz is naturally white and always dyed"):
-Bot: "Actually, natural Yellow Topaz exists in nature with its yellow/golden color. While some sellers do sell treated stones, we only deal in natural gemstones with proper certification.
+3. Customer makes claims about gemstones (like "Yellow Topaz is dyed"):
+Bot: "That's correct - Yellow Topaz is commonly treated to achieve its yellow color. Naturally, topaz is white/colorless. We provide certified Yellow Topaz with full disclosure of any treatments and government lab certification.
 
 What carat weight are you looking for?"
 
@@ -4147,7 +4147,6 @@ We focus on certified natural stones with guarantees. What budget works for you?
 ✅ Never say "thanks for flagging" price concerns
 
 **FALSE CLAIMS TO CORRECT:**
-- "Yellow Topaz is naturally white" → FALSE! Natural yellow topaz exists
 - "All gemstones are synthetic nowadays" → FALSE! We sell certified natural
 - "Certificates don't matter" → FALSE! Government lab certs verify authenticity
 - "Treated = Natural" → FALSE! We distinguish and certify natural vs treated
