@@ -89,7 +89,9 @@ def sanitize_website_prefill(text: str) -> str:
         "whatsapp-only offers" in text.lower()
     ])
     
-    # If no prefill markers, return original text unchanged
+    # CRITICAL: If no prefill markers, return original text COMPLETELY UNCHANGED
+    # This preserves normal multi-line customer messages like:
+    # "Hi\nFor astrology\nWhich is better\nYellow Topaz or Citrine?"
     if not has_prefill_markers:
         return text
 
@@ -10715,11 +10717,13 @@ def green_api_webhook_handler():
             # Extended text with URL preview, quotes, etc.
             ext_data = message_data.get("extendedTextMessageData", {})
             text = ext_data.get("text", "").strip()
+            text = sanitize_website_prefill(text)  # FIX: Sanitize marketing bullets
         
         elif type_message == "quotedMessage":
             # Quoted reply
             ext_data = message_data.get("extendedTextMessageData", {})
             text = ext_data.get("text", "").strip()
+            text = sanitize_website_prefill(text)  # FIX: Sanitize marketing bullets
         
         else:
             # Unknown message type - log it but try to process if there's caption or set fallback
