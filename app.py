@@ -11711,10 +11711,9 @@ def api_get_live_chats():
             if search and search not in phone.lower() and search not in last_customer_msg.lower():
                 continue
             
-            # LIVE CHATS ONLY: Must have a lead AND not be Closed/Disqualified
-            if not has_lead:
-                continue
-            if lead_status in ["Closed", "Disqualified"]:
+            # LIVE CHATS: Show all active chats EXCEPT explicitly Closed
+            # This includes: ongoing conversations, qualified leads, disqualified leads - everything except closed
+            if lead_status == "Closed":
                 continue
             
             chats.append(chat_data)
