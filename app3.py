@@ -67,9 +67,10 @@ BUSINESS_DAYS = [0, 1, 2, 3, 4, 5, 6]  # Monday to Sunday (0=Monday, 6=Sunday)
 def sanitize_website_prefill(text: str) -> str:
     """
     Reduce website widget/prefill marketing blocks so the bot receives:
-      1) the user's intent line (e.g., "I'm interested in Yellow Topaz")
-      2) the first relevant product URL (if present)
+      1) All customer-written content (e.g., "I'm interested in Yellow Topaz", "I want 5 carat")
+      2) The first relevant product URL (if present)
     
+    Removes marketing fluff like emoji bullets, delivery info, offers.
     Only processes if message has website prefill markers.
     """
     if not text:
@@ -114,45 +115,42 @@ def sanitize_website_prefill(text: str) -> str:
         if re.search(r'https?://\S+', l):
             continue
 
-        # remove common promo/footer lines
-        if any(x in low for x in [
-            "fast delivery", "10-day returns", "returns", "google reviews",
-            "unlock whatsapp-only offers", "whatsapp-only offers"
-        ]):
+        # Check if line starts with marketing emoji (high confidence it's marketing)
+        if l.startswith("✅") or l.startswith("✨") or l.startswith("🚚") or l.startswith("🔁") or l.startswith("⭐"):
             continue
 
-        # remove benefit bullet lines
-        if l.startswith("✅"):
-            continue
+        # Check if line is a marketing phrase (but NOT if customer is talking about it)
+        # Customer lines usually have: I, my, me, I'm, want, need, looking
+        has_personal_indicator = any(word in low for word in [
+            "i'm", "i am", "my", "me ", " i ", "want", "need", "looking", "interested"
+        ])
+        
+        if not has_personal_indicator:
+            # If no personal indicators, check if it's a marketing phrase
+            if any(x in low for x in [
+                "fast delivery", "10-day returns", "google reviews",
+                "unlock whatsapp-only offers", "whatsapp-only offers"
+            ]):
+                continue
 
-        # remove sparkle/promo lines
-        if l.startswith("✨"):
-            continue
-
-        # remove delivery/returns/review emoji lines
-        if l.startswith("🚚") or l.startswith("🔁") or l.startswith("⭐"):
-            continue
-
+        # Keep this line - it's customer content
         cleaned_lines.append(l)
 
-    # Pick the best intent line
-    intent = ""
-    for l in cleaned_lines:
-        if re.search(r"\b(i'?m|i am)\s+interested\b|\blooking\s+for\b|\bneed\b", l.lower()):
-            intent = l.strip()
-            break
-    if not intent and cleaned_lines:
-        intent = cleaned_lines[0].strip()
-    if not intent:
-        # fallback to first original non-empty line (without URL)
-        first = raw_lines[0]
-        first = re.sub(r'https?://\S+', '', first).strip()
-        intent = first
-
-    # Return intent + url (if found)
+    # Join all customer content lines
+    customer_content = "\n".join(cleaned_lines) if cleaned_lines else ""
+    
+    if not customer_content:
+        # Fallback: try to get first non-marketing line
+        for l in raw_lines:
+            if not any(marker in l for marker in ["✅", "✨", "🚚", "🔁", "⭐"]):
+                customer_content = re.sub(r'https?://\S+', '', l).strip()
+                if customer_content:
+                    break
+    
+    # Return customer content + URL (if found)
     if url:
-        return f"{intent}\n{url}"
-    return intent
+        return f"{customer_content}\n{url}" if customer_content else url
+    return customer_content if customer_content else text
 
 
 
@@ -9403,7 +9401,7 @@ def handle_combined_message(phone, text):
     # 1. Support ticket detection - Route immediately
     if detect_support_ticket_intent(text):
         logger.warning(f"🎫 SUPPORT TICKET detected for {phone}: {text[:100]}")
-        support_response = "I understand you have a concern with an existing order. Let me connect you with our support team immediately.\n\nPlease contact our support team:\n📞 Phone: +91-11-47276600\n📧 Email: info@gempundit.com\n\nThey'll assist you with your issue right away."
+        support_response = "I understand you have a concern with an existing order. Let me connect you with our support team immediately.\n\nPlease contact our support team:\n📞 Phone: +91-1140844599\n📧 Email: support@gempundit.com\n\nThey'll assist you with your issue right away."
         
         # Log as support ticket
         support_data = {
