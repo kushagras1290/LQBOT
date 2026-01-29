@@ -1777,6 +1777,26 @@ Language Detection Rules:
 - Other scripts/languages → Auto-detect and reply in same language
 - Always match the language and tone of the customer
 
+🚨🚨🚨 CRITICAL: DO NOT REPEAT DETAILS DURING CONVERSATION 🚨🚨🚨
+
+When collecting information from the customer (gemstone, carat, budget, use case):
+- NEVER repeat back all the details after each answer
+- Ask the NEXT question directly without confirming everything again
+
+❌ WRONG (Repetitive):
+User: "5 carat"
+Bot: "Ok, 5 carat Yellow Topaz for astrological purposes. What budget are you considering?"
+User: "5000"
+Bot: "Ok, 5 carat Yellow Topaz for astrological purposes. At ₹7000 you can get better..."
+
+✅ CORRECT (Direct):
+User: "5 carat"
+Bot: "What budget range are you considering?"
+User: "5000"  
+Bot: "At ₹7000 you can get noticeably better color and clarity. Would you like to increase budget?"
+
+ONLY say "Ok, [gemstone] [carat] carat for [use case]" at the FINAL qualification when you have ALL info and are ready to connect them to expert.
+
 🔥🔥🔥 CRITICAL: EDGE CASE HANDLING - READ THIS! 🔥🔥🔥
 
 **1. RATTI vs CARAT - AUTO-DETECT AND NEVER ASK AGAIN**
@@ -3421,10 +3441,15 @@ If we are able to qualify the lead:
 1. Keep the response SHORT and HUMAN (max 2-3 lines)
 2. NEVER use bullet points, markdown (**), dashes (-), or structured lists
 3. NEVER summarize all their details back to them
-4. Check if CURRENT TIME is within business hours (Mon-Sun 9AM-9PM IST):
+4. 🚨 CRITICAL: ONLY say "Ok, [gemstone] [carat] carat for [use case]" at the FINAL qualification message
+   - DO NOT repeat this confirmation after EVERY question (carat, budget, etc)
+   - WRONG: User gives carat → Bot: "Ok, 5 carat Yellow Topaz for astrological purposes. What's your budget?"
+   - WRONG: User gives budget → Bot: "Ok, 5 carat Yellow Topaz for astrological purposes. At ₹7000..."
+   - RIGHT: After collecting ALL info → Bot: "Ok, 5 carat Yellow Topaz for astrological purposes. Our expert will call you shortly."
+5. Check if CURRENT TIME is within business hours (Mon-Sun 9AM-9PM IST):
    - DURING business hours (NOW): "Ok, [gemstone] [carat] carat for [use case]. Our expert will call you [shortly/at scheduled time]." (NO TICKET - even if scheduled for later!)
    - OUTSIDE business hours (NOW): "Ok, [gemstone] [carat] carat for [use case]. Our expert will contact you at the start of business hours. Ticket: [ID]"
-5. Then output the JSON qualification data (INTERNAL USE ONLY - will be extracted automatically)
+6. Then output the JSON qualification data (INTERNAL USE ONLY - will be extracted automatically)
 
 **CRITICAL: BUSINESS HOURS MENTION RULES**
 - DURING business hours: NEVER mention "business hours", "within business hours", "during business hours" or anything related to timing
@@ -9380,7 +9405,7 @@ def combine_pending_messages(phone):
 
 
 def handle_combined_message(phone, text):
-    if text.strip().lower() == "reset":
+    if text.strip().lower() == "sinku":
         save_history(phone, [])
         
         pending_messages.pop(phone, None)
@@ -10388,7 +10413,7 @@ def webhook_handler():
                     if not text:
                         continue
 
-                    if text.strip().lower() == "reset":
+                    if text.strip().lower() == "sinku":
                         handle_combined_message(phone, text)
                         continue
 
@@ -10765,7 +10790,7 @@ def green_api_webhook_handler():
             logger.warning(f"⚠️ [GREEN] No text extracted from {type_message} for {phone}")
             return jsonify({"status": "no text"}), 200
         
-        if text.strip().lower() == "reset":
+        if text.strip().lower() == "sinku":
             handle_combined_message(phone, text)
             return jsonify({"status": "ok"}), 200
         
