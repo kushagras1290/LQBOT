@@ -69,8 +69,27 @@ def sanitize_website_prefill(text: str) -> str:
     Reduce website widget/prefill marketing blocks so the bot receives:
       1) the user's intent line (e.g., "I'm interested in Yellow Topaz")
       2) the first relevant product URL (if present)
+    
+    Only processes if message has website prefill markers.
     """
     if not text:
+        return text
+    
+    # Check if this looks like a website prefill (has marketing bullets/emoji)
+    has_prefill_markers = any([
+        "✅" in text,
+        "✨" in text,
+        "🚚" in text,
+        "🔁" in text,
+        "⭐" in text,
+        "fast delivery" in text.lower(),
+        "10-day returns" in text.lower(),
+        "google reviews" in text.lower(),
+        "whatsapp-only offers" in text.lower()
+    ])
+    
+    # If no prefill markers, return original text unchanged
+    if not has_prefill_markers:
         return text
 
     raw_lines = [l.strip() for l in text.splitlines() if l.strip()]
