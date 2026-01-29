@@ -8167,9 +8167,9 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
         parts.append("")
         parts.append("RESPONSE INSTRUCTION:")
         parts.append("1. Recognize that user is browsing a general gemstone category (not a specific stone).")
-        parts.append("2. Ask about their specific requirements: gemstone purpose, carat/weight range, budget in their currency, and preferred origin/quality if relevant.")
-        parts.append("3. Use pricing database to give a rough per-carat range in their currency.")
-        parts.append("4. Then ask if they'd like to see matching options.")
+        parts.append("2. Ask: 'Is this for astrological purposes or for jewelry?'")
+        parts.append("3. DO NOT give price ranges unless customer explicitly asks 'how much?' or 'what's the price?'")
+        parts.append("4. After knowing use case, ask about carat weight or body weight (for astro).")
         
         return "\n".join(parts)
     
