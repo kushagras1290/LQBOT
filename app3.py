@@ -216,7 +216,7 @@ def extract_budget_advanced(text: str, currency_hint: str = "INR") -> dict:
     text_normalized = re.sub(r'\b(\d+(?:\.\d+)?)\s*thousand\b', lambda m: str(float(m.group(1)) * 1000), text_normalized, flags=re.IGNORECASE)
     
     # Extract numeric ranges
-    range_patterns = [
+    range_patterns = []
 
 
 def extract_urls_from_conversation(context: list) -> list:
