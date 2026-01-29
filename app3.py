@@ -186,39 +186,6 @@ def extract_weight_info(text: str) -> dict:
     return result
 
 
-def extract_budget_advanced(text: str, currency_hint: str = "INR") -> dict:
-    """
-    Advanced budget extraction handling multiple formats:
-    - "50-60"
-    - "around 1 lac"
-    - "under 25"
-    - "not more than fifty thousand"
-    - "25k-30k max 35"
-    - "50000"
-    - "1 lakh", "2 lac"
-    
-    Returns dict with:
-        - min_amount: float or None
-        - max_amount: float or None
-        - currency: str
-        - confidence: 'high', 'medium', 'low'
-        - original_text: str
-    """
-    text_lower = text.lower()
-    
-    # Handle "lac", "lakh" → 100,000
-    text_normalized = re.sub(r'\b(\d+(?:\.\d+)?)\s*(?:lac|lakh)s?\b', lambda m: str(float(m.group(1)) * 100000), text_lower, flags=re.IGNORECASE)
-    
-    # Handle "k" → 1,000
-    text_normalized = re.sub(r'\b(\d+(?:\.\d+)?)\s*k\b', lambda m: str(float(m.group(1)) * 1000), text_normalized, flags=re.IGNORECASE)
-    
-    # Handle "thousand"
-    text_normalized = re.sub(r'\b(\d+(?:\.\d+)?)\s*thousand\b', lambda m: str(float(m.group(1)) * 1000), text_normalized, flags=re.IGNORECASE)
-    
-    # Extract numeric ranges
-    range_patterns = []
-
-
 def extract_urls_from_conversation(context: list) -> list:
     """
     Extract all URLs sent by the user in the conversation
