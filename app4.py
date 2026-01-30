@@ -5216,6 +5216,152 @@ processing_phones = {}  # Track phones actively being processed: {phone: True} -
 # Lock for merge thread operations to prevent race conditions
 merge_thread_lock = threading.Lock()
 
+# ============================================================================
+# FILE-BASED MERGE QUEUE (for multi-worker Gunicorn support)
+# ============================================================================
+# WARNING: When running with multiple Gunicorn workers, in-memory dicts like
+# pending_messages, merge_threads, ping_scheduled are NOT shared between workers!
+# This file-based approach ensures proper cross-process coordination.
+
+MERGE_QUEUE_DIR = "logs/merge_queue"
+os.makedirs(MERGE_QUEUE_DIR, exist_ok=True)
+
+import fcntl
+
+def get_merge_file_path(phone):
+    """Get the merge queue file path for a phone"""
+    return os.path.join(MERGE_QUEUE_DIR, f"{phone}.json")
+
+def add_to_merge_queue(phone, text):
+    """Add a message to the file-based merge queue (process-safe)"""
+    filepath = get_merge_file_path(phone)
+    try:
+        # Use file locking for process safety
+        with open(filepath, 'a+') as f:
+            fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+            f.seek(0)
+            try:
+                data = json.load(f)
+            except:
+                data = {"messages": [], "last_time": 0}
+            
+            data["messages"].append(text)
+            data["last_time"] = time.time()
+            
+            f.seek(0)
+            f.truncate()
+            json.dump(data, f)
+            fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+        return True
+    except Exception as e:
+        logger.error(f"Error adding to merge queue: {e}")
+        return False
+
+def get_and_clear_merge_queue(phone):
+    """Get all messages from merge queue and clear it (process-safe)"""
+    filepath = get_merge_file_path(phone)
+    try:
+        if not os.path.exists(filepath):
+            return [], 0
+        
+        with open(filepath, 'r+') as f:
+            fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+            f.seek(0)
+            try:
+                data = json.load(f)
+            except:
+                data = {"messages": [], "last_time": 0}
+            
+            messages = data.get("messages", [])
+            last_time = data.get("last_time", 0)
+            
+            # Clear the queue
+            f.seek(0)
+            f.truncate()
+            json.dump({"messages": [], "last_time": 0}, f)
+            fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+        
+        return messages, last_time
+    except Exception as e:
+        logger.error(f"Error getting merge queue: {e}")
+        return [], 0
+
+def check_merge_queue_ready(phone):
+    """Check if enough time has passed since last message (process-safe)"""
+    filepath = get_merge_file_path(phone)
+    try:
+        if not os.path.exists(filepath):
+            return False, 0  # No queue exists
+        
+        with open(filepath, 'r') as f:
+            fcntl.flock(f.fileno(), fcntl.LOCK_SH)
+            try:
+                data = json.load(f)
+            except:
+                data = {"messages": [], "last_time": 0}
+            fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+        
+        last_time = data.get("last_time", 0)
+        msg_count = len(data.get("messages", []))
+        
+        if msg_count == 0:
+            return False, 0
+        
+        time_since_last = time.time() - last_time
+        return time_since_last >= combine_window, msg_count
+    except Exception as e:
+        logger.error(f"Error checking merge queue: {e}")
+        return False, 0
+
+# File-based ping tracking (for multi-worker support)
+PING_STATE_FILE = "logs/ping_state.json"
+
+def load_ping_state():
+    """Load ping state from file (process-safe)"""
+    try:
+        if not os.path.exists(PING_STATE_FILE):
+            return {}
+        with open(PING_STATE_FILE, 'r') as f:
+            fcntl.flock(f.fileno(), fcntl.LOCK_SH)
+            data = json.load(f)
+            fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+        return data
+    except:
+        return {}
+
+def save_ping_state(state):
+    """Save ping state to file (process-safe)"""
+    try:
+        with open(PING_STATE_FILE, 'w') as f:
+            fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+            json.dump(state, f)
+            fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+    except Exception as e:
+        logger.error(f"Error saving ping state: {e}")
+
+def set_ping_scheduled_file(phone, session_id):
+    """Mark ping as scheduled for a phone (process-safe)"""
+    state = load_ping_state()
+    state[phone] = {"session_id": session_id, "scheduled_at": time.time()}
+    save_ping_state(state)
+
+def get_ping_session_file(phone):
+    """Get current ping session for a phone"""
+    state = load_ping_state()
+    return state.get(phone, {}).get("session_id")
+
+def clear_ping_scheduled_file(phone):
+    """Clear ping scheduled state for a phone"""
+    state = load_ping_state()
+    if phone in state:
+        del state[phone]
+        save_ping_state(state)
+
+def is_ping_session_valid(phone, session_id):
+    """Check if the given session is still the active one"""
+    current_session = get_ping_session_file(phone)
+    return current_session == session_id
+
 # Thread pool for controlled concurrency (prevents thread explosion)
 ping_executor = ThreadPoolExecutor(max_workers=50, thread_name_prefix="ping_worker")
 
@@ -9507,6 +9653,9 @@ def save_history(phone, history):
 def cancel_ping_cycle(phone):
     """Cancel all pending ping Timers for a user"""
     with ping_schedule_lock:  # Thread-safe cancellation
+        # Clear file-based state first (works across workers)
+        clear_ping_scheduled_file(phone)
+        
         if phone in ping_scheduled:
             session_info = ping_scheduled[phone]
             if isinstance(session_info, dict):
@@ -9597,6 +9746,9 @@ def schedule_followup_pings(phone):
         session_id = str(uuid.uuid4())
         timers = []
         
+        # Use file-based state for cross-worker coordination
+        set_ping_scheduled_file(phone, session_id)
+        
         ping_scheduled[phone] = {
             'session_id': session_id,
             'timers': timers,
@@ -9609,9 +9761,14 @@ def schedule_followup_pings(phone):
         def execute_ping(ping_num, phone_copy, session_copy, delay, is_final_ping=False):
             """Execute a single ping - runs in thread pool"""
             try:
-                # Check if cancelled
+                # CRITICAL: Check file-based session first (works across workers)
+                if not is_ping_session_valid(phone_copy, session_copy):
+                    logger.info(f"🚫 Ping #{ping_num} cancelled for {phone_copy} - session superseded")
+                    return
+                
+                # Also check in-memory state for this process
                 session = ping_scheduled.get(phone_copy)
-                if not session or session.get('cancelled') or session.get('session_id') != session_copy:
+                if session and (session.get('cancelled') or session.get('session_id') != session_copy):
                     logger.info(f"🚫 Ping #{ping_num} cancelled for {phone_copy}")
                     return
                 
@@ -9619,19 +9776,21 @@ def schedule_followup_pings(phone):
                     logger.info(f"🚫 Skipping ping for {phone_copy} - lead already qualified/disqualified")
                     return
                 
-                # Check if user responded recently
-                now = time.time()
-                last_in = last_msg_time.get(phone_copy, 0)
-                
-                if now - last_in < delay - 5:
-                    logger.info(f"⏭ Skipping ping #{ping_num} - user {phone_copy} recently active")
+                # Check if user responded recently by checking file queue
+                ready, msg_count = check_merge_queue_ready(phone_copy)
+                if msg_count > 0:
+                    logger.info(f"⏭ Skipping ping #{ping_num} - user {phone_copy} has pending messages")
                     return
                 
                 # Generate ping message
                 context = load_history(phone_copy)
                 message = generate_personalized_ping(phone_copy, context, ping_num)
                 
-                # CRITICAL: Final check right before sending - lead might have been qualified while generating
+                # CRITICAL: Final check right before sending
+                if not is_ping_session_valid(phone_copy, session_copy):
+                    logger.info(f"🚫 Ping #{ping_num} cancelled - {phone_copy} session changed during generation")
+                    return
+                
                 if phone_copy in qualified_leads:
                     logger.info(f"🚫 Ping #{ping_num} cancelled - {phone_copy} qualified during generation")
                     return
@@ -9711,19 +9870,22 @@ def schedule_followup_pings(phone):
             timers.append(timer)
 
 
-def combine_pending_messages(phone):
+def combine_pending_messages_file(phone):
+    """File-based merge watcher that works across Gunicorn workers"""
     logger.info(f"⏳ Merge watcher active for {phone}")
     
     while True:
         time.sleep(1)
-        if phone not in pending_messages:
+        
+        ready, msg_count = check_merge_queue_ready(phone)
+        if msg_count == 0:
+            # Queue was already processed by another worker
+            logger.info(f"📭 Merge queue empty for {phone}, another worker processed it")
             break
         
-        now = time.time()
-        time_since_last = now - last_msg_time.get(phone, 0)
-        
-        if time_since_last >= combine_window:
-            texts = pending_messages.pop(phone, [])
+        if ready:
+            # Time's up, get and process messages
+            texts, _ = get_and_clear_merge_queue(phone)
             if texts:
                 combined = " ".join(texts).replace("\n", " ").strip()
                 logger.info(f"🧩 Combined {len(texts)} messages for {phone}: {combined}")
@@ -9731,10 +9893,16 @@ def combine_pending_messages(phone):
             break
 
 
+def combine_pending_messages(phone):
+    """Wrapper that uses file-based queue for multi-worker support"""
+    combine_pending_messages_file(phone)
+
+
 def handle_combined_message(phone, text):
     if text.strip().lower() == "sinku94":
         save_history(phone, [])
         
+        # Clear in-memory state
         pending_messages.pop(phone, None)
         last_msg_time.pop(phone, None)
         merge_threads.pop(phone, None)
@@ -9748,6 +9916,15 @@ def handle_combined_message(phone, text):
         pending_confirmations.pop(phone, None)  # Clear any pending gemstone confirmations
         conversation_state_db.pop(phone, None)  # Clear follow-up tracking
         ping_scheduled.pop(phone, None)  # Also clear from ping_scheduled directly
+        
+        # Clear file-based state
+        try:
+            merge_file = get_merge_file_path(phone)
+            if os.path.exists(merge_file):
+                os.remove(merge_file)
+        except:
+            pass
+        clear_ping_scheduled_file(phone)
         
         cancel_ping_cycle(phone)
         
@@ -10745,20 +10922,23 @@ def webhook_handler():
 
                     logger.info(f"📩 {phone}: {text[:100]}")
 
-                    # Use lock to prevent race condition with merge threads
-                    with merge_thread_lock:
-                        if phone not in pending_messages:
-                            pending_messages[phone] = []
-                        
-                        pending_messages[phone].append(text)
-                        last_msg_time[phone] = time.time()
-                        
-                        if phone in merge_threads and merge_threads[phone].is_alive():
-                            logger.info(f"🔄 Resetting merge timer for {phone}")
-                        else:
-                            t = threading.Thread(target=combine_pending_messages, args=(phone,), daemon=True)
-                            merge_threads[phone] = t
-                            t.start()
+                    # ================================================================
+                    # FILE-BASED MERGE QUEUE (works across Gunicorn workers)
+                    # ================================================================
+                    # Add message to file-based queue
+                    add_to_merge_queue(phone, text)
+                    
+                    # Check if we should start a merge watcher thread
+                    ready, msg_count = check_merge_queue_ready(phone)
+                    
+                    if msg_count == 1:
+                        # First message for this phone, start a watcher thread
+                        logger.info(f"🆕 Starting merge watcher for {phone} (first message)")
+                        t = threading.Thread(target=combine_pending_messages, args=(phone,), daemon=True)
+                        t.start()
+                    else:
+                        # Additional message, watcher may be running in another worker
+                        logger.info(f"📝 Added message #{msg_count} to merge queue for {phone}")
         
         return jsonify({"status": "ok"}), 200
     
@@ -11123,24 +11303,24 @@ def green_api_webhook_handler():
         
         logger.info(f"📩 [GREEN] {phone}: {text[:100]}")
         
-        # Queue message for processing (same as Meta handler)
-        # Use lock to prevent race condition with merge threads
-        with merge_thread_lock:
-            if phone not in pending_messages:
-                pending_messages[phone] = []
-            
-            pending_messages[phone].append(text)
-            last_msg_time[phone] = time.time()
-            
-            if processing_phones.get(phone):
-                logger.info(f"📥 [GREEN] Message queued during processing for {phone}")
-            elif phone in merge_threads and merge_threads[phone].is_alive():
-                logger.info(f"🔄 [GREEN] Resetting merge timer for {phone}")
-                # Message already added to pending_messages, timer will pick it up
-            else:
-                t = threading.Thread(target=combine_pending_messages, args=(phone,), daemon=True)
-                merge_threads[phone] = t
-                t.start()
+        # ================================================================
+        # FILE-BASED MERGE QUEUE (works across Gunicorn workers)
+        # ================================================================
+        # Add message to file-based queue
+        add_to_merge_queue(phone, text)
+        
+        # Check if we should start a merge watcher thread
+        # Only one worker will actually process - others will see empty queue
+        ready, msg_count = check_merge_queue_ready(phone)
+        
+        if msg_count == 1:
+            # First message for this phone, start a watcher thread
+            logger.info(f"🆕 Starting merge watcher for {phone} (first message)")
+            t = threading.Thread(target=combine_pending_messages, args=(phone,), daemon=True)
+            t.start()
+        else:
+            # Additional message, watcher is already running (maybe in another worker)
+            logger.info(f"📝 Added message #{msg_count} to merge queue for {phone}")
         
         return jsonify({"status": "ok"}), 200
     
