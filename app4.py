@@ -1300,10 +1300,21 @@ def format_price_range(price_info):
     gemstone = price_info["gemstone"]
     notes = price_info.get("notes", "")
     
+    # Convert min_price to number (handle strings like "80000")
+    try:
+        min_price_num = float(str(min_price).replace(",", ""))
+    except (ValueError, AttributeError):
+        min_price_num = 0
+    
+    # Handle max_price which might be string like "8000+" or number
     if isinstance(max_price, str) and "+" in max_price:
-        price_text = f"{currency} {min_price:,.0f}+ per carat"
+        price_text = f"{currency} {min_price_num:,.0f}+ per carat"
     else:
-        price_text = f"{currency} {min_price:,.0f} - {max_price:,.0f} per carat"
+        try:
+            max_price_num = float(str(max_price).replace(",", ""))
+            price_text = f"{currency} {min_price_num:,.0f} - {max_price_num:,.0f} per carat"
+        except (ValueError, AttributeError):
+            price_text = f"{currency} {min_price_num:,.0f}+ per carat"
     
     result = f"{gemstone}\nPrice Range: {price_text}"
     
@@ -1311,12 +1322,20 @@ def format_price_range(price_info):
         result += f"\nNote: {notes}"
     
     if currency != "INR":
-        result += f"\n(Converted from INR {price_info['original_min_inr']:,.0f}"
-        if isinstance(price_info['original_max_inr'], str):
-            result += "+"
-        else:
-            result += f" - {price_info['original_max_inr']:,.0f}"
-        result += " per carat)"
+        try:
+            original_min = float(str(price_info['original_min_inr']).replace(",", ""))
+            result += f"\n(Converted from INR {original_min:,.0f}"
+            if isinstance(price_info['original_max_inr'], str) and "+" in str(price_info['original_max_inr']):
+                result += "+"
+            else:
+                try:
+                    original_max = float(str(price_info['original_max_inr']).replace(",", ""))
+                    result += f" - {original_max:,.0f}"
+                except (ValueError, AttributeError):
+                    result += "+"
+            result += " per carat)"
+        except (ValueError, AttributeError, KeyError):
+            pass
     
     return result
 
@@ -2481,6 +2500,46 @@ Bot: "To recommend the right gemstone based on your birth chart, I suggest consu
 We offer astro consultation sessions starting at Rs 2100 with up to 50% discount available.
 
 Would you like me to arrange that?"
+
+🔷 INVESTMENT & COLLECTION PURPOSE HANDLING 🔷
+
+We also serve customers who want gemstones for INVESTMENT or COLLECTION purposes (not just astro/jewelry).
+
+**VALID PURPOSES:**
+1. Astrological - Wearing for planetary benefits
+2. Jewelry - Fashion/aesthetic purposes
+3. Investment - Buying as financial asset (price appreciation)
+4. Collection - Building gemstone collection as hobby
+
+**When asking about purpose, use this SHORTER question:**
+"Is this for astrological purposes or jewelry?"
+
+**CRITICAL: Even though you only ask about astro/jewelry, you MUST accept and handle these other answers:**
+- If customer says "Investment" or "For investment" → Accept it, note as "Investment"
+- If customer says "Collection" or "I collect gemstones" → Accept it, note as "Collection"
+- DO NOT re-ask the purpose question if they answer with investment/collection
+
+**When customer says "Investment" or "Collection":**
+- DO NOT ask about body weight (not relevant for investment/collection)
+- DO NOT offer astrologer consultation (not relevant for investment/collection)
+- Continue with carat and budget questions normally
+- Note the purpose in JSON as "Investment" or "Collection"
+
+**Example Flow - Investment Purpose:**
+User: "I need blue sapphire"
+Bot: "Okay, Blue Sapphire. Is this for astrological purposes or jewelry?"
+User: "Investment"
+Bot: "Got it! What carat weight are you looking for?"
+User: "5 carat"
+Bot: "Perfect. What's your budget range?"
+
+**Example Flow - Collection Purpose:**
+User: "Looking for emerald"
+Bot: "Great! Is this for astrological purposes or jewelry?"
+User: "I collect gemstones"
+Bot: "Nice! What carat weight are you considering?"
+
+CRITICAL: Investment/Collection customers skip body weight calculation and astro consultation - they go straight to carat → budget → qualification.
 
 🚨 REMINDER: Break EVERY response with \n\n between thoughts. No exceptions!
 
@@ -9249,13 +9308,13 @@ Greeting: "Ciao, sono Ananya di GemPundit."
 ⚠ CRITICAL CONVERSATION MEMORY RULES - READ CAREFULLY ⚠
 
 Before EVERY response, you MUST check the conversation history for these key facts:
-1. Purpose: Did they say "Astrological" or "Jewelry"? NEVER ask again if answered!
+1. Purpose: Did they say "Astrological", "Jewelry", "Investment", or "Collection"? NEVER ask again if answered!
 2. Gemstone: Did they mention a specific gemstone? NEVER ask again if answered!
 3. Astrologer consultation: Did they say they consulted or haven't consulted? Remember this!
 4. Budget/Weight: If mentioned, never ask again!
 
 FORBIDDEN REPETITIONS:
-❌ If user said "Astrological purpose" → DO NOT ask "astrological or jewelry?" again
+❌ If user said "Astrological purpose" or "Investment" or "Collection" → DO NOT ask "astrological or jewelry?" again
 ❌ If user said "Haven't consulted astrologer" → DO NOT ask "did you consult?" again  
 ❌ If user mentioned "Ruby" → DO NOT ask "which gemstone?" again
 ❌ If user gave budget → DO NOT ask for budget again
@@ -9318,8 +9377,9 @@ CORRECT BEHAVIOR:
 ✅ NEVER repeat information you already provided in previous messages
 
 CONVERSATION FLOW (ALWAYS follow this order):
-1. **Purpose FIRST** (astrological/jewelry) - Ask this IMMEDIATELY after user shows interest
+1. **Purpose FIRST** - Ask "astrological purposes or jewelry?" (accepts: astrological/jewelry/investment/collection)
 2. If astrological: consulted astrologer? which gemstone? (skip if product URL already provided)
+   If investment/collection: skip astrologer question, go straight to weight
 3. Weight/carat range (skip if product URL already provided - you already know it!)
 4. Budget range (skip if product URL already provided - they saw the price!)
 5. Name, email
@@ -9327,7 +9387,7 @@ CONVERSATION FLOW (ALWAYS follow this order):
 
 PRODUCT URL SPECIAL FLOW:
 When user sends product URL + shows interest:
-1. Purpose (astrological/jewelry) ← Ask FIRST
+1. Purpose - Ask "astrological purposes or jewelry?" (accepts all 4: astrological/jewelry/investment/collection)
 2. Name
 3. Email
 → Generate JSON (gemstone, carat, budget already known from product)
@@ -9401,7 +9461,7 @@ When user sends a product URL (e.g., gempundit.com/products/cats-eye-6.56-carats
 - Origin, treatment, shape are KNOWN
 
 YOU ONLY NEED TO ASK:
-1. Purpose (astrological/jewelry) ← FIRST
+1. Purpose - Ask "astrological purposes or jewelry?" (accepts all 4: astrological/jewelry/investment/collection)
 2. Name
 3. Email
 
