@@ -528,7 +528,7 @@ def detect_selling_intent(text: str) -> bool:
     Detect if customer wants to SELL gemstones to us
     """
     selling_keywords = [
-        'want to sell', 'wanna sell', 'i have', 'i own', 'my gemstone',
+        'want to sell', 'wanna sell', 'i own', 'my gemstone',
         'sell my', 'buy from me', 'purchase from me', 'i am selling'
     ]
     
