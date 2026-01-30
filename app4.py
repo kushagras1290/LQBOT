@@ -462,7 +462,6 @@ def detect_hinglish(text: str) -> bool:
         'chahiye', 'chaiye', 'chahte', 'chahta', 'chahti', 'ho', 'hu', 'hoon', 'hoga', 'hogi',
         'tha', 'thi', 'the', 'thii', 'hai', 'hain', 'ho', 'acha', 'accha', 'achha',
         # Specific to gemstones (Hindi names only - NOT measurement units like 'ratti')
-        'pandit', 'jyotish', 'panna', 'neelam', 'manik', 'moti', 'pukhraj',
         # Polite words
         'aap', 'apka', 'apki', 'apke', 'mujhe', 'mere', 'mera', 'meri', 'humko', 'hamara',
         # Time/quantity
