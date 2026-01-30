@@ -324,6 +324,8 @@ def extract_budget_advanced(text: str, currency_hint: str = "INR") -> dict:
     - "50000"
     - "1 lakh", "2 lac"
     
+    CRITICAL: Excludes body weight patterns (e.g., "80 KG", "65 kilograms")
+    
     Returns dict with:
         - min_amount: float or None
         - max_amount: float or None
@@ -332,6 +334,26 @@ def extract_budget_advanced(text: str, currency_hint: str = "INR") -> dict:
         - original_text: str
     """
     text_lower = text.lower()
+    
+    # CRITICAL: Exclude body weight patterns - DO NOT extract budget from these
+    body_weight_patterns = [
+        r'\d+\s*kg\b',           # 80 kg, 80kg
+        r'\d+\s*kilograms?\b',   # 80 kilogram, 80 kilograms
+        r'\d+\s*kgs?\b',         # 80 kgs, 80kg
+        r'\d+\s*pounds?\b',      # 150 pounds
+        r'\d+\s*lbs?\b',         # 150 lbs
+    ]
+    
+    # If ANY body weight pattern detected, return empty result
+    for pattern in body_weight_patterns:
+        if re.search(pattern, text_lower):
+            return {
+                "min_amount": None,
+                "max_amount": None,
+                "currency": currency_hint,
+                "confidence": "low",
+                "original_text": text
+            }
     
     # Handle "lac", "lakh" → 100,000
     text_normalized = re.sub(r'\b(\d+(?:\.\d+)?)\s*(?:lac|lakh)s?\b', lambda m: str(float(m.group(1)) * 100000), text_lower, flags=re.IGNORECASE)
@@ -513,13 +535,36 @@ def detect_correction_intent(text: str) -> bool:
 def detect_support_ticket_intent(text: str) -> bool:
     """
     Detect if customer needs support (not sales)
+    CRITICAL: Must be VERY specific to avoid false positives on product questions
     Keywords: "refund", "fake", "complaint", "already bought"
     """
+    # STRICT support keywords - only match ACTUAL support issues
     support_keywords = [
-        
+        'refund', 'return my order', 'return my stone', 'complaint',
+        'fraud', 'fake stone', 'fake gemstone', 'scam', 'defective',
+        'broken stone', 'damaged stone', 'order issue', 'delivery problem',
+        'already bought', 'already purchased', 'received wrong',
+        'not delivered', 'certificate issue', 'certificate fake',
+        'want my money back', 'cancel my order', 'wrong product',
+        'not as described', 'poor quality received'
     ]
     
-    text_lower = text.lower()
+    text_lower = text.lower().strip()
+    
+    # CRITICAL: DO NOT match if customer is asking PRODUCT QUESTIONS
+    # These are product inquiry phrases that should NEVER trigger support
+    product_question_phrases = [
+        'can', 'help with', 'benefits', 'properties', 'how to wear',
+        'which stone', 'what stone', 'sleep problems', 'stress',
+        'addiction', 'rashi', 'zodiac', 'price', 'looking for',
+        'want to buy', 'interested in'
+    ]
+    
+    # If ANY product question phrase is present, DO NOT route to support
+    if any(phrase in text_lower for phrase in product_question_phrases):
+        return False
+    
+    # Only return True if support keyword is present AND no product question phrases
     return any(keyword in text_lower for keyword in support_keywords)
 
 
@@ -2489,9 +2534,9 @@ Example of CORRECT flow (no consultation push):
 User: "hi looking for panna ring"
 Bot: "You're interested in Emerald. Is this for astrological purposes or jewelry?"
 User: "astro no idea about carat weight"
-Bot: "Got it!
-
-Could you share your body weight? I can suggest the right carat weight."
+Bot: "Got it! What carat weight are you considering?"
+User: "i dont know"
+Bot: "No problem. Could you share your body weight? I can suggest the right carat weight."
 
 Example of WHEN to offer consultation:
 User: "I want suitable gemstone as per my birth chart"
@@ -7903,11 +7948,8 @@ def detect_user_language(context):
     elif devanagari_chars / total_chars > threshold:
         return "hi"  # Hindi (Devanagari script)
     
-    # 🔥 Check for Hinglish BEFORE other Latin-script languages
-    # Hinglish = Roman script + Hindi words (e.g., "kya price hai?")
-    if detect_hinglish(combined_text):
-        logger.info(f"🇮🇳 Detected Hinglish in message")
-        return "hinglish"  # Different from "hi" so we can respond in Hinglish style
+    # Hinglish detection - REMOVED
+    # GPT can understand Hinglish naturally and respond appropriately
     
     # For Latin-script languages, use word patterns with STRICTER rules
     text_lower = combined_text.lower()
@@ -9380,10 +9422,21 @@ CONVERSATION FLOW (ALWAYS follow this order):
 1. **Purpose FIRST** - Ask "astrological purposes or jewelry?" (accepts: astrological/jewelry/investment/collection)
 2. If astrological: consulted astrologer? which gemstone? (skip if product URL already provided)
    If investment/collection: skip astrologer question, go straight to weight
-3. Weight/carat range (skip if product URL already provided - you already know it!)
+3. **Carat/Weight - ALWAYS ask "What carat weight are you considering?" FIRST**
+   - ONLY if customer says "I don't know" or "no idea" → THEN ask body weight
+   - DO NOT skip straight to body weight - ALWAYS ask carat first
 4. Budget range (skip if product URL already provided - they saw the price!)
 5. Name, email
 → Once you have enough info, generate JSON and qualify
+
+🚨 CRITICAL: CARAT WEIGHT FLOW 🚨
+After customer says purpose is "astrological":
+STEP 1: Ask "What carat weight are you considering?"
+STEP 2: If they say "I don't know" / "no idea" → Ask "Could you share your body weight? I can suggest the right carat weight."
+STEP 3: Calculate and tell them the carat
+
+❌ WRONG: Skipping straight to body weight after "astro" purpose
+✅ CORRECT: Ask carat weight first, only ask body weight if they don't know
 
 PRODUCT URL SPECIAL FLOW:
 When user sends product URL + shows interest:
@@ -10151,17 +10204,11 @@ def handle_combined_message(phone, text):
         return
     
     # 3. Sarcasm detection - Ask for real budget
-    if detect_sarcasm(text) and ('budget' in text.lower() or 'lakh' in text.lower() or 'lac' in text.lower()):
-        logger.info(f"😏 SARCASM detected for {phone}: {text[:100]}")
-        # Add a note to context for GPT to handle appropriately
-        text = f"{text}\n\n[NOTE: Customer might be joking/sarcastic - confirm budget seriously]"
+    # 3. Sarcasm detection - REMOVED
+    # GPT can detect sarcasm naturally and handle appropriately
     
-    # 4. Weight extraction (ratti/carat)
-    weight_info = extract_weight_info(text)
-    if weight_info['original_unit']:
-        logger.info(f"⚖️ WEIGHT detected: {weight_info['original_value']} {weight_info['original_unit']} = {weight_info['carat']} carat = {weight_info['ratti']} ratti")
-        # Add explicit note to GPT
-        text = f"{text}\n\n[WEIGHT INFO: Customer specified {weight_info['original_value']} {weight_info['original_unit']} which equals {weight_info['carat']} carat / {weight_info['ratti']} ratti. DO NOT ask for weight again!]"
+    # 4. Weight extraction (ratti/carat) - REMOVED
+    # GPT can understand "7 ratti" or "5 carat" naturally without regex
     
     # 5. Budget extraction
     # 🚨 CRITICAL: Don't extract budget from system-generated content!
@@ -10177,33 +10224,17 @@ def handle_combined_message(phone, text):
         "Website: GemPundit"
     ])
     
-    if not is_system_content:
-        budget_info = extract_budget_advanced(text, country_info.get('currency_code', 'INR'))
-        if budget_info['min_amount'] or budget_info['max_amount']:
-            logger.info(f"💰 BUDGET detected: {budget_info['min_amount']}-{budget_info['max_amount']} {budget_info['currency']} (confidence: {budget_info['confidence']})")
-            # Add to context only if confidence is high
-            if budget_info['confidence'] in ['high', 'medium']:
-                budget_range = f"{budget_info['min_amount']}-{budget_info['max_amount']}" if budget_info['min_amount'] != budget_info['max_amount'] else str(budget_info['min_amount'])
-                text = f"{text}\n\n[BUDGET DETECTED: {budget_range} {budget_info['currency']}]"
-    else:
-        logger.info(f"⏭️ Skipping budget extraction - system-generated content detected")
+    # BUDGET EXTRACTION REMOVED - Let GPT handle budget detection naturally
+    # No automatic budget detection - GPT will ask and understand budget through conversation
     
-    # 6. Budget clarification detection - ONLY if no budget was detected
-    # If customer already gave budget, don't add "price concerns" signal
-    has_budget = "[BUDGET DETECTED:" in text
-    if not has_budget and detect_budget_clarification_needed(text):
-        logger.info(f"💸 BUDGET CLARIFICATION needed for {phone}: {text[:100]}")
-        text = f"{text}\n\n[CUSTOMER SIGNAL: Price concerns detected - ask 'What budget would work for you?' immediately]"
+    # Budget clarification detection - REMOVED
+    # GPT will handle budget questions naturally without code hints
     
-    # 7. Correction detection
-    if detect_correction_intent(text):
-        logger.info(f"🔄 CORRECTION detected for {phone}: {text[:100]}")
-        text = f"{text}\n\n[CORRECTION ALERT: Customer is correcting previous information - update your understanding immediately]"
+    # 7. Correction detection - REMOVED
+    # GPT can understand when customer is correcting themselves naturally
     
-    # 8. Name/Email extraction (just for logging, GPT will extract too)
-    contact_info = extract_name_email_smart(text)
-    if contact_info['name'] or contact_info['email']:
-        logger.info(f"👤 CONTACT INFO detected: Name={contact_info['name']}, Email={contact_info['email']}")
+    # 8. Name/Email extraction - REMOVED
+    # GPT will extract name and email naturally through conversation
     
     # Business hours info is provided to GPT in the prompt - GPT will handle it naturally
     
