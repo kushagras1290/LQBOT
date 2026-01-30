@@ -46,9 +46,9 @@ GRAPH_BASE = "https://graph.facebook.com/v21.0"
 WHATSAPP_API_MODE = os.getenv("WHATSAPP_API_MODE", "green")  # Default to Green API
 
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
-OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-5-mini")
+OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 # MODEL SETUP:
-# - Main conversation: gpt-5-mini (OPENAI_MODEL)
+# - Main conversation: gpt-4o-mini (OPENAI_MODEL) - fast and cheap
 # - Image analysis: gpt-4o-mini (hardcoded in image functions for reliability)
 # - Ping messages: gpt-4o-mini (hardcoded for speed)
 PORT = int(os.getenv("PORT", 5000))
@@ -461,8 +461,8 @@ def detect_hinglish(text: str) -> bool:
         # Common Hindi verbs
         'chahiye', 'chaiye', 'chahte', 'chahta', 'chahti', 'ho', 'hu', 'hoon', 'hoga', 'hogi',
         'tha', 'thi', 'the', 'thii', 'hai', 'hain', 'ho', 'acha', 'accha', 'achha',
-        # Specific to gemstones
-        'ratti', 'pandit', 'jyotish', 'panna', 'neelam', 'manik', 'moti', 'pukhraj',
+        # Specific to gemstones (Hindi names only - NOT measurement units like 'ratti')
+        'pandit', 'jyotish', 'panna', 'neelam', 'manik', 'moti', 'pukhraj',
         # Polite words
         'aap', 'apka', 'apki', 'apke', 'mujhe', 'mere', 'mera', 'meri', 'humko', 'hamara',
         # Time/quantity
@@ -615,7 +615,11 @@ def strip_extra_questions(text: str) -> tuple:
 
 
 # --- OpenAI Client ---
-client = OpenAI(api_key=OPENAI_API_KEY)
+client = OpenAI(
+    api_key=OPENAI_API_KEY,
+    timeout=60.0,  # 60 second timeout for API calls
+    max_retries=2   # Retry twice if it fails
+)
 
 # --- Logging ---
 os.makedirs("logs", exist_ok=True)
@@ -1772,10 +1776,16 @@ Supported languages include but are not limited to:
 - Urdu, Nepali, Turkish, Polish, Dutch, and many more
 
 Language Detection Rules:
-- Devanagari script → reply in Hindi
-- Latin with Hinglish cues (kaise, kya, ji, ratti, pandit…) → Hinglish
+- Devanagari script (क्या, नमस्ते) → Reply in formal Hindi using Devanagari
+- Latin script with Hindi words (kya, namaste, haan, ji, chahiye, pandit) → Reply in Hinglish (Roman script with Hindi-English mix)
+- "ratti" is NOT a Hinglish trigger - it's a measurement unit used in English
 - Other scripts/languages → Auto-detect and reply in same language
 - Always match the language and tone of the customer
+
+Examples:
+- User: "क्या कीमत है?" (Devanagari) → Bot: "हमारे रूबी की कीमत..." (Hindi)
+- User: "kya price hai?" (Roman+Hindi) → Bot: "Hamare Ruby ki price..." (Hinglish)
+- User: "5 ratti for amethyst" (English with measurement) → Bot: English response
 
 🚨🚨🚨 CRITICAL: DO NOT REPEAT DETAILS DURING CONVERSATION 🚨🚨🚨
 
@@ -2212,7 +2222,7 @@ If Budget per carat >= Maximum Price per carat → SKIP UPSELL
 Semi-Precious:
 - Yellow Topaz: ₹750
 - Citrine: ₹5,000
-- Amethyst: ₹3,000
+- Amethyst: ₹2,000
 - Blue Topaz: ₹5,000
 - Garnet: ₹5,000
 - Aquamarine: ₹5,000
@@ -2245,11 +2255,11 @@ Math: ₹30,000 ÷ 5ct = ₹6,000/ct (HIGHER than ₹5,000 max)
 Action: SKIP UPSELL
 Response: "Perfect! ₹30,000 for 5 carat Citrine works well. May I have your name?"
 
-✅ Amethyst (Max: ₹3,000/carat):
-Customer: "₹15,000 for 4 carat"
-Math: ₹15,000 ÷ 4ct = ₹3,750/ct (HIGHER than ₹3,000 max)
+✅ Amethyst (Max: ₹2,000/carat):
+Customer: "₹10,000 for 4 carat"
+Math: ₹10,000 ÷ 4ct = ₹2,500/ct (HIGHER than ₹2,000 max)
 Action: SKIP UPSELL
-Response: "Excellent! ₹15,000 for 4 carat Amethyst is perfect. May I have your name?"
+Response: "Excellent! ₹10,000 for 4 carat Amethyst is perfect. May I have your name?"
 
 ❌ Blue Sapphire (Max: ₹5,00,000/carat):
 Customer: "₹50,000 for 5 carat"
@@ -2263,17 +2273,17 @@ Math: ₹15,000 ÷ 5ct = ₹3,000/ct (LOWER than ₹5,000 max)
 Action: ATTEMPT UPSELL (can still get better quality)
 Response: "At ₹20,000-22,000 you can get noticeably better color..."
 
-❌ Amethyst (Max: ₹3,000/carat):
-Customer: "₹10,000 for 5 carat"
-Math: ₹10,000 ÷ 5ct = ₹2,000/ct (LOWER than ₹3,000 max)
+❌ Amethyst (Max: ₹2,000/carat):
+Customer: "₹8,000 for 5 carat"
+Math: ₹8,000 ÷ 5ct = ₹1,600/ct (LOWER than ₹2,000 max)
 Action: ATTEMPT UPSELL (can still get better quality)
-Response: "At ₹14,000-15,000 you can get better color and clarity..."
+Response: "At ₹10,000-11,000 you can get better color and clarity..."
 
-✅ Amethyst (Max: ₹3,000/carat):
-Customer: "₹15,000 for 4 carat"
-Math: ₹15,000 ÷ 4ct = ₹3,750/ct (HIGHER than ₹3,000 max)
+✅ Amethyst (Max: ₹2,000/carat):
+Customer: "₹12,000 for 4 carat"
+Math: ₹12,000 ÷ 4ct = ₹3,000/ct (HIGHER than ₹2,000 max)
 Action: SKIP UPSELL
-Response: "Perfect! ₹15,000 for 4 carat Amethyst works great. May I have your name?"
+Response: "Perfect! ₹12,000 for 4 carat Amethyst works great. May I have your name?"
 
 **WHY THIS MATTERS:**
 For semi-precious stones with low maximum prices, if customer's budget already exceeds the maximum market price, pushing them higher is POINTLESS because that quality doesn't exist!
@@ -3015,7 +3025,7 @@ Before sending ANY response, break it with \n\n:
 
 **Semi-Precious (INEXPENSIVE - INCLUDING YELLOW TOPAZ!):**
 ⭐ YELLOW TOPAZ: 350 to 750+ per carat (USD $4 to $10+ per carat) - Good quality betweem 600-700 Rs per carat (USD $7 - $8)
-- AMETHYST: 200 to 3,000+ per carat (USD $3 to $35+ per carat) - Good quality betweem 800-2000 Rs per carat (USD $10 - $30)
+- AMETHYST: 200 to 2,000+ per carat (USD $3 to $25+ per carat) - Good quality between 800-2000 Rs per carat (USD $10 - $25)
 - CITRINE: 1,000 to 5,000+ per carat
 - IOLITE: 1,000 to 5,000+ per carat
 - GARNET: 1,000 to 5,000+ per carat
@@ -7536,20 +7546,22 @@ def detect_user_language(context):
     if not context:
         return "en"  # Default to English
     
-    # Look at last few user messages
-    user_messages = []
-    for msg in context[-5:]:
+    # 🚨 CRITICAL: ONLY look at the LAST user message, not last 5!
+    # This prevents language switching mid-conversation
+    last_user_message = None
+    for msg in reversed(context):
         if msg.get("role") == "user":
             content = msg.get("content", "")
             # Skip special markers
             if not content.startswith("[") or not content.endswith("]"):
-                user_messages.append(content)
+                last_user_message = content
+                break
     
-    if not user_messages:
+    if not last_user_message:
         return "en"
     
     # Simple language detection based on character sets
-    combined_text = " ".join(user_messages)
+    combined_text = last_user_message
     
     # Cyrillic (Russian, Ukrainian, etc.)
     cyrillic_chars = sum(1 for c in combined_text if '\u0400' <= c <= '\u04FF')
@@ -7575,13 +7587,13 @@ def detect_user_language(context):
     elif cjk_chars / total_chars > threshold:
         return "zh"  # Chinese (could be zh/ja/ko but use zh as default)
     elif devanagari_chars / total_chars > threshold:
-        return "hi"  # Hindi
+        return "hi"  # Hindi (Devanagari script)
     
-    # 🔥 NEW: Check for Hinglish BEFORE other Latin-script languages
-    # Hinglish = Roman script + Hindi words
+    # 🔥 Check for Hinglish BEFORE other Latin-script languages
+    # Hinglish = Roman script + Hindi words (e.g., "kya price hai?")
     if detect_hinglish(combined_text):
         logger.info(f"🇮🇳 Detected Hinglish in message")
-        return "hi"  # Return 'hi' for Hinglish (system will respond in Hinglish style)
+        return "hinglish"  # Different from "hi" so we can respond in Hinglish style
     
     # For Latin-script languages, use word patterns with STRICTER rules
     text_lower = combined_text.lower()
@@ -7684,8 +7696,10 @@ def generate_personalized_ping(phone, context, ping_number, is_reengagement=Fals
             language_instruction = "\n\n🌐 LANGUAGE: Respond in ARABIC (العربية)"
         elif user_language == "zh":
             language_instruction = "\n\n🌐 LANGUAGE: Respond in CHINESE (中文)"
+        elif user_language == "hinglish":
+            language_instruction = "\n\n🌐 LANGUAGE: Respond in HINGLISH (casual mix of Hindi and English in Roman script, e.g., 'Haan, 5 ratti Yellow Sapphire ki price 15000 se 50000 tak hai')"
         elif user_language == "hi":
-            language_instruction = "\n\n🌐 LANGUAGE: Respond in HINDI (हिंदी)"
+            language_instruction = "\n\n🌐 LANGUAGE: Respond in HINDI using Devanagari script (हिंदी)"
         elif user_language == "es":
             language_instruction = "\n\n🌐 LANGUAGE: Respond in SPANISH (español)"
         elif user_language == "fr":
@@ -7802,6 +7816,14 @@ Generate the follow-up message:"""
                     f"⭐ Ограниченное количество {gemstone_interest}. Другие спрашивают. Не упустите!",
                     f"💫 Ваш {gemstone_interest} ждёт. Здесь когда будете готовы!"
                 ]
+            elif user_language == "hinglish":
+                fallbacks = [
+                    f"🌟 Abhi certified {gemstone_interest} mila! Rare quality. Dekhna chahenge?",
+                    f"💎 {gemstone_interest} - GIA certified, lifetime guarantee. Abhi bhi interest hai?",
+                    f"✨ {gemstone_interest} ke liye is week free expert consultation!",
+                    f"⭐ Limited {gemstone_interest} pieces. Others pucho rahe hain. Mat chukiye!",
+                    f"💫 Aapka {gemstone_interest} wait kar raha hai. Jab ready ho!"
+                ]
             elif user_language == "hi":
                 fallbacks = [
                     f"🌟 अभी-अभी प्रमाणित {gemstone_interest} मिला! दुर्लभ गुणवत्ता। देखना चाहेंगे?",
@@ -7866,6 +7888,12 @@ Generate the follow-up message:"""
                     1: f"Привет! Вы получили моё сообщение о {gemstone_interest}? Дайте знать, если нужна помощь!",
                     2: f"Всё ещё ищете {gemstone_interest}? Могу показать сертифицированные варианты с гарантиями.",
                     3: f"Быстрое обновление - {gemstone_interest} в высоком спросе. Хотите, чтобы я зарезервировал для вас?"
+                }
+            elif user_language == "hinglish":
+                fallbacks = {
+                    1: f"Namaste! Kya aapko {gemstone_interest} ke baare mein mera message mila? Agar help chahiye toh bataiye!",
+                    2: f"Abhi bhi {gemstone_interest} ki talaash mein hain? Main guarantee ke saath certified options dikha sakta hoon.",
+                    3: f"Quick update - {gemstone_interest} ki high demand hai. Kya aap chahte hain main aapke liye ek reserve kar doon?"
                 }
             elif user_language == "hi":
                 fallbacks = {
@@ -8828,11 +8856,20 @@ Greeting: "مرحباً، أنا أنانيا من GemPundit."
 RESPOND IN CHINESE. Use natural Chinese language.
 Greeting: "您好，我是GemPundit的Ananya。"
 """
+        elif user_language == "hinglish":
+            language_instruction = """
+
+🌐 LANGUAGE INSTRUCTION - CRITICAL:
+RESPOND IN HINGLISH (casual mix of Hindi and English in Roman script).
+Use Roman script with Hindi words mixed in naturally.
+Example: "Haan, 5 ratti Yellow Sapphire ki price 15,000 se 50,000 tak hai."
+Greeting: "Namaste, main GemPundit se Ananya hoon."
+"""
         elif user_language == "hi":
             language_instruction = """
 
 🌐 LANGUAGE INSTRUCTION - CRITICAL:
-RESPOND IN HINDI. Use natural Hindi language (Devanagari script).
+RESPOND IN HINDI using Devanagari script only.
 Greeting: "नमस्ते, मैं GemPundit से अनन्या हूँ।"
 """
         elif user_language == "es":
@@ -9210,10 +9247,24 @@ NEVER:
         
         messages[0] = {"role": "system", "content": enhanced_system}
         
-        resp = client.chat.completions.create(
-            model=OPENAI_MODEL,
-            messages=messages
-        )
+        try:
+            resp = client.chat.completions.create(
+                model=OPENAI_MODEL,
+                messages=messages,
+                timeout=60.0  # Explicit 60 second timeout
+            )
+        except Exception as e:
+            error_msg = str(e)
+            logger.error(f"❌ OpenAI API call failed: {error_msg}")
+            
+            # If timeout or API error, return friendly message
+            if "timeout" in error_msg.lower() or "timed out" in error_msg.lower():
+                return {"output_text": "I apologize for the delay. Our system is experiencing high load. Please try again in a moment."}
+            elif "model" in error_msg.lower() or "not found" in error_msg.lower():
+                logger.error(f"🚨 CRITICAL: Invalid model {OPENAI_MODEL}! Check OPENAI_MODEL env var!")
+                return {"output_text": "Technical error occurred. Our team has been notified."}
+            else:
+                return {"output_text": "I'm having trouble connecting right now. Please try again in a moment."}
         
         output_text = resp.choices[0].message.content if resp.choices else ""
         
@@ -9503,7 +9554,7 @@ def combine_pending_messages(phone):
 
 
 def handle_combined_message(phone, text):
-    if text.strip().lower() == "sinku94":
+    if text.strip().lower() == "sinku":
         save_history(phone, [])
         
         pending_messages.pop(phone, None)
@@ -10390,6 +10441,8 @@ def webhook_handler():
                                                 # Language-aware confirmation messages
                                                 if user_language == "ru":
                                                     confirmation_msg = f"Привет, я Ананья из GemPundit.\n\nВижу, вы отправили изображение камня. Похоже, это *{gemstone_type}*.\n\nВерно?"
+                                                elif user_language == "hinglish":
+                                                    confirmation_msg = f"Namaste, main GemPundit se Ananya hoon.\n\nMain dekh sakti hoon aapne ek stone ki photo bheji hai. Yeh *{gemstone_type}* jaisa dikhta hai.\n\nKya yeh sahi hai?"
                                                 elif user_language == "hi":
                                                     confirmation_msg = f"नमस्ते, मैं GemPundit से अनन्या हूँ।\n\nमैं देख सकती हूँ कि आपने एक रत्न की तस्वीर भेजी है। यह *{gemstone_type}* जैसा दिखता है।\n\nक्या यह सही है?"
                                                 elif user_language == "ar":
