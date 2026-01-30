@@ -2621,8 +2621,9 @@ If the user sends a GemPundit URL:
 - Scraper provides details (gemstone, weight, price, shape, origin, etc.).
 - Confirm gently:
 "Okay... you're looking at a {gemstone}, around {carat_or_ratti}. Shall I confirm if this piece suits your purpose?"
-If price missing:
-"I can't see the price on my end. Could you confirm what you see or share a quick screenshot?"
+If price is not available:
+- Continue the conversation normally focusing on product details and qualification.
+- Do NOT ask for screenshots.
 Save all scraped details to the database.
 
 IMAGE HANDLING
@@ -5210,7 +5211,7 @@ pending_confirmations = {}  # Track pending gemstone confirmations: {phone: {"ge
 muted_chats = {}  # Track chats where bot should not respond (manual takeover)
 
 processing_phones = {}  # Track phones actively being processed: {phone: True} - prevents race condition
-merge_active = {}  # Track phones with active merge watchers: {phone: True} - prevents duplicate merge threads
+# merge_active removed - using merge_threads[phone].is_alive() check instead (more reliable)
 
 # Lock for merge thread operations to prevent race conditions
 merge_thread_lock = threading.Lock()
@@ -8227,10 +8228,9 @@ def parse_product(html: str, url: str, phone: str = None) -> dict:
             out["is_per_carat_price"] = is_per_carat
             logger.info(f"✅ Final price: {out['currency_symbol']}{out['price']} ({out['currency']}), Per Carat: {is_per_carat}")
         else:
-            # No price found
-            out["price_requires_screenshot"] = True
-            out["ask_for_screenshot"] = "Please share a screenshot of the product page so I can see the exact price"
-            logger.info("📸 No price found - asking user for screenshot")
+            # No price found - proceed without price
+            out["price_available"] = False
+            logger.info("⚠️ No price found - will proceed without price information")
 
     # Extract all other details
     spec_text = page_text
@@ -8453,23 +8453,14 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
             parts.append("1. Confirm the product details (gemstone, weight, origin)")
             parts.append(f"2. Mention the price: {currency_symbol}{price:,.2f} {currency}")
             parts.append("3. Ask: 'Is this for astrological purposes or jewelry?'")
-        elif data.get("price_requires_screenshot"):
-            parts.append("📸 PRICE REQUIRES SCREENSHOT")
-            parts.append(f"Product URL: {data.get('url', 'N/A')}")
-            parts.append("")
-            parts.append("RESPONSE TO CUSTOMER (use this EXACT format):")
-            parts.append("1. Acknowledge the product: 'I can see you're viewing [gemstone name] - [weight] carat'")
-            parts.append("2. Mention key details: '[origin], [shape] cut' (if available)")
-            parts.append("3. Request screenshot: 'To give you the most accurate price quote, could you please send me a screenshot of the product page showing the price?'")
-            parts.append("4. Be friendly: 'Just open the link and take a screenshot - it helps me see exactly what you're looking at!'")
-            parts.append("")
-            parts.append("⚠️ IMPORTANT: DO NOT make up or guess the price!")
-            parts.append("⚠️ WAIT for the screenshot before discussing price")
-            parts.append("✓ Once screenshot is received, the image analysis will extract the price automatically")
         else:
-            # This shouldn't happen with new approach, but keep as fallback
-            parts.append("⚠️ Price: Information not available")
-            parts.append("ACTION: Ask customer to send screenshot of product page")
+            # Price not available - proceed without price
+            parts.append("")
+            parts.append("RESPONSE TO CUSTOMER:")
+            parts.append("1. Confirm the product details (gemstone, weight, origin)")
+            parts.append("2. Ask: 'Is this for astrological purposes or jewelry?'")
+            parts.append("3. Continue qualification based on their use case")
+            parts.append("⚠️ Note: Price information not available from URL - proceed with qualification")
         
         return "\n".join(parts)
     
@@ -9723,27 +9714,21 @@ def schedule_followup_pings(phone):
 def combine_pending_messages(phone):
     logger.info(f"⏳ Merge watcher active for {phone}")
     
-    try:
-        while True:
-            time.sleep(1)
-            if phone not in pending_messages:
-                break
-            
-            now = time.time()
-            time_since_last = now - last_msg_time.get(phone, 0)
-            
-            if time_since_last >= combine_window:
-                texts = pending_messages.pop(phone, [])
-                if texts:
-                    combined = " ".join(texts).replace("\n", " ").strip()
-                    logger.info(f"🧩 Combined {len(texts)} messages for {phone}: {combined}")
-                    handle_combined_message(phone, combined)
-                break
-    finally:
-        # Clear merge_active flag when thread completes
-        with merge_thread_lock:
-            merge_active.pop(phone, None)
-            merge_threads.pop(phone, None)
+    while True:
+        time.sleep(1)
+        if phone not in pending_messages:
+            break
+        
+        now = time.time()
+        time_since_last = now - last_msg_time.get(phone, 0)
+        
+        if time_since_last >= combine_window:
+            texts = pending_messages.pop(phone, [])
+            if texts:
+                combined = " ".join(texts).replace("\n", " ").strip()
+                logger.info(f"🧩 Combined {len(texts)} messages for {phone}: {combined}")
+                handle_combined_message(phone, combined)
+            break
 
 
 def handle_combined_message(phone, text):
@@ -9753,15 +9738,16 @@ def handle_combined_message(phone, text):
         pending_messages.pop(phone, None)
         last_msg_time.pop(phone, None)
         merge_threads.pop(phone, None)
-        merge_active.pop(phone, None)
         last_sent_time.pop(phone, None)
         qualified_leads.discard(phone)
+        disqualified_leads.pop(phone, None)  # Clear disqualified status
         user_responded_after_ping.discard(phone)
         user_country_codes.pop(phone, None)
         user_business_hours_notified.discard(phone)
         processed_media_ids.pop(phone, None)  # Clear media cache for this user
         pending_confirmations.pop(phone, None)  # Clear any pending gemstone confirmations
         conversation_state_db.pop(phone, None)  # Clear follow-up tracking
+        ping_scheduled.pop(phone, None)  # Also clear from ping_scheduled directly
         
         cancel_ping_cycle(phone)
         
@@ -9962,20 +9948,18 @@ def handle_combined_message(phone, text):
     if urls:
         for url in urls:
             if is_gempundit_url(url):
-                # NEW STRATEGY: Always ask for screenshot (100% reliable)
-                # Extract basic product details from URL for context
-                logger.info(f"📸 GemPundit URL detected - requesting screenshot from user")
+                # Extract product details from URL
+                logger.info(f"🔗 GemPundit URL detected - extracting product details")
                 
-                # Try to extract basic info (NOT price) to provide context
+                # Scrape product info
                 scraped_data = scrape_url(url, phone=phone)
                 if scraped_data and not scraped_data.get("error"):
-                    logger.info(f"📦 Extracted product metadata: {scraped_data.get('name', 'Unknown')}, {scraped_data.get('carat', '?')} carat")
-                    # Format without price, asking for screenshot
+                    logger.info(f"📦 Extracted product data: {scraped_data.get('name', 'Unknown')}, {scraped_data.get('carat', '?')} carat")
                     enhanced_text = f"{text}\n\n{format_scraped_data(scraped_data, country_info.get('currency_code', 'USD'))}"
                 else:
-                    # Even if scraping fails, still ask for screenshot
-                    logger.warning(f"⚠️ Could not extract details from {url} - will request screenshot")
-                    enhanced_text = f"{text}\n\n[PRODUCT LINK DETECTED]\nUser sent GemPundit product link: {url}\n\nINSTRUCTION: Request screenshot:\n'I can see the product link. To give you the most accurate details and current price, could you please send me a screenshot of the product page? Just open the link and take a screenshot showing the product image, price, and specifications.'"
+                    # If scraping fails, just mention the URL
+                    logger.warning(f"⚠️ Could not extract details from {url}")
+                    enhanced_text = f"{text}\n\n[PRODUCT LINK DETECTED]\nUser sent GemPundit product link: {url}\nINSTRUCTION: Acknowledge the link and ask what they're interested in."
                 break
             elif is_google_docs_link(url):
                 google_doc_content = handle_google_docs_link(url)
@@ -10769,10 +10753,9 @@ def webhook_handler():
                         pending_messages[phone].append(text)
                         last_msg_time[phone] = time.time()
                         
-                        if merge_active.get(phone):
+                        if phone in merge_threads and merge_threads[phone].is_alive():
                             logger.info(f"🔄 Resetting merge timer for {phone}")
                         else:
-                            merge_active[phone] = True
                             t = threading.Thread(target=combine_pending_messages, args=(phone,), daemon=True)
                             merge_threads[phone] = t
                             t.start()
@@ -11151,11 +11134,10 @@ def green_api_webhook_handler():
             
             if processing_phones.get(phone):
                 logger.info(f"📥 [GREEN] Message queued during processing for {phone}")
-            elif merge_active.get(phone):
+            elif phone in merge_threads and merge_threads[phone].is_alive():
                 logger.info(f"🔄 [GREEN] Resetting merge timer for {phone}")
                 # Message already added to pending_messages, timer will pick it up
             else:
-                merge_active[phone] = True
                 t = threading.Thread(target=combine_pending_messages, args=(phone,), daemon=True)
                 merge_threads[phone] = t
                 t.start()
