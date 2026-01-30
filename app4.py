@@ -1334,8 +1334,13 @@ def get_product_price_info(gemstone_name, currency_code="INR"):
         }
 
 
-def format_price_range(price_info):
-    """Format price range nicely for display"""
+def format_price_range(price_info, include_origin_notes=False):
+    """Format price range nicely for display
+    
+    Args:
+        price_info: Dictionary with pricing information
+        include_origin_notes: If False, filter out origin-related notes from output
+    """
     if not price_info:
         return "Price information not available"
     
@@ -1363,8 +1368,17 @@ def format_price_range(price_info):
     
     result = f"{gemstone}\nPrice Range: {price_text}"
     
-    if notes:
+    # CRITICAL: Only include notes if they don't contain origin info OR include_origin_notes is True
+    # This prevents bot from mentioning origin when customer didn't ask about it
+    if notes and include_origin_notes:
         result += f"\nNote: {notes}"
+    elif notes:
+        # Filter out origin-related notes
+        origin_keywords = ["origin", "sri lankan", "ceylon", "burma", "kashmir", "brazilian", "zambian", "african", "uruguayan", "colombian"]
+        notes_lower = notes.lower()
+        has_origin_info = any(keyword in notes_lower for keyword in origin_keywords)
+        if not has_origin_info:
+            result += f"\nNote: {notes}"
     
     if currency != "INR":
         try:
@@ -8916,6 +8930,10 @@ def call_openai_with_websearch(user_text: str, context: list, scraped_data: dict
         price_query_keywords = ["price", "cost", "how much", "pricing", "rate", "charges"]
         is_price_query = any(keyword in user_text.lower() for keyword in price_query_keywords)
         
+        # Check if user is asking about origin specifically
+        origin_keywords = ["origin", "where from", "from where", "which country", "ceylon", "burma", "kashmir", "sri lanka", "brazilian", "african", "zambian"]
+        is_origin_query = any(keyword in user_text.lower() for keyword in origin_keywords)
+        
         gemstone_mentioned = None
         for gemstone in PRODUCT_PRICES.keys():
             if gemstone.lower() in user_text.lower():
@@ -8927,7 +8945,8 @@ def call_openai_with_websearch(user_text: str, context: list, scraped_data: dict
         if is_price_query and gemstone_mentioned:
             price_info = get_product_price_info(gemstone_mentioned, currency_code)
             if price_info:
-                formatted_price = format_price_range(price_info)
+                # Only include origin notes if user specifically asked about origin
+                formatted_price = format_price_range(price_info, include_origin_notes=is_origin_query)
                 enhanced_user_text = f"{user_text}\n\n[PRODUCT PRICING INFO]\n{formatted_price}"
                 logger.info(f"💰 Added pricing info for {gemstone_mentioned} in {currency_code}")
                 
@@ -10083,18 +10102,16 @@ def handle_combined_message(phone, text):
     cancel_ping_cycle(phone)
     
     context = load_history(phone)
-    is_first_message = (len(context) == 0)  # Check if first message
-    logger.info(f"🔍 Processing message with {len(context)} historical messages in context")
+    # Check if first message (context will have greeting if we just sent it in webhook)
+    # Greeting is already in history from webhook handler, so we just check if it's the only message
+    is_first_message = (len(context) == 1 and context[0].get("role") == "assistant" and "I'm Ananya from GemPundit" in context[0].get("content", ""))
+    logger.info(f"🔍 Processing message with {len(context)} historical messages in context (is_first_message: {is_first_message})")
     
     # ============================================================================
-    # ADD STATIC GREETING TO HISTORY (if it was sent in webhook)
+    # GREETING ALREADY IN HISTORY (saved immediately in webhook handler)
     # ============================================================================
-    if is_first_message:
-        # First message - greeting was already sent in webhook handler
-        # Add it to history now so GPT sees it in context
-        logger.info(f"📝 Adding greeting to history (already sent in webhook)")
-        static_greeting = "Hello, I'm Ananya from GemPundit.\n\nHow can I assist you today?"
-        context.append({"role": "assistant", "content": static_greeting})
+    # No need to add greeting here - it was saved in webhook handler
+    # This prevents duplicate greeting entries
     # ============================================================================
     
     # Check if disqualified customer is responding - RE-ACTIVATE them
@@ -11471,7 +11488,10 @@ def green_api_webhook_handler():
             logger.info(f"👋 FIRST MESSAGE EVER from {phone} - Sending greeting immediately")
             greeting = "Hello, I'm Ananya from GemPundit.\n\nHow can I assist you today?"
             send_whatsapp_text(phone, greeting)
-            # Note: This greeting will be added to history later in handle_combined_message
+            # CRITICAL FIX: Save greeting to history IMMEDIATELY so subsequent messages
+            # see non-empty history and don't send duplicate greetings
+            save_history(phone, [{"role": "assistant", "content": greeting}])
+            logger.info(f"💾 Saved greeting to history for {phone} - subsequent messages will see history")
         # ================================================================
         
         # ================================================================
