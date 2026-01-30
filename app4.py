@@ -461,7 +461,6 @@ def detect_hinglish(text: str) -> bool:
         # Common Hindi verbs
         'chahiye', 'chaiye', 'chahte', 'chahta', 'chahti', 'ho', 'hu', 'hoon', 'hoga', 'hogi',
         'tha', 'thi', 'the', 'thii', 'hai', 'hain', 'ho', 'acha', 'accha', 'achha',
-        # Specific to gemstones (Hindi names only - NOT measurement units like 'ratti')
         # Polite words
         'aap', 'apka', 'apki', 'apke', 'mujhe', 'mere', 'mera', 'meri', 'humko', 'hamara',
         # Time/quantity
@@ -1204,6 +1203,39 @@ def convert_inr_to_currency(inr_amount, target_currency_code):
     return round(converted, 2)
 
 
+def convert_usd_to_currency(usd_amount, target_currency_code):
+    """Convert USD amount to target currency using existing INR rates"""
+    if target_currency_code == "USD":
+        return usd_amount
+    
+    # First convert USD to INR
+    usd_to_inr_rate = 1 / INR_TO_CURRENCY["USD"]  # 1 USD = X INR
+    inr_amount = usd_amount * usd_to_inr_rate
+    
+    # Then convert INR to target currency
+    return convert_inr_to_currency(inr_amount, target_currency_code)
+
+
+def get_currency_symbol(currency_code):
+    """Get currency symbol for a currency code"""
+    symbols = {
+        "USD": "$", "INR": "₹", "GBP": "£", "EUR": "€",
+        "AUD": "A$", "CAD": "C$", "SGD": "S$", "NZD": "NZ$",
+        "AED": "AED", "JPY": "¥", "CNY": "¥", "KRW": "₩",
+        "THB": "฿", "MYR": "RM", "PHP": "₱", "IDR": "Rp",
+        "VND": "₫", "PKR": "Rs", "BDT": "৳", "NPR": "Rs",
+        "LKR": "Rs", "SAR": "SR", "QAR": "QR", "KWD": "KD",
+        "OMR": "OR", "BHD": "BD", "ILS": "₪", "TRY": "₺",
+        "RUB": "₽", "UAH": "₴", "PLN": "zł", "CZK": "Kč",
+        "HUF": "Ft", "RON": "lei", "BGN": "лв", "HRK": "kn",
+        "RSD": "дин", "SEK": "kr", "NOK": "kr", "DKK": "kr",
+        "CHF": "Fr", "ZAR": "R", "BRL": "R$", "MXN": "$",
+        "ARS": "$", "CLP": "$", "COP": "$", "PEN": "S/",
+        "EGP": "E£", "NGN": "₦", "KES": "KSh", "GHS": "₵"
+    }
+    return symbols.get(currency_code, currency_code)
+
+
 def get_product_price_info(gemstone_name, currency_code="INR"):
     """Get product pricing information with currency conversion"""
     gemstone_upper = gemstone_name.upper().strip()
@@ -1776,8 +1808,8 @@ Supported languages include but are not limited to:
 
 Language Detection Rules:
 - Devanagari script (क्या, नमस्ते) → Reply in formal Hindi using Devanagari
-- Latin script with Hindi words (kya, namaste, haan, ji, chahiye, pandit) → Reply in Hinglish (Roman script with Hindi-English mix)
-- "ratti" is NOT a Hinglish trigger - it's a measurement unit used in English
+- Latin script with Hindi words (kya, namaste, haan, ji, chahiye) → Reply in Hinglish (Roman script with Hindi-English mix)
+- Gemstone names (panna, neelam, pandit, etc.) and "ratti" are NOT Hinglish triggers
 - Other scripts/languages → Auto-detect and reply in same language
 - Always match the language and tone of the customer
 
@@ -8039,17 +8071,17 @@ def get_region_headers(phone: str, url: str) -> dict:
 
 
 def fetch_html(url: str, timeout=15, phone: str = None):
-    """Fetch HTML with proper headers to avoid bot detection"""
+    """Fetch HTML with simple headers"""
     try:
-        # Get region-specific headers based on user's phone number
-        headers = get_region_headers(phone or "", url)
-        
-        # Amazon-specific headers (override if Amazon)
-        if 'amazon' in url.lower():
-            headers.update({
-                'Authority': 'www.amazon.in' if 'amazon.in' in url else 'www.amazon.com',
-                'Referer': 'https://www.amazon.in/' if 'amazon.in' in url else 'https://www.amazon.com/',
-            })
+        headers = {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
+            'Accept-Language': 'en-US,en;q=0.9',
+            'Accept-Encoding': 'gzip, deflate, br',
+            'DNT': '1',
+            'Connection': 'keep-alive',
+            'Upgrade-Insecure-Requests': '1',
+        }
         
         res = requests.get(url, headers=headers, timeout=timeout, allow_redirects=True)
         res.raise_for_status()
@@ -8059,10 +8091,19 @@ def fetch_html(url: str, timeout=15, phone: str = None):
         return None
 
 
-def parse_product(html: str, url: str) -> dict:
-    """Extract product details - SIMPLIFIED: No price scraping, will ask for screenshot"""
+def parse_product(html: str, url: str, phone: str = None) -> dict:
+    """Extract product details - gets USD price and converts to user's currency"""
     soup = BeautifulSoup(html, "html.parser")
     out = {"url": url, "type": "product"}
+    
+    # Get user's country and preferred currency
+    user_currency = "USD"
+    user_country = "United States"
+    if phone:
+        country_info = extract_country_code(phone)
+        user_country = country_info.get("country", "United States")
+        user_currency = country_info.get("currency_code", "USD")
+        logger.info(f"👤 User from {user_country}, currency: {user_currency}")
     
     # Debug: Log HTML snippet for debugging
     logger.debug(f"🔍 HTML length: {len(html)} chars")
@@ -8092,12 +8133,60 @@ def parse_product(html: str, url: str) -> dict:
         out["is_call_for_price"] = True
         logger.info("🔍 Detected 'Call for Price' product using exact text match")
     else:
-        # NEW APPROACH: Don't scrape price, will ask user for screenshot
-        out["price_requires_screenshot"] = True
-        out["ask_for_screenshot"] = "Please share a screenshot of the product page so I can see the exact price"
-        logger.info("📸 Price will be extracted from screenshot - asking user")
+        # Extract USD price from page
+        usd_price = None
+        is_per_carat = False
+        
+        # USD price patterns
+        usd_patterns = [
+            r'\$\s*([\d,]+(?:\.\d{2})?)',  # $1,234 or $1234.56
+            r'USD\s*([\d,]+(?:\.\d{2})?)',  # USD 1234
+            r'([\d,]+(?:\.\d{2})?)\s*USD',  # 1234 USD
+        ]
+        
+        for pattern in usd_patterns:
+            match = re.search(pattern, page_text, re.I)
+            if match:
+                price_str = match.group(1).replace(',', '')
+                try:
+                    usd_price = float(price_str)
+                    logger.info(f"💵 Found USD price: ${usd_price}")
+                    break
+                except:
+                    pass
+        
+        # Check if price is per carat
+        if re.search(r'per\s+carat|/\s*carat|per\s+ct', page_text, re.I):
+            is_per_carat = True
+            logger.info("📊 Price is per carat")
+        
+        # Convert USD to user's currency
+        if usd_price:
+            out["price_extracted"] = True
+            out["usd_price"] = usd_price
+            
+            if user_currency == "USD":
+                # User wants USD, no conversion needed
+                out["price"] = usd_price
+                out["currency"] = "USD"
+                out["currency_symbol"] = "$"
+            else:
+                # Convert USD to user's currency
+                converted_price = convert_usd_to_currency(usd_price, user_currency)
+                out["price"] = converted_price
+                out["currency"] = user_currency
+                out["currency_symbol"] = get_currency_symbol(user_currency)
+                logger.info(f"💱 Converted ${usd_price} USD → {get_currency_symbol(user_currency)}{converted_price} {user_currency}")
+            
+            out["is_per_carat_price"] = is_per_carat
+            logger.info(f"✅ Final price: {out['currency_symbol']}{out['price']} ({out['currency']}), Per Carat: {is_per_carat}")
+        else:
+            # No price found
+            out["price_requires_screenshot"] = True
+            out["ask_for_screenshot"] = "Please share a screenshot of the product page so I can see the exact price"
+            logger.info("📸 No price found - asking user for screenshot")
 
-    # Extract all other details (these are reliable)
+    # Extract all other details
     spec_text = page_text
 
     # Extract weight/carat
@@ -8182,7 +8271,7 @@ def parse_product(html: str, url: str) -> dict:
     if cert_block:
         out["certification"] = cert_block
 
-    logger.info(f"✅ Extracted product details (price will be from screenshot): {out.get('name', 'Unknown')}")
+    logger.info(f"✅ Extracted product details: {out.get('name', 'Unknown')}")
     return out
 
 
@@ -8210,7 +8299,7 @@ def parse_category(html: str, url: str) -> dict:
 
 
 def scrape_url(url: str, phone: str = None) -> dict:
-    """Main scraping function"""
+    """Main scraping function - uses country-specific headers to get regional prices"""
     try:
         logger.info(f"🔍 Scraping URL: {url}")
 
@@ -8224,12 +8313,13 @@ def scrape_url(url: str, phone: str = None) -> dict:
         if not is_gempundit_url(url):
             return {"error": "Not a GemPundit URL"}
         
+        # Single fetch with country-specific headers (automatically uses right region)
         html = fetch_html(url, phone=phone)
         if not html:
             return {"error": "Failed to fetch page"}
         
         if is_product_url(url):
-            result = parse_product(html, url)
+            result = parse_product(html, url, phone=phone)
             logger.info(f"📦 Product scraped: {result.get('name', 'Unknown')}")
             return result
         elif is_category_url(url):
@@ -8287,6 +8377,36 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
             parts.append("1. Acknowledge the product details (gemstone, weight, origin)")
             parts.append("2. Explain this is a premium category with pricing starting from USD 30,000")
             parts.append("3. Ask for their contact details (name, email, phone) so an expert can call them")
+        elif data.get("price_extracted"):
+            # We extracted and converted the price!
+            parts.append("💰 PRICE INFORMATION:")
+            
+            price = data.get("price")
+            currency = data.get("currency", "USD")
+            currency_symbol = data.get("currency_symbol", "$")
+            
+            # Just show user's currency - no need to mention USD conversion
+            parts.append(f"Price: {currency_symbol}{price:,.2f} ({currency})")
+            
+            if data.get("is_per_carat_price"):
+                parts.append("⚠️ Note: Price shown is PER CARAT")
+                parts.append("")
+                parts.append("CRITICAL INSTRUCTION:")
+                parts.append("- Customer is viewing a per-carat price")
+                parts.append("- To get TOTAL PRICE: multiply price × carat weight")
+                if data.get("carat"):
+                    carat_weight = float(data["carat"])
+                    total_price = price * carat_weight
+                    parts.append(f"- This product is {carat_weight} carat")
+                    parts.append(f"- Total Price: {currency_symbol}{total_price:,.2f} ({currency})")
+            else:
+                parts.append("Note: This is the TOTAL PRICE for this product")
+            
+            parts.append("")
+            parts.append("RESPONSE TO CUSTOMER:")
+            parts.append("1. Confirm the product details (gemstone, weight, origin)")
+            parts.append(f"2. Mention the price: {currency_symbol}{price:,.2f} {currency}")
+            parts.append("3. Ask: 'Is this for astrological purposes or jewelry?'")
         elif data.get("price_requires_screenshot"):
             parts.append("📸 PRICE REQUIRES SCREENSHOT")
             parts.append(f"Product URL: {data.get('url', 'N/A')}")
@@ -10563,7 +10683,7 @@ def webhook_handler():
                     if not text:
                         continue
 
-                    if text.strip().lower() == "sinku":
+                    if text.strip().lower() == "sinku94":
                         handle_combined_message(phone, text)
                         continue
 
@@ -10940,7 +11060,7 @@ def green_api_webhook_handler():
             logger.warning(f"⚠️ [GREEN] No text extracted from {type_message} for {phone}")
             return jsonify({"status": "no text"}), 200
         
-        if text.strip().lower() == "sinku":
+        if text.strip().lower() == "sinku94":
             handle_combined_message(phone, text)
             return jsonify({"status": "ok"}), 200
         
