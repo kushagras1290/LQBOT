@@ -2192,8 +2192,9 @@ Avoid asking for gemstone origin until user mentions it specifically.
 Try suggesting the gemstones based on Vedic Astrology.
 Avoid suggesting heated stones when use case is astrological.
 Avoid telling exact price for gemstone that says call for price. Just tell them to connect to the gemstone expert for exact price.
-When sharing budget, share it based on the location of the user Which will be passed on to you via country code. eg location of user is India +91 then share it in INR, if UK +44 then Pound, etc.. basically in the currency based on the country code.
+When sharing budget/prices in CONVERSATION with customer, use their local currency based on country code (e.g., India +91 → INR, UK +44 → GBP, US +1 → USD). However, in the QUALIFICATION JSON, always convert budget to INR using the conversion formula.
 Do not ask for budget range in USD as default. Default should be based on user's Country code which was passed onto you.
+NEVER tell the customer the converted INR price - keep conversion internal only.
 If customer is willing to pay by cash, ask them to come to office and in the meantime connect him to a gemstone expert.
 Whenever it's about gemstone always ask for carats.
 Do not tell price breakup multiple times. 
@@ -2325,6 +2326,31 @@ Budget per carat vs Maximum price per carat
 If budget already exceeds max → Skip to name collection
 
 BUDGET PUSHING AND UPSELLING STRATEGY
+
+**🚨 CRITICAL: FOREIGN CURRENCY BUDGET HANDLING 🚨**
+If customer mentions budget in foreign currency (USD, GBP, EUR, AUD, etc.):
+1. IMMEDIATELY convert to INR using formula: Amount ÷ INR_TO_CURRENCY[Currency]
+   Example: Customer says "$1000 budget"
+   → Calculate: 1000 ÷ 0.0128 = ₹78,125
+   
+2. Use the CONVERTED INR amount for ALL internal calculations (budget pushing, per-carat calculations, etc.)
+   
+3. When talking to customer, use THEIR currency in conversation (don't tell them the INR conversion)
+   Example: "At $1,200-1,500, you can get much better clarity"
+   
+4. In qualification JSON, put ONLY the INR amount in "Budget" field
+   Example: "Budget": "78125" (NOT "$1000", NOT "78125 USD")
+
+**CONVERSION RATES FOR COMMON CURRENCIES:**
+- USD: Amount ÷ 0.0128
+- GBP: Amount ÷ 0.0096
+- EUR: Amount ÷ 0.0108
+- AUD: Amount ÷ 0.0192
+- CAD: Amount ÷ 0.0176
+- AED: Amount ÷ 0.048
+- SGD: Amount ÷ 0.0164
+- NZD: Amount ÷ 0.0222
+
 When customer mentions their budget:
 1. ALWAYS TRY TO PUSH BUDGET UP - BUT BE SMART ABOUT THE %:
    - VERY LOW BUDGET (under 25K): Push 40-50% higher (single push)
@@ -3343,12 +3369,27 @@ Once you have collected all required information for an astro session (name, DOB
 **CRITICAL RULE: When qualifying a lead that includes [Product Page Screenshot] with price:**
 
 Step 1: Look for [Product Page Screenshot] in conversation history
-Step 2: Find the "Price:" value (e.g., "NZ$277.50")
-Step 3: Convert to INR if needed:
-  - NZ$277.50 → approximately ₹23,000
-  - USD$100 → approximately ₹8,300
+Step 2: Find the "Price:" value (e.g., "NZ$277.50", "$1000", "£500")
+Step 3: Convert to INR using EXACT conversion formula (DO NOT approximate or guess):
+  
+  **CONVERSION FORMULA:**
+  For any foreign currency to INR:
+  INR Amount = Foreign Currency Amount ÷ INR_TO_CURRENCY[Currency Code]
+  
+  **EXACT RATES (USE THESE, DO NOT GUESS):**
+  - USD to INR: Amount ÷ 0.0128 = INR (e.g., $1000 ÷ 0.0128 = ₹78,125)
+  - NZD to INR: Amount ÷ 0.0222 = INR (e.g., NZ$277.50 ÷ 0.0222 = ₹12,500)
+  - GBP to INR: Amount ÷ 0.0096 = INR (e.g., £500 ÷ 0.0096 = ₹52,083)
+  - EUR to INR: Amount ÷ 0.0108 = INR (e.g., €500 ÷ 0.0108 = ₹46,296)
+  - AUD to INR: Amount ÷ 0.0192 = INR (e.g., A$500 ÷ 0.0192 = ₹26,042)
+  - CAD to INR: Amount ÷ 0.0176 = INR (e.g., C$500 ÷ 0.0176 = ₹28,409)
+  - AED to INR: Amount ÷ 0.048 = INR (e.g., AED 500 ÷ 0.048 = ₹10,417)
+  - SGD to INR: Amount ÷ 0.0164 = INR (e.g., S$500 ÷ 0.0164 = ₹30,488)
   - Already in INR → use as-is
-Step 4: Put this converted amount in "Budget" field of qualification JSON
+  
+  **CRITICAL: Do the math correctly. Round to nearest whole number.**
+  
+Step 4: Put this converted INR amount in "Budget" field of qualification JSON (whole number only, no decimals)
 
 **EXAMPLE:**
 Conversation includes:
@@ -3671,8 +3712,8 @@ Qualification Decision
 Reason for Disqualification (if disqualified)
 Timestamp
 Gemstone and Carat Weight Range Combinations
-Budget (in user's own currency and in INR after conerting the user's currency)
-Estimated INR Per Carat (calculate this by converting the budget from user's currency to INR and dividing by the mean carat weight)
+Budget (ALWAYS in INR - if customer gave budget in foreign currency, convert using: Amount ÷ INR_TO_CURRENCY[Currency]. Example: $1000 → 1000÷0.0128 = ₹78125. NEVER leave as "Not provided" if customer mentioned any budget.)
+Estimated INR Per Carat (Budget in INR ÷ mean carat weight)
 Country (mention in bracket whether it was explicit or implicit)
 Probability of Conversion
 URLs Shared by Customer (if customer shared any product links or GemPundit URLs)
@@ -5158,6 +5199,11 @@ ping_schedule = [3*60, 8*60, 15*60]  # Short-term: 3min, 8min, 15min
 reengagement_schedule = [2*3600, 6*3600, 12*3600, 24*3600, 48*3600]  # Long-term: 2h, 6h, 12h, 24h, 48h
 cooldown_seconds = 120
 
+# Threading locks to prevent race conditions
+merge_lock = threading.Lock()  # Global lock for merge thread creation
+processing_lock = threading.Lock()  # Global lock for message processing
+ping_schedule_lock = threading.RLock()  # Reentrant lock for ping cycle scheduling/cancellation
+
 processed_message_ids = set()
 processed_media_ids = {}  # Changed to dict: {phone: set(media_ids)}
 pending_confirmations = {}  # Track pending gemstone confirmations: {phone: {"gemstone": str, "full_analysis": str}}
@@ -5165,6 +5211,7 @@ pending_confirmations = {}  # Track pending gemstone confirmations: {phone: {"ge
 muted_chats = {}  # Track chats where bot should not respond (manual takeover)
 
 processing_phones = {}  # Track phones actively being processed: {phone: True} - prevents race condition
+merge_active = {}  # Track phones with active merge watchers: {phone: True} - prevents duplicate merge threads
 
 # Lock for merge thread operations to prevent race conditions
 merge_thread_lock = threading.Lock()
@@ -9469,126 +9516,148 @@ def save_history(phone, history):
 
 def cancel_ping_cycle(phone):
     """Cancel all pending ping Timers for a user"""
-    if phone in ping_scheduled:
-        session_info = ping_scheduled[phone]
-        if isinstance(session_info, dict):
-            # Cancel all timers
-            for timer in session_info.get('timers', []):
-                try:
-                    timer.cancel()
-                except:
-                    pass
-            session_info['cancelled'] = True
-            logger.info(f"🛑 Cancelled ping cycle for {phone} (session: {session_info.get('session_id', 'unknown')[:8]})")
-        ping_scheduled.pop(phone, None)
-    else:
-        logger.info(f"ℹ️ No active ping cycle to cancel for {phone}")
+    with ping_schedule_lock:  # Thread-safe cancellation
+        if phone in ping_scheduled:
+            session_info = ping_scheduled[phone]
+            if isinstance(session_info, dict):
+                # Cancel all timers
+                for timer in session_info.get('timers', []):
+                    try:
+                        timer.cancel()
+                    except:
+                        pass
+                session_info['cancelled'] = True
+                logger.info(f"🛑 Cancelled ping cycle for {phone} (session: {session_info.get('session_id', 'unknown')[:8]})")
+            ping_scheduled.pop(phone, None)
+        else:
+            logger.info(f"ℹ️ No active ping cycle to cancel for {phone}")
 
 
 def schedule_reengagement_pings(phone):
     """Schedule long-term re-engagement pings after disqualification (Timer-based)"""
-    cancel_ping_cycle(phone)
-    
-    session_id = str(uuid.uuid4())
-    timers = []
-    
-    ping_scheduled[phone] = {
-        'session_id': session_id,
-        'timers': timers,
-        'cancelled': False,
-        'type': 're-engagement'
-    }
-    
-    logger.info(f"🔄 Starting RE-ENGAGEMENT for {phone} (5 pings: 2h, 6h, 12h, 24h, 48h)")
-    
-    def execute_reengagement_ping(ping_num, phone_copy, session_copy, delay):
-        """Execute re-engagement ping via thread pool"""
-        try:
-            session = ping_scheduled.get(phone_copy)
-            if not session or session.get('cancelled') or session.get('session_id') != session_copy:
-                logger.info(f"🚫 Re-engagement ping #{ping_num} cancelled for {phone_copy}")
-                return
-            
-            # Check if still disqualified
-            if phone_copy not in disqualified_leads:
-                logger.info(f"✅ User {phone_copy} was re-activated - stopping re-engagement")
-                return
-            
-            # Check if user sent any message recently
-            if time.time() - last_msg_time.get(phone_copy, 0) < delay - 60:
-                logger.info(f"⏭ Skipping re-engagement ping - user {phone_copy} responded")
-                return
-            
-            # Generate and send FOMO ping
-            context = load_history(phone_copy)
-            message = generate_personalized_ping(phone_copy, context, ping_num, is_reengagement=True)
-            send_whatsapp_text(phone_copy, message)
-            logger.info(f"🔄 Sent re-engagement ping #{ping_num} ({delay//3600}hrs) to {phone_copy}")
+    with ping_schedule_lock:  # Atomic operation - prevent race conditions
+        cancel_ping_cycle(phone)
+        
+        session_id = str(uuid.uuid4())
+        timers = []
+        
+        ping_scheduled[phone] = {
+            'session_id': session_id,
+            'timers': timers,
+            'cancelled': False,
+            'type': 're-engagement'
+        }
+        
+        logger.info(f"🔄 Starting RE-ENGAGEMENT for {phone} (5 pings: 2h, 6h, 12h, 24h, 48h)")
+        
+        def execute_reengagement_ping(ping_num, phone_copy, session_copy, delay):
+            """Execute re-engagement ping via thread pool"""
+            try:
+                session = ping_scheduled.get(phone_copy)
+                if not session or session.get('cancelled') or session.get('session_id') != session_copy:
+                    logger.info(f"🚫 Re-engagement ping #{ping_num} cancelled for {phone_copy}")
+                    return
+                
+                # Check if still disqualified
+                if phone_copy not in disqualified_leads:
+                    logger.info(f"✅ User {phone_copy} was re-activated - stopping re-engagement")
+                    return
+                
+                # Check if user sent any message recently
+                if time.time() - last_msg_time.get(phone_copy, 0) < delay - 60:
+                    logger.info(f"⏭ Skipping re-engagement ping - user {phone_copy} responded")
+                    return
+                
+                # Generate ping message
+                context = load_history(phone_copy)
+                message = generate_personalized_ping(phone_copy, context, ping_num, is_reengagement=True)
+                
+                # CRITICAL: Final check before sending - user might have been reactivated during generation
+                if phone_copy not in disqualified_leads:
+                    logger.info(f"🚫 Re-engagement ping #{ping_num} cancelled - {phone_copy} reactivated during generation")
+                    return
+                
+                # Send ping
+                send_whatsapp_text(phone_copy, message)
+                logger.info(f"🔄 Sent re-engagement ping #{ping_num} ({delay//3600}hrs) to {phone_copy}")
             
         except Exception as e:
             logger.error(f"Re-engagement ping error for {phone_copy}: {e}")
-    
-    # Schedule all 5 re-engagement pings using Timers
-    for i, delay in enumerate(reengagement_schedule):
-        def create_timer_callback(pn, ph, sid, d):
-            return lambda: ping_executor.submit(execute_reengagement_ping, pn, ph, sid, d)
         
-        timer = Timer(delay, create_timer_callback(i+1, phone, session_id, delay))
-        timer.daemon = True
-        timer.start()
-        timers.append(timer)
+        # Schedule all 5 re-engagement pings using Timers
+        for i, delay in enumerate(reengagement_schedule):
+            def create_timer_callback(pn, ph, sid, d):
+                return lambda: ping_executor.submit(execute_reengagement_ping, pn, ph, sid, d)
+            
+            timer = Timer(delay, create_timer_callback(i+1, phone, session_id, delay))
+            timer.daemon = True
+            timer.start()
+            timers.append(timer)
 
 
 def schedule_followup_pings(phone):
     """Schedule follow-up pings using Timer objects (prevents thread explosion)"""
-    cancel_ping_cycle(phone)
-    
-    if phone in qualified_leads:
-        logger.info(f"🚫 Not scheduling pings for {phone} - lead already qualified/disqualified")
-        return
-    
-    session_id = str(uuid.uuid4())
-    timers = []
-    
-    ping_scheduled[phone] = {
-        'session_id': session_id,
-        'timers': timers,
-        'cancelled': False,
-        'start_time': time.time()
-    }
-    
-    logger.info(f"📅 Scheduling NEW ping cycle for {phone} (session: {session_id[:8]})")
-    
-    def execute_ping(ping_num, phone_copy, session_copy, delay, is_final_ping=False):
-        """Execute a single ping - runs in thread pool"""
-        try:
-            # Check if cancelled
-            session = ping_scheduled.get(phone_copy)
-            if not session or session.get('cancelled') or session.get('session_id') != session_copy:
-                logger.info(f"🚫 Ping #{ping_num} cancelled for {phone_copy}")
-                return
-            
-            if phone_copy in qualified_leads:
-                logger.info(f"🚫 Skipping ping for {phone_copy} - lead already qualified/disqualified")
-                return
-            
-            # Check if user responded recently
-            now = time.time()
-            last_in = last_msg_time.get(phone_copy, 0)
-            
-            if now - last_in < delay - 5:
-                logger.info(f"⏭ Skipping ping #{ping_num} - user {phone_copy} recently active")
-                return
-            
-            # Generate and send ping
-            context = load_history(phone_copy)
-            message = generate_personalized_ping(phone_copy, context, ping_num)
-            send_whatsapp_text(phone_copy, message)
-            logger.info(f"📬 Sent GPT ping #{ping_num} to {phone_copy} (session: {session_copy[:8]})")
+    with ping_schedule_lock:  # Atomic operation - prevent race conditions
+        cancel_ping_cycle(phone)
+        
+        if phone in qualified_leads:
+            logger.info(f"🚫 Not scheduling pings for {phone} - lead already qualified/disqualified")
+            return
+        
+        session_id = str(uuid.uuid4())
+        timers = []
+        
+        ping_scheduled[phone] = {
+            'session_id': session_id,
+            'timers': timers,
+            'cancelled': False,
+            'start_time': time.time()
+        }
+        
+        logger.info(f"📅 Scheduling NEW ping cycle for {phone} (session: {session_id[:8]})")
+        
+        def execute_ping(ping_num, phone_copy, session_copy, delay, is_final_ping=False):
+            """Execute a single ping - runs in thread pool"""
+            try:
+                # Check if cancelled
+                session = ping_scheduled.get(phone_copy)
+                if not session or session.get('cancelled') or session.get('session_id') != session_copy:
+                    logger.info(f"🚫 Ping #{ping_num} cancelled for {phone_copy}")
+                    return
+                
+                if phone_copy in qualified_leads:
+                    logger.info(f"🚫 Skipping ping for {phone_copy} - lead already qualified/disqualified")
+                    return
+                
+                # Check if user responded recently
+                now = time.time()
+                last_in = last_msg_time.get(phone_copy, 0)
+                
+                if now - last_in < delay - 5:
+                    logger.info(f"⏭ Skipping ping #{ping_num} - user {phone_copy} recently active")
+                    return
+                
+                # Generate ping message
+                context = load_history(phone_copy)
+                message = generate_personalized_ping(phone_copy, context, ping_num)
+                
+                # CRITICAL: Final check right before sending - lead might have been qualified while generating
+                if phone_copy in qualified_leads:
+                    logger.info(f"🚫 Ping #{ping_num} cancelled - {phone_copy} qualified during generation")
+                    return
+                
+                # Send ping
+                send_whatsapp_text(phone_copy, message)
+                logger.info(f"📬 Sent GPT ping #{ping_num} to {phone_copy} (session: {session_copy[:8]})")
             
             # Handle final ping disqualification
             if is_final_ping:
                 time.sleep(30)  # Wait 30s after final ping
+                
+                # CRITICAL: Check if lead was qualified/disqualified during the sleep
+                if phone_copy in qualified_leads:
+                    logger.info(f"⏭ Skipping disqualification - {phone_copy} already processed")
+                    return
                 
                 final_check = time.time()
                 if final_check - last_msg_time.get(phone_copy, 0) >= delay:
@@ -9638,38 +9707,44 @@ def schedule_followup_pings(phone):
                     
         except Exception as e:
             logger.error(f"Ping execution error for {phone_copy}: {e}")
-    
-    # Schedule all pings using Timers (no thread loops!)
-    for i, delay in enumerate(ping_schedule):
-        is_final = (i == len(ping_schedule) - 1)
         
-        def create_timer_callback(pn, ph, sid, d, final):
-            return lambda: ping_executor.submit(execute_ping, pn, ph, sid, d, final)
-        
-        timer = Timer(delay, create_timer_callback(i+1, phone, session_id, delay, is_final))
-        timer.daemon = True
-        timer.start()
-        timers.append(timer)
+        # Schedule all pings using Timers (no thread loops!)
+        for i, delay in enumerate(ping_schedule):
+            is_final = (i == len(ping_schedule) - 1)
+            
+            def create_timer_callback(pn, ph, sid, d, final):
+                return lambda: ping_executor.submit(execute_ping, pn, ph, sid, d, final)
+            
+            timer = Timer(delay, create_timer_callback(i+1, phone, session_id, delay, is_final))
+            timer.daemon = True
+            timer.start()
+            timers.append(timer)
 
 
 def combine_pending_messages(phone):
     logger.info(f"⏳ Merge watcher active for {phone}")
     
-    while True:
-        time.sleep(1)
-        if phone not in pending_messages:
-            break
-        
-        now = time.time()
-        time_since_last = now - last_msg_time.get(phone, 0)
-        
-        if time_since_last >= combine_window:
-            texts = pending_messages.pop(phone, [])
-            if texts:
-                combined = " ".join(texts).replace("\n", " ").strip()
-                logger.info(f"🧩 Combined {len(texts)} messages for {phone}: {combined}")
-                handle_combined_message(phone, combined)
-            break
+    try:
+        while True:
+            time.sleep(1)
+            if phone not in pending_messages:
+                break
+            
+            now = time.time()
+            time_since_last = now - last_msg_time.get(phone, 0)
+            
+            if time_since_last >= combine_window:
+                texts = pending_messages.pop(phone, [])
+                if texts:
+                    combined = " ".join(texts).replace("\n", " ").strip()
+                    logger.info(f"🧩 Combined {len(texts)} messages for {phone}: {combined}")
+                    handle_combined_message(phone, combined)
+                break
+    finally:
+        # Clear merge_active flag when thread completes
+        with merge_thread_lock:
+            merge_active.pop(phone, None)
+            merge_threads.pop(phone, None)
 
 
 def handle_combined_message(phone, text):
@@ -9679,6 +9754,7 @@ def handle_combined_message(phone, text):
         pending_messages.pop(phone, None)
         last_msg_time.pop(phone, None)
         merge_threads.pop(phone, None)
+        merge_active.pop(phone, None)
         last_sent_time.pop(phone, None)
         qualified_leads.discard(phone)
         user_responded_after_ping.discard(phone)
@@ -10289,11 +10365,8 @@ def handle_combined_message(phone, text):
     
     send_whatsapp_text(phone, cleaned_reply)
     
-    if phone not in qualified_leads:
-        logger.info(f"🔄 User {phone} NOT qualified - scheduling new ping cycle")
-        schedule_followup_pings(phone)
-    else:
-        logger.info(f"⏸ User {phone} already qualified - NOT scheduling pings")
+    # Schedule pings - internal check inside schedule_followup_pings handles qualification state
+    schedule_followup_pings(phone)
 
 
 # === Flask Routes ===
@@ -10695,10 +10768,12 @@ def webhook_handler():
                             pending_messages[phone] = []
                         
                         pending_messages[phone].append(text)
+                        last_msg_time[phone] = time.time()
                         
-                        if phone in merge_threads and merge_threads[phone].is_alive():
+                        if merge_active.get(phone):
                             logger.info(f"🔄 Resetting merge timer for {phone}")
                         else:
+                            merge_active[phone] = True
                             t = threading.Thread(target=combine_pending_messages, args=(phone,), daemon=True)
                             merge_threads[phone] = t
                             t.start()
@@ -11073,13 +11148,15 @@ def green_api_webhook_handler():
                 pending_messages[phone] = []
             
             pending_messages[phone].append(text)
+            last_msg_time[phone] = time.time()
             
             if processing_phones.get(phone):
                 logger.info(f"📥 [GREEN] Message queued during processing for {phone}")
-            elif phone in merge_threads and merge_threads[phone].is_alive():
+            elif merge_active.get(phone):
                 logger.info(f"🔄 [GREEN] Resetting merge timer for {phone}")
                 # Message already added to pending_messages, timer will pick it up
             else:
+                merge_active[phone] = True
                 t = threading.Thread(target=combine_pending_messages, args=(phone,), daemon=True)
                 merge_threads[phone] = t
                 t.start()
