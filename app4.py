@@ -5200,7 +5200,6 @@ reengagement_schedule = [2*3600, 6*3600, 12*3600, 24*3600, 48*3600]  # Long-term
 cooldown_seconds = 120
 
 # Threading locks to prevent race conditions
-merge_lock = threading.Lock()  # Global lock for merge thread creation
 processing_lock = threading.Lock()  # Global lock for message processing
 ping_schedule_lock = threading.RLock()  # Reentrant lock for ping cycle scheduling/cancellation
 
@@ -9580,9 +9579,9 @@ def schedule_reengagement_pings(phone):
                 # Send ping
                 send_whatsapp_text(phone_copy, message)
                 logger.info(f"🔄 Sent re-engagement ping #{ping_num} ({delay//3600}hrs) to {phone_copy}")
-            
-        except Exception as e:
-            logger.error(f"Re-engagement ping error for {phone_copy}: {e}")
+                
+            except Exception as e:
+                logger.error(f"Re-engagement ping error for {phone_copy}: {e}")
         
         # Schedule all 5 re-engagement pings using Timers
         for i, delay in enumerate(reengagement_schedule):
@@ -9649,64 +9648,64 @@ def schedule_followup_pings(phone):
                 # Send ping
                 send_whatsapp_text(phone_copy, message)
                 logger.info(f"📬 Sent GPT ping #{ping_num} to {phone_copy} (session: {session_copy[:8]})")
-            
-            # Handle final ping disqualification
-            if is_final_ping:
-                time.sleep(30)  # Wait 30s after final ping
                 
-                # CRITICAL: Check if lead was qualified/disqualified during the sleep
-                if phone_copy in qualified_leads:
-                    logger.info(f"⏭ Skipping disqualification - {phone_copy} already processed")
-                    return
-                
-                final_check = time.time()
-                if final_check - last_msg_time.get(phone_copy, 0) >= delay:
-                    # Still no response - disqualify
-                    ticket_id = generate_ticket_id()
-                    context = load_history(phone_copy)
-                    country_info = user_country_codes.get(phone_copy, {})
-                    customer_tz = country_info.get('timezone', 'UTC')
-                    hours_status = get_business_hours_status(customer_tz)
+                # Handle final ping disqualification
+                if is_final_ping:
+                    time.sleep(30)  # Wait 30s after final ping
                     
-                    disqualification_data = {
-                        "Unique Ticket ID": ticket_id,
-                        "Qualification Decision": "Disqualified",
-                        "Disqualification Reason": "No response after 3 pings",
-                        "Customer Phone": phone_copy,
-                        "User Phone Country": country_info.get('country', 'Unknown'),
-                        "User Currency": country_info.get('currency_code', 'USD'),
-                        "User Timezone": customer_tz,
-                        "Customer Local Time": hours_status.get('customer_local_time', 'Unknown'),
-                        "Message Sent During Business Hours": "Yes" if hours_status.get('is_within_business_hours') else "No",
-                        "Conversation Summary": f"User stopped responding after {len(context)//2} exchanges. Pings sent at 3min, 8min, and 15min."
-                    }
+                    # CRITICAL: Check if lead was qualified/disqualified during the sleep
+                    if phone_copy in qualified_leads:
+                        logger.info(f"⏭ Skipping disqualification - {phone_copy} already processed")
+                        return
                     
-                    # Extract URLs from conversation
-                    urls = extract_urls_from_conversation(context)
-                    if urls:
-                        disqualification_data["URLs Shared by Customer"] = urls
-                    
-                    # Extract and save images from conversation
-                    lead_id = disqualification_data.get("Unique Ticket ID", "UNKNOWN")
-                    saved_images = extract_and_save_images_from_conversation(context, phone_copy, lead_id)
-                    if saved_images:
-                        disqualification_data["Images Sent by Customer"] = saved_images
-                    
-                    log_lead(phone_copy, disqualification_data)
-                    qualified_leads.add(phone_copy)
-                    
-                    disqualified_leads[phone_copy] = {
-                        "context": context[-6:] if len(context) > 6 else context,
-                        "reason": "no response after 3 pings",
-                        "timestamp": time.time()
-                    }
-                    
-                    logger.info(f"❌ DISQUALIFIED {phone_copy} - NO RESPONSE TO PINGS")
-                else:
-                    logger.info(f"✅ User {phone_copy} responded before final disqualification")
-                    
-        except Exception as e:
-            logger.error(f"Ping execution error for {phone_copy}: {e}")
+                    final_check = time.time()
+                    if final_check - last_msg_time.get(phone_copy, 0) >= delay:
+                        # Still no response - disqualify
+                        ticket_id = generate_ticket_id()
+                        context = load_history(phone_copy)
+                        country_info = user_country_codes.get(phone_copy, {})
+                        customer_tz = country_info.get('timezone', 'UTC')
+                        hours_status = get_business_hours_status(customer_tz)
+                        
+                        disqualification_data = {
+                            "Unique Ticket ID": ticket_id,
+                            "Qualification Decision": "Disqualified",
+                            "Disqualification Reason": "No response after 3 pings",
+                            "Customer Phone": phone_copy,
+                            "User Phone Country": country_info.get('country', 'Unknown'),
+                            "User Currency": country_info.get('currency_code', 'USD'),
+                            "User Timezone": customer_tz,
+                            "Customer Local Time": hours_status.get('customer_local_time', 'Unknown'),
+                            "Message Sent During Business Hours": "Yes" if hours_status.get('is_within_business_hours') else "No",
+                            "Conversation Summary": f"User stopped responding after {len(context)//2} exchanges. Pings sent at 3min, 8min, and 15min."
+                        }
+                        
+                        # Extract URLs from conversation
+                        urls = extract_urls_from_conversation(context)
+                        if urls:
+                            disqualification_data["URLs Shared by Customer"] = urls
+                        
+                        # Extract and save images from conversation
+                        lead_id = disqualification_data.get("Unique Ticket ID", "UNKNOWN")
+                        saved_images = extract_and_save_images_from_conversation(context, phone_copy, lead_id)
+                        if saved_images:
+                            disqualification_data["Images Sent by Customer"] = saved_images
+                        
+                        log_lead(phone_copy, disqualification_data)
+                        qualified_leads.add(phone_copy)
+                        
+                        disqualified_leads[phone_copy] = {
+                            "context": context[-6:] if len(context) > 6 else context,
+                            "reason": "no response after 3 pings",
+                            "timestamp": time.time()
+                        }
+                        
+                        logger.info(f"❌ DISQUALIFIED {phone_copy} - NO RESPONSE TO PINGS")
+                    else:
+                        logger.info(f"✅ User {phone_copy} responded before final disqualification")
+                        
+            except Exception as e:
+                logger.error(f"Ping execution error for {phone_copy}: {e}")
         
         # Schedule all pings using Timers (no thread loops!)
         for i, delay in enumerate(ping_schedule):
