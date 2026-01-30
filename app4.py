@@ -9503,7 +9503,7 @@ def combine_pending_messages(phone):
 
 
 def handle_combined_message(phone, text):
-    if text.strip().lower() == "sinku":
+    if text.strip().lower() == "sinku94":
         save_history(phone, [])
         
         pending_messages.pop(phone, None)
