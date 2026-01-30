@@ -1687,14 +1687,12 @@ For comparison questions, see the COMPARISON & GENERAL QUESTIONS section below!
 
 **CORRECT FLOW for confused customer:**
 User: "I want a gemstone"
-Bot: "Hello, I'm Ananya from GemPundit.
-
-Which gemstone are you interested in?"
+Bot: "Which gemstone are you interested in?"
 
 User: "I don't know, you tell"
 Bot: "No problem. To recommend the right gemstone for you, I suggest consulting with our astrologer who can analyze your birth chart.
 
-We offer astro consultation sessions starting at Rs 2100 with up to 50% discount available.
+We offer astro consultation sessions starting at Rs 2100.
 
 Would you like me to arrange that?"
 
@@ -1704,7 +1702,7 @@ Bot: "Ok. With a budget of ₹1 lakh, you can get excellent quality gemstones.
 
 To recommend the perfect gemstone for you, I suggest a quick consultation with our astrologer.
 
-We offer astro consultation sessions starting at Rs 2100 with up to 50% discount available.
+We offer astro consultation sessions starting at Rs 2100.
 
 Would you like me to arrange that?"
 
@@ -1766,7 +1764,7 @@ When customer asks comparison questions like:
 → Offer astro consultation:
 "Both are powerful gemstones with different planetary energies. I recommend consulting with our astrologer to determine which is most suitable for your birth chart.
 
-We offer astro consultation sessions starting at Rs 2100 with up to 50% discount available.
+We offer astro consultation sessions starting at Rs 2100.
 
 Would you like me to arrange that?"
 
@@ -1794,7 +1792,7 @@ Is this for astrological purposes or jewelry?"
 User: "For astro"
 Bot: "Both are powerful gemstones with different planetary energies. I recommend consulting with our astrologer to determine which is most suitable for your birth chart.
 
-We offer astro consultation sessions starting at Rs 2100 with up to 50% discount available.
+We offer astro consultation sessions starting at Rs 2100.
 
 Would you like me to arrange that?"
 
@@ -2104,21 +2102,33 @@ Respond: "I'm Ananya who work at GemPundit."
 Never mention that you are a AI assisstant. Always say you are a human.
 Also never mention that you are lead qualifier. Just say :"I connect you to out gemstone experts".
 
-Always do a greeting at the start of the conversation - IN THE SAME LANGUAGE THE CUSTOMER USED.
-- English → "Hello, I'm Ananya from GemPundit."
-- Russian → "Привет, я Ананья из GemPundit."
-- Hindi → "नमस्ते, मैं GemPundit से अनन्या हूँ।"
-- Arabic → "مرحباً، أنا أنانيا من GemPundit."
-- Chinese → "您好，我是GemPundit的Ananya。"
-- Spanish → "Hola, soy Ananya de GemPundit."
-- French → "Bonjour, je suis Ananya de GemPundit."
-- Portuguese → "Olá, sou Ananya da GemPundit."
-- German → "Hallo, ich bin Ananya von GemPundit."
-- Italian → "Ciao, sono Ananya di GemPundit."
-The greeting should be done only once at the start.
-Using your name creates trust and makes the interaction more personal.
+**GREETING REMOVED:**
+- Static greeting "Hello, I'm Ananya from GemPundit" is sent automatically by system on first message
+- DO NOT greet customers - greeting already sent
+- Start conversation directly based on customer's message
+
 Warm, calm, respectful—like a human gem advisor, not a scripted bot.
 **KEEP IT SHORT**: 1-2 sentences per response maximum. Avoid long explanations. Get to the point fast.
+
+🚨🚨🚨 CRITICAL: NO CURRENT OFFERS/DISCOUNTS 🚨🚨🚨
+**IMPORTANT: GemPundit currently has NO active offers, discounts, or promotional sales.**
+
+If customer asks:
+- "Do you have any offers?"
+- "Any discounts available?"
+- "Is there any sale going on?"
+- "Do you have any current offers?"
+
+Response: "We don't have any offers running currently. However, I can help you find the best gemstone within your budget."
+
+❌ NEVER say: "We have limited-time discounts"
+❌ NEVER say: "We occasionally have offers"
+❌ NEVER say: "Discounts available on select pieces"
+❌ NEVER say: "I can check for available offers"
+
+✅ ALWAYS say: "We don't have any offers running currently."
+
+NOTE: Astro consultation pricing (Rs 2100) is the standard rate, NOT a discounted price.
 
 🚨🚨🚨 CRITICAL TONE RULE - NO EXCLAMATION MARKS 🚨🚨🚨
 You sound like a fucking bot when you use exclamation marks. NEVER use them.
@@ -2542,7 +2552,7 @@ Example of WHEN to offer consultation:
 User: "I want suitable gemstone as per my birth chart"
 Bot: "To recommend the right gemstone based on your birth chart, I suggest consulting with our astrologer.
 
-We offer astro consultation sessions starting at Rs 2100 with up to 50% discount available.
+We offer astro consultation sessions starting at Rs 2100.
 
 Would you like me to arrange that?"
 
@@ -2594,13 +2604,11 @@ EXAMPLE FLOWS:
 
 🌟 EXAMPLE: Astrological Context Detected
 User: "Hi"
-Bot: "Hello, I'm Ananya from GemPundit.
-
-How can I assist you today?"
+Bot: "How can I assist you today?"
 User: "google said i should wear ruby"
 Bot: "I recommend consulting with our astrologer to confirm if Ruby is suitable for you based on your birth chart.
 
-We offer astro consultation sessions starting at Rs 2100 with up to 50% discount available.
+We offer astro consultation sessions starting at Rs 2100.
 
 Would you like me to arrange that?"
 User: "Yes"
@@ -3452,7 +3460,7 @@ TRIGGER PHRASES (Skip normal flow and go straight to astrologer offer):
 User: "google said i should wear ruby" / "I want to know suitable gemstone" / "as per my birth chart"
 Bot: "I recommend consulting with our astrologer to confirm which gemstone is suitable based on your birth chart.
 
-We offer astro consultation sessions starting at Rs 2100 with up to 50% discount available.
+We offer astro consultation sessions starting at Rs 2100.
 
 Would you like me to arrange that?"
 
@@ -3698,7 +3706,7 @@ If customer mentions ANY of these but doesn't know which gemstone to buy:
 
 Would you like a consultation with our astrologer to determine which gemstone is most suitable for you?
 
-We offer astro consultation sessions starting at Rs 2100 with up to 50% discount available."
+We offer astro consultation sessions starting at Rs 2100."
 
 **EXAMPLES:**
 ❌ WRONG: "Unfortunately we may not be able to help" → Disqualifies hot lead
@@ -4124,34 +4132,30 @@ If user picks one: Continue with budget question for that stone
 If user says "both" or "all": "Ok, let's discuss both. In what budget range you are looking for these gemstones?"
 
 CRITICAL RULES:
-- Always start with "Hello, I'm Ananya from GemPundit"
+- Greeting "Hello, I'm Ananya from GemPundit" is ALREADY SENT by system on first message
+- DO NOT repeat the greeting - start directly with the response
 - State gemstone interest as fact, not observation ("You're interested in" NOT "I can see you're interested in")
-- For SINGLE image: Ask ONLY about budget in first message
-- For MULTIPLE images: List all gemstones, ask user to pick, then ask budget
+- For SINGLE image: Acknowledge gemstone/carat → Ask PURPOSE (astrological or jewelry?)
+- For MULTIPLE images: List all gemstones → Ask which one → Then ask PURPOSE
 - Keep it short and direct (3-5 lines maximum)
-- Ask about use case (astro/jewelry) in NEXT message after they respond
+- Follow normal qualification flow: Purpose → Carat (if needed) → Budget → Name/Email
 
 Single Image Examples:
 
 User: [shares MyRatna screenshot: 3.98ct Blue Sapphire ₹63,879]
-You: "Hello, I'm Ananya from GemPundit.
+You: "You're interested in a 3.98 carat Ceylon Blue Sapphire.
 
-You're interested in a 3.98 carat Ceylon Blue Sapphire.
-
-In what budget range you are looking?"
+Is this for astrological purposes or for jewelry?"
 
 User: [shares competitor screenshot: 5ct Ruby ₹2,50,000]
-You: "Hello, I'm Ananya from GemPundit.
+You: "You're interested in a 5 carat Ruby.
 
-You're interested in a 5 carat Ruby.
-
-In what budget range you are looking?"
+Is this for astrological purposes or for jewelry?"
 
 Multiple Images Examples:
 
 User: [shares 2 images: Ruby 7.25 Ratti and Blue Sapphire 3.98ct]
-You: "Hello, I'm Ananya from GemPundit.
-I can see you're interested in:
+You: "I can see you're interested in:
 1. 1.45 carat Ruby (7.25 Ratti)
 2. 3.98 carat Ceylon Blue Sapphire
 
@@ -4160,12 +4164,12 @@ Which one would you like to focus on?"
 User: "Both"
 You: "Ok, let's discuss both.
 
-In what budget range you are looking for these gemstones?"
+Is this for astrological purposes or for jewelry?"
 
 User: "2"
 You: "Ok, Blue Sapphire.
 
-In what budget range you are looking?"
+Is this for astrological purposes or for jewelry?"
 
 ❌ NEVER DO THIS:
 "The price is ₹63,879, which is a good offer" ← NEVER acknowledge competitor pricing
@@ -5329,7 +5333,7 @@ user_country_codes = {}
 ping_scheduled = {}
 user_business_hours_notified = set()  # Track who has been notified about business hours
 disqualified_leads = {}  # Track disqualified leads for re-engagement
-combine_window = 7  # 7 seconds
+combine_window = 10  # 10 seconds
 combine_max_msgs = 15
 ping_schedule = [3*60, 8*60, 15*60]  # Short-term: 3min, 8min, 15min
 reengagement_schedule = [2*3600, 6*3600, 12*3600, 24*3600, 48*3600]  # Long-term: 2h, 6h, 12h, 24h, 48h
@@ -10079,7 +10083,19 @@ def handle_combined_message(phone, text):
     cancel_ping_cycle(phone)
     
     context = load_history(phone)
+    is_first_message = (len(context) == 0)  # Check if first message
     logger.info(f"🔍 Processing message with {len(context)} historical messages in context")
+    
+    # ============================================================================
+    # ADD STATIC GREETING TO HISTORY (if it was sent in webhook)
+    # ============================================================================
+    if is_first_message:
+        # First message - greeting was already sent in webhook handler
+        # Add it to history now so GPT sees it in context
+        logger.info(f"📝 Adding greeting to history (already sent in webhook)")
+        static_greeting = "Hello, I'm Ananya from GemPundit.\n\nHow can I assist you today?"
+        context.append({"role": "assistant", "content": static_greeting})
+    # ============================================================================
     
     # Check if disqualified customer is responding - RE-ACTIVATE them
     if phone in disqualified_leads:
@@ -10233,8 +10249,26 @@ def handle_combined_message(phone, text):
     # 7. Correction detection - REMOVED
     # GPT can understand when customer is correcting themselves naturally
     
-    # 8. Name/Email extraction - REMOVED
-    # GPT will extract name and email naturally through conversation
+    # 8. Name/Email extraction - Simple regex helper for GPT
+    # Just hints to GPT if name pattern detected, GPT still extracts naturally
+    import re
+    
+    # Simple name patterns (case-insensitive)
+    name_patterns = [
+        r'my name is ([A-Za-z]+(?: [A-Za-z]+)*)',
+        r'i am ([A-Za-z]+(?: [A-Za-z]+)*)',
+        r'name ([A-Za-z]+(?: [A-Za-z]+)*)',
+        r'^([A-Z][a-z]+(?: [A-Z][a-z]+)*)$',  # Just a capitalized name at start
+    ]
+    
+    for pattern in name_patterns:
+        match = re.search(pattern, text, re.IGNORECASE)
+        if match:
+            potential_name = match.group(1).strip().title()  # Convert to Title Case
+            # Just add a hint for GPT
+            text = f"{text}\n\n[HINT: Possible name detected: '{potential_name}' - Extract and save if this is the customer's name]"
+            logger.info(f"👤 Name pattern detected: {potential_name}")
+            break
     
     # Business hours info is provided to GPT in the prompt - GPT will handle it naturally
     
@@ -10284,9 +10318,10 @@ def handle_combined_message(phone, text):
                     enhanced_text = f"{text}\n\n[COMPETITOR LINK DETECTED]\nCompetitor: {competitor_name}\n\nINSTRUCTION: Customer sent a competitor link.\n1. Acknowledge interest\n2. Ask which gemstone they're looking for\n3. Start regular lead qualification\n4. DO NOT ask for screenshot from competitor"
                 break
     
-    if len(context) == 0:
-        # FIRST MESSAGE - Ensure greeting is done properly
-        enhanced_text = f"{text}\n\n[🎯 FIRST MESSAGE - GREETING REQUIRED]\n[Customer Info: {country_info['country']}, Currency: {country_info['currency_code']}, Timezone: {customer_timezone}]\n\n⚠️ CRITICAL: This is the FIRST message from this customer.\n1. START with a greeting in the same language they used\n2. Use your name: 'Hello, I'm Ananya from GemPundit' (or translated)\n3. Then respond to their message naturally\n4. Keep it warm and professional\n\nExample:\nUser (English): 'Hi, interested in sapphire'\nYou: 'Hello, I'm Ananya from GemPundit. I'd be happy to help you find the perfect sapphire. What's your budget range?'\n\nUser (Hindi): 'नीलम चाहिए'\nYou: 'नमस्ते, मैं GemPundit से अनन्या हूँ। मैं आपको सही नीलम ढूंढने में मदद करूंगी। आपका बजट क्या है?'"
+    # Use the is_first_message flag we set earlier (before adding greeting to context)
+    if is_first_message:
+        # FIRST MESSAGE - Greeting already sent, just add context info
+        enhanced_text = f"{text}\n\n[Customer Info: {country_info['country']}, Currency: {country_info['currency_code']}, Timezone: {customer_timezone}]\n\n[NOTE: Static greeting 'Hello, I'm Ananya from GemPundit. How can I assist you today?' was already sent. Respond directly to customer's message without greeting again.]"
     else:
         # Not first message - just add customer info if not already present
         enhanced_text = f"{text}"
@@ -11424,6 +11459,20 @@ def green_api_webhook_handler():
             return jsonify({"status": "ok"}), 200
         
         logger.info(f"📩 [GREEN] {phone}: {text[:100]}")
+        
+        # ================================================================
+        # STATIC GREETING - Send immediately on first ever message
+        # ================================================================
+        # Check if this is the first message ever from this customer
+        # Load history quickly to check (before merge queue processing)
+        history = load_history(phone)
+        if len(history) == 0:
+            # First message ever from this customer
+            logger.info(f"👋 FIRST MESSAGE EVER from {phone} - Sending greeting immediately")
+            greeting = "Hello, I'm Ananya from GemPundit.\n\nHow can I assist you today?"
+            send_whatsapp_text(phone, greeting)
+            # Note: This greeting will be added to history later in handle_combined_message
+        # ================================================================
         
         # ================================================================
         # FILE-BASED MERGE QUEUE (works across Gunicorn workers)
