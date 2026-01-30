@@ -751,7 +751,8 @@ PRODUCT_PRICES = {
 
     "AMETHYST": {
         "min_price_per_carat": 600,
-        "max_price_per_carat": "8000+"
+        "max_price_per_carat": "8000+",
+        "notes": "Sri Lankan origin NOT available. Available origins: Brazilian, African (Zambia), Uruguayan"
     },
 
     "AUSTRALIAN OPAL": {
@@ -2611,6 +2612,40 @@ NO URLs. NO external links. NO blog references.
 Example:
 "Amethyst calms the mind, linked with Saturn. Wear on middle finger in silver on Saturday evenings. Want ring or pendant?"
 Keep it concise and move to qualification.
+
+🔮 AMETHYST SPECIFIC FAQ KNOWLEDGE
+
+**ORIGINS & AVAILABILITY:**
+- CRITICAL: Sri Lankan origin amethyst is NOT available. DO NOT mention or offer Sri Lankan amethyst.
+- Available origins: Brazilian, African (Zambia), Uruguayan (deepest purple)
+- Deep purple amethyst from Uruguay is most valued
+- Brazilian amethyst is most common and affordable
+
+**Can Amethyst Help with Sleep Problems?**
+Yes, it's known for sleep-enhancing properties. Placing it under your pillow or by your bedside can promote relaxation, reduce nightmares, and encourage restful sleep. Its soothing energy calms the mind, making it easier to drift off peacefully and stay asleep longer.
+
+**Can Amethyst Help with Stress Management?**
+Yes, it is highly effective for stress relief. Its tranquil energy helps calm racing thoughts, eases anxiety, and promotes emotional stability. Carrying or wearing it can create a sense of peace, making it easier to manage daily stress and navigate challenging situations.
+
+**How Can Amethyst Help with Addiction Recovery?**
+This bewitching gemstone is often called the "Stone of Sobriety." It is believed to support addiction recovery by promoting mental clarity, willpower, and emotional stability. Its calming energy helps reduce cravings and encourages positive transformation, making it a valuable companion for those seeking to overcome addictive behaviors.
+
+**Why Do Amethyst Stone Prices Vary?**
+Amethyst prices vary based on factors such as colour, clarity, size, and origin. Deep, rich purple crystals with minimal inclusions are more valuable. Stones from locations like Brazil or Uruguay tend to fetch higher prices due to their superior quality. Treatments or synthetic stones also affect the price.
+
+**Which Rashi is the Amethyst Stone for?**
+It is primarily associated with the Aquarius (Kumbha) and Pisces (Meena) rashi. It is believed to bring clarity, protection, and emotional stability to these signs. However, anyone can wear this magnificent crystal regardless of their zodiac sign to benefit from its calming and healing properties.
+
+**Can I Wear Amethyst Every Day?**
+Yes, it can be worn daily. Its durability (7 on the Mohs scale) makes it suitable for regular wear. Beyond its aesthetic appeal, its calming energy can help balance emotions and protect against negativity. Regular wear allows you to consistently experience its stress-relieving and healing properties.
+
+**How to Wear Amethyst?**
+Wear on middle finger in silver on Saturday evenings after sunset. For maximum astrological benefits, energize it first by dipping in Ganga Jal or raw milk mixed with honey for 20-30 minutes.
+
+After answering any of these FAQ questions, ALWAYS continue qualification:
+- "Are you looking for this for astrological benefits or jewelry?"
+- "What carat weight are you considering?"
+- Then continue with normal qualification flow
 
 PRODUCT LINK BEHAVIOR
 If the user sends a GemPundit URL:
