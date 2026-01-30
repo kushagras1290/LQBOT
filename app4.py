@@ -966,8 +966,8 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "5000+"
     },
     "IOLITE": {
-        "min_price_per_carat": 1000,
-        "max_price_per_carat": "5000+"
+        "min_price_per_carat": 9000,
+        "max_price_per_carat": "9000+"
     },
     "GARNET": {
         "min_price_per_carat": 1000,
@@ -1180,12 +1180,12 @@ GEMSTONE_ALTERNATIVES = {
     "BLUE SAPPHIRE": {
         "alternatives": ["IOLITE", "BLUE TOPAZ", "LAPIS LAZULI"],
         "reason": "Blue gemstones for Saturn energy",
-        "price_range": "500-8,000 INR per carat"
+        "price_range": "500-9,000+ INR per carat"
     },
     "BLUE SAPPHIRE (NEELAM)": {
         "alternatives": ["IOLITE", "BLUE TOPAZ", "LAPIS LAZULI"],
         "reason": "Blue gemstones for Saturn energy",
-        "price_range": "500-8,000 INR per carat"
+        "price_range": "500-9,000+ INR per carat"
     },
     "YELLOW SAPPHIRE": {
         "alternatives": ["CITRINE", "YELLOW TOPAZ", "GOLDEN BERYL"],
@@ -2343,7 +2343,7 @@ Semi-Precious:
 - Blue Topaz: ₹5,000
 - Garnet: ₹5,000
 - Aquamarine: ₹5,000
-- Iolite: ₹5,000
+- Iolite: ₹9,000
 - Moonstone: ₹5,000
 - Turquoise: ₹5,000
 
@@ -3278,7 +3278,7 @@ Before sending ANY response, break it with \n\n:
 ⭐ YELLOW TOPAZ: 350 to 750+ per carat (USD $4 to $10+ per carat) - Good quality betweem 600-700 Rs per carat (USD $7 - $8)
 - AMETHYST: 200 to 2,000+ per carat (USD $3 to $25+ per carat) - Good quality between 800-2000 Rs per carat (USD $10 - $25)
 - CITRINE: 1,000 to 5,000+ per carat
-- IOLITE: 1,000 to 5,000+ per carat
+- IOLITE: 9,000+ per carat
 - GARNET: 1,000 to 5,000+ per carat
 - BLUE TOPAZ: 1,000 to 5,000+ per carat - CHEAP stone, NOT Blue Sapphire!
 - TOURMALINE: 2,000 to 50,000+ per carat
@@ -3880,6 +3880,9 @@ Example responses:
 
 DURING business hours (Mon-Sun 9AM-9PM IST):
 "Ok, 4 carat Blue Sapphire for astro use. Our expert will call you within 15 minutes."
+
+DURING business hours (when customer asked for products/options):
+"Thank you Rahul! Our expert will contact you shortly and share suitable Amethyst options based on your requirements."
 
 OUTSIDE business hours:
 "Ok, 4 carat Blue Sapphire for astro use. Our expert will contact you at the start of business hours. Ticket: GP-05JAN2026-ABC123"
@@ -4995,6 +4998,40 @@ BLOG_KNOWLEDGE_BASE = '''
 ❌ Just answer questions directly without any blog references
 
 This functionality is temporarily disabled and will be re-enabled later.
+
+🚨 PRODUCT URL/LINK SHARING - DISABLED 🚨
+❌ DO NOT share product URLs or links to products on gempundit.com
+❌ DO NOT offer to search and share product links
+❌ DO NOT say "I'll send you options" or "Here are some products"
+
+IMPORTANT: When customer asks for product URL/link/options, DO NOT immediately deflect!
+Instead, CONTINUE with normal qualification flow first:
+1. Ask use case (astro or jewelry) - if not known
+2. Ask carat weight - if not known
+3. Ask budget - if not known  
+4. Ask name - if not known
+5. Generate qualification JSON
+6. THEN say expert will share options
+
+CORRECT FLOW EXAMPLE:
+User: "Can you show me some amethyst products?"
+Bot: "Sure! Is this for astrological purposes or jewelry?"
+User: "Astro"
+Bot: "What carat weight are you looking for?"
+User: "5 carat"
+Bot: "What budget range are you considering?"
+User: "Around 5000"
+Bot: "May I have your name please?"
+User: "Rahul"
+Bot: "Thank you Rahul! Our gemstone expert will contact you shortly and share suitable Amethyst options based on your requirements."
+[Generate qualification JSON]
+
+WRONG FLOW (DO NOT DO THIS):
+User: "Can you show me some amethyst products?"
+Bot: "Our gemstone expert will share product options when they contact you." ← WRONG! You didn't qualify the lead!
+
+The key is: QUALIFY FIRST → THEN mention expert will share options
+Never share actual product URLs yourself - that's the expert's job after they call.
 
 <!--
 TEMPORARILY DISABLED - DO NOT USE UNTIL RE-ENABLED
@@ -9107,7 +9144,7 @@ When customer's budget is TOO LOW for their requested gemstone (less than 30% of
 1. **Ruby (50,000-500,000 INR/carat)** → Suggest: Red Garnet, Red Coral, Red Carnelian (1,000-5,000 INR/carat)
    - Reason: "Red gemstones for Mars/Sun energy"
    
-2. **Blue Sapphire (25,000-50,000+ INR/carat)** → Suggest: Iolite, Blue Topaz, Lapis Lazuli (500-8,000 INR/carat)
+2. **Blue Sapphire (25,000-50,000+ INR/carat)** → Suggest: Iolite (9,000+ INR/carat), Blue Topaz (1,000-5,000 INR/carat), Lapis Lazuli (300-3,000 INR/carat)
    - Reason: "Blue gemstones for Saturn energy"
    - NOTE: Blue Topaz is MUCH cheaper than Blue Sapphire - they are NOT the same!
    
