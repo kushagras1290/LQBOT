@@ -516,11 +516,7 @@ def detect_support_ticket_intent(text: str) -> bool:
     Keywords: "refund", "fake", "complaint", "already bought"
     """
     support_keywords = [
-        'refund', 'fake', 'fraud', 'scam', 'complaint', 'problem', 'issue',
-        'already bought', 'already purchased', 'already ordered', 'received order',
-        'defective', 'broken', 'damaged', 'return', 'exchange', 'cancel order',
-        'where is my order', 'order status', 'tracking', 'not received',
-        'poor quality', 'disappointed', 'unhappy', 'angry', 'worst'
+        
     ]
     
     text_lower = text.lower()
