@@ -11592,7 +11592,7 @@ def green_api_webhook_handler():
         if len(history) == 0:
             # First message ever from this customer
             logger.info(f"👋 FIRST MESSAGE EVER from {phone} - Sending greeting immediately")
-            greeting = "Hello, I'm Ananya from GemPundit.\n\nHow can I assist you today?"
+            greeting = "Hello, I'm Ananya from GemPundit. How can I assist you today?"
             send_whatsapp_text(phone, greeting)
             # CRITICAL FIX: Save greeting to history IMMEDIATELY so subsequent messages
             # see non-empty history and don't send duplicate greetings
