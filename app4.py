@@ -3278,9 +3278,9 @@ Before sending ANY response, break it with \n\n:
 ⭐ YELLOW TOPAZ: 350 to 750+ per carat (USD $4 to $10+ per carat) - Good quality betweem 600-700 Rs per carat (USD $7 - $8)
 - AMETHYST: 200 to 2,000+ per carat (USD $3 to $25+ per carat) - Good quality between 800-2000 Rs per carat (USD $10 - $25)
 - CITRINE: 1,000 to 5,000+ per carat
-- IOLITE: 9,000+ per carat
+- IOLITE: 500 to 9,000+ per carat (USD $5 to $100+ per carat) - Good quality between 3000-7000 Rs per carat (USD $35 - $80)
 - GARNET: 1,000 to 5,000+ per carat
-- BLUE TOPAZ: 1,000 to 5,000+ per carat - CHEAP stone, NOT Blue Sapphire!
+- BLUE TOPAZ: 200 to 2,500+ per carat - (USD $2 to $25+ per carat) - Good quality between 1500-2500 Rs per carat (USD $20 - $30)
 - TOURMALINE: 2,000 to 50,000+ per carat
 - AQUAMARINE: 1,000 to 5,000+ per carat
 
