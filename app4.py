@@ -68,9 +68,9 @@ def sanitize_website_prefill(text: str) -> str:
     """
     Reduce website widget/prefill marketing blocks so the bot receives:
       1) All customer-written content (e.g., "I'm interested in Yellow Topaz", "I want 5 carat")
-      2) The first relevant product URL (if present)
+      2) ALL product URLs (not just first one)
     
-    Removes marketing fluff like emoji bullets, delivery info, offers.
+    Removes marketing fluff like emoji bullets, delivery info, offers, benefits.
     Only processes if message has website prefill markers.
     """
     if not text:
@@ -86,7 +86,11 @@ def sanitize_website_prefill(text: str) -> str:
         "fast delivery" in text.lower(),
         "10-day returns" in text.lower(),
         "google reviews" in text.lower(),
-        "whatsapp-only offers" in text.lower()
+        "whatsapp-only offers" in text.lower(),
+        "stable domestic" in text.lower(),
+        "good for academics" in text.lower(),
+        "boosts financial" in text.lower(),
+        "promotes good health" in text.lower()
     ])
     
     # CRITICAL: If no prefill markers, return original text COMPLETELY UNCHANGED
@@ -97,28 +101,24 @@ def sanitize_website_prefill(text: str) -> str:
 
     raw_lines = [l.strip() for l in text.splitlines() if l.strip()]
 
-    # Capture first URL (prefer gempundit product/category URL)
-    url = ""
+    # Capture ALL URLs (not just first one)
+    all_urls = []
     for l in raw_lines:
         m = re.search(r'(https?://\S+)', l)
         if m:
-            candidate = m.group(1)
-            if "gempundit.com" in candidate:
-                url = candidate
-                break
-            if not url:
-                url = candidate
+            all_urls.append(m.group(1))
 
     cleaned_lines = []
     for l in raw_lines:
         low = l.lower()
 
-        # skip URLs inside main text block (we'll append one clean URL at the end)
+        # skip URLs inside main text block (we'll append clean URLs at the end)
         if re.search(r'https?://\S+', l):
             continue
 
-        # Check if line starts with marketing emoji (high confidence it's marketing)
-        if l.startswith("✅") or l.startswith("✨") or l.startswith("🚚") or l.startswith("🔁") or l.startswith("⭐"):
+        # Check if line CONTAINS marketing emoji (anywhere in line, not just start)
+        # This catches: "✅ Stable Life", "Stable Life ✅", "🚚 Fast | 🔁 Returns"
+        if any(emoji in l for emoji in ["✅", "✨", "🚚", "🔁", "⭐"]):
             continue
 
         # Check if line is a marketing phrase (but NOT if customer is talking about it)
@@ -129,10 +129,14 @@ def sanitize_website_prefill(text: str) -> str:
         
         if not has_personal_indicator:
             # If no personal indicators, check if it's a marketing phrase
-            if any(x in low for x in [
+            marketing_phrases = [
                 "fast delivery", "10-day returns", "google reviews",
-                "unlock whatsapp-only offers", "whatsapp-only offers"
-            ]):
+                "unlock whatsapp-only offers", "whatsapp-only offers",
+                "stable domestic", "good for academics", "boosts financial", 
+                "promotes good health", "promotes health", "financial growth",
+                "domestic life", "4.7/5", "2,700+", "reviews"
+            ]
+            if any(phrase in low for phrase in marketing_phrases):
                 continue
 
         # Keep this line - it's customer content
@@ -149,9 +153,10 @@ def sanitize_website_prefill(text: str) -> str:
                 if customer_content:
                     break
     
-    # Return customer content + URL (if found)
-    if url:
-        return f"{customer_content}\n{url}" if customer_content else url
+    # Return customer content + ALL URLs (not just one)
+    if all_urls:
+        urls_text = "\n".join(all_urls)
+        return f"{customer_content}\n{urls_text}" if customer_content else urls_text
     return customer_content if customer_content else text
 
 
@@ -10434,12 +10439,18 @@ def handle_combined_message(phone, text):
     
     enhanced_text = text  # Initialize enhanced_text
     urls, skus = extract_urls_and_skus(text)
-    scraped_data = None
+    
+    # DEBUG: Log all extracted URLs
+    if urls:
+        logger.info(f"🔗 Extracted {len(urls)} URLs from message: {urls}")
+    
+    scraped_data_list = []  # Store all scraped data
     competitor_data = None
     google_doc_content = None
     
     if urls:
-        for url in urls:
+        for idx, url in enumerate(urls, 1):
+            logger.info(f"🔍 Processing URL {idx}/{len(urls)}: {url[:80]}...")
             if is_gempundit_url(url):
                 # Extract product details from URL
                 logger.info(f"🔗 GemPundit URL detected - extracting product details")
@@ -10448,16 +10459,20 @@ def handle_combined_message(phone, text):
                 scraped_data = scrape_url(url, phone=phone)
                 if scraped_data and not scraped_data.get("error"):
                     logger.info(f"📦 Extracted product data: {scraped_data.get('name', 'Unknown')}, {scraped_data.get('carat', '?')} carat")
-                    enhanced_text = f"{text}\n\n{format_scraped_data(scraped_data, country_info.get('currency_code', 'USD'))}"
+                    scraped_data_list.append(scraped_data)
                 else:
                     # If scraping fails, just mention the URL
                     logger.warning(f"⚠️ Could not extract details from {url}")
-                    enhanced_text = f"{text}\n\n[PRODUCT LINK DETECTED]\nUser sent GemPundit product link: {url}\nINSTRUCTION: Acknowledge the link and ask what they're interested in."
-                break
+                    scraped_data_list.append({
+                        "error": True,
+                        "url": url,
+                        "message": f"[PRODUCT LINK DETECTED]\nUser sent GemPundit product link: {url}\nINSTRUCTION: Acknowledge the link and ask what they're interested in."
+                    })
+                # Don't break - continue processing other URLs
             elif is_google_docs_link(url):
                 google_doc_content = handle_google_docs_link(url)
                 logger.info(f"📄 Google Docs link processed: {url[:50]}...")
-                break
+                break  # Only process one Google Doc
             elif is_competitor_url(url):
                 # For competitor sites: Extract gemstone, then do regular lead qualification
                 logger.info(f"🔗 Competitor URL detected from {get_competitor_name(url)}")
@@ -10476,15 +10491,27 @@ def handle_combined_message(phone, text):
                         enhanced_text = f"{text}\n\n[COMPETITOR LINK DETECTED]\nCompetitor: {competitor_name}\n\nINSTRUCTION: Customer sent a competitor link but gemstone type unclear.\n1. Acknowledge: 'I can see you're browsing {competitor_name}'\n2. Ask: 'Which gemstone are you interested in?'\n3. Then start regular qualification: budget, carat, requirements\n4. Suggest GemPundit alternatives\n5. DO NOT ask for screenshot"
                 else:
                     enhanced_text = f"{text}\n\n[COMPETITOR LINK DETECTED]\nCompetitor: {competitor_name}\n\nINSTRUCTION: Customer sent a competitor link.\n1. Acknowledge interest\n2. Ask which gemstone they're looking for\n3. Start regular lead qualification\n4. DO NOT ask for screenshot from competitor"
-                break
+                break  # Only process one competitor link
     
-    # Use the is_first_message flag we set earlier (before adding greeting to context)
+    # If we scraped multiple GemPundit products, format them all
+    if scraped_data_list:
+        formatted_products = []
+        for idx, data in enumerate(scraped_data_list, 1):
+            if data.get("error"):
+                formatted_products.append(data.get("message", ""))
+            else:
+                formatted_products.append(f"[PRODUCT {idx}]\n{format_scraped_data(data, country_info.get('currency_code', 'USD'))}")
+        
+        if len(scraped_data_list) > 1:
+            enhanced_text = f"{text}\n\n[MULTIPLE PRODUCTS DETECTED - {len(scraped_data_list)} products]\n\n" + "\n\n".join(formatted_products)
+        else:
+            enhanced_text = f"{text}\n\n{formatted_products[0]}"
+    
+    # Add first message context WITHOUT overwriting enhanced_text
     if is_first_message:
-        # FIRST MESSAGE - Greeting already sent, just add context info
-        enhanced_text = f"{text}\n\n[Customer Info: {country_info['country']}, Currency: {country_info['currency_code']}, Timezone: {customer_timezone}]\n\n[NOTE: Static greeting 'Hello, I'm Ananya from GemPundit.' was already sent. Respond directly to customer's message without greeting again.]"
-    else:
-        # Not first message - just add customer info if not already present
-        enhanced_text = f"{text}"
+        # FIRST MESSAGE - Greeting already sent, add context info while preserving any scraped data
+        first_msg_context = f"\n\n[Customer Info: {country_info['country']}, Currency: {country_info['currency_code']}, Timezone: {customer_timezone}]\n\n[NOTE: Static greeting 'Hello, I'm Ananya from GemPundit.' was already sent. Respond directly to customer's message without greeting again.]"
+        enhanced_text = enhanced_text + first_msg_context
     
     # If Google Doc content was fetched, add to context
     if google_doc_content:
@@ -10500,7 +10527,9 @@ def handle_combined_message(phone, text):
     if carved_result.get("response"):
         enhanced_text = f"{enhanced_text}\n\n[CARVED STONE QUERY DETECTED]\n{carved_result['response']}"
     
-    result = call_openai(enhanced_text, context, scraped_data, phone)
+    # Pass first scraped data for backward compatibility (all data is already in enhanced_text)
+    scraped_data_for_call = scraped_data_list[0] if scraped_data_list and not scraped_data_list[0].get("error") else None
+    result = call_openai(enhanced_text, context, scraped_data_for_call, phone)
     bot_reply = result["output_text"]
     
     json_blocks, cleaned_reply = extract_json_blocks(bot_reply)
@@ -13540,3 +13569,4 @@ if __name__ == "__main__":
     logger.info("✅ Follow-up checker thread started (checks every hour)")
     
     app.run(host="0.0.0.0", port=PORT, debug=False)
+    
