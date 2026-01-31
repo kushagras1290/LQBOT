@@ -10434,7 +10434,7 @@ def handle_combined_message(phone, text):
     
     enhanced_text = text  # Initialize enhanced_text
     urls, skus = extract_urls_and_skus(text)
-    scraped_data = None
+    scraped_data_list = []  # Store all scraped data
     competitor_data = None
     google_doc_content = None
     
@@ -10448,16 +10448,20 @@ def handle_combined_message(phone, text):
                 scraped_data = scrape_url(url, phone=phone)
                 if scraped_data and not scraped_data.get("error"):
                     logger.info(f"📦 Extracted product data: {scraped_data.get('name', 'Unknown')}, {scraped_data.get('carat', '?')} carat")
-                    enhanced_text = f"{text}\n\n{format_scraped_data(scraped_data, country_info.get('currency_code', 'USD'))}"
+                    scraped_data_list.append(scraped_data)
                 else:
                     # If scraping fails, just mention the URL
                     logger.warning(f"⚠️ Could not extract details from {url}")
-                    enhanced_text = f"{text}\n\n[PRODUCT LINK DETECTED]\nUser sent GemPundit product link: {url}\nINSTRUCTION: Acknowledge the link and ask what they're interested in."
-                break
+                    scraped_data_list.append({
+                        "error": True,
+                        "url": url,
+                        "message": f"[PRODUCT LINK DETECTED]\nUser sent GemPundit product link: {url}\nINSTRUCTION: Acknowledge the link and ask what they're interested in."
+                    })
+                # Don't break - continue processing other URLs
             elif is_google_docs_link(url):
                 google_doc_content = handle_google_docs_link(url)
                 logger.info(f"📄 Google Docs link processed: {url[:50]}...")
-                break
+                break  # Only process one Google Doc
             elif is_competitor_url(url):
                 # For competitor sites: Extract gemstone, then do regular lead qualification
                 logger.info(f"🔗 Competitor URL detected from {get_competitor_name(url)}")
@@ -10476,15 +10480,27 @@ def handle_combined_message(phone, text):
                         enhanced_text = f"{text}\n\n[COMPETITOR LINK DETECTED]\nCompetitor: {competitor_name}\n\nINSTRUCTION: Customer sent a competitor link but gemstone type unclear.\n1. Acknowledge: 'I can see you're browsing {competitor_name}'\n2. Ask: 'Which gemstone are you interested in?'\n3. Then start regular qualification: budget, carat, requirements\n4. Suggest GemPundit alternatives\n5. DO NOT ask for screenshot"
                 else:
                     enhanced_text = f"{text}\n\n[COMPETITOR LINK DETECTED]\nCompetitor: {competitor_name}\n\nINSTRUCTION: Customer sent a competitor link.\n1. Acknowledge interest\n2. Ask which gemstone they're looking for\n3. Start regular lead qualification\n4. DO NOT ask for screenshot from competitor"
-                break
+                break  # Only process one competitor link
     
-    # Use the is_first_message flag we set earlier (before adding greeting to context)
+    # If we scraped multiple GemPundit products, format them all
+    if scraped_data_list:
+        formatted_products = []
+        for idx, data in enumerate(scraped_data_list, 1):
+            if data.get("error"):
+                formatted_products.append(data.get("message", ""))
+            else:
+                formatted_products.append(f"[PRODUCT {idx}]\n{format_scraped_data(data, country_info.get('currency_code', 'USD'))}")
+        
+        if len(scraped_data_list) > 1:
+            enhanced_text = f"{text}\n\n[MULTIPLE PRODUCTS DETECTED - {len(scraped_data_list)} products]\n\n" + "\n\n".join(formatted_products)
+        else:
+            enhanced_text = f"{text}\n\n{formatted_products[0]}"
+    
+    # Add first message context WITHOUT overwriting enhanced_text
     if is_first_message:
-        # FIRST MESSAGE - Greeting already sent, just add context info
-        enhanced_text = f"{text}\n\n[Customer Info: {country_info['country']}, Currency: {country_info['currency_code']}, Timezone: {customer_timezone}]\n\n[NOTE: Static greeting 'Hello, I'm Ananya from GemPundit.' was already sent. Respond directly to customer's message without greeting again.]"
-    else:
-        # Not first message - just add customer info if not already present
-        enhanced_text = f"{text}"
+        # FIRST MESSAGE - Greeting already sent, add context info while preserving any scraped data
+        first_msg_context = f"\n\n[Customer Info: {country_info['country']}, Currency: {country_info['currency_code']}, Timezone: {customer_timezone}]\n\n[NOTE: Static greeting 'Hello, I'm Ananya from GemPundit.' was already sent. Respond directly to customer's message without greeting again.]"
+        enhanced_text = enhanced_text + first_msg_context
     
     # If Google Doc content was fetched, add to context
     if google_doc_content:
@@ -10500,7 +10516,9 @@ def handle_combined_message(phone, text):
     if carved_result.get("response"):
         enhanced_text = f"{enhanced_text}\n\n[CARVED STONE QUERY DETECTED]\n{carved_result['response']}"
     
-    result = call_openai(enhanced_text, context, scraped_data, phone)
+    # Pass first scraped data for backward compatibility (all data is already in enhanced_text)
+    scraped_data_for_call = scraped_data_list[0] if scraped_data_list and not scraped_data_list[0].get("error") else None
+    result = call_openai(enhanced_text, context, scraped_data_for_call, phone)
     bot_reply = result["output_text"]
     
     json_blocks, cleaned_reply = extract_json_blocks(bot_reply)
