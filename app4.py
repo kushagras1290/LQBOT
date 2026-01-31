@@ -68,9 +68,9 @@ def sanitize_website_prefill(text: str) -> str:
     """
     Reduce website widget/prefill marketing blocks so the bot receives:
       1) All customer-written content (e.g., "I'm interested in Yellow Topaz", "I want 5 carat")
-      2) The first relevant product URL (if present)
+      2) ALL product URLs (not just first one)
     
-    Removes marketing fluff like emoji bullets, delivery info, offers.
+    Removes marketing fluff like emoji bullets, delivery info, offers, benefits.
     Only processes if message has website prefill markers.
     """
     if not text:
@@ -86,7 +86,11 @@ def sanitize_website_prefill(text: str) -> str:
         "fast delivery" in text.lower(),
         "10-day returns" in text.lower(),
         "google reviews" in text.lower(),
-        "whatsapp-only offers" in text.lower()
+        "whatsapp-only offers" in text.lower(),
+        "stable domestic" in text.lower(),
+        "good for academics" in text.lower(),
+        "boosts financial" in text.lower(),
+        "promotes good health" in text.lower()
     ])
     
     # CRITICAL: If no prefill markers, return original text COMPLETELY UNCHANGED
@@ -97,28 +101,24 @@ def sanitize_website_prefill(text: str) -> str:
 
     raw_lines = [l.strip() for l in text.splitlines() if l.strip()]
 
-    # Capture first URL (prefer gempundit product/category URL)
-    url = ""
+    # Capture ALL URLs (not just first one)
+    all_urls = []
     for l in raw_lines:
         m = re.search(r'(https?://\S+)', l)
         if m:
-            candidate = m.group(1)
-            if "gempundit.com" in candidate:
-                url = candidate
-                break
-            if not url:
-                url = candidate
+            all_urls.append(m.group(1))
 
     cleaned_lines = []
     for l in raw_lines:
         low = l.lower()
 
-        # skip URLs inside main text block (we'll append one clean URL at the end)
+        # skip URLs inside main text block (we'll append clean URLs at the end)
         if re.search(r'https?://\S+', l):
             continue
 
-        # Check if line starts with marketing emoji (high confidence it's marketing)
-        if l.startswith("✅") or l.startswith("✨") or l.startswith("🚚") or l.startswith("🔁") or l.startswith("⭐"):
+        # Check if line CONTAINS marketing emoji (anywhere in line, not just start)
+        # This catches: "✅ Stable Life", "Stable Life ✅", "🚚 Fast | 🔁 Returns"
+        if any(emoji in l for emoji in ["✅", "✨", "🚚", "🔁", "⭐"]):
             continue
 
         # Check if line is a marketing phrase (but NOT if customer is talking about it)
@@ -129,10 +129,14 @@ def sanitize_website_prefill(text: str) -> str:
         
         if not has_personal_indicator:
             # If no personal indicators, check if it's a marketing phrase
-            if any(x in low for x in [
+            marketing_phrases = [
                 "fast delivery", "10-day returns", "google reviews",
-                "unlock whatsapp-only offers", "whatsapp-only offers"
-            ]):
+                "unlock whatsapp-only offers", "whatsapp-only offers",
+                "stable domestic", "good for academics", "boosts financial", 
+                "promotes good health", "promotes health", "financial growth",
+                "domestic life", "4.7/5", "2,700+", "reviews"
+            ]
+            if any(phrase in low for phrase in marketing_phrases):
                 continue
 
         # Keep this line - it's customer content
@@ -149,9 +153,10 @@ def sanitize_website_prefill(text: str) -> str:
                 if customer_content:
                     break
     
-    # Return customer content + URL (if found)
-    if url:
-        return f"{customer_content}\n{url}" if customer_content else url
+    # Return customer content + ALL URLs (not just one)
+    if all_urls:
+        urls_text = "\n".join(all_urls)
+        return f"{customer_content}\n{urls_text}" if customer_content else urls_text
     return customer_content if customer_content else text
 
 
@@ -10434,12 +10439,18 @@ def handle_combined_message(phone, text):
     
     enhanced_text = text  # Initialize enhanced_text
     urls, skus = extract_urls_and_skus(text)
+    
+    # DEBUG: Log all extracted URLs
+    if urls:
+        logger.info(f"🔗 Extracted {len(urls)} URLs from message: {urls}")
+    
     scraped_data_list = []  # Store all scraped data
     competitor_data = None
     google_doc_content = None
     
     if urls:
-        for url in urls:
+        for idx, url in enumerate(urls, 1):
+            logger.info(f"🔍 Processing URL {idx}/{len(urls)}: {url[:80]}...")
             if is_gempundit_url(url):
                 # Extract product details from URL
                 logger.info(f"🔗 GemPundit URL detected - extracting product details")
