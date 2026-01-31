@@ -974,12 +974,12 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "5000+"
     },
     "BLUE TOPAZ": {
-        "min_price_per_carat": 1000,
-        "max_price_per_carat": "5000+"
+        "min_price_per_carat": 200,
+        "max_price_per_carat": "2500+"
     },
     "SWISS BLUE TOPAZ": {
-        "min_price_per_carat": 1000,
-        "max_price_per_carat": "5000+"
+        "min_price_per_carat": 200,
+        "max_price_per_carat": "2500+"
     },
     "BLUE SPINEL": {
         "min_price_per_carat": 1000,
@@ -2340,7 +2340,7 @@ Semi-Precious:
 - Yellow Topaz: ₹750
 - Citrine: ₹5,000
 - Amethyst: ₹2,000
-- Blue Topaz: ₹5,000
+- Blue Topaz: ₹2,500
 - Garnet: ₹5,000
 - Aquamarine: ₹5,000
 - Iolite: ₹9,000
@@ -2803,6 +2803,28 @@ Yes, it can be worn daily. Its durability (7 on the Mohs scale) makes it suitabl
 
 **How to Wear Amethyst?**
 Wear on middle finger in silver on Saturday evenings after sunset. For maximum astrological benefits, energize it first by dipping in Ganga Jal or raw milk mixed with honey for 20-30 minutes.
+
+After answering any of these FAQ questions, ALWAYS continue qualification:
+- "Are you looking for this for astrological benefits or jewelry?"
+- "What carat weight are you considering?"
+- Then continue with normal qualification flow
+
+🔷 BLUE TOPAZ SPECIFIC FAQ KNOWLEDGE
+
+**Is Radiated Blue Topaz Harmful for the Skin?**
+No, radiated Blue Topaz is not harmful to the skin. The radiations are done to add a fine color and appearance to the gemstone and are absolutely safe to be worn.
+
+**Does Blue Topaz Lose Its Color?**
+Although the color of Blue Topaz does not fade easily. However, if kept under direct sunlight for a longer period of time, then the stone might lose its radiance. There's a possibility that the color of Blue Topaz might fade after 5-7 years if it has not been well taken care of.
+
+**Is Blue Topaz a Good Choice for an Engagement Ring?**
+Yes! Blue topaz is a hard stone with 8 out of 10 Mohs Hardness Scale makes a good choice for engagement rings. It is an affordable gemstone and makes a great alternative to traditional diamond rings.
+
+**Can I Wear Blue Topaz in Yellow Gold?**
+No! Astrologers often advise people to avoid wearing Shani Ratna (Blue Sapphire and its substitutes like Iolite, Amethyst and Blue Topaz) in gold settings. This is because gold represents the planet Sun that doesn't share a friendly relationship with planet Saturn, according to the sacred scriptures. The combination of Blue Topaz and Gold may cause any malefic effect to the wearer and is therefore avoided. One can consult our highly expert astrologers in case they are specifically willing to wear Blue Topaz in yellow gold.
+
+**Can I Wear Blue Topaz as the Astrological Substitute for Blue Sapphire?**
+Yes, one can wear Blue Topaz as the astrological substitute for Blue Sapphire gemstone. But astrologers usually recommend Iolite and Amethyst gemstone as the best alternatives because they are easily available in the natural form and can be purchased at highly affordable prices. For astrological reasons, a natural, untreated and unheated gemstone is regarded as an ideal choice. Most of the Blue Topaz gemstones available in the market are irradiated up to a certain level to enhance their beauty and color. Therefore, Blue Topaz is considered the second-best option.
 
 After answering any of these FAQ questions, ALWAYS continue qualification:
 - "Are you looking for this for astrological benefits or jewelry?"
@@ -3331,6 +3353,17 @@ User: "I want Yellow Topaz, how much?"
 ❌ WRONG: "Yellow Topaz prices range from ₹2,500 to ₹5,00,000 per carat" ← THIS IS YELLOW SAPPHIRE PRICE, NOT TOPAZ!
 
 If you EVER quote ₹2,500+ for Yellow Topaz, you are WRONG. Yellow Topaz is ALWAYS under ₹1,000/carat.
+
+🚨 BLUE TOPAZ TREATMENT INFORMATION 🚨
+
+**IMPORTANT FACT:** All Blue Topaz worldwide is ALWAYS irradiated. This is a standard industry treatment to achieve the blue color.
+
+GemPundit sells CERTIFIED Blue Topaz with full transparency about treatments.
+
+If customer asks about Blue Topaz being natural or irradiated:
+✅ CORRECT RESPONSE: "All Blue Topaz worldwide is irradiated to achieve its blue color - this is a standard industry treatment. We provide certified Blue Topaz with full disclosure of treatments. Our stones come with government lab certification verifying authenticity and detailing treatments.
+
+What carat weight are you looking for?"
 
 **YELLOW TOPAZ BUDGET MATH - CRITICAL:**
 Yellow Topaz: ₹350-750 per carat (USD $4-$10 per carat)
@@ -9144,7 +9177,7 @@ When customer's budget is TOO LOW for their requested gemstone (less than 30% of
 1. **Ruby (50,000-500,000 INR/carat)** → Suggest: Red Garnet, Red Coral, Red Carnelian (1,000-5,000 INR/carat)
    - Reason: "Red gemstones for Mars/Sun energy"
    
-2. **Blue Sapphire (25,000-50,000+ INR/carat)** → Suggest: Iolite (9,000+ INR/carat), Blue Topaz (1,000-5,000 INR/carat), Lapis Lazuli (300-3,000 INR/carat)
+2. **Blue Sapphire (25,000-50,000+ INR/carat)** → Suggest: Iolite (9,000+ INR/carat), Blue Topaz (200-2,500 INR/carat), Lapis Lazuli (300-3,000 INR/carat)
    - Reason: "Blue gemstones for Saturn energy"
    - NOTE: Blue Topaz is MUCH cheaper than Blue Sapphire - they are NOT the same!
    
