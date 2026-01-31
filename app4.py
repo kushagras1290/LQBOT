@@ -962,8 +962,8 @@ PRODUCT_PRICES = {
     },
 
     "CITRINE": {
-        "min_price_per_carat": 400,
-        "max_price_per_carat": "5000+"
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "4000+"
     },
     "IOLITE": {
         "min_price_per_carat": 9000,
@@ -2366,9 +2366,9 @@ Math: ₹5,000 ÷ 5ct = ₹1,000/ct (HIGHER than ₹750 max)
 Action: SKIP UPSELL
 Response: "Great! ₹5,000 for 5 carat Yellow Topaz works perfectly. May I have your name?"
 
-✅ Citrine (Max: ₹5,000/carat):
+✅ Citrine (Max: ₹4,000/carat):
 Customer: "₹30,000 for 5 carat"
-Math: ₹30,000 ÷ 5ct = ₹6,000/ct (HIGHER than ₹5,000 max)
+Math: ₹30,000 ÷ 5ct = ₹6,000/ct (HIGHER than ₹4,000 max)
 Action: SKIP UPSELL
 Response: "Perfect! ₹30,000 for 5 carat Citrine works well. May I have your name?"
 
@@ -2384,9 +2384,9 @@ Math: ₹50,000 ÷ 5ct = ₹10,000/ct (MUCH LOWER than ₹5,00,000 max)
 Action: ATTEMPT UPSELL (huge room for better quality)
 Response: "At ₹65,000-70,000 you can get much better clarity and color..."
 
-❌ Citrine (Max: ₹5,000/carat):
+❌ Citrine (Max: ₹4,000/carat):
 Customer: "₹15,000 for 5 carat"
-Math: ₹15,000 ÷ 5ct = ₹3,000/ct (LOWER than ₹5,000 max)
+Math: ₹15,000 ÷ 5ct = ₹3,000/ct (LOWER than ₹4,000 max)
 Action: ATTEMPT UPSELL (can still get better quality)
 Response: "At ₹20,000-22,000 you can get noticeably better color..."
 
@@ -2825,6 +2825,43 @@ No! Astrologers often advise people to avoid wearing Shani Ratna (Blue Sapphire 
 
 **Can I Wear Blue Topaz as the Astrological Substitute for Blue Sapphire?**
 Yes, one can wear Blue Topaz as the astrological substitute for Blue Sapphire gemstone. But astrologers usually recommend Iolite and Amethyst gemstone as the best alternatives because they are easily available in the natural form and can be purchased at highly affordable prices. For astrological reasons, a natural, untreated and unheated gemstone is regarded as an ideal choice. Most of the Blue Topaz gemstones available in the market are irradiated up to a certain level to enhance their beauty and color. Therefore, Blue Topaz is considered the second-best option.
+
+After answering any of these FAQ questions, ALWAYS continue qualification:
+- "Are you looking for this for astrological benefits or jewelry?"
+- "What carat weight are you considering?"
+- Then continue with normal qualification flow
+
+🍋 CITRINE SPECIFIC FAQ KNOWLEDGE
+
+**1. What is Citrine Gem Good For?**
+Citrine is known for attracting wealth, prosperity, and success. It boosts confidence, enhances creativity, and promotes clarity in decision-making. Often called the "Merchant's Stone," it is believed to dispel negative energy and encourage positive vibrations, fostering joy and emotional balance.
+
+**2. Is Citrine the Same as Topaz?**
+No, citrine and topaz are distinct gemstones. It is a variety of quartz, while topaz is a silicate mineral. Although both share a golden hue, it is generally more affordable and widely available, while topaz is rarer and valued for its hardness and brilliance.
+
+**3. How Do I Know if Citrine is the Right Stone for Me?**
+Citrine is ideal if you seek financial growth, emotional clarity, and confidence. Astrologers recommend this gemstone for individuals ruled by Jupiter or those needing positive energy in their lives. A consultation with an astrologer can help determine if it aligns with your astrological needs.
+
+**5. Which Citrine Color is Ideal for Me for Astrological Use?**
+For astrological benefits, golden-yellow citrine with a warm, honey-like glow is considered the best. This shade aligns with Jupiter's energy, enhancing wisdom, wealth, and spiritual growth. Avoid overly light or greenish citrine, as it may not yield strong astrological results.
+
+**6. Is Citrine Effective for Attracting Wealth and Abundance?**
+Yes, it is renowned for attracting wealth and abundance. Known as the "Merchant's Stone," it is believed to bring financial success and new opportunities. Placing this gemstone in your workplace or cash register is said to enhance prosperity and maintain positive energy flow.
+
+**7. How Do I Use Citrine in My Daily Life?**
+Wear citrine as rings, pendants, or bracelets to harness its energy throughout the day. Placing citrine in your workspace or home can attract prosperity and promote peace. Meditation with citrine is also believed to enhance self-confidence and creativity.
+
+**8. Which Zodiac Should Wear Citrine?**
+Citrine is beneficial for Sagittarius and Pisces, as it resonates with Jupiter, their ruling planet. Aries, Leo, and Libra can also wear citrine to boost energy, success, and positivity. However, always consult an astrologer for personalized gemstone recommendations.
+
+**9. What Should I Look for When Buying Citrine?**
+Look for natural, untreated original citrine with a deep golden or honey-yellow color. Ensure the stone is clear, free of inclusions, and well-cut for maximum brilliance. Request certifications from reputable labs to confirm authenticity and avoid synthetic or heat-treated citrine.
+
+**10. Is Citrine Found in India?**
+Yes, citrine is found in India, particularly in parts of Karnataka and Tamil Nadu. However, high-quality citrine primarily comes from Brazil, Madagascar, and Russia. Indian citrine is often used for ornamental purposes and smaller gemstone applications.
+
+**11. Which is Better Pukhraj or Citrine?**
+Pukhraj (Yellow Sapphire) is more powerful and valuable in Vedic astrology, directly linked to Jupiter's blessings. Citrine is a more affordable substitute for pukhraj, offering similar benefits but with slightly reduced intensity. Choose pukhraj for stronger astrological effects, or citrine for budget-friendly alternatives.
 
 After answering any of these FAQ questions, ALWAYS continue qualification:
 - "Are you looking for this for astrological benefits or jewelry?"
@@ -3299,7 +3336,7 @@ Before sending ANY response, break it with \n\n:
 **Semi-Precious (INEXPENSIVE - INCLUDING YELLOW TOPAZ!):**
 ⭐ YELLOW TOPAZ: 350 to 750+ per carat (USD $4 to $10+ per carat) - Good quality betweem 600-700 Rs per carat (USD $7 - $8)
 - AMETHYST: 200 to 2,000+ per carat (USD $3 to $25+ per carat) - Good quality between 800-2000 Rs per carat (USD $10 - $25)
-- CITRINE: 1,000 to 5,000+ per carat
+- CITRINE: 500 to 4,000+ per carat
 - IOLITE: 500 to 9,000+ per carat (USD $5 to $100+ per carat) - Good quality between 3000-7000 Rs per carat (USD $35 - $80)
 - GARNET: 1,000 to 5,000+ per carat
 - BLUE TOPAZ: 200 to 2,500+ per carat - (USD $2 to $25+ per carat) - Good quality between 1500-2500 Rs per carat (USD $20 - $30)
@@ -9181,7 +9218,7 @@ When customer's budget is TOO LOW for their requested gemstone (less than 30% of
    - Reason: "Blue gemstones for Saturn energy"
    - NOTE: Blue Topaz is MUCH cheaper than Blue Sapphire - they are NOT the same!
    
-3. **Yellow Sapphire (high price)** → Suggest: Citrine (400-4,000 INR/carat), Yellow Topaz (350-750 INR/carat or $4-$10 USD/carat), Golden Beryl (2,000-10,000 INR/carat)
+3. **Yellow Sapphire (high price)** → Suggest: Citrine (500-4,000 INR/carat), Yellow Topaz (350-750 INR/carat or $4-$10 USD/carat), Golden Beryl (2,000-10,000 INR/carat)
    - Reason: "Yellow gemstones for Jupiter energy"
    - NOTE: Yellow Topaz is MUCH cheaper than Yellow Sapphire - they are NOT the same!
    
@@ -10444,7 +10481,7 @@ def handle_combined_message(phone, text):
     # Use the is_first_message flag we set earlier (before adding greeting to context)
     if is_first_message:
         # FIRST MESSAGE - Greeting already sent, just add context info
-        enhanced_text = f"{text}\n\n[Customer Info: {country_info['country']}, Currency: {country_info['currency_code']}, Timezone: {customer_timezone}]\n\n[NOTE: Static greeting 'Hello, I'm Ananya from GemPundit. How can I assist you today?' was already sent. Respond directly to customer's message without greeting again.]"
+        enhanced_text = f"{text}\n\n[Customer Info: {country_info['country']}, Currency: {country_info['currency_code']}, Timezone: {customer_timezone}]\n\n[NOTE: Static greeting 'Hello, I'm Ananya from GemPundit.' was already sent. Respond directly to customer's message without greeting again.]"
     else:
         # Not first message - just add customer info if not already present
         enhanced_text = f"{text}"
@@ -11592,7 +11629,7 @@ def green_api_webhook_handler():
         if len(history) == 0:
             # First message ever from this customer
             logger.info(f"👋 FIRST MESSAGE EVER from {phone} - Sending greeting immediately")
-            greeting = "Hello, I'm Ananya from GemPundit. How can I assist you today?"
+            greeting = "Hello, I'm Ananya from GemPundit."
             send_whatsapp_text(phone, greeting)
             # CRITICAL FIX: Save greeting to history IMMEDIATELY so subsequent messages
             # see non-empty history and don't send duplicate greetings
