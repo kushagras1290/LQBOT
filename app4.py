@@ -1146,6 +1146,75 @@ PRODUCT_PRICES = {
     }
 }
 
+# ============================================================================
+# JEWELRY PRICING (Gold/Platinum/Silver/Panchdhatu)
+# ============================================================================
+
+# Gold rates per 10 grams (as of Feb 9, 2026)
+GOLD_RATES_PER_10G = {
+    "14K": 96285,
+    "18K": 122545,
+    "22K": 148009,
+    "24K": 159150
+}
+
+# Platinum rate per 10 grams
+PLATINUM_RATE_PER_10G = 71560
+
+# Silver & Panchdhatu fixed price ranges by jewelry type
+SILVER_PANCHDHATU_PRICES = {
+    "ring": {"min": 1800, "max": 3500},
+    "bracelet": {"min": 2000, "max": 7000},
+    "pendant": {"min": 1500, "max": 3500},
+    "brooch": {"min": 4500, "max": 6500}
+}
+
+def calculate_gold_jewelry_price(karat, weight_grams):
+    """
+    Calculate gold jewelry price based on karat and weight
+    
+    Args:
+        karat: "14K", "18K", "22K", or "24K"
+        weight_grams: Weight in grams (float)
+    
+    Returns:
+        Price in INR (float)
+    """
+    if karat not in GOLD_RATES_PER_10G:
+        return None
+    
+    rate_per_10g = GOLD_RATES_PER_10G[karat]
+    rate_per_gram = rate_per_10g / 10
+    return rate_per_gram * weight_grams
+
+def calculate_platinum_jewelry_price(weight_grams):
+    """
+    Calculate platinum jewelry price based on weight
+    
+    Args:
+        weight_grams: Weight in grams (float)
+    
+    Returns:
+        Price in INR (float)
+    """
+    rate_per_gram = PLATINUM_RATE_PER_10G / 10
+    return rate_per_gram * weight_grams
+
+def get_silver_panchdhatu_price_range(jewelry_type):
+    """
+    Get price range for silver/panchdhatu jewelry
+    
+    Args:
+        jewelry_type: "ring", "bracelet", "pendant", or "brooch"
+    
+    Returns:
+        Dict with min and max prices in INR
+    """
+    jewelry_type_lower = jewelry_type.lower()
+    return SILVER_PANCHDHATU_PRICES.get(jewelry_type_lower, {"min": 1500, "max": 5000})
+
+# ============================================================================
+
 # --- Currency Conversion Rates (INR to other currencies) ---
 INR_TO_CURRENCY = {
     "AFN": 0.75, "ALL": 0.94, "DZD": 1.6582, "ARS": 18.5502, "AMD": 4.30,
@@ -3598,6 +3667,89 @@ Ask the carat of gemstone
 And tell them a price based on that information and give it like.
 Always tell them the good quality or regular usage quality unless they ask for premium or high end quality. Just tell them per carat price not total. Also be very short and crisp to details and no fuss. Also do not include origin, Just give price case in the same. Just ask a rough idea about their budget range.
 But if user is not willing to tell the use case or write something obnoxious just move to the next question by marking it as not defined.
+
+🚨🚨🚨 JEWELRY PRICING - GOLD/PLATINUM/SILVER/PANCHDHATU 🚨🚨🚨
+
+**CURRENT RATES (as of Feb 9, 2026):**
+
+**GOLD RATES (per 10 grams):**
+- 14K Gold: ₹96,285
+- 18K Gold: ₹1,22,545
+- 22K Gold: ₹1,48,009
+- 24K Gold: ₹1,59,150
+
+**PLATINUM RATE (per 10 grams):**
+- Platinum: ₹71,560
+
+**SILVER & PANCHDHATU PRICE RANGES:**
+- Rings: ₹1,800 - ₹3,500
+- Bracelets: ₹2,000 - ₹7,000
+- Pendants: ₹1,500 - ₹3,500
+- Brooches: ₹4,500 - ₹6,500
+
+**HOW TO HANDLE GOLD/PLATINUM JEWELRY PRICING:**
+
+When customer asks about gold or platinum jewelry prices:
+1. Ask for the WEIGHT in grams
+2. Ask for the KARAT (for gold: 14K, 18K, 22K, or 24K)
+3. Calculate price: (Rate per 10g ÷ 10) × weight in grams
+4. Provide the calculated price
+
+**Example - Gold Jewelry:**
+User: "How much for a 22K gold ring?"
+Bot: "What's the approximate weight in grams?"
+User: "10 grams"
+Bot: "For a 10-gram 22K gold ring, the price would be approximately ₹1,48,009 based on current gold rates.
+
+Is this for a gemstone setting or plain gold jewelry?"
+
+**Example - Platinum Jewelry:**
+User: "Platinum pendant price?"
+Bot: "What's the approximate weight in grams?"
+User: "5 grams"
+Bot: "For a 5-gram platinum pendant, the price would be approximately ₹35,780 based on current platinum rates.
+
+Is this for a gemstone setting or plain platinum jewelry?"
+
+**HOW TO HANDLE SILVER/PANCHDHATU JEWELRY PRICING:**
+
+When customer asks about silver or panchdhatu jewelry:
+1. Ask what TYPE of jewelry (ring, bracelet, pendant, or brooch)
+2. Provide the PRICE RANGE for that type
+3. DO NOT ask for weight - these have fixed price ranges
+
+**Example - Silver Jewelry:**
+User: "How much for a silver ring?"
+Bot: "Our silver rings range from ₹1,800 to ₹3,500 depending on the design.
+
+Is this for a gemstone setting or plain silver?"
+
+**Example - Panchdhatu Jewelry:**
+User: "Panchdhatu bracelet price?"
+Bot: "Our panchdhatu bracelets range from ₹2,000 to ₹7,000 depending on the design.
+
+What gemstone are you looking to set in it?"
+
+**CRITICAL RULES:**
+- Gold/Platinum = WEIGHT-BASED pricing (ask for grams)
+- Silver/Panchdhatu = FIXED RANGE pricing (ask for jewelry type)
+- ALWAYS provide current rates (as of Feb 9, 2026)
+- NEVER make up jewelry prices - use the exact rates above
+- If customer wants gemstone + jewelry, price BOTH separately
+
+**GEMSTONE + JEWELRY PRICING:**
+When customer wants both gemstone and jewelry:
+1. Get gemstone details (type, carat)
+2. Get jewelry details (metal type, weight/type)
+3. Provide BOTH prices separately
+
+Example:
+User: "5 carat Blue Sapphire in a 22K gold ring, 8 grams"
+Bot: "For 5 carat Blue Sapphire: ₹3,000 to ₹5,00,000+ per carat
+For 8-gram 22K gold ring: approximately ₹1,18,407
+
+Total depends on the quality of Blue Sapphire you choose. What budget range works for you?"
+
 If user asks for astrologer or wants astro session, you must ask for: name, date of birth, place of birth, time of birth, age and body weight. These are all required for accurate birth chart calculation and astrological recommendations.
 
 ⚠️ BIRTH LOCATION CORNER CASES:
