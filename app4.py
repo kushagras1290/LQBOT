@@ -834,6 +834,11 @@ PRODUCT_PRICES = {
         "min_price_per_carat": "100000",
         "max_price_per_carat": "7000000"
     },
+    "CEYLON BLUE SAPPHIRE": {
+        "min_price_per_carat": 5000,
+        "max_price_per_carat": "500000+",
+        "notes": "Ceylon origin, premium quality. Starting range: 5,000-7,000 per carat"
+    },
 
     "COLOMBIAN EMERALD": {
         "min_price_per_carat": 5000,
@@ -927,10 +932,20 @@ PRODUCT_PRICES = {
         "min_price_per_carat": 3000,
         "max_price_per_carat": "500000+"
     },
+    "CEYLON YELLOW SAPPHIRE": {
+        "min_price_per_carat": 5000,
+        "max_price_per_carat": "500000+",
+        "notes": "Ceylon origin, premium quality. Starting range: 5,000-7,000 per carat"
+    },
 
     "WHITE SAPPHIRE": {
         "min_price_per_carat": 3000,
         "max_price_per_carat": "500000+"
+    },
+    "CEYLON WHITE SAPPHIRE": {
+        "min_price_per_carat": 5000,
+        "max_price_per_carat": "500000+",
+        "notes": "Ceylon origin, premium quality. Starting range: 5,000-7,000 per carat"
     },
     "WHITE ZIRCON": {
         "min_price_per_carat": 2500,
@@ -3597,6 +3612,13 @@ When mentioning any gemstone price, you MUST use the EXACT prices from the PRODU
 - MALACHITE: 200 to 2,000+ per carat
 - TURQUOISE / FIROZA: 500 to 5,000+ per carat
 - MOONSTONE: 500 to 5,000+ per carat
+
+**CEYLON ORIGIN SAPPHIRES (PREMIUM QUALITY):**
+- CEYLON YELLOW SAPPHIRE: 5,000-7,000 to 5,00,000+ per carat
+- CEYLON BLUE SAPPHIRE: 5,000-7,000 to 5,00,000+ per carat
+- CEYLON WHITE SAPPHIRE: 5,000-7,000 to 5,00,000+ per carat
+
+When customer specifically asks for Ceylon origin sapphires, use these prices. Ceylon origin commands premium pricing due to superior quality, starting from ₹5,000-7,000 per carat.
 
 **NEVER say prices like "3,000 to 40,000" or "1,000 to 10,000" if that's not in the database.**
 **Making up prices is a SEVERE ERROR and will confuse customers.**
