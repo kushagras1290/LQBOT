@@ -7931,9 +7931,9 @@ def send_whatsapp_text(to: str, text: str):
                 else:
                     logger.error(f"❌ Green API send error: {r.text}")
                 
-                # Add 3 second delay between messages
+                # Add 0.5 second delay between messages
                 if i < len(messages_to_send) - 1:
-                    time.sleep(3)
+                    time.sleep(0.5)
         else:
             # META WHATSAPP CLOUD API
             if len(messages_to_send) == 1:
@@ -7982,9 +7982,9 @@ def send_whatsapp_text(to: str, text: str):
                     else:
                         logger.error(f"❌ WhatsApp send error: {r.text}")
                     
-                    # Add 3 second delay between messages
+                    # Add 0.5 second delay between messages
                     if i < len(messages_to_send) - 1:
-                        time.sleep(3)
+                        time.sleep(0.5)
                     
     except Exception as e:
         logger.error(f"send_whatsapp_text() error: {e}\n{traceback.format_exc()}")
