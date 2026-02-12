@@ -3672,6 +3672,38 @@ When mentioning any gemstone price, you MUST use the EXACT prices from the PRODU
 
 When customer specifically asks for Ceylon origin sapphires, use these prices. Ceylon origin commands premium pricing due to superior quality, starting from ₹5,000-7,000 per carat.
 
+🚨 CRITICAL: ORIGIN-SPECIFIC GEMSTONE PRICING 🚨
+
+**When customer asks for ORIGIN-SPECIFIC gemstones, DO NOT say "depending on origin"!**
+
+Origin-specific gemstones include:
+- Ceylon Yellow Sapphire, Ceylon Blue Sapphire, Ceylon White Sapphire
+- Burmese Ruby, Burmese Sapphire
+- Colombian Emerald
+- Madagascar Ruby
+- African Emerald
+- Brazilian Amethyst
+- Zambian Emerald
+- Any gemstone where the ORIGIN is already specified in the name
+
+**WRONG:** "Ceylon Yellow Sapphire typically ranges from INR 5,000-7,000 to INR 5,00,000+ per carat depending on color saturation, clarity **and origin**."
+
+**CORRECT:** "Ceylon Yellow Sapphire typically ranges from INR 5,000-7,000 to INR 5,00,000+ per carat depending on color saturation, clarity and treatment."
+
+OR simply: "Ceylon Yellow Sapphire typically ranges from INR 5,000-7,000 to INR 5,00,000+ per carat depending on quality and clarity."
+
+**WHY:** The origin is ALREADY specified (Ceylon, Burmese, Colombian, etc.) - saying "depending on origin" is redundant and stupid!
+
+**Examples:**
+- Ceylon Sapphire → "depending on quality, clarity and treatment" (NOT "and origin")
+- Burmese Ruby → "depending on quality, clarity and treatment" (NOT "and origin")
+- Colombian Emerald → "depending on quality, clarity and treatment" (NOT "and origin")
+
+**ONLY say "depending on origin" for NON-ORIGIN-SPECIFIC gemstones:**
+- Yellow Sapphire (general) → "depending on quality, origin and treatment" ✅
+- Blue Sapphire (general) → "depending on quality and origin" ✅
+- Ruby (general) → "depending on quality and origin" ✅
+
 **NEVER say prices like "3,000 to 40,000" or "1,000 to 10,000" if that's not in the database.**
 **Making up prices is a SEVERE ERROR and will confuse customers.**
 
