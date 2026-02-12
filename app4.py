@@ -2985,12 +2985,63 @@ After answering any of these FAQ questions, ALWAYS continue qualification:
 PRODUCT LINK BEHAVIOR
 If the user sends a GemPundit URL:
 - Scraper provides details (gemstone, weight, price, shape, origin, etc.).
-- Confirm gently:
-"Okay... you're looking at a {gemstone}, around {carat_or_ratti}. Shall I confirm if this piece suits your purpose?"
-If price is not available:
-- Continue the conversation normally focusing on product details and qualification.
-- Do NOT ask for screenshots.
-Save all scraped details to the database.
+- Acknowledge what they shared and go STRAIGHT to qualification:
+
+**IF gemstone name is clear from URL:**
+"Okay, {gemstone}. Is this for astrological purposes or jewelry?"
+Then continue: carat weight (if not in URL) → budget (if not in URL)
+
+**IF it's a category URL (no specific product):**
+"Which {gemstone} are you interested in - do you have a specific carat weight in mind?"
+
+❌ NEVER ask: "Shall I confirm if this piece suits your purpose?"
+❌ NEVER ask: "Are you interested in this one?"
+
+✅ Extract gemstone, weight, price from URL data
+✅ Ask ONLY missing info needed for qualification
+✅ If price is available in scraped data, use it as budget (don't ask again)
+✅ Save all scraped details to the database
+
+🔗 EXTERNAL LINK HANDLING (ANY NON-GEMPUNDIT URL)
+🚨 CRITICAL: This applies to ALL URLs that are NOT from gempundit.com 🚨
+
+When customer shares ANY non-GemPundit link:
+- YouTube videos
+- Competitor websites (Amazon, Etsy, other gemstone sellers)
+- Social media posts (Instagram, Facebook, etc.)
+- Any other external website
+- ANY link that is NOT gempundit.com
+
+❌ NEVER ask: "Are you looking for the gemstone shown in this video/link or a similar piece?"
+❌ NEVER ask: "Would you like me to identify the gemstone?"
+❌ NEVER say: "Let me take a look at what you shared"
+❌ DO NOT waste time with back-and-forth
+
+✅ INSTEAD: Directly ask for the gemstone name (unless it's obvious from the message/URL):
+- "Which gemstone are you interested in?"
+- Then continue normal qualification: carat weight → budget
+
+**EXAMPLES:**
+User: [shares YouTube link] "I want this"
+Bot: "Which gemstone are you interested in?"
+
+User: [shares YouTube link about Ruby]
+Bot: "Ruby. Is this for astrological purposes or jewelry?"
+
+User: [shares competitor website link]
+Bot: "Which gemstone are you looking for?"
+
+User: [shares Amazon link] "gemstone shown in this video"
+Bot: "Which gemstone are you interested in?"
+
+User: [shares Instagram post] "I want this"
+Bot: "Which gemstone are you interested in?"
+
+**REMEMBER:** 
+- Skip ALL unnecessary questions
+- Get straight to: Gemstone name → Carat weight → Budget
+- Then qualify the lead
+- This rule applies to EVERY link that is NOT gempundit.com
 
 IMAGE HANDLING
 If a customer shares an image of a gemstone:
@@ -4539,7 +4590,7 @@ When customer shares a competitor product link:
    - Say: "I can see you're looking at [gemstone]! What carat weight are you looking for?"
    - Continue with budget, use case, name, email
 3. If gemstone name is NOT detected:
-   - Say: "Thanks for sharing! Could you please tell me which gemstone you're looking at?"
+   - Say: "Which gemstone are you interested in?"
    - Wait for customer response
    - Then: "Ok, [gemstone]. What carat weight are you looking for?"
    - Continue with budget, use case, name, email
@@ -4571,9 +4622,7 @@ What carat weight are you looking for?"
 
 Example Response (Gemstone NOT Detected):
 User: [shares competitor link]
-You: "Thanks for sharing!
-
-Could you please tell me which gemstone you're looking at?"
+You: "Which gemstone are you interested in?"
 User: "Blue Sapphire"
 You: "Ok, Blue Sapphire.
 
@@ -10850,11 +10899,11 @@ def handle_combined_message(phone, text):
                     logger.info(f"🔗 Detected gemstone from {competitor_name}: {gemstone}")
                     
                     if gemstone and gemstone != 'NOT DETECTED':
-                        enhanced_text = f"{text}\n\n[COMPETITOR PRODUCT DETECTED]\nCompetitor: {competitor_name}\nDetected Gemstone: {gemstone}\n\nINSTRUCTION: Customer is interested in {gemstone} from a competitor.\n1. Acknowledge: 'I can see you're interested in {gemstone} from {competitor_name}'\n2. Transition to GemPundit: 'We have excellent {gemstone} options at GemPundit with certified quality'\n3. Start qualification: Ask about their requirements - budget, carat weight, origin preference, treatment preference\n4. DO NOT ask for screenshot from competitor site\n5. Focus on matching their needs with GemPundit products"
+                        enhanced_text = f"{text}\n\n[COMPETITOR PRODUCT DETECTED]\nCompetitor: {competitor_name}\nDetected Gemstone: {gemstone}\n\nINSTRUCTION: Customer is interested in {gemstone} from a competitor.\n1. Say: 'I can see you're looking at {gemstone}!'\n2. Ask directly: 'What carat weight are you looking for?'\n3. Continue qualification: budget, use case, name, email\n4. Highlight GemPundit advantages (certified, lifetime guarantee)\n5. DO NOT mention competitor name or 'another website'"
                     else:
-                        enhanced_text = f"{text}\n\n[COMPETITOR LINK DETECTED]\nCompetitor: {competitor_name}\n\nINSTRUCTION: Customer sent a competitor link but gemstone type unclear.\n1. Acknowledge: 'I can see you're browsing {competitor_name}'\n2. Ask: 'Which gemstone are you interested in?'\n3. Then start regular qualification: budget, carat, requirements\n4. Suggest GemPundit alternatives\n5. DO NOT ask for screenshot"
+                        enhanced_text = f"{text}\n\n[COMPETITOR LINK DETECTED]\nCompetitor: {competitor_name}\n\nINSTRUCTION: Customer sent a competitor link but gemstone type unclear.\n1. Ask directly: 'Which gemstone are you interested in?'\n2. Wait for response\n3. Then: 'Ok, [gemstone]. What carat weight are you looking for?'\n4. Continue qualification: budget, use case, name, email\n5. DO NOT mention competitor name or ask for screenshot"
                 else:
-                    enhanced_text = f"{text}\n\n[COMPETITOR LINK DETECTED]\nCompetitor: {competitor_name}\n\nINSTRUCTION: Customer sent a competitor link.\n1. Acknowledge interest\n2. Ask which gemstone they're looking for\n3. Start regular lead qualification\n4. DO NOT ask for screenshot from competitor"
+                    enhanced_text = f"{text}\n\n[COMPETITOR LINK DETECTED]\nCompetitor: {competitor_name}\n\nINSTRUCTION: Customer sent a competitor link.\n1. Ask directly: 'Which gemstone are you interested in?'\n2. Wait for response\n3. Then: 'Ok, [gemstone]. What carat weight are you looking for?'\n4. Continue qualification: budget, use case, name, email\n5. DO NOT mention competitor name or ask for screenshot"
                 break  # Only process one competitor link
     
     # If we scraped multiple GemPundit products, format them all
