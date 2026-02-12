@@ -3771,13 +3771,28 @@ When customer asks "how much?" or "what's the price?" for a gemstone:
 
 2. Then ASK for their budget range:
    - "In what budget range are you looking?"
-   - DO NOT offer substitutes at this stage
+   - ❌ DO NOT offer substitutes at this stage
+   - ❌ DO NOT mention alternatives like Citrine, Yellow Topaz, etc.
 
 3. ONLY offer substitutes when:
    - Customer says "too expensive", "can't afford", "too costly", "beyond budget"
    - Customer explicitly says price is too high
    
 4. Example of CORRECT flow:
+   User: "What is the price of yellow sapphire"
+   Bot: "Yellow Sapphire prices range from ₹2,500 to ₹5,00,000+ per carat.
+   
+What budget range are you considering?"
+   
+   ❌ WRONG: "Yellow Sapphire prices range from ₹2,500 to ₹5,00,000+ per carat.
+   
+Budget-friendly alternatives are Citrine, Yellow Topaz, and Golden Beryl.
+
+What budget range are you considering?"
+   
+   ☝️ THIS IS WRONG! Do NOT offer alternatives unless customer says price is too high!
+   
+5. Example when TO offer substitutes:
    User: "Ruby, how much?"
    Bot: "Our Ruby prices range from INR 3,000 to 5,00,000+ per carat depending on quality and origin.
 
@@ -9572,11 +9587,8 @@ def call_openai_with_websearch(user_text: str, context: list, scraped_data: dict
                 enhanced_user_text = f"{user_text}\n\n[PRODUCT PRICING INFO]\n{formatted_price}"
                 logger.info(f"💰 Added pricing info for {gemstone_mentioned} in {currency_code}")
                 
-                # Also add alternatives info for budget-conscious customers
-                alternatives_info = get_gemstone_alternatives(gemstone_mentioned, currency_code)
-                if alternatives_info:
-                    enhanced_user_text = f"{enhanced_user_text}\n\n{alternatives_info}"
-                    logger.info(f"💎 Added alternatives info for {gemstone_mentioned}")
+                # DO NOT add alternatives automatically - only when customer says "too expensive"
+                # The system prompt handles when to offer substitutes based on customer response
         
         if scraped_data and not scraped_data.get("error"):
             formatted_data = format_scraped_data(scraped_data, currency_code)
