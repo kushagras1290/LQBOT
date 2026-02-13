@@ -11489,6 +11489,11 @@ def webhook_handler():
                     text = None
                     msg_type = msg.get("type")
                     
+                    # === Ignore WhatsApp reactions (thumbs up, heart, etc.) ===
+                    if msg_type == "reaction":
+                        logger.info(f"👍 [META] Reaction received from {phone} - ignoring")
+                        continue
+                    
                     if msg_type == "text":
                         text = msg.get("text", {}).get("body", "").strip()
                         text = sanitize_website_prefill(text)
@@ -11905,6 +11910,11 @@ def green_api_webhook_handler():
         
         text = None
         type_message = message_data.get("typeMessage", "")
+        
+        # === Ignore WhatsApp reactions (thumbs up, heart, etc.) ===
+        if type_message == "reactionMessage":
+            logger.info(f"👍 [GREEN] Reaction received from {phone} - ignoring")
+            return jsonify({"status": "reaction_ignored"}), 200
         
         # === Handle different message types ===
         
