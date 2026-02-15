@@ -20,6 +20,7 @@ import random
 import string
 from pytz import timezone as pytz_timezone, utc
 from datetime import datetime as dt
+from supabase import create_client, Client as SupabaseClient
 
 # NOTE: For PDF support, install one of these:
 # pip install PyMuPDF  (recommended)
@@ -53,6 +54,20 @@ OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 # - Ping messages: gpt-4o-mini (hardcoded for speed)
 PORT = int(os.getenv("PORT", 5000))
 GRAPH_BASE = "https://graph.facebook.com/v21.0"
+
+# === SUPABASE CONFIG ===
+SUPABASE_URL = os.getenv("SUPABASE_URL", "https://rvagurhdqcdeoezlkell.supabase.co")
+SUPABASE_KEY = os.getenv("SUPABASE_KEY", "")
+supabase: SupabaseClient = None
+if SUPABASE_URL and SUPABASE_KEY:
+    try:
+        supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
+        logging.info("✅ Supabase client initialized successfully")
+    except Exception as e:
+        logging.error(f"❌ Failed to initialize Supabase client: {e}")
+        supabase = None
+else:
+    logging.warning("⚠️ SUPABASE_URL or SUPABASE_KEY not set - Supabase disabled")
 
 # --- Business Hours Configuration (IST) ---
 BUSINESS_TIMEZONE = "Asia/Kolkata"  # IST
@@ -4290,6 +4305,41 @@ If price is recieved by you via url scraper, mark it as a rough budget and skip 
 Do not state any other price. Just keep the one from the url as the onlt price.
 And do not mention the price of the gemstone again and again if it is a price per carat stone.
 Once lead is qualified don't ask any more questions unless user is asking you to tell about something.
+
+🚨🚨🚨 CRITICAL: YOU CANNOT SEND FILES/IMAGES/DOCUMENTS 🚨🚨🚨
+
+**IMPORTANT: You do NOT have the ability to send images, PDFs, ZIP files, photos, certificates, or any documents via WhatsApp.**
+
+When customer asks for photos/certificates/files:
+
+**FIRST REQUEST:**
+1. Acknowledge: "I'll arrange photos and certificates for you."
+2. Get their email if not collected yet
+3. Tell them: "Our gemstone expert will send the photos and certificates to your email/WhatsApp within 24 hours."
+4. Qualify the lead immediately
+
+**IF CUSTOMER ASKS AGAIN (2nd+ time):**
+Immediately clarify and qualify:
+"I cannot send images/PDFs directly on WhatsApp. Our gemstone expert will send the photos and government lab certificates to your email within 24 hours. May I have your email address?"
+
+Then qualify the lead.
+
+❌ NEVER say:
+- "I'll send the ZIP/PDF/photos NOW"
+- "Sending the file to you"
+- "I will send it right away"
+- "Let me send the images"
+- Any phrase implying YOU will send files
+
+✅ ALWAYS say:
+- "Our expert will send..."
+- "I'll arrange for our expert to send..."
+- "You'll receive the files from our expert within 24 hours"
+
+**After qualifying, if customer keeps asking for files:**
+"You're all set! Our gemstone expert will send the photos and certificates to your email within 24 hours and will call you shortly."
+
+Then STOP responding - lead is qualified.
 
 📋 POST-QUALIFICATION HANDLING - CRITICAL
 
@@ -8595,27 +8645,84 @@ def extract_json_blocks(text):
 
 
 def log_lead(phone, data):
-    """Save structured lead info to leads.jsonl (QUALIFIED leads only)"""
-    entry = {
-        "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-        "phone": phone,
-        "lead_data": data
-    }
-    with open(LEAD_LOG, "a", encoding="utf-8") as f:
-        f.write(json.dumps(entry, ensure_ascii=False) + "\n")
-    logger.info(f"🧾 Lead logged for {phone}: {json.dumps(data, ensure_ascii=False)}")
+    """Save/update structured lead info (QUALIFIED leads only) - single lead per customer"""
+    phone_normalized = str(phone).strip()
+    now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+
+    if supabase:
+        try:
+            # Check if lead already exists for this phone
+            existing = supabase.table("leads").select("id, lead_data").eq("phone", phone_normalized).execute()
+            if existing.data and len(existing.data) > 0:
+                # Merge new data into existing lead_data (new fields overwrite old)
+                merged_data = existing.data[0].get("lead_data", {})
+                if isinstance(merged_data, str):
+                    merged_data = json.loads(merged_data)
+                merged_data.update(data)
+                supabase.table("leads").update({
+                    "lead_data": merged_data,
+                    "lead_type": "qualified",
+                    "timestamp": now
+                }).eq("phone", phone_normalized).execute()
+                logger.info(f"🧾 Lead UPDATED in Supabase for {phone}: {json.dumps(data, ensure_ascii=False)}")
+            else:
+                supabase.table("leads").insert({
+                    "phone": phone_normalized,
+                    "timestamp": now,
+                    "lead_data": data,
+                    "lead_type": "qualified"
+                }).execute()
+                logger.info(f"🧾 Lead CREATED in Supabase for {phone}: {json.dumps(data, ensure_ascii=False)}")
+        except Exception as e:
+            logger.error(f"Supabase log_lead error: {e}\n{traceback.format_exc()}")
+            # Fallback to file
+            entry = {"timestamp": now, "phone": phone, "lead_data": data}
+            with open(LEAD_LOG, "a", encoding="utf-8") as f:
+                f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    else:
+        entry = {"timestamp": now, "phone": phone, "lead_data": data}
+        with open(LEAD_LOG, "a", encoding="utf-8") as f:
+            f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        logger.info(f"🧾 Lead logged to file for {phone}: {json.dumps(data, ensure_ascii=False)}")
 
 
 def log_disqualified_lead(phone, data):
-    """Save disqualified lead info to separate disqualified_leads.jsonl"""
-    entry = {
-        "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-        "phone": phone,
-        "lead_data": data
-    }
-    with open(DISQUALIFIED_LEAD_LOG, "a", encoding="utf-8") as f:
-        f.write(json.dumps(entry, ensure_ascii=False) + "\n")
-    logger.info(f"🚫 Disqualified lead logged for {phone}: Reason - {data.get('Disqualification Reason', 'Not specified')}")
+    """Save/update disqualified lead info - single lead per customer"""
+    phone_normalized = str(phone).strip()
+    now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+
+    if supabase:
+        try:
+            existing = supabase.table("leads").select("id, lead_data").eq("phone", phone_normalized).execute()
+            if existing.data and len(existing.data) > 0:
+                merged_data = existing.data[0].get("lead_data", {})
+                if isinstance(merged_data, str):
+                    merged_data = json.loads(merged_data)
+                merged_data.update(data)
+                supabase.table("leads").update({
+                    "lead_data": merged_data,
+                    "lead_type": "disqualified",
+                    "timestamp": now
+                }).eq("phone", phone_normalized).execute()
+                logger.info(f"🚫 Disqualified lead UPDATED in Supabase for {phone}")
+            else:
+                supabase.table("leads").insert({
+                    "phone": phone_normalized,
+                    "timestamp": now,
+                    "lead_data": data,
+                    "lead_type": "disqualified"
+                }).execute()
+                logger.info(f"🚫 Disqualified lead CREATED in Supabase for {phone}")
+        except Exception as e:
+            logger.error(f"Supabase log_disqualified_lead error: {e}\n{traceback.format_exc()}")
+            entry = {"timestamp": now, "phone": phone, "lead_data": data}
+            with open(DISQUALIFIED_LEAD_LOG, "a", encoding="utf-8") as f:
+                f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    else:
+        entry = {"timestamp": now, "phone": phone, "lead_data": data}
+        with open(DISQUALIFIED_LEAD_LOG, "a", encoding="utf-8") as f:
+            f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        logger.info(f"🚫 Disqualified lead logged to file for {phone}")
 
 
 
@@ -10469,29 +10576,31 @@ def call_openai(user_text: str, context: list, scraped_data: dict = None, phone:
 
 def load_history(phone):
     try:
-        if not os.path.exists(HISTORY_CSV):
-            logger.warning(f"⚠ History CSV not found, creating new one")
-            pd.DataFrame(columns=["phone", "last_message_time", "history"]).to_csv(HISTORY_CSV, index=False)
-            return []
-        
-        df = pd.read_csv(HISTORY_CSV, dtype=str)
-        logger.info(f"📂 CSV has {len(df)} total records")
-        
         phone_normalized = str(phone).strip()
-        row = df[df["phone"] == phone_normalized]
-        
-        if row.empty:
-            logger.info(f"📝 No history found for {phone_normalized}, starting fresh")
-            return []
-        
-        history_str = row.iloc[0]["history"]
-        if pd.isna(history_str) or not history_str or history_str == "[]":
-            logger.info(f"📝 Empty history for {phone_normalized}")
-            return []
-            
-        history = json.loads(history_str)
-        logger.info(f"📚 Loaded {len(history)} messages from history for {phone_normalized}")
-        return history
+
+        if supabase:
+            result = supabase.table("conversation_history").select("history").eq("phone", phone_normalized).execute()
+            if result.data and len(result.data) > 0:
+                history = result.data[0].get("history", [])
+                if isinstance(history, str):
+                    history = json.loads(history)
+                logger.info(f"📚 Loaded {len(history)} messages from Supabase for {phone_normalized}")
+                return history
+            else:
+                logger.info(f"📝 No history found in Supabase for {phone_normalized}, starting fresh")
+                return []
+        else:
+            # Fallback to CSV if Supabase not configured
+            if not os.path.exists(HISTORY_CSV):
+                return []
+            df = pd.read_csv(HISTORY_CSV, dtype=str)
+            row = df[df["phone"] == phone_normalized]
+            if row.empty:
+                return []
+            history_str = row.iloc[0]["history"]
+            if pd.isna(history_str) or not history_str or history_str == "[]":
+                return []
+            return json.loads(history_str)
     except Exception as e:
         logger.error(f"load_history() error: {e}\n{traceback.format_exc()}")
         return []
@@ -10499,32 +10608,31 @@ def load_history(phone):
 
 def save_history(phone, history):
     try:
-        if not os.path.exists(HISTORY_CSV):
-            pd.DataFrame(columns=["phone", "last_message_time", "history"]).to_csv(HISTORY_CSV, index=False)
-        
-        df = pd.read_csv(HISTORY_CSV, dtype=str)
-        now = datetime.datetime.now(datetime.timezone.utc).isoformat()
-        history_json = json.dumps(history, ensure_ascii=False)
         phone_normalized = str(phone).strip()
-        
-        if phone_normalized in df["phone"].values:
-            df.loc[df["phone"] == phone_normalized, "last_message_time"] = now
-            df.loc[df["phone"] == phone_normalized, "history"] = history_json
-            logger.info(f"💾 Updated history for {phone_normalized} ({len(history)} messages)")
+        now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+
+        if supabase:
+            supabase.table("conversation_history").upsert({
+                "phone": phone_normalized,
+                "last_message_time": now,
+                "history": history
+            }, on_conflict="phone").execute()
+            logger.info(f"💾 Saved history to Supabase for {phone_normalized} ({len(history)} messages)")
         else:
-            new_row = pd.DataFrame([[phone_normalized, now, history_json]], 
-                                  columns=["phone", "last_message_time", "history"])
-            df = pd.concat([df, new_row], ignore_index=True)
-            logger.info(f"💾 Created new history for {phone_normalized} ({len(history)} messages)")
-        
-        df.to_csv(HISTORY_CSV, index=False, encoding='utf-8')
-        
-        verify_df = pd.read_csv(HISTORY_CSV, dtype=str)
-        if phone_normalized in verify_df["phone"].values:
-            logger.info(f"✅ Verified history saved successfully for {phone_normalized}")
-        else:
-            logger.error(f"❌ History save verification FAILED for {phone_normalized}")
-            
+            # Fallback to CSV if Supabase not configured
+            if not os.path.exists(HISTORY_CSV):
+                pd.DataFrame(columns=["phone", "last_message_time", "history"]).to_csv(HISTORY_CSV, index=False)
+            df = pd.read_csv(HISTORY_CSV, dtype=str)
+            history_json = json.dumps(history, ensure_ascii=False)
+            if phone_normalized in df["phone"].values:
+                df.loc[df["phone"] == phone_normalized, "last_message_time"] = now
+                df.loc[df["phone"] == phone_normalized, "history"] = history_json
+            else:
+                new_row = pd.DataFrame([[phone_normalized, now, history_json]],
+                                      columns=["phone", "last_message_time", "history"])
+                df = pd.concat([df, new_row], ignore_index=True)
+            df.to_csv(HISTORY_CSV, index=False, encoding='utf-8')
+            logger.info(f"💾 Saved history to CSV for {phone_normalized} ({len(history)} messages)")
     except Exception as e:
         logger.error(f"save_history() error: {e}\n{traceback.format_exc()}")
 
@@ -10613,13 +10721,33 @@ def schedule_reengagement_pings(phone):
             timers.append(timer)
 
 
+def is_lead_already_processed(phone):
+    """Check if a lead exists in Supabase (persistent check across restarts)"""
+    if not supabase:
+        return False
+    try:
+        phone_normalized = str(phone).strip()
+        result = supabase.table("leads").select("id, lead_type").eq("phone", phone_normalized).execute()
+        if result.data and len(result.data) > 0:
+            return True
+    except Exception as e:
+        logger.error(f"Error checking lead status in Supabase: {e}")
+    return False
+
+
 def schedule_followup_pings(phone):
     """Schedule follow-up pings using Timer objects (prevents thread explosion)"""
     with ping_schedule_lock:  # Atomic operation - prevent race conditions
         cancel_ping_cycle(phone)
-        
+
         if phone in qualified_leads:
-            logger.info(f"🚫 Not scheduling pings for {phone} - lead already qualified/disqualified")
+            logger.info(f"🚫 Not scheduling pings for {phone} - lead already qualified/disqualified (in-memory)")
+            return
+
+        # Secondary check: Supabase (persistent across restarts)
+        if is_lead_already_processed(phone):
+            logger.info(f"🚫 Not scheduling pings for {phone} - lead exists in Supabase")
+            qualified_leads.add(phone)  # Sync in-memory state
             return
         
         session_id = str(uuid.uuid4())
@@ -10812,7 +10940,18 @@ def handle_combined_message(phone, text):
         return
     
     cancel_ping_cycle(phone)
-    
+
+    # Check if lead is already qualified/disqualified - if so, stop responding
+    if phone in qualified_leads:
+        logger.info(f"🚫 Lead {phone} already qualified/disqualified - ignoring new messages")
+        return
+
+    # Secondary check: Supabase (persistent across restarts)
+    if is_lead_already_processed(phone):
+        logger.info(f"🚫 Lead {phone} exists in Supabase as qualified/disqualified - ignoring new messages")
+        qualified_leads.add(phone)  # Sync in-memory state
+        return
+
     context = load_history(phone)
     # Check if first message (context will have greeting if we just sent it in webhook)
     # Greeting is already in history from webhook handler, so we just check if it's the only message
@@ -10978,27 +11117,9 @@ def handle_combined_message(phone, text):
     # 7. Correction detection - REMOVED
     # GPT can understand when customer is correcting themselves naturally
     
-    # 8. Name/Email extraction - Simple regex helper for GPT
-    # Just hints to GPT if name pattern detected, GPT still extracts naturally
-    import re
-    
-    # Simple name patterns (case-insensitive)
-    name_patterns = [
-        r'my name is ([A-Za-z]+(?: [A-Za-z]+)*)',
-        r'i am ([A-Za-z]+(?: [A-Za-z]+)*)',
-        r'name ([A-Za-z]+(?: [A-Za-z]+)*)',
-        r'^([A-Z][a-z]+(?: [A-Z][a-z]+)*)$',  # Just a capitalized name at start
-    ]
-    
-    for pattern in name_patterns:
-        match = re.search(pattern, text, re.IGNORECASE)
-        if match:
-            potential_name = match.group(1).strip().title()  # Convert to Title Case
-            # Just add a hint for GPT
-            text = f"{text}\n\n[HINT: Possible name detected: '{potential_name}' - Extract and save if this is the customer's name]"
-            logger.info(f"👤 Name pattern detected: {potential_name}")
-            break
-    
+    # 8. Name/Email extraction - REMOVED (was too noisy and inaccurate)
+    # GPT can extract names naturally from context without hints
+
     # Business hours info is provided to GPT in the prompt - GPT will handle it naturally
     
     enhanced_text = text  # Initialize enhanced_text
@@ -11434,9 +11555,13 @@ def handle_combined_message(phone, text):
         logger.error(f"Error tracking conversation state: {e}")
     
     send_whatsapp_text(phone, cleaned_reply)
-    
-    # Schedule pings - internal check inside schedule_followup_pings handles qualification state
-    schedule_followup_pings(phone)
+
+    # Only schedule pings if no qualification JSON was generated this turn
+    # If json_blocks exist, lead was qualified/disqualified - no pings needed
+    if not json_blocks:
+        schedule_followup_pings(phone)
+    else:
+        logger.info(f"🚫 Skipping ping scheduling for {phone} - qualification JSON was generated")
 
 
 # === Flask Routes ===
@@ -11836,6 +11961,14 @@ def webhook_handler():
                         continue
 
                     logger.info(f"📩 {phone}: {text[:100]}")
+
+                    # ================================================================
+                    # CHECK IF CHAT IS MUTED (manual takeover)
+                    # ================================================================
+                    phone_clean = phone.strip().lstrip('+')
+                    if phone_clean in muted_chats:
+                        logger.info(f"🔇 MUTED chat {phone_clean} - skipping bot response (manual takeover)")
+                        continue
 
                     # ================================================================
                     # FILE-BASED MERGE QUEUE (works across Gunicorn workers)
@@ -12367,24 +12500,27 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
             
             const LEAD_STATUSES = ['Fresh', 'Qualified', 'Astro Session', 'Manual Review', 'Proposal Pending', 'Open', 'Checkout Fresh', 'Closed', 'Disqualified'];
 
-            useEffect(() => {
-                const fetchChat = async () => {
-                    try {
-                        const res = await fetch(`/api/chat/by-lead/${leadId}`);
-                        const data = await res.json();
-                        setMessages(data.messages || []);
-                        
-                        // Check mute status
-                        if (phone) {
-                            const muteRes = await fetch(`/api/chat/mute-status/${phone}`);
-                            const muteData = await muteRes.json();
-                            setIsMuted(muteData.muted);
-                        }
-                    } catch (e) { console.error(e); }
-                    setLoading(false);
-                };
-                fetchChat();
+            const fetchChat = useCallback(async () => {
+                try {
+                    const res = await fetch(`/api/chat/by-lead/${leadId}`);
+                    const data = await res.json();
+                    setMessages(data.messages || []);
+                    
+                    // Check mute status
+                    if (phone) {
+                        const muteRes = await fetch(`/api/chat/mute-status/${phone}`);
+                        const muteData = await muteRes.json();
+                        setIsMuted(muteData.muted);
+                    }
+                } catch (e) { console.error(e); }
+                setLoading(false);
             }, [leadId, phone]);
+
+            useEffect(() => {
+                fetchChat();
+                const intervalId = setInterval(fetchChat, 5000);
+                return () => clearInterval(intervalId);
+            }, [fetchChat]);
 
             useEffect(() => {
                 if (chatRef.current) chatRef.current.scrollTop = chatRef.current.scrollHeight;
@@ -12555,18 +12691,22 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
 
             const phoneClean = (phone || '').replace(/[^0-9]/g, '');
 
-            useEffect(() => {
-                const fetchChat = async () => {
-                    try {
-                        const res = await fetch(`/api/chat/by-phone/${phoneClean}`);
-                        const data = await res.json();
-                        setMessages(data.messages || []);
-                        setIsMuted(data.is_muted || false);
-                    } catch (e) { console.error(e); }
-                    setLoading(false);
-                };
-                if (phoneClean) fetchChat();
+            const fetchChat = useCallback(async () => {
+                try {
+                    const res = await fetch(`/api/chat/by-phone/${phoneClean}`);
+                    const data = await res.json();
+                    setMessages(data.messages || []);
+                    setIsMuted(data.is_muted || false);
+                } catch (e) { console.error(e); }
+                setLoading(false);
             }, [phoneClean]);
+
+            useEffect(() => {
+                if (!phoneClean) return;
+                fetchChat();
+                const intervalId = setInterval(fetchChat, 5000);
+                return () => clearInterval(intervalId);
+            }, [phoneClean, fetchChat]);
 
             useEffect(() => {
                 if (chatRef.current) chatRef.current.scrollTop = chatRef.current.scrollHeight;
@@ -12717,6 +12857,10 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
             }, [page, sortOrder, search, mutedOnly]);
 
             useEffect(() => { fetchChats(); }, [fetchChats]);
+            useEffect(() => {
+                const intervalId = setInterval(fetchChats, 5000);
+                return () => clearInterval(intervalId);
+            }, [fetchChats]);
             useEffect(() => { setPage(1); }, [search, mutedOnly]);
 
             const handleMuteToggle = async (phone, currentlyMuted) => {
@@ -12934,6 +13078,12 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
 
             useEffect(() => { fetchLeads(); }, [fetchLeads]);
             useEffect(() => { fetchStats(); }, []);
+            useEffect(() => {
+                const intervalId = setInterval(() => {
+                    window.location.reload();
+                }, 180000);
+                return () => clearInterval(intervalId);
+            }, []);
             useEffect(() => { setPage(1); }, [activeMenu, search, teamFilter]);
 
             const handleRowClick = (lead) => {
@@ -13173,6 +13323,29 @@ def dashboard_format_lead(lead_record, index):
     }
 
 def parse_leads_jsonl(filepath):
+    """Load leads - from Supabase if available, else from JSONL file"""
+    if supabase:
+        try:
+            # Determine lead_type from filepath
+            if "disqualified" in filepath:
+                lead_type = "disqualified"
+            else:
+                lead_type = "qualified"
+            result = supabase.table("leads").select("*").eq("lead_type", lead_type).order("timestamp", desc=True).execute()
+            records = []
+            for row in (result.data or []):
+                lead_data = row.get("lead_data", {})
+                if isinstance(lead_data, str):
+                    lead_data = json.loads(lead_data)
+                records.append({
+                    "timestamp": row.get("timestamp", ""),
+                    "phone": row.get("phone", ""),
+                    "lead_data": lead_data
+                })
+            return records
+        except Exception as e:
+            logger.error(f"Supabase parse_leads error: {e}")
+            # Fallback to file
     records = []
     if not os.path.exists(filepath): return records
     with open(filepath, 'r', encoding='utf-8') as f:
@@ -13640,33 +13813,46 @@ def api_get_chat_by_lead(lead_id):
             phone, lead_info = f['phone'], f
             break
     if not phone: return jsonify({"error": "Lead not found"}), 404
-    
+
     try:
-        if not os.path.exists(HISTORY_CSV): return jsonify({"messages": [], "phone": phone, "lead": lead_info})
-        df = pd.read_csv(HISTORY_CSV, dtype=str)
         phone_clean = str(phone).strip()
-        variants = [phone_clean, f"+{phone_clean}", phone_clean.lstrip('+')]
-        row = None
-        for v in variants:
-            m = df[df["phone"] == v]
-            if not m.empty: row = m.iloc[0]; break
-        if row is None: return jsonify({"messages": [], "phone": phone_clean, "lead": lead_info})
-        
-        hist = row["history"]
-        if pd.isna(hist) or not hist or hist == "[]": return jsonify({"messages": [], "phone": phone_clean, "lead": lead_info})
-        
-        messages = json.loads(hist)
+        messages = []
+
+        if supabase:
+            # Try Supabase first
+            variants = [phone_clean, f"+{phone_clean}", phone_clean.lstrip('+')]
+            for v in variants:
+                result = supabase.table("conversation_history").select("history").eq("phone", v).execute()
+                if result.data and len(result.data) > 0:
+                    hist = result.data[0].get("history", [])
+                    if isinstance(hist, str):
+                        hist = json.loads(hist)
+                    messages = hist
+                    break
+        else:
+            # Fallback to CSV
+            if not os.path.exists(HISTORY_CSV): return jsonify({"messages": [], "phone": phone_clean, "lead": lead_info})
+            df = pd.read_csv(HISTORY_CSV, dtype=str)
+            variants = [phone_clean, f"+{phone_clean}", phone_clean.lstrip('+')]
+            row = None
+            for v in variants:
+                m = df[df["phone"] == v]
+                if not m.empty: row = m.iloc[0]; break
+            if row is not None:
+                hist = row["history"]
+                if not pd.isna(hist) and hist and hist != "[]":
+                    messages = json.loads(hist)
+
         formatted = []
         for msg in messages:
             role, content = msg.get("role", "user"), msg.get("content", "")
             msg_type = "image" if content.startswith("[Image") else "document" if content.startswith("[Document") else "text"
             formatted_msg = {
-                "role": role, 
-                "content": content, 
-                "type": msg_type, 
+                "role": role,
+                "content": content,
+                "type": msg_type,
                 "is_customer": role == "user"
             }
-            # Include image if available
             if "image_base64" in msg:
                 formatted_msg["image_base64"] = msg["image_base64"]
             formatted.append(formatted_msg)
@@ -13678,10 +13864,23 @@ def api_get_chat_by_lead(lead_id):
 def api_mute_chat(phone):
     """Mute a chat - bot will stop responding (manual takeover)"""
     phone_clean = phone.strip().lstrip('+')
-    muted_chats[phone_clean] = {
+    mute_data = {
         "muted_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "reason": "Manual takeover from dashboard"
     }
+    muted_chats[phone_clean] = mute_data
+
+    # Persist to Supabase
+    if supabase:
+        try:
+            supabase.table("muted_chats").upsert({
+                "phone": phone_clean,
+                "muted_at": mute_data["muted_at"],
+                "reason": mute_data["reason"]
+            }, on_conflict="phone").execute()
+        except Exception as e:
+            logger.error(f"Error saving mute to Supabase: {e}")
+
     logger.info(f"🔇 Chat MUTED for {phone_clean} via dashboard")
     return jsonify({"success": True, "phone": phone_clean, "muted": True})
 
@@ -13690,6 +13889,14 @@ def api_unmute_chat(phone):
     """Unmute a chat - bot will resume responding"""
     phone_clean = phone.strip().lstrip('+')
     muted_chats.pop(phone_clean, None)
+
+    # Remove from Supabase
+    if supabase:
+        try:
+            supabase.table("muted_chats").delete().eq("phone", phone_clean).execute()
+        except Exception as e:
+            logger.error(f"Error removing mute from Supabase: {e}")
+
     logger.info(f"🔊 Chat UNMUTED for {phone_clean} via dashboard")
     return jsonify({"success": True, "phone": phone_clean, "muted": False})
 
@@ -13716,114 +13923,114 @@ ALLOWED_LEAD_STATUSES = [
     "Disqualified"
 ]
 
+def _apply_status_to_lead_data(lead_data, new_status):
+    """Helper to apply a new status to lead_data dict"""
+    if new_status == "Disqualified":
+        lead_data["Qualification Decision"] = "Disqualified - Manual"
+        lead_data["Disqualification Reason"] = "Manually set via dashboard"
+    elif new_status == "Qualified":
+        lead_data["Qualification Decision"] = "Qualified"
+        lead_data.pop("Disqualification Reason", None)
+    elif new_status == "Astro Session":
+        lead_data["Qualification Decision"] = "Astro Session"
+    elif new_status == "Manual Review":
+        lead_data["Qualification Decision"] = "Manual Review"
+    elif new_status == "Fresh":
+        lead_data["Qualification Decision"] = ""
+    elif new_status == "Closed":
+        lead_data["Qualification Decision"] = "Closed"
+        lead_data["Closed At"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    else:
+        lead_data["Qualification Decision"] = new_status
+    lead_data["Status Updated At"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    lead_data["Status Updated By"] = "Dashboard"
+    return lead_data
+
+
 def update_lead_in_jsonl(filepath, lead_id, new_status):
-    """
-    Update a lead's status in JSONL file.
-    Returns (found, updated_record) or (False, None)
-    """
+    """Update a lead's status. Uses Supabase if available, else JSONL file."""
+    if supabase:
+        try:
+            # Find lead by ticket ID in Supabase
+            all_leads = supabase.table("leads").select("*").execute()
+            for row in (all_leads.data or []):
+                ld = row.get("lead_data", {})
+                if isinstance(ld, str):
+                    ld = json.loads(ld)
+                ticket_id = ld.get("Unique Ticket ID", "")
+                if ticket_id == lead_id:
+                    ld = _apply_status_to_lead_data(ld, new_status)
+                    new_type = "disqualified" if "Disqualified" in ld.get("Qualification Decision", "") else "qualified"
+                    supabase.table("leads").update({
+                        "lead_data": ld,
+                        "lead_type": new_type
+                    }).eq("id", row["id"]).execute()
+                    return True, {"timestamp": row["timestamp"], "phone": row["phone"], "lead_data": ld}
+            return False, None
+        except Exception as e:
+            logger.error(f"Supabase update_lead error: {e}")
+            return False, None
+
+    # Fallback to file
     if not os.path.exists(filepath):
         return False, None
-    
     records = []
     found_record = None
-    found_idx = None
-    
     with open(filepath, 'r', encoding='utf-8') as f:
         for idx, line in enumerate(f):
             line = line.strip()
-            if not line:
-                continue
+            if not line: continue
             try:
                 record = json.loads(line)
                 ticket_id = record.get("lead_data", {}).get("Unique Ticket ID", "")
                 formatted_id = ticket_id if ticket_id else f"CHQ-{idx+1:06d}"
-                
                 if formatted_id == lead_id:
-                    # Update the qualification decision based on status
-                    if new_status == "Disqualified":
-                        record["lead_data"]["Qualification Decision"] = "Disqualified - Manual"
-                        record["lead_data"]["Disqualification Reason"] = "Manually set via dashboard"
-                    elif new_status == "Qualified":
-                        record["lead_data"]["Qualification Decision"] = "Qualified"
-                        record["lead_data"].pop("Disqualification Reason", None)
-                    elif new_status == "Astro Session":
-                        record["lead_data"]["Qualification Decision"] = "Astro Session"
-                    elif new_status == "Manual Review":
-                        record["lead_data"]["Qualification Decision"] = "Manual Review"
-                    elif new_status == "Fresh":
-                        record["lead_data"]["Qualification Decision"] = ""
-                    elif new_status == "Closed":
-                        record["lead_data"]["Qualification Decision"] = "Closed"
-                        record["lead_data"]["Closed At"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
-                    else:
-                        # For other statuses, just set as-is
-                        record["lead_data"]["Qualification Decision"] = new_status
-                    
-                    record["lead_data"]["Status Updated At"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
-                    record["lead_data"]["Status Updated By"] = "Dashboard"
+                    record["lead_data"] = _apply_status_to_lead_data(record["lead_data"], new_status)
                     found_record = record
-                    found_idx = idx
-                
                 records.append(record)
             except json.JSONDecodeError:
                 continue
-    
     if found_record:
-        # Rewrite the file with updated records
         with open(filepath, 'w', encoding='utf-8') as f:
             for record in records:
                 f.write(json.dumps(record, ensure_ascii=False) + "\n")
         return True, found_record
-    
     return False, None
 
+
 def move_lead_between_files(source_file, dest_file, lead_id, new_status):
-    """Move a lead from one file to another (e.g., qualified -> disqualified)"""
+    """Move a lead between qualified/disqualified. Uses Supabase if available."""
+    if supabase:
+        # In Supabase, just update lead_type and status - no file moving needed
+        return update_lead_in_jsonl(source_file, lead_id, new_status)
+
+    # Fallback to file-based move
     if not os.path.exists(source_file):
         return False, None
-    
     records = []
     found_record = None
-    
     with open(source_file, 'r', encoding='utf-8') as f:
         for idx, line in enumerate(f):
             line = line.strip()
-            if not line:
-                continue
+            if not line: continue
             try:
                 record = json.loads(line)
                 ticket_id = record.get("lead_data", {}).get("Unique Ticket ID", "")
                 formatted_id = ticket_id if ticket_id else f"CHQ-{idx+1:06d}"
-                
                 if formatted_id == lead_id:
-                    # Update status
-                    if new_status == "Disqualified":
-                        record["lead_data"]["Qualification Decision"] = "Disqualified - Manual"
-                        record["lead_data"]["Disqualification Reason"] = "Manually set via dashboard"
-                    else:
-                        record["lead_data"]["Qualification Decision"] = new_status
-                        record["lead_data"].pop("Disqualification Reason", None)
-                    
-                    record["lead_data"]["Status Updated At"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
-                    record["lead_data"]["Status Updated By"] = "Dashboard"
+                    record["lead_data"] = _apply_status_to_lead_data(record["lead_data"], new_status)
                     found_record = record
                 else:
                     records.append(record)
             except json.JSONDecodeError:
                 continue
-    
     if found_record:
-        # Rewrite source file without this record
         with open(source_file, 'w', encoding='utf-8') as f:
             for record in records:
                 f.write(json.dumps(record, ensure_ascii=False) + "\n")
-        
-        # Append to destination file
         with open(dest_file, 'a', encoding='utf-8') as f:
             f.write(json.dumps(found_record, ensure_ascii=False) + "\n")
-        
         return True, found_record
-    
     return False, None
 
 @app.route('/api/lead/update-status', methods=['POST'])
@@ -13938,31 +14145,53 @@ def api_get_live_chats():
     muted_only = request.args.get('muted_only', 'false').lower() == 'true'
     
     try:
-        if not os.path.exists(HISTORY_CSV):
-            return jsonify({"chats": [], "total": 0, "page": 1, "per_page": per_page, "total_pages": 0})
-        
-        df = pd.read_csv(HISTORY_CSV, dtype=str)
+        # Load all conversation history rows
+        history_rows = []
+        if supabase:
+            result = supabase.table("conversation_history").select("*").execute()
+            for r in (result.data or []):
+                hist = r.get("history", [])
+                if isinstance(hist, str):
+                    hist = json.loads(hist) if hist else []
+                history_rows.append({
+                    "phone": r.get("phone", ""),
+                    "last_message_time": r.get("last_message_time", ""),
+                    "history": hist
+                })
+        else:
+            if not os.path.exists(HISTORY_CSV):
+                return jsonify({"chats": [], "total": 0, "page": 1, "per_page": per_page, "total_pages": 0})
+            df = pd.read_csv(HISTORY_CSV, dtype=str)
+            for _, row in df.iterrows():
+                history_raw = row.get("history", "[]")
+                try:
+                    hist = json.loads(history_raw) if history_raw and history_raw != "[]" else []
+                except:
+                    hist = []
+                history_rows.append({
+                    "phone": str(row.get("phone", "")).strip(),
+                    "last_message_time": row.get("last_message_time", ""),
+                    "history": hist
+                })
+
+        # Pre-load leads once (not per-row)
+        all_qualified = parse_leads_jsonl(LEAD_LOG)
+        all_disqualified = parse_leads_jsonl(DISQUALIFIED_LEAD_LOG)
+
         chats = []
-        
-        for _, row in df.iterrows():
-            phone = str(row.get("phone", "")).strip()
+        for hr in history_rows:
+            phone = hr["phone"]
             if not phone:
                 continue
-            
+
             phone_clean = phone.lstrip('+')
-            last_msg_time = row.get("last_message_time", "")
-            history_raw = row.get("history", "[]")
-            
-            try:
-                history = json.loads(history_raw) if history_raw and history_raw != "[]" else []
-            except:
-                history = []
-            
+            last_msg_time_val = hr["last_message_time"]
+            history = hr["history"]
+
             msg_count = len(history)
             if msg_count == 0:
                 continue
-            
-            # Get last messages for preview
+
             last_customer_msg = ""
             last_bot_msg = ""
             for m in reversed(history):
@@ -13972,39 +14201,34 @@ def api_get_live_chats():
                     last_bot_msg = m.get("content", "")[:100]
                 if last_customer_msg and last_bot_msg:
                     break
-            
+
             is_muted = phone_clean in muted_chats
-            
-            # Check if this phone has a lead record and get status
+
             has_lead = False
             lead_id = None
             lead_status = None
-            
-            # Check qualified leads
-            leads = parse_leads_jsonl(LEAD_LOG)
-            for l in leads:
+
+            for l in all_qualified:
                 lead_phone = str(l.get("phone", l.get("lead_data", {}).get("Customer Phone", ""))).strip().lstrip('+')
                 if lead_phone == phone_clean:
                     has_lead = True
                     lead_id = l.get("lead_data", {}).get("Unique Ticket ID", "")
                     lead_status = dashboard_determine_state(l)
                     break
-            
-            # Check disqualified leads if not found
+
             if not has_lead:
-                dq_leads = parse_leads_jsonl(DISQUALIFIED_LEAD_LOG)
-                for l in dq_leads:
+                for l in all_disqualified:
                     lead_phone = str(l.get("phone", l.get("lead_data", {}).get("Customer Phone", ""))).strip().lstrip('+')
                     if lead_phone == phone_clean:
                         has_lead = True
                         lead_id = l.get("lead_data", {}).get("Unique Ticket ID", "")
                         lead_status = "Disqualified"
                         break
-            
+
             chat_data = {
                 "phone": phone,
                 "phone_clean": phone_clean,
-                "last_message_time": last_msg_time,
+                "last_message_time": last_msg_time_val,
                 "message_count": msg_count,
                 "last_customer_msg": last_customer_msg,
                 "last_bot_msg": last_bot_msg,
@@ -14014,18 +14238,15 @@ def api_get_live_chats():
                 "lead_id": lead_id,
                 "lead_status": lead_status,
             }
-            
-            # Apply filters
+
             if muted_only and not is_muted:
                 continue
             if search and search not in phone.lower() and search not in last_customer_msg.lower():
                 continue
-            
-            # LIVE CHATS: Show all active chats EXCEPT explicitly Closed
-            # This includes: ongoing conversations, qualified leads, disqualified leads - everything except closed
+
             if lead_status == "Closed":
                 continue
-            
+
             chats.append(chat_data)
         
         # Sort by last message time
@@ -14058,45 +14279,50 @@ def api_get_chat_by_phone(phone):
     """Get chat history directly by phone number (for live chats without lead)"""
     try:
         phone_clean = phone.strip().lstrip('+')
-        
-        if not os.path.exists(HISTORY_CSV):
-            return jsonify({"messages": [], "phone": phone_clean})
-        
-        df = pd.read_csv(HISTORY_CSV, dtype=str)
-        variants = [phone_clean, f"+{phone_clean}", phone_clean.lstrip('+')]
-        row = None
-        for v in variants:
-            m = df[df["phone"] == v]
-            if not m.empty:
-                row = m.iloc[0]
-                break
-        
-        if row is None:
-            return jsonify({"messages": [], "phone": phone_clean})
-        
-        hist = row["history"]
-        if pd.isna(hist) or not hist or hist == "[]":
-            return jsonify({"messages": [], "phone": phone_clean})
-        
-        messages = json.loads(hist)
+        messages = []
+
+        if supabase:
+            variants = [phone_clean, f"+{phone_clean}", phone_clean.lstrip('+')]
+            for v in variants:
+                result = supabase.table("conversation_history").select("history").eq("phone", v).execute()
+                if result.data and len(result.data) > 0:
+                    hist = result.data[0].get("history", [])
+                    if isinstance(hist, str):
+                        hist = json.loads(hist)
+                    messages = hist
+                    break
+        else:
+            if not os.path.exists(HISTORY_CSV):
+                return jsonify({"messages": [], "phone": phone_clean})
+            df = pd.read_csv(HISTORY_CSV, dtype=str)
+            variants = [phone_clean, f"+{phone_clean}", phone_clean.lstrip('+')]
+            row = None
+            for v in variants:
+                m = df[df["phone"] == v]
+                if not m.empty:
+                    row = m.iloc[0]
+                    break
+            if row is not None:
+                hist = row["history"]
+                if not pd.isna(hist) and hist and hist != "[]":
+                    messages = json.loads(hist)
+
         formatted = []
         for msg in messages:
             role, content = msg.get("role", "user"), msg.get("content", "")
             msg_type = "image" if content.startswith("[Image") else "document" if content.startswith("[Document") else "text"
             formatted_msg = {
-                "role": role, 
-                "content": content, 
-                "type": msg_type, 
+                "role": role,
+                "content": content,
+                "type": msg_type,
                 "is_customer": role == "user"
             }
-            # Include image if available
             if "image_base64" in msg:
                 formatted_msg["image_base64"] = msg["image_base64"]
             formatted.append(formatted_msg)
-        
-        # Check mute status
+
         is_muted = phone_clean in muted_chats
-        
+
         return jsonify({
             "messages": formatted,
             "phone": phone_clean,
@@ -14114,6 +14340,25 @@ def api_get_chat_by_phone(phone):
 # ============================================================================
 
 
+def load_muted_chats_from_supabase():
+    """Load muted chats from Supabase on startup"""
+    if not supabase:
+        return
+    try:
+        result = supabase.table("muted_chats").select("*").execute()
+        for row in (result.data or []):
+            phone = row.get("phone", "")
+            if phone:
+                muted_chats[phone] = {
+                    "muted_at": row.get("muted_at", ""),
+                    "reason": row.get("reason", "Manual takeover")
+                }
+        if muted_chats:
+            logger.info(f"🔇 Loaded {len(muted_chats)} muted chat(s) from Supabase")
+    except Exception as e:
+        logger.error(f"Error loading muted chats from Supabase: {e}")
+
+
 if __name__ == "__main__":
     logger.info("🚀 Starting WhatsApp Bot with Timezone Support...")
     logger.info(f"🔧 WhatsApp API Mode: {WHATSAPP_API_MODE.upper()}")
@@ -14123,6 +14368,9 @@ if __name__ == "__main__":
         logger.info(f"📞 Meta Phone Number ID: {PHONE_NUMBER_ID}")
     logger.info(f"🤖 OpenAI Model: {OPENAI_MODEL}")
     logger.info(f"🕐 Business Hours: Mon-Sun, 9 AM - 9 PM {BUSINESS_TIMEZONE}")
+
+    # Load muted chats from Supabase
+    load_muted_chats_from_supabase()
     
     # ============================================================================
     # START BACKGROUND FOLLOW-UP CHECKER
