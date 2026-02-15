@@ -4367,6 +4367,24 @@ A: "Our expert will confirm shipping options to your location during the call."
 
 DO NOT offer to "connect with expert" again - they're already qualified and will receive a call!
 
+🔄 CRITICAL: CUSTOMER CHANGES GEMSTONE AFTER QUALIFICATION 🔄
+
+If customer corrects/changes the gemstone AFTER being qualified:
+1. Acknowledge the change: "Got it, you want [new gemstone] instead."
+2. **IMPORTANT: Different gemstones have different prices - you MUST re-ask for budget**
+3. Re-collect any missing information (carat weight if changed)
+4. Generate UPDATED JSON with new gemstone and new budget
+
+**Example:**
+Customer (after qualified for Yellow Topaz): "No, I said Yellow SAPPHIRE"
+Bot: "My apologies! Yellow Sapphire noted. Yellow Sapphire prices range from ₹X to ₹Y per carat. What budget are you considering?"
+[Get budget, then UPDATE the existing JSON]
+
+**DO NOT:**
+- Assume old budget applies to new gemstone
+- Skip budget question for different gemstone
+- Create new JSON (update existing one)
+
 Take the chat language into context as some words can seem non english but are english or likewise for other languages.
 Quick to the point questioning and no messing around.
 If a stone image sent by the customer seems to have multiple stones of same type for eg pink sapphire or Padpardscha then simply ask the user which stone is this as they are very similar to confirm and then move ahead.
@@ -10941,16 +10959,59 @@ def handle_combined_message(phone, text):
     
     cancel_ping_cycle(phone)
 
-    # Check if lead is already qualified/disqualified - if so, stop responding
-    if phone in qualified_leads:
-        logger.info(f"🚫 Lead {phone} already qualified/disqualified - ignoring new messages")
-        return
+    # Check if lead is already QUALIFIED (not disqualified/manual review) - stop responding
+    # Disqualified/manual review leads can still change their mind, so allow responses
+    # EXCEPTION: Allow responses for specific edge cases even if qualified
+    if supabase:
+        try:
+            phone_normalized = str(phone).strip()
+            result = supabase.table("leads").select("lead_data, lead_type").eq("phone", phone_normalized).execute()
+            if result.data and len(result.data) > 0:
+                lead_data = result.data[0].get("lead_data", {})
+                if isinstance(lead_data, str):
+                    lead_data = json.loads(lead_data)
+                qualification_decision = lead_data.get("Qualification Decision", "")
 
-    # Secondary check: Supabase (persistent across restarts)
-    if is_lead_already_processed(phone):
-        logger.info(f"🚫 Lead {phone} exists in Supabase as qualified/disqualified - ignoring new messages")
-        qualified_leads.add(phone)  # Sync in-memory state
-        return
+                # If lead is CLOSED - treat as NEW lead (reset everything)
+                if "Closed" in qualification_decision:
+                    logger.info(f"🔄 Lead {phone} was CLOSED - treating as NEW lead")
+                    qualified_leads.discard(phone)
+                    # Continue processing as new lead
+
+                # Stop responding only if QUALIFIED (not disqualified/manual review/closed)
+                elif "Qualified" in qualification_decision and "Disqualified" not in qualification_decision and "Manual Review" not in qualification_decision:
+                    # Check for EXCEPTIONS - allow response even if qualified
+                    text_lower = text.lower()
+
+                    # Exception 1: New product URL (customer changed product)
+                    has_url = "http" in text or "gempundit.com" in text_lower or "www." in text_lower
+
+                    # Exception 2: Customer providing missing email/name
+                    has_email = "@" in text and "." in text
+                    has_name_signal = any(sig in text_lower for sig in ["my name is", "i am", "this is"])
+
+                    # Exception 3: Customer correcting bot's mistake
+                    correction_signals = ["no", "wrong", "not", "actually", "i said", "correction", "mistake"]
+                    is_correction = any(sig in text_lower for sig in correction_signals)
+
+                    # Exception 4: Customer asking about missing info (didn't provide before)
+                    missing_email_in_lead = not lead_data.get("Customer Email") or lead_data.get("Customer Email") == "Not provided"
+
+                    if has_url:
+                        logger.info(f"✅ Qualified lead {phone} sent new URL - allowing response to update product")
+                    elif has_email and missing_email_in_lead:
+                        logger.info(f"✅ Qualified lead {phone} provided missing email - allowing response to update")
+                    elif has_name_signal or is_correction:
+                        logger.info(f"✅ Qualified lead {phone} sent correction/name - allowing response to update")
+                    else:
+                        # No exceptions - stop responding
+                        logger.info(f"🚫 Lead {phone} already QUALIFIED - ignoring new messages (decision: {qualification_decision})")
+                        qualified_leads.add(phone)  # Mark in-memory
+                        return
+                else:
+                    logger.info(f"✅ Lead {phone} is {qualification_decision} - allowing responses (customer might change mind)")
+        except Exception as e:
+            logger.error(f"Error checking lead qualification status: {e}")
 
     context = load_history(phone)
     # Check if first message (context will have greeting if we just sent it in webhook)
