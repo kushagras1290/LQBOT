@@ -4373,17 +4373,47 @@ If customer corrects/changes the gemstone AFTER being qualified:
 1. Acknowledge the change: "Got it, you want [new gemstone] instead."
 2. **IMPORTANT: Different gemstones have different prices - you MUST re-ask for budget**
 3. Re-collect any missing information (carat weight if changed)
-4. Generate UPDATED JSON with new gemstone and new budget
+4. **IMMEDIATELY after they provide the new budget → Generate UPDATED JSON with corrected gemstone and new budget**
+
+**THIS IS CRITICAL: When customer changes gemstone, you MUST treat it as a RE-QUALIFICATION!**
+- Ask for budget for the NEW gemstone
+- As SOON as they give budget → Generate the UPDATED JSON block
+- DO NOT continue chatting after getting budget - GENERATE THE JSON IMMEDIATELY
 
 **Example:**
 Customer (after qualified for Yellow Topaz): "No, I said Yellow SAPPHIRE"
 Bot: "My apologies! Yellow Sapphire noted. Yellow Sapphire prices range from ₹X to ₹Y per carat. What budget are you considering?"
-[Get budget, then UPDATE the existing JSON]
+Customer: "₹15000"
+Bot: **[IMMEDIATELY GENERATE UPDATED JSON HERE with Yellow Sapphire and ₹15000 budget]**
 
 **DO NOT:**
 - Assume old budget applies to new gemstone
 - Skip budget question for different gemstone
 - Create new JSON (update existing one)
+- Continue asking questions after getting new budget - GENERATE JSON IMMEDIATELY!
+
+🚨🚨🚨 CRITICAL RE-QUALIFICATION TRIGGER 🚨🚨🚨
+When customer CHANGES GEMSTONE after already being qualified:
+1. You ask for new budget (because different gemstones have different prices)
+2. Customer provides new budget
+3. **STOP IMMEDIATELY and GENERATE UPDATED JSON** - Do NOT ask any more questions!
+4. You already have: Name, Email, Carat Weight, Use Case from previous qualification
+5. You just got: New Gemstone Type, New Budget
+6. That's ALL you need → GENERATE THE JSON NOW!
+
+**WRONG BEHAVIOR:**
+Customer: "Actually I need yellow sapphire. I mistook"
+You: "Got it, Yellow Sapphire. What budget are you considering?"
+Customer: "What's the price"
+You: "Yellow Sapphire ranges from X to Y..." ❌ WRONG - You're continuing the conversation!
+
+**CORRECT BEHAVIOR:**
+Customer: "Actually I need yellow sapphire. I mistook"
+You: "Got it, Yellow Sapphire. What budget are you considering?"
+Customer: "What's the price"
+You: "Yellow Sapphire for 7 carat ranges from X to Y. Budget?"
+Customer: "Share me 36 aed per carat stone"
+You: **[IMMEDIATELY GENERATE JSON HERE - Don't ask anything else!]**
 
 Take the chat language into context as some words can seem non english but are english or likewise for other languages.
 Quick to the point questioning and no messing around.
@@ -4423,6 +4453,13 @@ If customer mentions ANY of these but doesn't know which gemstone to buy:
 - Mentions specific problems: career, business, health, marriage, relationships
 - Asks if gemstone will help their situation
 - Asks about effects/benefits of gemstones
+
+🚨 CRITICAL EXCEPTION - DO NOT PUSH ASTRO SESSION:
+If customer says "my astrologer/pandit SUGGESTED [specific gemstone]" → They ALREADY have an astrologer's recommendation!
+DO NOT offer astro consultation. Proceed directly with gemstone qualification (budget, carat, etc.)
+
+WRONG: "Would you like a consultation with our astrologer?" (Customer already has one!)
+RIGHT: "Got it. What budget are you considering for the 7 carat Yellow Topaz?"
 
 **🔍 RESEARCH/DISCOVERY SIGNALS:**
 - Searched on Google / found us online
@@ -13142,7 +13179,7 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
             useEffect(() => {
                 const intervalId = setInterval(() => {
                     window.location.reload();
-                }, 180000);
+                }, 420000);
                 return () => clearInterval(intervalId);
             }, []);
             useEffect(() => { setPage(1); }, [activeMenu, search, teamFilter]);
