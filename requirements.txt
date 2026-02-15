@@ -6,4 +6,5 @@ python-dotenv
 openai
 beautifulsoup4
 pytz
-
+supabase
+PyMuPDF
