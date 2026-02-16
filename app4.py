@@ -10962,24 +10962,109 @@ def combine_pending_messages(phone):
 
 def handle_combined_message(phone, text):
     if text.strip().lower() == "sinku94":
+        logger.info(f"🧹🧹🧹 NUCLEAR RESET initiated for {phone} - deleting ALL data everywhere")
+
+        phone_normalized = str(phone).strip()
+        phone_clean = phone_normalized.lstrip('+')
+
+        # ================================================================
+        # 1. DELETE FROM SUPABASE DATABASE
+        # ================================================================
+        if supabase:
+            try:
+                result = supabase.table("leads").delete().eq("phone", phone_normalized).execute()
+                logger.info(f"🗑️ Deleted {len(result.data) if result.data else 0} records from Supabase for {phone}")
+            except Exception as e:
+                logger.error(f"❌ Error deleting from Supabase: {e}")
+
+        # ================================================================
+        # 2. REMOVE FROM JSONL LOG FILES (leads.jsonl & disqualified_leads.jsonl)
+        # ================================================================
+        # Remove from qualified leads log
+        try:
+            if os.path.exists(LEAD_LOG):
+                with open(LEAD_LOG, "r", encoding="utf-8") as f:
+                    all_leads = [json.loads(line) for line in f if line.strip()]
+
+                # Filter out this phone number
+                filtered_leads = [
+                    lead for lead in all_leads
+                    if str(lead.get("phone", "")).strip().lstrip('+') != phone_clean
+                ]
+
+                # Rewrite file without this phone
+                with open(LEAD_LOG, "w", encoding="utf-8") as f:
+                    for lead in filtered_leads:
+                        f.write(json.dumps(lead, ensure_ascii=False) + "\n")
+
+                removed_count = len(all_leads) - len(filtered_leads)
+                logger.info(f"🗑️ Removed {removed_count} records from {LEAD_LOG}")
+        except Exception as e:
+            logger.error(f"❌ Error removing from {LEAD_LOG}: {e}")
+
+        # Remove from disqualified leads log
+        try:
+            if os.path.exists(DISQUALIFIED_LEAD_LOG):
+                with open(DISQUALIFIED_LEAD_LOG, "r", encoding="utf-8") as f:
+                    all_disqualified = [json.loads(line) for line in f if line.strip()]
+
+                # Filter out this phone number
+                filtered_disqualified = [
+                    lead for lead in all_disqualified
+                    if str(lead.get("phone", "")).strip().lstrip('+') != phone_clean
+                ]
+
+                # Rewrite file without this phone
+                with open(DISQUALIFIED_LEAD_LOG, "w", encoding="utf-8") as f:
+                    for lead in filtered_disqualified:
+                        f.write(json.dumps(lead, ensure_ascii=False) + "\n")
+
+                removed_count = len(all_disqualified) - len(filtered_disqualified)
+                logger.info(f"🗑️ Removed {removed_count} records from {DISQUALIFIED_LEAD_LOG}")
+        except Exception as e:
+            logger.error(f"❌ Error removing from {DISQUALIFIED_LEAD_LOG}: {e}")
+
+        # ================================================================
+        # 3. DELETE IMAGES FROM DISK
+        # ================================================================
+        try:
+            if os.path.exists(IMAGES_DIR):
+                deleted_images = 0
+                for filename in os.listdir(IMAGES_DIR):
+                    # Images are saved as: {phone}_{timestamp}.jpg
+                    if filename.startswith(f"{phone_clean}_"):
+                        image_path = os.path.join(IMAGES_DIR, filename)
+                        os.remove(image_path)
+                        deleted_images += 1
+                logger.info(f"🗑️ Deleted {deleted_images} images from disk")
+        except Exception as e:
+            logger.error(f"❌ Error deleting images: {e}")
+
+        # ================================================================
+        # 4. CLEAR CONVERSATION HISTORY
+        # ================================================================
         save_history(phone, [])
-        
-        # Clear in-memory state
+
+        # ================================================================
+        # 5. CLEAR IN-MEMORY STATE
+        # ================================================================
         pending_messages.pop(phone, None)
         last_msg_time.pop(phone, None)
         merge_threads.pop(phone, None)
         last_sent_time.pop(phone, None)
         qualified_leads.discard(phone)
-        disqualified_leads.pop(phone, None)  # Clear disqualified status
+        disqualified_leads.pop(phone, None)
         user_responded_after_ping.discard(phone)
         user_country_codes.pop(phone, None)
         user_business_hours_notified.discard(phone)
-        processed_media_ids.pop(phone, None)  # Clear media cache for this user
-        pending_confirmations.pop(phone, None)  # Clear any pending gemstone confirmations
-        conversation_state_db.pop(phone, None)  # Clear follow-up tracking
-        ping_scheduled.pop(phone, None)  # Also clear from ping_scheduled directly
-        
-        # Clear file-based state
+        processed_media_ids.pop(phone, None)
+        pending_confirmations.pop(phone, None)
+        conversation_state_db.pop(phone, None)
+        ping_scheduled.pop(phone, None)
+
+        # ================================================================
+        # 6. CLEAR FILE-BASED STATE
+        # ================================================================
         try:
             merge_file = get_merge_file_path(phone)
             if os.path.exists(merge_file):
@@ -10987,11 +11072,14 @@ def handle_combined_message(phone, text):
         except:
             pass
         clear_ping_scheduled_file(phone)
-        
+
+        # ================================================================
+        # 7. CANCEL PING CYCLES
+        # ================================================================
         cancel_ping_cycle(phone)
-        
-        send_whatsapp_text(phone, "🔄 Conversation history cleared! Starting fresh.")
-        logger.info(f"🧹 COMPLETE RESET performed for {phone} - all data cleared")
+
+        send_whatsapp_text(phone, "🔄 Complete reset performed! All data deleted from everywhere (Supabase, logs, images, history). Starting fresh.")
+        logger.info(f"🧹✅ NUCLEAR RESET COMPLETE for {phone} - deleted from Supabase, JSONL logs, images, and all in-memory state")
         return
     
     cancel_ping_cycle(phone)
@@ -11015,11 +11103,62 @@ def handle_combined_message(phone, text):
                     qualified_leads.discard(phone)
                     # Continue processing as new lead
 
-                # For QUALIFIED leads - allow responses to handle post-qualification questions
-                # Bot should respond with "Our expert will discuss this with you during the call"
+                # Stop responding only if QUALIFIED (not disqualified/manual review/closed)
                 elif "Qualified" in qualification_decision and "Disqualified" not in qualification_decision and "Manual Review" not in qualification_decision:
-                    logger.info(f"✅ Qualified lead {phone} sent message - will respond per post-qualification instructions")
-                    qualified_leads.add(phone)  # Mark in-memory so GPT knows to use post-qualification responses
+                    # Check for EXCEPTIONS - allow response even if qualified
+                    text_lower = text.lower()
+
+                    # Exception 1: New product URL (customer changed product)
+                    has_url = "http" in text or "gempundit.com" in text_lower or "www." in text_lower
+
+                    # Exception 2: Customer providing missing email/name
+                    has_email = "@" in text and "." in text
+                    has_name_signal = any(sig in text_lower for sig in ["my name is", "i am", "this is"])
+
+                    # Exception 3: Customer correcting bot's mistake
+                    correction_signals = ["no", "wrong", "not", "actually", "i said", "correction", "mistake"]
+                    is_correction = any(sig in text_lower for sig in correction_signals)
+
+                    # Exception 4: Customer asking about missing info (didn't provide before)
+                    missing_email_in_lead = not lead_data.get("Customer Email") or lead_data.get("Customer Email") == "Not provided"
+
+                    # Exception 5: Recent gemstone change (within last 3 customer messages) - allow re-qualification
+                    # When customer changes gemstone after qualification, we need to re-collect budget, carat weight, etc.
+                    recent_gemstone_change = False
+                    try:
+                        history = load_history(phone)
+                        # Check last 6 messages (3 customer + 3 bot) for gemstone change indicators
+                        recent_messages = history[-6:] if len(history) > 6 else history
+                        for msg in recent_messages:
+                            if msg.get("role") == "user":
+                                msg_content_lower = msg.get("content", "").lower()
+                                # Check if message contains correction signals + gemstone-related keywords
+                                has_correction = any(sig in msg_content_lower for sig in ["actually", "no", "wrong", "not", "i said", "correction", "mistake", "instead", "change"])
+                                has_gemstone_mention = any(gem in msg_content_lower for gem in [
+                                    "sapphire", "ruby", "emerald", "topaz", "pearl", "coral", "hessonite",
+                                    "cat's eye", "blue sapphire", "yellow sapphire", "neelam", "pukhraj",
+                                    "manik", "panna", "gomed", "lehsunia", "moonga", "moti", "diamond"
+                                ])
+                                if has_correction and has_gemstone_mention:
+                                    recent_gemstone_change = True
+                                    logger.info(f"🔄 Detected recent gemstone change in conversation for {phone}")
+                                    break
+                    except Exception as e:
+                        logger.error(f"Error checking recent gemstone change: {e}")
+
+                    if has_url:
+                        logger.info(f"✅ Qualified lead {phone} sent new URL - allowing response to update product")
+                    elif has_email and missing_email_in_lead:
+                        logger.info(f"✅ Qualified lead {phone} provided missing email - allowing response to update")
+                    elif has_name_signal or is_correction:
+                        logger.info(f"✅ Qualified lead {phone} sent correction/name - allowing response to update")
+                    elif recent_gemstone_change:
+                        logger.info(f"✅ Qualified lead {phone} recently changed gemstone - allowing re-qualification")
+                    else:
+                        # No exceptions - stop responding
+                        logger.info(f"🚫 Lead {phone} already QUALIFIED - ignoring new messages (decision: {qualification_decision})")
+                        qualified_leads.add(phone)  # Mark in-memory
+                        return
                 else:
                     logger.info(f"✅ Lead {phone} is {qualification_decision} - allowing responses (customer might change mind)")
         except Exception as e:
