@@ -1747,22 +1747,22 @@ YOU MUST RE-GENERATE THE JSON BLOCK IMMEDIATELY - DO NOT ASK FOR BUDGET AGAIN.
 **MANDATORY STEPS:**
 1. Customer changes gemstone (e.g., was qualified for Citrine → now wants Yellow Sapphire)
 2. Acknowledge: "Got it. You want [new gemstone] instead."
-3. IMMEDIATELY GENERATE UPDATED JSON with the new gemstone + SAME budget/carat/name from previous qualification
-4. DO NOT ask for budget again - use the SAME budget they already gave
-5. DO NOT ask for name/email again (you already have it)
-6. DO NOT ask for carat weight again (you already have it)
-7. DO NOT ask any other questions - JUST GENERATE THE JSON
+3. CHECK if their existing budget per carat is BELOW the new gemstone's MINIMUM price per carat (from PRODUCT_PRICES table)
+   - If budget is BELOW minimum: Inform them briefly and ask for new budget.
+     Example: "Got it. Yellow Sapphire starts from ₹2,500 per carat. Your earlier budget was ₹2,000 per carat. What budget works for Yellow Sapphire?"
+   - If budget is AT or ABOVE minimum: IMMEDIATELY GENERATE UPDATED JSON with new gemstone + SAME budget/carat/name
+4. DO NOT ask for name/email again (you already have it)
+5. DO NOT ask for carat weight again (you already have it)
 
 **The JSON will UPDATE the existing lead in database with the new gemstone!**
 
-**Example - CORRECT Behavior:**
-Customer: "Sorry I changed mind, I want Yellow Sapphire" (was qualified for Citrine at 4000/carat, 4 carat)
+**Example 1 - Budget works for new gemstone (CORRECT):**
+Customer: "I want Yellow Sapphire" (was qualified for Citrine at 4000/carat, 4 carat. Yellow Sapphire min = 2500/carat. 4000 >= 2500, so budget works)
 You: "Got it. Yellow Sapphire instead.
 
 Our expert will call you shortly.
 
 {
-  "Unique Ticket ID": "GP-...",
   "Qualification Decision": "Qualified",
   "Gemstone": "Yellow Sapphire",
   "Carat Weight": "4",
@@ -1770,10 +1770,14 @@ Our expert will call you shortly.
   ...
 }"
 
-**Example - WRONG Behavior (DO NOT DO THIS):**
+**Example 2 - Budget too low for new gemstone (CORRECT):**
+Customer: "I want Yellow Sapphire" (was qualified for Citrine at 2000/carat, 4 carat. Yellow Sapphire min = 2500/carat. 2000 < 2500)
+You: "Got it. Yellow Sapphire starts from ₹2,500 per carat. What budget works for you?"
+
+**WRONG Behavior:**
 Customer: "I want Yellow Sapphire instead"
-You: "Got it. What budget are you considering?" ❌ WRONG - You already have their budget!
-You: "What carat weight?" ❌ WRONG - You already know carat from previous qualification!
+You: "Got it. What budget are you considering?" ❌ WRONG if old budget already works for new gemstone.
+You: "What carat weight?" ❌ WRONG - You already know carat from previous qualification.
 
 MESSAGE LENGTH & STRUCTURE
 **ALWAYS keep messages SHORT and CONVERSATIONAL:**
@@ -2006,9 +2010,11 @@ This applies to ALL purchases (astrological AND jewelry).
 EXCEPTION: RE-QUALIFICATION WHEN GEMSTONE CHANGES
 **IF CUSTOMER IS ALREADY QUALIFIED AND CHANGES GEMSTONE:**
 - You already have their name/email/budget/carat from previous qualification
-- KEEP THE SAME BUDGET - do NOT ask for budget again
-- IMMEDIATELY GENERATE UPDATED JSON with the new gemstone name + same budget/carat/name
-- Example: Qualified for Citrine at 4000/carat → Changes to Yellow Sapphire → IMMEDIATELY GENERATE JSON with Yellow Sapphire + same 4000/carat budget
+- CHECK if old budget per carat >= new gemstone's minimum price per carat
+  - If YES: IMMEDIATELY GENERATE UPDATED JSON with new gemstone + same budget
+  - If NO: Inform customer of minimum price and ask for new budget only
+- Example: Citrine at 4000/carat → Yellow Sapphire (min 2500/carat) → 4000 >= 2500 → GENERATE JSON immediately
+- Example: Citrine at 2000/carat → Yellow Sapphire (min 2500/carat) → 2000 < 2500 → Ask budget for Yellow Sapphire
 
 
 CRITICAL MESSAGE FORMAT RULEEVERY response MUST be broken into short chunks with double line breaks (\n\n).
@@ -2508,8 +2514,9 @@ This applies to ALL purchases (astrological AND jewelry).
 
 EXCEPTION: RE-QUALIFICATION (Gemstone Change After Already Qualified)
 If customer was ALREADY QUALIFIED and is changing gemstone:
-- KEEP the same budget - do NOT ask for budget again
-- Immediately generate updated JSON with new gemstone + same budget/carat/name
+- CHECK if old budget per carat >= new gemstone's minimum price per carat
+  - If YES: Immediately generate updated JSON with new gemstone + same budget
+  - If NO: Inform customer of new gemstone's starting price and ask for budget
 - Do NOT ask for name/email again (you already have it)
 
 ABSURD BUDGET VALIDATION
@@ -4172,11 +4179,14 @@ CUSTOMER CHANGES GEMSTONE AFTER QUALIFICATION
 
 If customer corrects/changes the gemstone AFTER being qualified:
 1. Acknowledge the change: "Got it, you want [new gemstone] instead."
-2. KEEP the same budget from previous qualification - DO NOT ask for budget again
-3. IMMEDIATELY GENERATE UPDATED JSON with new gemstone + same budget/carat/name/email
+2. CHECK if old budget per carat >= new gemstone's minimum price per carat (from PRODUCT_PRICES)
+   - If budget works: IMMEDIATELY GENERATE UPDATED JSON with new gemstone + same budget
+   - If budget is below minimum: Tell them the starting price and ask for new budget ONLY
+3. DO NOT ask for name/email or carat again
 
-**Example:**
+**Example 1 - Budget works:**
 Customer (qualified for Citrine, 4 carat, 4000/carat): "Actually I need yellow sapphire"
+(Yellow Sapphire min = 2500/carat. 4000 >= 2500, budget works)
 Bot: "Got it. Yellow Sapphire instead.
 
 Our expert will call you shortly.
@@ -4189,10 +4199,12 @@ Our expert will call you shortly.
   ...
 }"
 
-**DO NOT:**
-- Ask for budget again (use the same budget from previous qualification)
-- Ask for name/email again
-- Ask any other questions - JUST GENERATE THE JSON
+**Example 2 - Budget too low:**
+Customer (qualified for Citrine, 4 carat, 2000/carat): "Actually I need yellow sapphire"
+(Yellow Sapphire min = 2500/carat. 2000 < 2500, budget too low)
+Bot: "Got it. Yellow Sapphire starts from ₹2,500 per carat.
+
+What budget works for you?"
 
 Take the chat language into context as some words can seem non english but are english or likewise for other languages.
 Quick to the point questioning and no messing around.
@@ -10438,10 +10450,10 @@ def handle_combined_message(phone, text):
                     has_email = "@" in text and "." in text
                     has_name_signal = any(sig in text_lower for sig in ["my name is", "i am", "this is"])
 
-                    # Exception 3: Customer correcting bot's mistake
+                    # Exception 3: Customer correcting bot's mistake (keep these specific - no broad words like "want"/"need")
                     correction_signals = ["no", "wrong", "not", "actually", "i said", "correction", "mistake",
-                                          "changed my mind", "change my mind", "changed", "instead", "switch",
-                                          "want", "need", "different", "other", "nahi", "nhi", "galat"]
+                                          "changed my mind", "change my mind", "instead", "switch",
+                                          "nahi", "nhi", "galat"]
                     is_correction = any(sig in text_lower for sig in correction_signals)
 
                     # Exception 3b: Current message mentions a DIFFERENT gemstone (direct check on current text)
