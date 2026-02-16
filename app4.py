@@ -11122,24 +11122,64 @@ def handle_combined_message(phone, text):
                     # Exception 4: Customer asking about missing info (didn't provide before)
                     missing_email_in_lead = not lead_data.get("Customer Email") or lead_data.get("Customer Email") == "Not provided"
 
-                    # Exception 5: Recent gemstone change (within last 3 customer messages) - allow re-qualification
-                    # When customer changes gemstone after qualification, we need to re-collect budget, carat weight, etc.
+                    # Exception 5: Recent gemstone change OR product URL (within last 3 customer messages) - allow re-qualification
+                    # When customer changes gemstone/product after qualification, we need to re-collect budget, carat weight, etc.
                     recent_gemstone_change = False
+                    recent_url_shared = False
                     try:
                         history = load_history(phone)
-                        # Check last 6 messages (3 customer + 3 bot) for gemstone change indicators
+                        # Get the qualified gemstone from lead data
+                        qualified_gemstone = lead_data.get("Gemstone", "").lower()
+
+                        # Check last 6 messages (3 customer + 3 bot) for gemstone change OR URL indicators
                         recent_messages = history[-6:] if len(history) > 6 else history
+
+                        # Define all gemstones to check
+                        gemstone_keywords = {
+                            "blue sapphire": ["blue sapphire", "neelam"],
+                            "yellow sapphire": ["yellow sapphire", "pukhraj"],
+                            "ruby": ["ruby", "manik"],
+                            "emerald": ["emerald", "panna"],
+                            "pearl": ["pearl", "moti"],
+                            "red coral": ["red coral", "coral", "moonga"],
+                            "hessonite": ["hessonite", "gomed"],
+                            "cat's eye": ["cat's eye", "cats eye", "lehsunia"],
+                            "yellow topaz": ["yellow topaz"],
+                            "diamond": ["diamond"],
+                            "amethyst": ["amethyst"],
+                            "citrine": ["citrine"],
+                            "moonstone": ["moonstone"],
+                            "garnet": ["garnet"],
+                        }
+
                         for msg in recent_messages:
                             if msg.get("role") == "user":
-                                msg_content_lower = msg.get("content", "").lower()
-                                # Check if message contains correction signals + gemstone-related keywords
-                                has_correction = any(sig in msg_content_lower for sig in ["actually", "no", "wrong", "not", "i said", "correction", "mistake", "instead", "change"])
-                                has_gemstone_mention = any(gem in msg_content_lower for gem in [
-                                    "sapphire", "ruby", "emerald", "topaz", "pearl", "coral", "hessonite",
-                                    "cat's eye", "blue sapphire", "yellow sapphire", "neelam", "pukhraj",
-                                    "manik", "panna", "gomed", "lehsunia", "moonga", "moti", "diamond"
-                                ])
-                                if has_correction and has_gemstone_mention:
+                                msg_content = msg.get("content", "")
+                                msg_content_lower = msg_content.lower()
+
+                                # Check for product URLs in recent messages
+                                if "http" in msg_content or "gempundit.com" in msg_content_lower or "www." in msg_content_lower:
+                                    recent_url_shared = True
+                                    logger.info(f"🔗 Detected product URL in recent conversation for {phone}")
+
+                                # Method 1: Correction signals + gemstone mention
+                                has_correction = any(sig in msg_content_lower for sig in ["actually", "no", "wrong", "not", "i said", "correction", "mistake", "instead", "change", "sorry"])
+
+                                # Method 2: Customer mentions a DIFFERENT gemstone (even without correction words)
+                                # Check if customer is asking about a different gemstone than qualified one
+                                mentioned_different_gemstone = False
+                                for gemstone_name, keywords in gemstone_keywords.items():
+                                    if any(kw in msg_content_lower for kw in keywords):
+                                        # Customer mentioned this gemstone
+                                        if qualified_gemstone and gemstone_name.lower() != qualified_gemstone:
+                                            # It's a DIFFERENT gemstone than what they were qualified for
+                                            # Also check if they're asking about it (not just random mention)
+                                            if any(intent in msg_content_lower for intent in ["i want", "looking for", "need", "get me", "how much", "price"]):
+                                                mentioned_different_gemstone = True
+                                                logger.info(f"🔄 Detected different gemstone mention: {gemstone_name} vs qualified {qualified_gemstone}")
+                                                break
+
+                                if (has_correction and any(kw in msg_content_lower for gem_keywords in gemstone_keywords.values() for kw in gem_keywords)) or mentioned_different_gemstone:
                                     recent_gemstone_change = True
                                     logger.info(f"🔄 Detected recent gemstone change in conversation for {phone}")
                                     break
@@ -11148,6 +11188,8 @@ def handle_combined_message(phone, text):
 
                     if has_url:
                         logger.info(f"✅ Qualified lead {phone} sent new URL - allowing response to update product")
+                    elif recent_url_shared:
+                        logger.info(f"✅ Qualified lead {phone} shared URL in recent conversation - allowing re-qualification")
                     elif has_email and missing_email_in_lead:
                         logger.info(f"✅ Qualified lead {phone} provided missing email - allowing response to update")
                     elif has_name_signal or is_correction:
