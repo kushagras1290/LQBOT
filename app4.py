@@ -11015,36 +11015,11 @@ def handle_combined_message(phone, text):
                     qualified_leads.discard(phone)
                     # Continue processing as new lead
 
-                # Stop responding only if QUALIFIED (not disqualified/manual review/closed)
+                # For QUALIFIED leads - allow responses to handle post-qualification questions
+                # Bot should respond with "Our expert will discuss this with you during the call"
                 elif "Qualified" in qualification_decision and "Disqualified" not in qualification_decision and "Manual Review" not in qualification_decision:
-                    # Check for EXCEPTIONS - allow response even if qualified
-                    text_lower = text.lower()
-
-                    # Exception 1: New product URL (customer changed product)
-                    has_url = "http" in text or "gempundit.com" in text_lower or "www." in text_lower
-
-                    # Exception 2: Customer providing missing email/name
-                    has_email = "@" in text and "." in text
-                    has_name_signal = any(sig in text_lower for sig in ["my name is", "i am", "this is"])
-
-                    # Exception 3: Customer correcting bot's mistake
-                    correction_signals = ["no", "wrong", "not", "actually", "i said", "correction", "mistake"]
-                    is_correction = any(sig in text_lower for sig in correction_signals)
-
-                    # Exception 4: Customer asking about missing info (didn't provide before)
-                    missing_email_in_lead = not lead_data.get("Customer Email") or lead_data.get("Customer Email") == "Not provided"
-
-                    if has_url:
-                        logger.info(f"✅ Qualified lead {phone} sent new URL - allowing response to update product")
-                    elif has_email and missing_email_in_lead:
-                        logger.info(f"✅ Qualified lead {phone} provided missing email - allowing response to update")
-                    elif has_name_signal or is_correction:
-                        logger.info(f"✅ Qualified lead {phone} sent correction/name - allowing response to update")
-                    else:
-                        # No exceptions - stop responding
-                        logger.info(f"🚫 Lead {phone} already QUALIFIED - ignoring new messages (decision: {qualification_decision})")
-                        qualified_leads.add(phone)  # Mark in-memory
-                        return
+                    logger.info(f"✅ Qualified lead {phone} sent message - will respond per post-qualification instructions")
+                    qualified_leads.add(phone)  # Mark in-memory so GPT knows to use post-qualification responses
                 else:
                     logger.info(f"✅ Lead {phone} is {qualification_decision} - allowing responses (customer might change mind)")
         except Exception as e:
