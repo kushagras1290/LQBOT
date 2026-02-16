@@ -10439,8 +10439,46 @@ def handle_combined_message(phone, text):
                     has_name_signal = any(sig in text_lower for sig in ["my name is", "i am", "this is"])
 
                     # Exception 3: Customer correcting bot's mistake
-                    correction_signals = ["no", "wrong", "not", "actually", "i said", "correction", "mistake"]
+                    correction_signals = ["no", "wrong", "not", "actually", "i said", "correction", "mistake",
+                                          "changed my mind", "change my mind", "changed", "instead", "switch",
+                                          "want", "need", "different", "other", "nahi", "nhi", "galat"]
                     is_correction = any(sig in text_lower for sig in correction_signals)
+
+                    # Exception 3b: Current message mentions a DIFFERENT gemstone (direct check on current text)
+                    current_msg_gemstone_change = False
+                    gemstone_check_keywords = {
+                        "blue sapphire": ["blue sapphire", "neelam"],
+                        "yellow sapphire": ["yellow sapphire", "pukhraj"],
+                        "ruby": ["ruby", "manik"],
+                        "emerald": ["emerald", "panna"],
+                        "pearl": ["pearl", "moti"],
+                        "red coral": ["red coral", "coral", "moonga"],
+                        "hessonite": ["hessonite", "gomed"],
+                        "cat's eye": ["cat's eye", "cats eye", "lehsunia"],
+                        "yellow topaz": ["yellow topaz"],
+                        "diamond": ["diamond"],
+                        "amethyst": ["amethyst"],
+                        "citrine": ["citrine"],
+                        "moonstone": ["moonstone"],
+                        "garnet": ["garnet"],
+                        "aquamarine": ["aquamarine"],
+                        "tourmaline": ["tourmaline"],
+                        "peridot": ["peridot"],
+                        "opal": ["opal"],
+                        "alexandrite": ["alexandrite"],
+                        "white sapphire": ["white sapphire"],
+                        "white zircon": ["white zircon"],
+                        "blue topaz": ["blue topaz"],
+                        "iolite": ["iolite"],
+                        "turquoise": ["turquoise", "firoza"],
+                    }
+                    qualified_gem = lead_data.get("Gemstone", "").lower()
+                    for gem_name, gem_kws in gemstone_check_keywords.items():
+                        if any(kw in text_lower for kw in gem_kws):
+                            if qualified_gem and gem_name.lower() != qualified_gem.lower():
+                                current_msg_gemstone_change = True
+                                logger.info(f"🔄 Current message mentions different gemstone: {gem_name} vs qualified {qualified_gem}")
+                                break
 
                     # Exception 4: Customer asking about missing info (didn't provide before)
                     missing_email_in_lead = not lead_data.get("Customer Email") or lead_data.get("Customer Email") == "Not provided"
@@ -10517,6 +10555,8 @@ def handle_combined_message(phone, text):
                         logger.info(f"✅ Qualified lead {phone} provided missing email - allowing response to update")
                     elif has_name_signal or is_correction:
                         logger.info(f"✅ Qualified lead {phone} sent correction/name - allowing response to update")
+                    elif current_msg_gemstone_change:
+                        logger.info(f"✅ Qualified lead {phone} current message mentions different gemstone - allowing re-qualification")
                     elif recent_gemstone_change:
                         logger.info(f"✅ Qualified lead {phone} recently changed gemstone - allowing re-qualification")
                     else:
