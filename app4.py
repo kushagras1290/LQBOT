@@ -682,15 +682,38 @@ client = OpenAI(
 
 # --- Logging ---
 os.makedirs("logs", exist_ok=True)
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s | %(levelname)s | %(message)s",
-    handlers=[
-        logging.FileHandler("logs/app.log", encoding="utf-8"),
-        logging.StreamHandler()
-    ]
-)
+
+# Force logging config even under gunicorn (basicConfig is a no-op if handlers already exist)
 logger = logging.getLogger()
+logger.setLevel(logging.INFO)
+
+# Clear any existing handlers (e.g. gunicorn defaults) so our format is used
+if logger.handlers:
+    logger.handlers.clear()
+
+formatter = logging.Formatter("%(asctime)s | %(levelname)s | %(message)s")
+
+file_handler = logging.FileHandler("logs/app.log", encoding="utf-8")
+file_handler.setFormatter(formatter)
+logger.addHandler(file_handler)
+
+stream_handler = logging.StreamHandler()
+stream_handler.setFormatter(formatter)
+logger.addHandler(stream_handler)
+
+# Also configure gunicorn's error logger to use our format
+gunicorn_logger = logging.getLogger("gunicorn.error")
+if gunicorn_logger.handlers:
+    for handler in gunicorn_logger.handlers:
+        handler.setFormatter(formatter)
+
+# Log the public IP of this service instance (runs at import time, works under gunicorn)
+try:
+    _ip_response = requests.get("https://api.ipify.org?format=json", timeout=5)
+    logger.info(f"🌐 Service Public IP: {_ip_response.json().get('ip', 'Unknown')}")
+except Exception as _ip_err:
+    logger.warning(f"⚠️ Could not determine public IP: {_ip_err}")
+
 LEAD_LOG = "logs/leads.jsonl"
 DISQUALIFIED_LEAD_LOG = "logs/disqualified_leads.jsonl"
 IMAGES_DIR = "logs/images"  # Directory to store customer images
@@ -990,6 +1013,10 @@ PRODUCT_PRICES = {
         "min_price_per_carat": "100000",
         "max_price_per_carat": "2000000+"
     },
+    "PADPARADSCHA": {
+        "min_price_per_carat": "100000",
+        "max_price_per_carat": "2000000+"
+    },
 
     "PARAIBA TOURMALINE": {
         "min_price_per_carat": "200000",
@@ -1173,6 +1200,79 @@ PRODUCT_PRICES = {
     "BLUE ZIRCON": {
         "min_price_per_carat": 2000,
         "max_price_per_carat": "15000+"
+    },
+    "KYANITE": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "5000+"
+    },
+    "ORANGE KYANITE": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "5000+"
+    },
+    "BLUE KYANITE": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "5000+"
+    },
+    "RED KYANITE": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "5000+"
+    },
+    "GREEN KYANITE": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "5000+"
+    },
+    "FIRE OPAL": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "15000+"
+    },
+    "WHITE CORAL": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "5000+"
+    },
+    "NAVRATNA": {
+        "min_price_per_carat": 2000,
+        "max_price_per_carat": "50000+",
+        "notes": "Nine-gem combination - price varies by quality of individual stones"
+    },
+    "STAR RUBY": {
+        "min_price_per_carat": 5000,
+        "max_price_per_carat": "500000+"
+    },
+    "ROYAL BLUE SAPPHIRE": {
+        "min_price_per_carat": 10000,
+        "max_price_per_carat": "500000+",
+        "notes": "Premium Blue Sapphire variant"
+    },
+    "NO OIL EMERALD": {
+        "min_price_per_carat": 10000,
+        "max_price_per_carat": "500000+",
+        "notes": "Untreated emerald - commands significant premium"
+    },
+    "PANJSHIR EMERALD": {
+        "min_price_per_carat": 5000,
+        "max_price_per_carat": "500000+",
+        "notes": "Afghan origin, highly sought after"
+    },
+    "VIVID GREEN EMERALD": {
+        "min_price_per_carat": 10000,
+        "max_price_per_carat": "500000+"
+    },
+    "SPINEL": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "50000+"
+    },
+    "AMBER": {
+        "min_price_per_carat": 200,
+        "max_price_per_carat": "3000+"
+    },
+    "AMETRINE": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "5000+"
+    },
+    "MOLDAVITE": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "15000+",
+        "notes": "Rare meteorite impact glass - Czech origin"
     }
 }
 
@@ -1181,16 +1281,16 @@ PRODUCT_PRICES = {
 # We DO NOT sell plain metal bullion - only gemstone jewelry settings
 # ============================================================================
 
-# Gold rates per 10 grams (as of Feb 9, 2026) - FOR GEMSTONE JEWELRY
+# Gold rates per 10 grams (as of Feb 23, 2026) - FOR GEMSTONE JEWELRY
 GOLD_RATES_PER_10G = {
-    "14K": 96285,
-    "18K": 122545,
-    "22K": 148009,
-    "24K": 159150
+    "14K": 97864,
+    "18K": 124555,
+    "22K": 150436,
+    "24K": 161760
 }
 
 # Platinum rate per 10 grams - FOR GEMSTONE JEWELRY
-PLATINUM_RATE_PER_10G = 71560
+PLATINUM_RATE_PER_10G = 78780
 
 # Silver & Panchdhatu fixed price ranges by jewelry type - FOR GEMSTONE JEWELRY
 SILVER_PANCHDHATU_PRICES = {
@@ -1248,25 +1348,25 @@ def get_silver_panchdhatu_price_range(jewelry_type):
 
 # --- Currency Conversion Rates (INR to other currencies) ---
 INR_TO_CURRENCY = {
-    "AFN": 0.75, "ALL": 0.94, "DZD": 1.6582, "ARS": 18.5502, "AMD": 4.30,
-    "AUD": 0.0192, "AZN": 0.019, "BHD": 0.0048, "BDT": 1.5768, "BYN": 375.7912,
-    "BOB": 0.041, "BAM": 0.022, "BRL": 0.0704, "BGN": 0.021, "CAD": 0.0176,
-    "KHR": 49.3, "XAF": 7.1388, "CLP": 11.5142, "CNY": 0.087, "COP": 48.2348,
-    "CRC": 6.4324, "HRK": 0.093, "DKK": 0.0814, "DOP": 0.8152, "EGP": 0.62,
-    "EUR": 0.0108, "GEL": 0.0352, "GHS": 0.1346, "HKD": 0.0996, "HUF": 4.188,
-    "ISK": 1.66, "IDR": 213.74, "IRR": 518, "IQD": 15.8, "ILS": 0.048,
-    "JPY": 2.0032, "JOD": 0.0092, "KES": 1.6626, "KWD": 0.0038, "KZT": 6.5044,
-    "LAK": 244, "LBP": 1149.9208, "MYR": 0.0518, "MXN": 0.2302, "MAD": 0.1184,
-    "MMK": 23.67, "NPR": 1.8536, "NZD": 0.0222, "NGN": 18.4876, "NOK": 0.128,
-    "OMR": 0.0048, "PKR": 3.39, "PAB": 0.0128, "PEN": 0.0434, "PHP": 0.7542,
-    "PLN": 0.0458, "QAR": 0.044, "RON": 0.0556, "RUB": 1.0114, "SAR": 0.048,
-    "RSD": 1.15, "SGD": 0.0164, "ZAR": 0.2118, "KRW": 18.4994, "LKR": 3.45,
-    "SEK": 0.1178, "CHF": 0.0102, "TWD": 0.4012, "THB": 0.4038, "TRY": 0.5488,
-    "UGX": 45.27, "UAH": 0.5434, "AED": 0.048, "GBP": 0.0096, "USD": 0.0128,
-    "UYU": 0.5076, "VES": 0.41, "VND": 336.2342, "ZMW": 0.20, "ZWL": 3.23,
-    "INR": 1.0, "CZK": 0.2632, "GTQ": 0.0996, "NIC": 0.4764, "PYG": 84.8024,
-    "TND": 0.0374, "UZS": 153.9386, "MGA": 59.2438, "MUR": 0.5998,
-    "XOF": 7.1388, "AOA": 11.7856
+    "AFN": 0.75, "ALL": 0.94, "DZD": 1.6468, "ARS": 18.2846, "AMD": 4.30,
+    "AUD": 0.0182, "AZN": 0.019, "BHD": 0.0048, "BDT": 1.5568, "BYN": 361.6104,
+    "BOB": 0.041, "BAM": 0.022, "BRL": 0.0664, "BGN": 0.021, "CAD": 0.0172,
+    "KHR": 49.3, "XAF": 7.1388, "CLP": 10.9528, "CNY": 0.087, "COP": 46.0706,
+    "CRC": 6.3488, "HRK": 0.093, "DKK": 0.0796, "DOP": 0.8004, "EGP": 0.5942,
+    "EUR": 0.0108, "GEL": 0.0344, "GHS": 0.1388, "HKD": 0.0984, "HUF": 4.0626,
+    "ISK": 1.66, "IDR": 211.7718, "IRR": 518, "IQD": 15.8, "ILS": 0.048,
+    "JPY": 1.9564, "JOD": 0.0088, "KES": 1.6388, "KWD": 0.0038, "KZT": 6.3888,
+    "LAK": 244, "LBP": 1095.1628, "MYR": 0.0498, "MXN": 0.2198, "MAD": 0.1166,
+    "MMK": 23.67, "NPR": 1.8644, "NZD": 0.022, "NGN": 17.5884, "NOK": 0.1222,
+    "OMR": 0.0048, "PKR": 3.39, "PAB": 0.0126, "PEN": 0.0428, "PHP": 0.7426,
+    "PLN": 0.0448, "QAR": 0.044, "RON": 0.0544, "RUB": 0.9678, "SAR": 0.0474,
+    "RSD": 1.15, "SGD": 0.016, "ZAR": 0.2034, "KRW": 18.3458, "LKR": 3.45,
+    "SEK": 0.1128, "CHF": 0.0098, "TWD": 0.3986, "THB": 0.3986, "TRY": 0.5482,
+    "UGX": 45.27, "UAH": 0.5456, "AED": 0.0464, "GBP": 0.0092, "USD": 0.0126,
+    "UYU": 0.4938, "VES": 0.41, "VND": 328.5488, "ZMW": 0.20, "ZWL": 3.23,
+    "INR": 1.0, "CZK": 0.2592, "GTQ": 0.0986, "NIC": 0.4694, "PYG": 85.6872,
+    "TND": 0.0362, "UZS": 155.186, "MGA": 56.6186, "MUR": 0.5826,
+    "XOF": 6.9884, "AOA": 11.6212
 }
 
 # --- Gemstone alternatives for budget-conscious customers ---
@@ -3668,16 +3768,16 @@ Bot: "We specialize in gemstone jewelry. All our jewelry pieces are designed to 
 
 Which gemstone are you interested in setting?"
 
-**GEMSTONE JEWELRY RATES (as of Feb 9, 2026):**
+**GEMSTONE JEWELRY RATES (as of Feb 23, 2026):**
 
 **GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY:**
-- 14K Gold: ₹96,285
-- 18K Gold: ₹1,22,545
-- 22K Gold: ₹1,48,009
-- 24K Gold: ₹1,59,150
+- 14K Gold: ₹97,864
+- 18K Gold: ₹1,24,555
+- 22K Gold: ₹1,50,436
+- 24K Gold: ₹1,61,760
 
 **PLATINUM RATE (per 10 grams):**
-- Platinum: ₹71,560
+- Platinum: ₹78,780
 
 **SILVER & PANCHDHATU PRICE RANGES:**
 - Rings: ₹1,800 - ₹3,500
@@ -3700,10 +3800,10 @@ REMEMBER: We only sell gemstone jewelry. If they ask for plain metal, redirect t
 **Example - Gold Jewelry:**
 User: "How much for a 22K gold ring?"
 Bot: "Our current gold pricing for gemstone jewelry:
-- 14K Gold: ₹96,285 per 10g
-- 18K Gold: ₹1,22,545 per 10g
-- 22K Gold: ₹1,48,009 per 10g
-- 24K Gold: ₹1,59,150 per 10g
+- 14K Gold: ₹97,864 per 10g
+- 18K Gold: ₹1,24,555 per 10g
+- 22K Gold: ₹1,50,436 per 10g
+- 24K Gold: ₹1,61,760 per 10g
 
 These are base gold rates and don't include other charges. Our expert can provide exact pricing based on your specific requirements.
 
@@ -3711,7 +3811,7 @@ Which gemstone are you looking to set in the ring?"
 
 **Example - Platinum Jewelry:**
 User: "Platinum ring price?"
-Bot: "Our current platinum rate for gemstone jewelry is ₹71,560 per 10g.
+Bot: "Our current platinum rate for gemstone jewelry is ₹78,780 per 10g.
 
 This is the base platinum rate and doesn't include other charges. Our expert can provide exact pricing based on your requirements.
 
@@ -5859,7 +5959,16 @@ def check_follow_ups():
                 
                 # Send follow-up message
                 send_whatsapp_text(phone, follow_up_message)
-                
+
+                # Save follow-up to conversation history so it's recorded in the database
+                try:
+                    history = load_history(phone)
+                    history.append({"role": "assistant", "content": f"[Re-engagement Follow-up] {follow_up_message}"})
+                    save_history(phone, history)
+                    logger.info(f"💾 Re-engagement follow-up saved to conversation history for {phone}")
+                except Exception as hist_err:
+                    logger.error(f"Failed to save follow-up to history for {phone}: {hist_err}")
+
                 # Mark as scheduled
                 conversation_state_db[phone]["follow_up_scheduled"] = True
                 logger.info(f"✅ Follow-up sent to {phone}")
@@ -6150,10 +6259,25 @@ def scrape_gemstone_name(url: str) -> dict:
         
         # Extract gemstone - START WITH URL (most reliable!)
         gemstone_keywords = [
-            "Blue Sapphire", "Yellow Sapphire", "Pink Sapphire", "White Sapphire",
-            "Padparadscha Sapphire", "Ruby", "Emerald", "Pearl", "Coral", 
-            "Hessonite", "Cat's Eye", "Diamond", "Opal", "Amethyst", "Citrine",
-            "Topaz", "Garnet", "Peridot", "Aquamarine", "Sapphire"
+            "Blue Kyanite", "Green Kyanite", "Red Kyanite", "Orange Kyanite", "Kyanite",
+            "Padparadscha Sapphire", "Padparadscha", "Cornflower Blue Sapphire", "Royal Blue Sapphire",
+            "Kashmir Blue Sapphire", "Ceylon Blue Sapphire",
+            "Pitambari Neelam", "Blue Sapphire", "Yellow Sapphire", "Pink Sapphire", "White Sapphire",
+            "Pigeon Blood Ruby", "Burmese Ruby", "Star Ruby",
+            "Colombian Emerald", "Zambian Emerald", "Panjshir Emerald", "No Oil Emerald", "Vivid Green Emerald",
+            "Paraiba Tourmaline", "Green Tourmaline", "Pink Tourmaline", "Tourmaline",
+            "Blue Spinel", "Spinel",
+            "Blue Zircon", "White Zircon", "Zircon",
+            "Swiss Blue Topaz", "Blue Topaz", "Yellow Topaz", "Topaz",
+            "Fire Opal", "Australian Opal",
+            "Alexandrite",
+            "Red Coral", "White Coral",
+            "Cat's Eye", "Cats Eye",
+            "Ruby", "Emerald", "Pearl", "Coral", "Hessonite",
+            "Diamond", "Opal", "Amethyst", "Ametrine", "Citrine",
+            "Garnet", "Peridot", "Aquamarine", "Tanzanite", "Iolite", "Moonstone",
+            "Turquoise", "Lapis Lazuli", "Amber", "Moldavite", "Navratna",
+            "Sapphire"
         ]
         
         # 1. CHECK URL FIRST (most reliable - e.g., "blue-sapphire" in slug)
@@ -8612,19 +8736,36 @@ def get_region_headers(phone: str, url: str) -> dict:
 
 
 def fetch_html(url: str, timeout=15, phone: str = None):
-    """Fetch HTML with simple headers"""
+    """Fetch HTML with rotating user-agents and realistic browser headers"""
+
+    # Rotate user agents to avoid fingerprinting
+    user_agents = [
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0',
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15',
+        'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    ]
+
     try:
         headers = {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
-            'Accept-Language': 'en-US,en;q=0.9',
+            'User-Agent': random.choice(user_agents),
+            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
+            'Accept-Language': 'en-US,en;q=0.9,hi;q=0.8',
             'Accept-Encoding': 'gzip, deflate, br',
             'DNT': '1',
             'Connection': 'keep-alive',
             'Upgrade-Insecure-Requests': '1',
+            'Sec-Fetch-Dest': 'document',
+            'Sec-Fetch-Mode': 'navigate',
+            'Sec-Fetch-Site': 'none',
+            'Sec-Fetch-User': '?1',
+            'Cache-Control': 'max-age=0',
+            'Referer': 'https://www.google.com/',
         }
-        
-        res = requests.get(url, headers=headers, timeout=timeout, allow_redirects=True)
+
+        session = requests.Session()
+        res = session.get(url, headers=headers, timeout=timeout, allow_redirects=True)
         res.raise_for_status()
         return res.text
     except Exception as e:
@@ -8781,24 +8922,77 @@ def parse_product(html: str, url: str, phone: str = None) -> dict:
             out["treatment"] = "Heated"
 
     # Extract gemstone type
+    # IMPORTANT: More specific names MUST come before generic ones
+    # e.g., "Blue Kyanite" before "Kyanite", "Star Ruby" before "Ruby", "Fire Opal" before "Opal"
+    # Full list covers ALL gems from GemPundit catalog + common variants
     gemstone_keywords = [
-        "Blue Sapphire", "Yellow Sapphire", "Pink Sapphire", "White Sapphire",
-        "Ruby", "Emerald", "Pearl", "Coral", "Hessonite", "Cat's Eye",
-        "Diamond", "Opal", "Amethyst", "Citrine", "Topaz", "Garnet",
-        "Peridot", "Aquamarine", "Sapphire"
+        # Kyanite variants (before Sapphire!)
+        "Blue Kyanite", "Green Kyanite", "Red Kyanite", "Orange Kyanite", "Kyanite",
+        # Sapphire variants (specific before generic)
+        "Padparadscha Sapphire", "Padparadscha",
+        "Cornflower Blue Sapphire", "Royal Blue Sapphire",
+        "Kashmir Blue Sapphire", "Ceylon Blue Sapphire", "Ceylon Yellow Sapphire", "Ceylon White Sapphire",
+        "Pitambari Neelam", "Blue Sapphire", "Yellow Sapphire", "Pink Sapphire", "White Sapphire",
+        # Ruby variants
+        "Pigeon Blood Ruby", "Burmese Ruby", "Star Ruby",
+        # Emerald variants
+        "Colombian Emerald", "Zambian Emerald", "Panjshir Emerald", "No Oil Emerald", "Vivid Green Emerald",
+        # Tourmaline variants
+        "Paraiba Tourmaline", "Green Tourmaline", "Pink Tourmaline", "Tourmaline",
+        # Spinel variants
+        "Blue Spinel", "Spinel",
+        # Zircon variants
+        "Blue Zircon", "White Zircon", "Zircon",
+        # Topaz variants
+        "Swiss Blue Topaz", "Blue Topaz", "Yellow Topaz", "Topaz",
+        # Opal variants
+        "Fire Opal", "Australian Opal", "Ethiopian Opal",
+        # Alexandrite variants
+        "Alexandrite Cats Eye", "Alexandrite",
+        # Coral variants
+        "Red Coral", "White Coral",
+        # Cat's Eye variants
+        "Chrysoberyl Cats Eye", "Quartz Cats Eye", "Cat's Eye", "Cats Eye",
+        # Quartz variants
+        "Rose Quartz", "Smoky Quartz",
+        # Main gemstones
+        "Ruby", "Emerald", "Pearl", "Coral", "Hessonite", "Diamond",
+        "Opal", "Amethyst", "Ametrine", "Citrine", "Garnet",
+        "Peridot", "Aquamarine", "Tanzanite", "Iolite", "Moonstone",
+        "Turquoise", "Lapis Lazuli", "Labradorite", "Jade",
+        "Malachite", "Carnelian", "Bloodstone", "Aventurine",
+        "Amber", "Moldavite", "Navratna",
+        "Tiger Eye", "Onyx",
+        # Generic sapphire last (catches any remaining sapphire variants)
+        "Sapphire"
     ]
 
-    name_text = out.get("name", "").lower()
+    # STEP 1: Check URL slug FIRST (most reliable - e.g., "padparadscha-gp134282", "blue-kyanite-gp65608")
+    url_lower = url.lower()
     for gem in gemstone_keywords:
-        if gem.lower() in name_text:
+        gem_hyphenated = gem.lower().replace(" ", "-")
+        gem_spaced = gem.lower()
+        if gem_hyphenated in url_lower or gem_spaced in url_lower:
             out["gemstone"] = gem
+            logger.info(f"💎 Found gemstone '{gem}' in URL slug")
             break
 
+    # STEP 2: If not in URL, check product name (h1 title)
+    if "gemstone" not in out:
+        name_text = out.get("name", "").lower()
+        for gem in gemstone_keywords:
+            if gem.lower() in name_text:
+                out["gemstone"] = gem
+                logger.info(f"💎 Found gemstone '{gem}' in product name")
+                break
+
+    # STEP 3: If still not found, check full page text (LAST resort - less reliable due to related products)
     if "gemstone" not in out:
         search_text = (out.get("name", "") + " " + spec_text).lower()
         for gem in gemstone_keywords:
             if gem.lower() in search_text:
                 out["gemstone"] = gem
+                logger.info(f"💎 Found gemstone '{gem}' in page text (fallback)")
                 break
 
     # Extract certification
@@ -8828,8 +9022,20 @@ def parse_category(html: str, url: str) -> dict:
     if cat:
         out["category_name"] = cat
         
-        gemstone_keywords = ["Ruby", "Sapphire", "Emerald", "Pearl", "Coral", "Yellow Sapphire", 
-                             "Blue Sapphire", "Hessonite", "Cat's Eye", "Diamond", "Opal"]
+        gemstone_keywords = ["Blue Kyanite", "Green Kyanite", "Red Kyanite", "Orange Kyanite", "Kyanite",
+                             "Padparadscha Sapphire", "Padparadscha",
+                             "Cornflower Blue Sapphire", "Royal Blue Sapphire", "Kashmir Blue Sapphire",
+                             "Pitambari Neelam", "Blue Sapphire", "Yellow Sapphire", "Pink Sapphire", "White Sapphire",
+                             "Pigeon Blood Ruby", "Burmese Ruby", "Star Ruby", "Ruby",
+                             "Colombian Emerald", "Panjshir Emerald", "Zambian Emerald", "Emerald",
+                             "Paraiba Tourmaline", "Tourmaline", "Blue Spinel", "Spinel",
+                             "Pearl", "Red Coral", "White Coral", "Coral", "Hessonite", "Cat's Eye",
+                             "Diamond", "Fire Opal", "Opal", "Blue Zircon", "Zircon",
+                             "Blue Topaz", "Yellow Topaz", "Topaz",
+                             "Alexandrite", "Tanzanite", "Iolite", "Moonstone",
+                             "Amethyst", "Ametrine", "Citrine", "Garnet", "Peridot", "Aquamarine",
+                             "Turquoise", "Lapis Lazuli", "Amber", "Moldavite", "Navratna",
+                             "Sapphire"]
         for gem in gemstone_keywords:
             if gem.lower() in cat.lower():
                 out["gemstone"] = gem
@@ -9125,21 +9331,49 @@ def call_openai_with_websearch(user_text: str, context: list, scraped_data: dict
             currency_name = user_country_codes[phone].get("currency_name", "United States Dollar")
             customer_timezone = user_country_codes[phone].get("timezone", "UTC")
         
+        # Extract the original user message (before scraped data was appended)
+        # The caller appends [PRODUCT 1], [PRODUCT DETAILS, [MULTIPLE PRODUCTS, etc.
+        original_user_text = user_text
+        for marker in ["[PRODUCT 1]", "[PRODUCT DETAILS", "[MULTIPLE PRODUCTS", "[COMPETITOR", "[CARVED STONE", "[Customer Info:"]:
+            idx = original_user_text.find(marker)
+            if idx != -1:
+                original_user_text = original_user_text[:idx].strip()
+                break
+
         price_query_keywords = ["price", "cost", "how much", "pricing", "rate", "charges"]
-        is_price_query = any(keyword in user_text.lower() for keyword in price_query_keywords)
-        
+        is_price_query = any(keyword in original_user_text.lower() for keyword in price_query_keywords)
+
         # Check if user is asking about origin specifically
         origin_keywords = ["origin", "where from", "from where", "which country", "ceylon", "burma", "kashmir", "sri lanka", "brazilian", "african", "zambian"]
-        is_origin_query = any(keyword in user_text.lower() for keyword in origin_keywords)
+        is_origin_query = any(keyword in original_user_text.lower() for keyword in origin_keywords)
         
         gemstone_mentioned = None
-        for gemstone in PRODUCT_PRICES.keys():
-            if gemstone.lower() in user_text.lower():
-                gemstone_mentioned = gemstone
-                break
-        
+
+        # Priority 1: If scraped_data has a gemstone type, use that (most accurate)
+        if scraped_data and not scraped_data.get("error"):
+            scraped_gemstone = (scraped_data.get("gemstone") or scraped_data.get("name") or "").upper().strip()
+            if scraped_gemstone:
+                # Try exact match first
+                if scraped_gemstone in PRODUCT_PRICES:
+                    gemstone_mentioned = scraped_gemstone
+                else:
+                    # Try partial match: check if any PRODUCT_PRICES key is in the scraped name or vice versa
+                    # Sort by key length descending so longer/more specific keys match first
+                    for key in sorted(PRODUCT_PRICES.keys(), key=len, reverse=True):
+                        if key in scraped_gemstone or scraped_gemstone in key:
+                            gemstone_mentioned = key
+                            break
+
+        # Priority 2: Fall back to matching against user's original text only (not enhanced text with scraped data)
+        if not gemstone_mentioned:
+            # Sort by key length descending so "BLUE SAPPHIRE" matches before "SAPPHIRE", etc.
+            for gemstone in sorted(PRODUCT_PRICES.keys(), key=len, reverse=True):
+                if gemstone.lower() in original_user_text.lower():
+                    gemstone_mentioned = gemstone
+                    break
+
         enhanced_user_text = user_text
-        
+
         if is_price_query and gemstone_mentioned:
             price_info = get_product_price_info(gemstone_mentioned, currency_code)
             if price_info:
@@ -10197,6 +10431,15 @@ def schedule_followup_pings(phone):
                 # Send ping
                 send_whatsapp_text(phone_copy, message)
                 logger.info(f"📬 Sent GPT ping #{ping_num} to {phone_copy} (session: {session_copy[:8]})")
+
+                # Save ping to conversation history so it's recorded in the database
+                try:
+                    history = load_history(phone_copy)
+                    history.append({"role": "assistant", "content": f"[Follow-up Ping #{ping_num}] {message}"})
+                    save_history(phone_copy, history)
+                    logger.info(f"💾 Ping #{ping_num} saved to conversation history for {phone_copy}")
+                except Exception as hist_err:
+                    logger.error(f"Failed to save ping to history for {phone_copy}: {hist_err}")
                 
                 # Handle final ping disqualification
                 if is_final_ping:
@@ -10421,9 +10664,19 @@ def handle_combined_message(phone, text):
     
     cancel_ping_cycle(phone)
 
-    # Check if lead is already QUALIFIED (not disqualified/manual review) - stop responding
-    # Disqualified/manual review leads can still change their mind, so allow responses
-    # EXCEPTION: Allow responses for specific edge cases even if qualified
+    # FAST in-memory check FIRST (catches same-worker repeat messages immediately)
+    if phone in qualified_leads:
+        # Quick exception check for critical cases only (new product URL or gemstone change)
+        text_lower = text.lower()
+        has_url = "http" in text or "gempundit.com" in text_lower or "www." in text_lower
+        if has_url:
+            logger.info(f"✅ Qualified lead {phone} sent new URL - allowing response (in-memory fast check)")
+        else:
+            logger.info(f"🚫 Lead {phone} already in qualified_leads (in-memory) - blocking response")
+            return
+
+    # Check if lead is already processed in Supabase (persistent across restarts/workers)
+    # This catches cases where the in-memory set doesn't have the phone (different worker or restart)
     if supabase:
         try:
             phone_normalized = str(phone).strip()
@@ -10440,8 +10693,9 @@ def handle_combined_message(phone, text):
                     qualified_leads.discard(phone)
                     # Continue processing as new lead
 
-                # Stop responding only if QUALIFIED (not disqualified/manual review/closed)
-                elif "Qualified" in qualification_decision and "Disqualified" not in qualification_decision and "Manual Review" not in qualification_decision:
+                # Stop responding if lead has ANY qualification decision (Qualified, Support Ticket, Astro Session, Budget Escalation, Disqualified)
+                # Only exceptions: Manual Review (needs human follow-up) and Closed (treated as new lead above)
+                elif qualification_decision and "Manual Review" not in qualification_decision:
                     # Check for EXCEPTIONS - allow response even if qualified
                     text_lower = text.lower()
 
@@ -10517,14 +10771,38 @@ def handle_combined_message(phone, text):
                             "emerald": ["emerald", "panna"],
                             "pearl": ["pearl", "moti"],
                             "red coral": ["red coral", "coral", "moonga"],
+                            "white coral": ["white coral"],
                             "hessonite": ["hessonite", "gomed"],
                             "cat's eye": ["cat's eye", "cats eye", "lehsunia"],
                             "yellow topaz": ["yellow topaz"],
+                            "blue topaz": ["blue topaz"],
                             "diamond": ["diamond"],
                             "amethyst": ["amethyst"],
-                            "citrine": ["citrine"],
+                            "ametrine": ["ametrine"],
+                            "citrine": ["citrine", "sunela"],
                             "moonstone": ["moonstone"],
                             "garnet": ["garnet"],
+                            "kyanite": ["kyanite"],
+                            "blue kyanite": ["blue kyanite"],
+                            "green kyanite": ["green kyanite"],
+                            "red kyanite": ["red kyanite"],
+                            "orange kyanite": ["orange kyanite"],
+                            "tourmaline": ["tourmaline"],
+                            "tanzanite": ["tanzanite"],
+                            "iolite": ["iolite", "neeli"],
+                            "zircon": ["zircon"],
+                            "spinel": ["spinel"],
+                            "alexandrite": ["alexandrite"],
+                            "opal": ["opal"],
+                            "fire opal": ["fire opal"],
+                            "padparadscha": ["padparadscha"],
+                            "peridot": ["peridot"],
+                            "aquamarine": ["aquamarine"],
+                            "turquoise": ["turquoise", "firoza"],
+                            "lapis lazuli": ["lapis lazuli"],
+                            "amber": ["amber"],
+                            "moldavite": ["moldavite"],
+                            "navratna": ["navratna", "navaratna"],
                         }
 
                         for msg in recent_messages:
@@ -10537,24 +10815,25 @@ def handle_combined_message(phone, text):
                                     recent_url_shared = True
                                     logger.info(f"🔗 Detected product URL in recent conversation for {phone}")
 
-                                # Method 1: Correction signals + gemstone mention
-                                has_correction = any(sig in msg_content_lower for sig in ["actually", "no", "wrong", "not", "i said", "correction", "mistake", "instead", "change", "sorry"])
+                                # Method 1: Correction signals + DIFFERENT gemstone mention
+                                has_correction = any(sig in msg_content_lower for sig in ["actually", "wrong", "i said", "correction", "mistake", "instead", "change to", "sorry"])
 
-                                # Method 2: Customer mentions a DIFFERENT gemstone (even without correction words)
-                                # Check if customer is asking about a different gemstone than qualified one
+                                # Check if message mentions a DIFFERENT gemstone than the qualified one
+                                correction_mentions_different_gemstone = False
                                 mentioned_different_gemstone = False
                                 for gemstone_name, keywords in gemstone_keywords.items():
                                     if any(kw in msg_content_lower for kw in keywords):
                                         # Customer mentioned this gemstone
                                         if qualified_gemstone and gemstone_name.lower() != qualified_gemstone:
                                             # It's a DIFFERENT gemstone than what they were qualified for
-                                            # Also check if they're asking about it (not just random mention)
+                                            correction_mentions_different_gemstone = True
+                                            # Method 2: Also check if they're asking about it with intent (even without correction words)
                                             if any(intent in msg_content_lower for intent in ["i want", "looking for", "need", "get me", "how much", "price"]):
                                                 mentioned_different_gemstone = True
                                                 logger.info(f"🔄 Detected different gemstone mention: {gemstone_name} vs qualified {qualified_gemstone}")
-                                                break
+                                            break
 
-                                if (has_correction and any(kw in msg_content_lower for gem_keywords in gemstone_keywords.values() for kw in gem_keywords)) or mentioned_different_gemstone:
+                                if (has_correction and correction_mentions_different_gemstone) or mentioned_different_gemstone:
                                     recent_gemstone_change = True
                                     logger.info(f"🔄 Detected recent gemstone change in conversation for {phone}")
                                     break
@@ -10575,7 +10854,7 @@ def handle_combined_message(phone, text):
                         logger.info(f"✅ Qualified lead {phone} recently changed gemstone - allowing re-qualification")
                     else:
                         # No exceptions - stop responding
-                        logger.info(f"🚫 Lead {phone} already QUALIFIED - ignoring new messages (decision: {qualification_decision})")
+                        logger.info(f"🚫 Lead {phone} already processed - ignoring new messages (decision: {qualification_decision})")
                         qualified_leads.add(phone)  # Mark in-memory
                         return
                 else:
@@ -12149,7 +12428,7 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
 
             useEffect(() => {
                 fetchChat();
-                const intervalId = setInterval(fetchChat, 5000);
+                const intervalId = setInterval(fetchChat, 30000);
                 return () => clearInterval(intervalId);
             }, [fetchChat]);
 
@@ -12335,7 +12614,7 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
             useEffect(() => {
                 if (!phoneClean) return;
                 fetchChat();
-                const intervalId = setInterval(fetchChat, 5000);
+                const intervalId = setInterval(fetchChat, 30000);
                 return () => clearInterval(intervalId);
             }, [phoneClean, fetchChat]);
 
@@ -12489,7 +12768,7 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
 
             useEffect(() => { fetchChats(); }, [fetchChats]);
             useEffect(() => {
-                const intervalId = setInterval(fetchChats, 5000);
+                const intervalId = setInterval(fetchChats, 30000);
                 return () => clearInterval(intervalId);
             }, [fetchChats]);
             useEffect(() => { setPage(1); }, [search, mutedOnly]);
