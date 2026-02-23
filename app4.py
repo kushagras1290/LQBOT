@@ -1216,6 +1216,59 @@ PRODUCT_PRICES = {
     "GREEN KYANITE": {
         "min_price_per_carat": 500,
         "max_price_per_carat": "5000+"
+    },
+    "FIRE OPAL": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "15000+"
+    },
+    "WHITE CORAL": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "5000+"
+    },
+    "NAVRATNA": {
+        "min_price_per_carat": 2000,
+        "max_price_per_carat": "50000+",
+        "notes": "Nine-gem combination - price varies by quality of individual stones"
+    },
+    "STAR RUBY": {
+        "min_price_per_carat": 5000,
+        "max_price_per_carat": "500000+"
+    },
+    "ROYAL BLUE SAPPHIRE": {
+        "min_price_per_carat": 10000,
+        "max_price_per_carat": "500000+",
+        "notes": "Premium Blue Sapphire variant"
+    },
+    "NO OIL EMERALD": {
+        "min_price_per_carat": 10000,
+        "max_price_per_carat": "500000+",
+        "notes": "Untreated emerald - commands significant premium"
+    },
+    "PANJSHIR EMERALD": {
+        "min_price_per_carat": 5000,
+        "max_price_per_carat": "500000+",
+        "notes": "Afghan origin, highly sought after"
+    },
+    "VIVID GREEN EMERALD": {
+        "min_price_per_carat": 10000,
+        "max_price_per_carat": "500000+"
+    },
+    "SPINEL": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "50000+"
+    },
+    "AMBER": {
+        "min_price_per_carat": 200,
+        "max_price_per_carat": "3000+"
+    },
+    "AMETRINE": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "5000+"
+    },
+    "MOLDAVITE": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "15000+",
+        "notes": "Rare meteorite impact glass - Czech origin"
     }
 }
 
@@ -6202,10 +6255,25 @@ def scrape_gemstone_name(url: str) -> dict:
         
         # Extract gemstone - START WITH URL (most reliable!)
         gemstone_keywords = [
-            "Blue Sapphire", "Yellow Sapphire", "Pink Sapphire", "White Sapphire",
-            "Padparadscha Sapphire", "Ruby", "Emerald", "Pearl", "Coral", 
-            "Hessonite", "Cat's Eye", "Diamond", "Opal", "Amethyst", "Citrine",
-            "Topaz", "Garnet", "Peridot", "Aquamarine", "Sapphire"
+            "Blue Kyanite", "Green Kyanite", "Red Kyanite", "Orange Kyanite", "Kyanite",
+            "Padparadscha Sapphire", "Cornflower Blue Sapphire", "Royal Blue Sapphire",
+            "Kashmir Blue Sapphire", "Ceylon Blue Sapphire",
+            "Pitambari Neelam", "Blue Sapphire", "Yellow Sapphire", "Pink Sapphire", "White Sapphire",
+            "Pigeon Blood Ruby", "Burmese Ruby", "Star Ruby",
+            "Colombian Emerald", "Zambian Emerald", "Panjshir Emerald", "No Oil Emerald", "Vivid Green Emerald",
+            "Paraiba Tourmaline", "Green Tourmaline", "Pink Tourmaline", "Tourmaline",
+            "Blue Spinel", "Spinel",
+            "Blue Zircon", "White Zircon", "Zircon",
+            "Swiss Blue Topaz", "Blue Topaz", "Yellow Topaz", "Topaz",
+            "Fire Opal", "Australian Opal",
+            "Alexandrite",
+            "Red Coral", "White Coral",
+            "Cat's Eye", "Cats Eye",
+            "Ruby", "Emerald", "Pearl", "Coral", "Hessonite",
+            "Diamond", "Opal", "Amethyst", "Ametrine", "Citrine",
+            "Garnet", "Peridot", "Aquamarine", "Tanzanite", "Iolite", "Moonstone",
+            "Turquoise", "Lapis Lazuli", "Amber", "Moldavite", "Navratna",
+            "Sapphire"
         ]
         
         # 1. CHECK URL FIRST (most reliable - e.g., "blue-sapphire" in slug)
@@ -8850,11 +8918,48 @@ def parse_product(html: str, url: str, phone: str = None) -> dict:
             out["treatment"] = "Heated"
 
     # Extract gemstone type
+    # IMPORTANT: More specific names MUST come before generic ones
+    # e.g., "Blue Kyanite" before "Kyanite", "Star Ruby" before "Ruby", "Fire Opal" before "Opal"
+    # Full list covers ALL gems from GemPundit catalog + common variants
     gemstone_keywords = [
-        "Blue Sapphire", "Yellow Sapphire", "Pink Sapphire", "White Sapphire",
-        "Ruby", "Emerald", "Pearl", "Coral", "Hessonite", "Cat's Eye",
-        "Diamond", "Opal", "Amethyst", "Citrine", "Topaz", "Garnet",
-        "Peridot", "Aquamarine", "Sapphire"
+        # Kyanite variants (before Sapphire!)
+        "Blue Kyanite", "Green Kyanite", "Red Kyanite", "Orange Kyanite", "Kyanite",
+        # Sapphire variants (specific before generic)
+        "Padparadscha Sapphire", "Cornflower Blue Sapphire", "Royal Blue Sapphire",
+        "Kashmir Blue Sapphire", "Ceylon Blue Sapphire", "Ceylon Yellow Sapphire", "Ceylon White Sapphire",
+        "Pitambari Neelam", "Blue Sapphire", "Yellow Sapphire", "Pink Sapphire", "White Sapphire",
+        # Ruby variants
+        "Pigeon Blood Ruby", "Burmese Ruby", "Star Ruby",
+        # Emerald variants
+        "Colombian Emerald", "Zambian Emerald", "Panjshir Emerald", "No Oil Emerald", "Vivid Green Emerald",
+        # Tourmaline variants
+        "Paraiba Tourmaline", "Green Tourmaline", "Pink Tourmaline", "Tourmaline",
+        # Spinel variants
+        "Blue Spinel", "Spinel",
+        # Zircon variants
+        "Blue Zircon", "White Zircon", "Zircon",
+        # Topaz variants
+        "Swiss Blue Topaz", "Blue Topaz", "Yellow Topaz", "Topaz",
+        # Opal variants
+        "Fire Opal", "Australian Opal", "Ethiopian Opal",
+        # Alexandrite variants
+        "Alexandrite Cats Eye", "Alexandrite",
+        # Coral variants
+        "Red Coral", "White Coral",
+        # Cat's Eye variants
+        "Chrysoberyl Cats Eye", "Quartz Cats Eye", "Cat's Eye", "Cats Eye",
+        # Quartz variants
+        "Rose Quartz", "Smoky Quartz",
+        # Main gemstones
+        "Ruby", "Emerald", "Pearl", "Coral", "Hessonite", "Diamond",
+        "Opal", "Amethyst", "Ametrine", "Citrine", "Garnet",
+        "Peridot", "Aquamarine", "Tanzanite", "Iolite", "Moonstone",
+        "Turquoise", "Lapis Lazuli", "Labradorite", "Jade",
+        "Malachite", "Carnelian", "Bloodstone", "Aventurine",
+        "Amber", "Moldavite", "Navratna",
+        "Tiger Eye", "Onyx",
+        # Generic sapphire last (catches any remaining sapphire variants)
+        "Sapphire"
     ]
 
     name_text = out.get("name", "").lower()
@@ -8897,8 +9002,19 @@ def parse_category(html: str, url: str) -> dict:
     if cat:
         out["category_name"] = cat
         
-        gemstone_keywords = ["Ruby", "Sapphire", "Emerald", "Pearl", "Coral", "Yellow Sapphire", 
-                             "Blue Sapphire", "Hessonite", "Cat's Eye", "Diamond", "Opal"]
+        gemstone_keywords = ["Blue Kyanite", "Green Kyanite", "Red Kyanite", "Orange Kyanite", "Kyanite",
+                             "Cornflower Blue Sapphire", "Royal Blue Sapphire", "Kashmir Blue Sapphire",
+                             "Pitambari Neelam", "Blue Sapphire", "Yellow Sapphire", "Pink Sapphire", "White Sapphire",
+                             "Pigeon Blood Ruby", "Burmese Ruby", "Star Ruby", "Ruby",
+                             "Colombian Emerald", "Panjshir Emerald", "Zambian Emerald", "Emerald",
+                             "Paraiba Tourmaline", "Tourmaline", "Blue Spinel", "Spinel",
+                             "Pearl", "Red Coral", "White Coral", "Coral", "Hessonite", "Cat's Eye",
+                             "Diamond", "Fire Opal", "Opal", "Blue Zircon", "Zircon",
+                             "Blue Topaz", "Yellow Topaz", "Topaz",
+                             "Alexandrite", "Tanzanite", "Iolite", "Moonstone",
+                             "Amethyst", "Ametrine", "Citrine", "Garnet", "Peridot", "Aquamarine",
+                             "Turquoise", "Lapis Lazuli", "Amber", "Moldavite", "Navratna",
+                             "Sapphire"]
         for gem in gemstone_keywords:
             if gem.lower() in cat.lower():
                 out["gemstone"] = gem
@@ -10634,14 +10750,37 @@ def handle_combined_message(phone, text):
                             "emerald": ["emerald", "panna"],
                             "pearl": ["pearl", "moti"],
                             "red coral": ["red coral", "coral", "moonga"],
+                            "white coral": ["white coral"],
                             "hessonite": ["hessonite", "gomed"],
                             "cat's eye": ["cat's eye", "cats eye", "lehsunia"],
                             "yellow topaz": ["yellow topaz"],
+                            "blue topaz": ["blue topaz"],
                             "diamond": ["diamond"],
                             "amethyst": ["amethyst"],
-                            "citrine": ["citrine"],
+                            "ametrine": ["ametrine"],
+                            "citrine": ["citrine", "sunela"],
                             "moonstone": ["moonstone"],
                             "garnet": ["garnet"],
+                            "kyanite": ["kyanite"],
+                            "blue kyanite": ["blue kyanite"],
+                            "green kyanite": ["green kyanite"],
+                            "red kyanite": ["red kyanite"],
+                            "orange kyanite": ["orange kyanite"],
+                            "tourmaline": ["tourmaline"],
+                            "tanzanite": ["tanzanite"],
+                            "iolite": ["iolite", "neeli"],
+                            "zircon": ["zircon"],
+                            "spinel": ["spinel"],
+                            "alexandrite": ["alexandrite"],
+                            "opal": ["opal"],
+                            "fire opal": ["fire opal"],
+                            "peridot": ["peridot"],
+                            "aquamarine": ["aquamarine"],
+                            "turquoise": ["turquoise", "firoza"],
+                            "lapis lazuli": ["lapis lazuli"],
+                            "amber": ["amber"],
+                            "moldavite": ["moldavite"],
+                            "navratna": ["navratna", "navaratna"],
                         }
 
                         for msg in recent_messages:
