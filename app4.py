@@ -1013,6 +1013,10 @@ PRODUCT_PRICES = {
         "min_price_per_carat": "100000",
         "max_price_per_carat": "2000000+"
     },
+    "PADPARADSCHA": {
+        "min_price_per_carat": "100000",
+        "max_price_per_carat": "2000000+"
+    },
 
     "PARAIBA TOURMALINE": {
         "min_price_per_carat": "200000",
@@ -6256,7 +6260,7 @@ def scrape_gemstone_name(url: str) -> dict:
         # Extract gemstone - START WITH URL (most reliable!)
         gemstone_keywords = [
             "Blue Kyanite", "Green Kyanite", "Red Kyanite", "Orange Kyanite", "Kyanite",
-            "Padparadscha Sapphire", "Cornflower Blue Sapphire", "Royal Blue Sapphire",
+            "Padparadscha Sapphire", "Padparadscha", "Cornflower Blue Sapphire", "Royal Blue Sapphire",
             "Kashmir Blue Sapphire", "Ceylon Blue Sapphire",
             "Pitambari Neelam", "Blue Sapphire", "Yellow Sapphire", "Pink Sapphire", "White Sapphire",
             "Pigeon Blood Ruby", "Burmese Ruby", "Star Ruby",
@@ -8925,7 +8929,8 @@ def parse_product(html: str, url: str, phone: str = None) -> dict:
         # Kyanite variants (before Sapphire!)
         "Blue Kyanite", "Green Kyanite", "Red Kyanite", "Orange Kyanite", "Kyanite",
         # Sapphire variants (specific before generic)
-        "Padparadscha Sapphire", "Cornflower Blue Sapphire", "Royal Blue Sapphire",
+        "Padparadscha Sapphire", "Padparadscha",
+        "Cornflower Blue Sapphire", "Royal Blue Sapphire",
         "Kashmir Blue Sapphire", "Ceylon Blue Sapphire", "Ceylon Yellow Sapphire", "Ceylon White Sapphire",
         "Pitambari Neelam", "Blue Sapphire", "Yellow Sapphire", "Pink Sapphire", "White Sapphire",
         # Ruby variants
@@ -8962,17 +8967,32 @@ def parse_product(html: str, url: str, phone: str = None) -> dict:
         "Sapphire"
     ]
 
-    name_text = out.get("name", "").lower()
+    # STEP 1: Check URL slug FIRST (most reliable - e.g., "padparadscha-gp134282", "blue-kyanite-gp65608")
+    url_lower = url.lower()
     for gem in gemstone_keywords:
-        if gem.lower() in name_text:
+        gem_hyphenated = gem.lower().replace(" ", "-")
+        gem_spaced = gem.lower()
+        if gem_hyphenated in url_lower or gem_spaced in url_lower:
             out["gemstone"] = gem
+            logger.info(f"💎 Found gemstone '{gem}' in URL slug")
             break
 
+    # STEP 2: If not in URL, check product name (h1 title)
+    if "gemstone" not in out:
+        name_text = out.get("name", "").lower()
+        for gem in gemstone_keywords:
+            if gem.lower() in name_text:
+                out["gemstone"] = gem
+                logger.info(f"💎 Found gemstone '{gem}' in product name")
+                break
+
+    # STEP 3: If still not found, check full page text (LAST resort - less reliable due to related products)
     if "gemstone" not in out:
         search_text = (out.get("name", "") + " " + spec_text).lower()
         for gem in gemstone_keywords:
             if gem.lower() in search_text:
                 out["gemstone"] = gem
+                logger.info(f"💎 Found gemstone '{gem}' in page text (fallback)")
                 break
 
     # Extract certification
@@ -9003,6 +9023,7 @@ def parse_category(html: str, url: str) -> dict:
         out["category_name"] = cat
         
         gemstone_keywords = ["Blue Kyanite", "Green Kyanite", "Red Kyanite", "Orange Kyanite", "Kyanite",
+                             "Padparadscha Sapphire", "Padparadscha",
                              "Cornflower Blue Sapphire", "Royal Blue Sapphire", "Kashmir Blue Sapphire",
                              "Pitambari Neelam", "Blue Sapphire", "Yellow Sapphire", "Pink Sapphire", "White Sapphire",
                              "Pigeon Blood Ruby", "Burmese Ruby", "Star Ruby", "Ruby",
@@ -10774,6 +10795,7 @@ def handle_combined_message(phone, text):
                             "alexandrite": ["alexandrite"],
                             "opal": ["opal"],
                             "fire opal": ["fire opal"],
+                            "padparadscha": ["padparadscha"],
                             "peridot": ["peridot"],
                             "aquamarine": ["aquamarine"],
                             "turquoise": ["turquoise", "firoza"],
