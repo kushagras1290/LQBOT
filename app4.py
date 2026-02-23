@@ -10483,9 +10483,19 @@ def handle_combined_message(phone, text):
     
     cancel_ping_cycle(phone)
 
-    # Check if lead is already QUALIFIED (not disqualified/manual review) - stop responding
-    # Disqualified/manual review leads can still change their mind, so allow responses
-    # EXCEPTION: Allow responses for specific edge cases even if qualified
+    # FAST in-memory check FIRST (catches same-worker repeat messages immediately)
+    if phone in qualified_leads:
+        # Quick exception check for critical cases only (new product URL or gemstone change)
+        text_lower = text.lower()
+        has_url = "http" in text or "gempundit.com" in text_lower or "www." in text_lower
+        if has_url:
+            logger.info(f"✅ Qualified lead {phone} sent new URL - allowing response (in-memory fast check)")
+        else:
+            logger.info(f"🚫 Lead {phone} already in qualified_leads (in-memory) - blocking response")
+            return
+
+    # Check if lead is already processed in Supabase (persistent across restarts/workers)
+    # This catches cases where the in-memory set doesn't have the phone (different worker or restart)
     if supabase:
         try:
             phone_normalized = str(phone).strip()
@@ -10502,8 +10512,9 @@ def handle_combined_message(phone, text):
                     qualified_leads.discard(phone)
                     # Continue processing as new lead
 
-                # Stop responding only if QUALIFIED (not disqualified/manual review/closed)
-                elif "Qualified" in qualification_decision and "Disqualified" not in qualification_decision and "Manual Review" not in qualification_decision:
+                # Stop responding if lead has ANY qualification decision (Qualified, Support Ticket, Astro Session, Budget Escalation, Disqualified)
+                # Only exceptions: Manual Review (needs human follow-up) and Closed (treated as new lead above)
+                elif qualification_decision and "Manual Review" not in qualification_decision:
                     # Check for EXCEPTIONS - allow response even if qualified
                     text_lower = text.lower()
 
@@ -10637,7 +10648,7 @@ def handle_combined_message(phone, text):
                         logger.info(f"✅ Qualified lead {phone} recently changed gemstone - allowing re-qualification")
                     else:
                         # No exceptions - stop responding
-                        logger.info(f"🚫 Lead {phone} already QUALIFIED - ignoring new messages (decision: {qualification_decision})")
+                        logger.info(f"🚫 Lead {phone} already processed - ignoring new messages (decision: {qualification_decision})")
                         qualified_leads.add(phone)  # Mark in-memory
                         return
                 else:
@@ -12211,7 +12222,7 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
 
             useEffect(() => {
                 fetchChat();
-                const intervalId = setInterval(fetchChat, 5000);
+                const intervalId = setInterval(fetchChat, 30000);
                 return () => clearInterval(intervalId);
             }, [fetchChat]);
 
@@ -12397,7 +12408,7 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
             useEffect(() => {
                 if (!phoneClean) return;
                 fetchChat();
-                const intervalId = setInterval(fetchChat, 5000);
+                const intervalId = setInterval(fetchChat, 30000);
                 return () => clearInterval(intervalId);
             }, [phoneClean, fetchChat]);
 
@@ -12551,7 +12562,7 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
 
             useEffect(() => { fetchChats(); }, [fetchChats]);
             useEffect(() => {
-                const intervalId = setInterval(fetchChats, 5000);
+                const intervalId = setInterval(fetchChats, 30000);
                 return () => clearInterval(intervalId);
             }, [fetchChats]);
             useEffect(() => { setPage(1); }, [search, mutedOnly]);
