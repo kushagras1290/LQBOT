@@ -10610,24 +10610,25 @@ def handle_combined_message(phone, text):
                                     recent_url_shared = True
                                     logger.info(f"🔗 Detected product URL in recent conversation for {phone}")
 
-                                # Method 1: Correction signals + gemstone mention
-                                has_correction = any(sig in msg_content_lower for sig in ["actually", "no", "wrong", "not", "i said", "correction", "mistake", "instead", "change", "sorry"])
+                                # Method 1: Correction signals + DIFFERENT gemstone mention
+                                has_correction = any(sig in msg_content_lower for sig in ["actually", "wrong", "i said", "correction", "mistake", "instead", "change to", "sorry"])
 
-                                # Method 2: Customer mentions a DIFFERENT gemstone (even without correction words)
-                                # Check if customer is asking about a different gemstone than qualified one
+                                # Check if message mentions a DIFFERENT gemstone than the qualified one
+                                correction_mentions_different_gemstone = False
                                 mentioned_different_gemstone = False
                                 for gemstone_name, keywords in gemstone_keywords.items():
                                     if any(kw in msg_content_lower for kw in keywords):
                                         # Customer mentioned this gemstone
                                         if qualified_gemstone and gemstone_name.lower() != qualified_gemstone:
                                             # It's a DIFFERENT gemstone than what they were qualified for
-                                            # Also check if they're asking about it (not just random mention)
+                                            correction_mentions_different_gemstone = True
+                                            # Method 2: Also check if they're asking about it with intent (even without correction words)
                                             if any(intent in msg_content_lower for intent in ["i want", "looking for", "need", "get me", "how much", "price"]):
                                                 mentioned_different_gemstone = True
                                                 logger.info(f"🔄 Detected different gemstone mention: {gemstone_name} vs qualified {qualified_gemstone}")
-                                                break
+                                            break
 
-                                if (has_correction and any(kw in msg_content_lower for gem_keywords in gemstone_keywords.values() for kw in gem_keywords)) or mentioned_different_gemstone:
+                                if (has_correction and correction_mentions_different_gemstone) or mentioned_different_gemstone:
                                     recent_gemstone_change = True
                                     logger.info(f"🔄 Detected recent gemstone change in conversation for {phone}")
                                     break
