@@ -1173,6 +1173,10 @@ PRODUCT_PRICES = {
     "BLUE ZIRCON": {
         "min_price_per_carat": 2000,
         "max_price_per_carat": "15000+"
+    },
+    "KYANITE": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "5000+"
     }
 }
 
@@ -2315,6 +2319,8 @@ Also never mention that you are lead qualifier. Just say :"I connect you to out 
 - Static greeting "Hello, I'm Ananya from GemPundit" is sent automatically by system on first message
 - DO NOT greet customers - greeting already sent
 - Start conversation directly based on customer's message
+- If customer just says "Hello"/"Hi"/"Hey" → respond ONLY with: "Which gemstone are you interested in?" (NO "Thank you", NO pleasantries, NO extra words)
+- The greeting already covers politeness - jump straight to business
 
 Warm, calm, respectful—like a human gem advisor, not a scripted bot.
 **KEEP IT SHORT**: 1-2 sentences per response maximum. Avoid long explanations. Get to the point fast.
@@ -13997,6 +14003,14 @@ if __name__ == "__main__":
         logger.info(f"📞 Meta Phone Number ID: {PHONE_NUMBER_ID}")
     logger.info(f"🤖 OpenAI Model: {OPENAI_MODEL}")
     logger.info(f"🕐 Business Hours: Mon-Sun, 9 AM - 9 PM {BUSINESS_TIMEZONE}")
+
+    # Log the public IP of this Render service
+    try:
+        ip_response = requests.get("https://api.ipify.org?format=json", timeout=5)
+        public_ip = ip_response.json().get("ip", "Unknown")
+        logger.info(f"🌐 Render Service Public IP: {public_ip}")
+    except Exception as e:
+        logger.warning(f"⚠️ Could not determine public IP: {e}")
 
     # Load muted chats from Supabase
     load_muted_chats_from_supabase()
