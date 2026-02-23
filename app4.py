@@ -9194,12 +9194,21 @@ def call_openai_with_websearch(user_text: str, context: list, scraped_data: dict
             currency_name = user_country_codes[phone].get("currency_name", "United States Dollar")
             customer_timezone = user_country_codes[phone].get("timezone", "UTC")
         
+        # Extract the original user message (before scraped data was appended)
+        # The caller appends [PRODUCT 1], [PRODUCT DETAILS, [MULTIPLE PRODUCTS, etc.
+        original_user_text = user_text
+        for marker in ["[PRODUCT 1]", "[PRODUCT DETAILS", "[MULTIPLE PRODUCTS", "[COMPETITOR", "[CARVED STONE", "[Customer Info:"]:
+            idx = original_user_text.find(marker)
+            if idx != -1:
+                original_user_text = original_user_text[:idx].strip()
+                break
+
         price_query_keywords = ["price", "cost", "how much", "pricing", "rate", "charges"]
-        is_price_query = any(keyword in user_text.lower() for keyword in price_query_keywords)
-        
+        is_price_query = any(keyword in original_user_text.lower() for keyword in price_query_keywords)
+
         # Check if user is asking about origin specifically
         origin_keywords = ["origin", "where from", "from where", "which country", "ceylon", "burma", "kashmir", "sri lanka", "brazilian", "african", "zambian"]
-        is_origin_query = any(keyword in user_text.lower() for keyword in origin_keywords)
+        is_origin_query = any(keyword in original_user_text.lower() for keyword in origin_keywords)
         
         gemstone_mentioned = None
 
@@ -9222,7 +9231,7 @@ def call_openai_with_websearch(user_text: str, context: list, scraped_data: dict
         if not gemstone_mentioned:
             # Sort by key length descending so "BLUE SAPPHIRE" matches before "SAPPHIRE", etc.
             for gemstone in sorted(PRODUCT_PRICES.keys(), key=len, reverse=True):
-                if gemstone.lower() in user_text.lower():
+                if gemstone.lower() in original_user_text.lower():
                     gemstone_mentioned = gemstone
                     break
 
