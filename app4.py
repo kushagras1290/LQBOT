@@ -682,15 +682,38 @@ client = OpenAI(
 
 # --- Logging ---
 os.makedirs("logs", exist_ok=True)
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s | %(levelname)s | %(message)s",
-    handlers=[
-        logging.FileHandler("logs/app.log", encoding="utf-8"),
-        logging.StreamHandler()
-    ]
-)
+
+# Force logging config even under gunicorn (basicConfig is a no-op if handlers already exist)
 logger = logging.getLogger()
+logger.setLevel(logging.INFO)
+
+# Clear any existing handlers (e.g. gunicorn defaults) so our format is used
+if logger.handlers:
+    logger.handlers.clear()
+
+formatter = logging.Formatter("%(asctime)s | %(levelname)s | %(message)s")
+
+file_handler = logging.FileHandler("logs/app.log", encoding="utf-8")
+file_handler.setFormatter(formatter)
+logger.addHandler(file_handler)
+
+stream_handler = logging.StreamHandler()
+stream_handler.setFormatter(formatter)
+logger.addHandler(stream_handler)
+
+# Also configure gunicorn's error logger to use our format
+gunicorn_logger = logging.getLogger("gunicorn.error")
+if gunicorn_logger.handlers:
+    for handler in gunicorn_logger.handlers:
+        handler.setFormatter(formatter)
+
+# Log the public IP of this service instance (runs at import time, works under gunicorn)
+try:
+    _ip_response = requests.get("https://api.ipify.org?format=json", timeout=5)
+    logger.info(f"🌐 Service Public IP: {_ip_response.json().get('ip', 'Unknown')}")
+except Exception as _ip_err:
+    logger.warning(f"⚠️ Could not determine public IP: {_ip_err}")
+
 LEAD_LOG = "logs/leads.jsonl"
 DISQUALIFIED_LEAD_LOG = "logs/disqualified_leads.jsonl"
 IMAGES_DIR = "logs/images"  # Directory to store customer images
@@ -14003,14 +14026,6 @@ if __name__ == "__main__":
         logger.info(f"📞 Meta Phone Number ID: {PHONE_NUMBER_ID}")
     logger.info(f"🤖 OpenAI Model: {OPENAI_MODEL}")
     logger.info(f"🕐 Business Hours: Mon-Sun, 9 AM - 9 PM {BUSINESS_TIMEZONE}")
-
-    # Log the public IP of this Render service
-    try:
-        ip_response = requests.get("https://api.ipify.org?format=json", timeout=5)
-        public_ip = ip_response.json().get("ip", "Unknown")
-        logger.info(f"🌐 Render Service Public IP: {public_ip}")
-    except Exception as e:
-        logger.warning(f"⚠️ Could not determine public IP: {e}")
 
     # Load muted chats from Supabase
     load_muted_chats_from_supabase()
