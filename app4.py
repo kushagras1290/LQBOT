@@ -1200,6 +1200,22 @@ PRODUCT_PRICES = {
     "KYANITE": {
         "min_price_per_carat": 500,
         "max_price_per_carat": "5000+"
+    },
+    "ORANGE KYANITE": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "5000+"
+    },
+    "BLUE KYANITE": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "5000+"
+    },
+    "RED KYANITE": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "5000+"
+    },
+    "GREEN KYANITE": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "5000+"
     }
 }
 
@@ -9186,13 +9202,32 @@ def call_openai_with_websearch(user_text: str, context: list, scraped_data: dict
         is_origin_query = any(keyword in user_text.lower() for keyword in origin_keywords)
         
         gemstone_mentioned = None
-        for gemstone in PRODUCT_PRICES.keys():
-            if gemstone.lower() in user_text.lower():
-                gemstone_mentioned = gemstone
-                break
-        
+
+        # Priority 1: If scraped_data has a gemstone type, use that (most accurate)
+        if scraped_data and not scraped_data.get("error"):
+            scraped_gemstone = (scraped_data.get("gemstone") or scraped_data.get("name") or "").upper().strip()
+            if scraped_gemstone:
+                # Try exact match first
+                if scraped_gemstone in PRODUCT_PRICES:
+                    gemstone_mentioned = scraped_gemstone
+                else:
+                    # Try partial match: check if any PRODUCT_PRICES key is in the scraped name or vice versa
+                    # Sort by key length descending so longer/more specific keys match first
+                    for key in sorted(PRODUCT_PRICES.keys(), key=len, reverse=True):
+                        if key in scraped_gemstone or scraped_gemstone in key:
+                            gemstone_mentioned = key
+                            break
+
+        # Priority 2: Fall back to matching against user's original text only (not enhanced text with scraped data)
+        if not gemstone_mentioned:
+            # Sort by key length descending so "BLUE SAPPHIRE" matches before "SAPPHIRE", etc.
+            for gemstone in sorted(PRODUCT_PRICES.keys(), key=len, reverse=True):
+                if gemstone.lower() in user_text.lower():
+                    gemstone_mentioned = gemstone
+                    break
+
         enhanced_user_text = user_text
-        
+
         if is_price_query and gemstone_mentioned:
             price_info = get_product_price_info(gemstone_mentioned, currency_code)
             if price_info:
