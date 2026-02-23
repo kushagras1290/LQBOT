@@ -1208,16 +1208,16 @@ PRODUCT_PRICES = {
 # We DO NOT sell plain metal bullion - only gemstone jewelry settings
 # ============================================================================
 
-# Gold rates per 10 grams (as of Feb 9, 2026) - FOR GEMSTONE JEWELRY
+# Gold rates per 10 grams (as of Feb 23, 2026) - FOR GEMSTONE JEWELRY
 GOLD_RATES_PER_10G = {
-    "14K": 96285,
-    "18K": 122545,
-    "22K": 148009,
-    "24K": 159150
+    "14K": 97864,
+    "18K": 124555,
+    "22K": 150436,
+    "24K": 161760
 }
 
 # Platinum rate per 10 grams - FOR GEMSTONE JEWELRY
-PLATINUM_RATE_PER_10G = 71560
+PLATINUM_RATE_PER_10G = 78780
 
 # Silver & Panchdhatu fixed price ranges by jewelry type - FOR GEMSTONE JEWELRY
 SILVER_PANCHDHATU_PRICES = {
@@ -1275,25 +1275,25 @@ def get_silver_panchdhatu_price_range(jewelry_type):
 
 # --- Currency Conversion Rates (INR to other currencies) ---
 INR_TO_CURRENCY = {
-    "AFN": 0.75, "ALL": 0.94, "DZD": 1.6582, "ARS": 18.5502, "AMD": 4.30,
-    "AUD": 0.0192, "AZN": 0.019, "BHD": 0.0048, "BDT": 1.5768, "BYN": 375.7912,
-    "BOB": 0.041, "BAM": 0.022, "BRL": 0.0704, "BGN": 0.021, "CAD": 0.0176,
-    "KHR": 49.3, "XAF": 7.1388, "CLP": 11.5142, "CNY": 0.087, "COP": 48.2348,
-    "CRC": 6.4324, "HRK": 0.093, "DKK": 0.0814, "DOP": 0.8152, "EGP": 0.62,
-    "EUR": 0.0108, "GEL": 0.0352, "GHS": 0.1346, "HKD": 0.0996, "HUF": 4.188,
-    "ISK": 1.66, "IDR": 213.74, "IRR": 518, "IQD": 15.8, "ILS": 0.048,
-    "JPY": 2.0032, "JOD": 0.0092, "KES": 1.6626, "KWD": 0.0038, "KZT": 6.5044,
-    "LAK": 244, "LBP": 1149.9208, "MYR": 0.0518, "MXN": 0.2302, "MAD": 0.1184,
-    "MMK": 23.67, "NPR": 1.8536, "NZD": 0.0222, "NGN": 18.4876, "NOK": 0.128,
-    "OMR": 0.0048, "PKR": 3.39, "PAB": 0.0128, "PEN": 0.0434, "PHP": 0.7542,
-    "PLN": 0.0458, "QAR": 0.044, "RON": 0.0556, "RUB": 1.0114, "SAR": 0.048,
-    "RSD": 1.15, "SGD": 0.0164, "ZAR": 0.2118, "KRW": 18.4994, "LKR": 3.45,
-    "SEK": 0.1178, "CHF": 0.0102, "TWD": 0.4012, "THB": 0.4038, "TRY": 0.5488,
-    "UGX": 45.27, "UAH": 0.5434, "AED": 0.048, "GBP": 0.0096, "USD": 0.0128,
-    "UYU": 0.5076, "VES": 0.41, "VND": 336.2342, "ZMW": 0.20, "ZWL": 3.23,
-    "INR": 1.0, "CZK": 0.2632, "GTQ": 0.0996, "NIC": 0.4764, "PYG": 84.8024,
-    "TND": 0.0374, "UZS": 153.9386, "MGA": 59.2438, "MUR": 0.5998,
-    "XOF": 7.1388, "AOA": 11.7856
+    "AFN": 0.75, "ALL": 0.94, "DZD": 1.6468, "ARS": 18.2846, "AMD": 4.30,
+    "AUD": 0.0182, "AZN": 0.019, "BHD": 0.0048, "BDT": 1.5568, "BYN": 361.6104,
+    "BOB": 0.041, "BAM": 0.022, "BRL": 0.0664, "BGN": 0.021, "CAD": 0.0172,
+    "KHR": 49.3, "XAF": 7.1388, "CLP": 10.9528, "CNY": 0.087, "COP": 46.0706,
+    "CRC": 6.3488, "HRK": 0.093, "DKK": 0.0796, "DOP": 0.8004, "EGP": 0.5942,
+    "EUR": 0.0108, "GEL": 0.0344, "GHS": 0.1388, "HKD": 0.0984, "HUF": 4.0626,
+    "ISK": 1.66, "IDR": 211.7718, "IRR": 518, "IQD": 15.8, "ILS": 0.048,
+    "JPY": 1.9564, "JOD": 0.0088, "KES": 1.6388, "KWD": 0.0038, "KZT": 6.3888,
+    "LAK": 244, "LBP": 1095.1628, "MYR": 0.0498, "MXN": 0.2198, "MAD": 0.1166,
+    "MMK": 23.67, "NPR": 1.8644, "NZD": 0.022, "NGN": 17.5884, "NOK": 0.1222,
+    "OMR": 0.0048, "PKR": 3.39, "PAB": 0.0126, "PEN": 0.0428, "PHP": 0.7426,
+    "PLN": 0.0448, "QAR": 0.044, "RON": 0.0544, "RUB": 0.9678, "SAR": 0.0474,
+    "RSD": 1.15, "SGD": 0.016, "ZAR": 0.2034, "KRW": 18.3458, "LKR": 3.45,
+    "SEK": 0.1128, "CHF": 0.0098, "TWD": 0.3986, "THB": 0.3986, "TRY": 0.5482,
+    "UGX": 45.27, "UAH": 0.5456, "AED": 0.0464, "GBP": 0.0092, "USD": 0.0126,
+    "UYU": 0.4938, "VES": 0.41, "VND": 328.5488, "ZMW": 0.20, "ZWL": 3.23,
+    "INR": 1.0, "CZK": 0.2592, "GTQ": 0.0986, "NIC": 0.4694, "PYG": 85.6872,
+    "TND": 0.0362, "UZS": 155.186, "MGA": 56.6186, "MUR": 0.5826,
+    "XOF": 6.9884, "AOA": 11.6212
 }
 
 # --- Gemstone alternatives for budget-conscious customers ---
@@ -3695,16 +3695,16 @@ Bot: "We specialize in gemstone jewelry. All our jewelry pieces are designed to 
 
 Which gemstone are you interested in setting?"
 
-**GEMSTONE JEWELRY RATES (as of Feb 9, 2026):**
+**GEMSTONE JEWELRY RATES (as of Feb 23, 2026):**
 
 **GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY:**
-- 14K Gold: ₹96,285
-- 18K Gold: ₹1,22,545
-- 22K Gold: ₹1,48,009
-- 24K Gold: ₹1,59,150
+- 14K Gold: ₹97,864
+- 18K Gold: ₹1,24,555
+- 22K Gold: ₹1,50,436
+- 24K Gold: ₹1,61,760
 
 **PLATINUM RATE (per 10 grams):**
-- Platinum: ₹71,560
+- Platinum: ₹78,780
 
 **SILVER & PANCHDHATU PRICE RANGES:**
 - Rings: ₹1,800 - ₹3,500
@@ -3727,10 +3727,10 @@ REMEMBER: We only sell gemstone jewelry. If they ask for plain metal, redirect t
 **Example - Gold Jewelry:**
 User: "How much for a 22K gold ring?"
 Bot: "Our current gold pricing for gemstone jewelry:
-- 14K Gold: ₹96,285 per 10g
-- 18K Gold: ₹1,22,545 per 10g
-- 22K Gold: ₹1,48,009 per 10g
-- 24K Gold: ₹1,59,150 per 10g
+- 14K Gold: ₹97,864 per 10g
+- 18K Gold: ₹1,24,555 per 10g
+- 22K Gold: ₹1,50,436 per 10g
+- 24K Gold: ₹1,61,760 per 10g
 
 These are base gold rates and don't include other charges. Our expert can provide exact pricing based on your specific requirements.
 
@@ -3738,7 +3738,7 @@ Which gemstone are you looking to set in the ring?"
 
 **Example - Platinum Jewelry:**
 User: "Platinum ring price?"
-Bot: "Our current platinum rate for gemstone jewelry is ₹71,560 per 10g.
+Bot: "Our current platinum rate for gemstone jewelry is ₹78,780 per 10g.
 
 This is the base platinum rate and doesn't include other charges. Our expert can provide exact pricing based on your requirements.
 
@@ -5886,7 +5886,16 @@ def check_follow_ups():
                 
                 # Send follow-up message
                 send_whatsapp_text(phone, follow_up_message)
-                
+
+                # Save follow-up to conversation history so it's recorded in the database
+                try:
+                    history = load_history(phone)
+                    history.append({"role": "assistant", "content": f"[Re-engagement Follow-up] {follow_up_message}"})
+                    save_history(phone, history)
+                    logger.info(f"💾 Re-engagement follow-up saved to conversation history for {phone}")
+                except Exception as hist_err:
+                    logger.error(f"Failed to save follow-up to history for {phone}: {hist_err}")
+
                 # Mark as scheduled
                 conversation_state_db[phone]["follow_up_scheduled"] = True
                 logger.info(f"✅ Follow-up sent to {phone}")
@@ -10241,6 +10250,15 @@ def schedule_followup_pings(phone):
                 # Send ping
                 send_whatsapp_text(phone_copy, message)
                 logger.info(f"📬 Sent GPT ping #{ping_num} to {phone_copy} (session: {session_copy[:8]})")
+
+                # Save ping to conversation history so it's recorded in the database
+                try:
+                    history = load_history(phone_copy)
+                    history.append({"role": "assistant", "content": f"[Follow-up Ping #{ping_num}] {message}"})
+                    save_history(phone_copy, history)
+                    logger.info(f"💾 Ping #{ping_num} saved to conversation history for {phone_copy}")
+                except Exception as hist_err:
+                    logger.error(f"Failed to save ping to history for {phone_copy}: {hist_err}")
                 
                 # Handle final ping disqualification
                 if is_final_ping:
