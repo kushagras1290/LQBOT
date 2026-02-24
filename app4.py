@@ -1013,10 +1013,6 @@ PRODUCT_PRICES = {
         "min_price_per_carat": "100000",
         "max_price_per_carat": "2000000+"
     },
-    "PADPARADSCHA": {
-        "min_price_per_carat": "100000",
-        "max_price_per_carat": "2000000+"
-    },
 
     "PARAIBA TOURMALINE": {
         "min_price_per_carat": "200000",
@@ -1052,26 +1048,60 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "5000+"
     },
     "AQUAMARINE": {
-        "min_price_per_carat": 1000,
-        "max_price_per_carat": "5000+"
+        "min_price_per_carat": 700,
+        "max_price_per_carat": "7000+",
+        "notes": "Hindi name: Beruj. Good quality: 2,000-5,000/ct. Premium: 5,000+/ct. Substitute: Blue Topaz"
     },
-    
+    "AQUAMARINE (BERUJ)": {
+        "min_price_per_carat": 700,
+        "max_price_per_carat": "7000+",
+        "notes": "Hindi name: Beruj. Good quality: 2,000-5,000/ct. Premium: 5,000+/ct. Substitute: Blue Topaz"
+    },
+    "GREEN AQUAMARINE": {
+        "min_price_per_carat": 700,
+        "max_price_per_carat": "7000+",
+        "notes": "Green variety of Aquamarine. Good quality: 2,000-5,000/ct. Premium: 5,000+/ct."
+    },
+
     # Additional common gemstones
     "MALACHITE": {
         "min_price_per_carat": 200,
         "max_price_per_carat": "2000+"
     },
     "TURQUOISE": {
-        "min_price_per_carat": 500,
-        "max_price_per_carat": "5000+"
+        "min_price_per_carat": 300,
+        "max_price_per_carat": "2500+",
+        "notes": "Hindi name: Feroza. Good quality: 1,000-2,500/ct. Iranian Turquoise (Iranian Feroza): mostly plain blue colour. Tibetan Turquoise: commonly has a natural web structure all over it."
     },
     "TURQUOISE (FIROZA)": {
-        "min_price_per_carat": 500,
-        "max_price_per_carat": "5000+"
+        "min_price_per_carat": 300,
+        "max_price_per_carat": "2500+",
+        "notes": "Hindi name: Feroza. Good quality: 1,000-2,500/ct. Iranian Feroza: mostly plain blue colour. Tibetan Turquoise: commonly has a natural web structure all over it."
     },
     "FIROZA": {
-        "min_price_per_carat": 500,
-        "max_price_per_carat": "5000+"
+        "min_price_per_carat": 300,
+        "max_price_per_carat": "2500+",
+        "notes": "Hindi name: Feroza. Good quality: 1,000-2,500/ct. Iranian Feroza: mostly plain blue. Tibetan Turquoise: natural web structure."
+    },
+    "IRANIAN TURQUOISE": {
+        "min_price_per_carat": 300,
+        "max_price_per_carat": "2500+",
+        "notes": "Also called Iranian Feroza. Mostly plain blue colour. Good quality: 1,000-2,500/ct."
+    },
+    "IRANIAN FEROZA": {
+        "min_price_per_carat": 300,
+        "max_price_per_carat": "2500+",
+        "notes": "Also called Iranian Turquoise. Mostly plain blue colour. Good quality: 1,000-2,500/ct."
+    },
+    "TIBETAN TURQUOISE": {
+        "min_price_per_carat": 300,
+        "max_price_per_carat": "2500+",
+        "notes": "Unique attribute: commonly has a natural web structure all over it. Good quality: 1,000-2,500/ct."
+    },
+    "USA TURQUOISE": {
+        "min_price_per_carat": 300,
+        "max_price_per_carat": "2500+",
+        "notes": "Good quality: 1,000-2,500/ct."
     },
     "MOONSTONE": {
         "min_price_per_carat": 500,
@@ -1436,6 +1466,16 @@ GEMSTONE_ALTERNATIVES = {
         "alternatives": ["TIGERS EYE", "APATITE CATS EYE"],
         "reason": "Chatoyant gemstones for Ketu energy",
         "price_range": "1,500-8,000 INR per carat"
+    },
+    "AQUAMARINE": {
+        "alternatives": ["BLUE TOPAZ"],
+        "reason": "Blue gemstone substitute for Aquamarine",
+        "price_range": "200-2,500 INR per carat"
+    },
+    "AQUAMARINE (BERUJ)": {
+        "alternatives": ["BLUE TOPAZ"],
+        "reason": "Blue gemstone substitute for Aquamarine (Beruj)",
+        "price_range": "200-2,500 INR per carat"
     }
 }
 
@@ -1486,7 +1526,20 @@ def get_currency_symbol(currency_code):
 def get_product_price_info(gemstone_name, currency_code="INR"):
     """Get product pricing information with currency conversion"""
     gemstone_upper = gemstone_name.upper().strip()
-    
+
+    # Normalize Hindi/colloquial names to standard English names
+    gemstone_normalization_map = {
+        'BERUJ': 'AQUAMARINE',
+        'FEROZA': 'TURQUOISE',
+        'FIROZA': 'TURQUOISE',
+        'NEELI': 'IOLITE',
+        'SUNELA': 'CITRINE',
+        'JAMUNIA': 'AMETHYST'
+    }
+
+    if gemstone_upper in gemstone_normalization_map:
+        gemstone_upper = gemstone_normalization_map[gemstone_upper]
+
     # Try exact match first
     if gemstone_upper in PRODUCT_PRICES:
         product = PRODUCT_PRICES[gemstone_upper]
@@ -1610,7 +1663,20 @@ def get_gemstone_alternatives(gemstone_name, currency_code="INR"):
     Returns formatted suggestion text with alternatives and pricing.
     """
     gemstone_upper = gemstone_name.upper().strip()
-    
+
+    # Normalize Hindi/colloquial names to standard English names
+    gemstone_normalization_map = {
+        'BERUJ': 'AQUAMARINE',
+        'FEROZA': 'TURQUOISE',
+        'FIROZA': 'TURQUOISE',
+        'NEELI': 'IOLITE',
+        'SUNELA': 'CITRINE',
+        'JAMUNIA': 'AMETHYST'
+    }
+
+    if gemstone_upper in gemstone_normalization_map:
+        gemstone_upper = gemstone_normalization_map[gemstone_upper]
+
     # Try exact match first
     if gemstone_upper in GEMSTONE_ALTERNATIVES:
         alt_data = GEMSTONE_ALTERNATIVES[gemstone_upper]
@@ -2629,10 +2695,11 @@ Semi-Precious:
 - Amethyst: ₹2,000
 - Blue Topaz: ₹2,500
 - Garnet: ₹5,000
-- Aquamarine: ₹5,000
+- Aquamarine (Beruj): ₹7,000+
+- Green Aquamarine: ₹7,000+
 - Iolite: ₹9,000
 - Moonstone: ₹5,000
-- Turquoise: ₹5,000
+- Turquoise (Feroza): ₹2,500+ (Iranian, Tibetan, USA variants available)
 
 Mid-Range:
 - Peridot: ₹10,000
@@ -3035,11 +3102,25 @@ CRITICAL GEMSTONE NAME MAPPING**NEELI = IOLITE** (NOT Blue Sapphire!)
 - When customer says "Jamunia" → They mean AMETHYST
 - Jamunia is the colloquial Hindi name for AMETHYST
 
+**BERUJ = AQUAMARINE**
+- When customer says "Beruj" → They mean AQUAMARINE
+- Beruj is the Hindi name for AQUAMARINE
+- Substitute for Aquamarine is Blue Topaz
+
+**FEROZA / FIROZA = TURQUOISE**
+- When customer says "Feroza" or "Firoza" → They mean TURQUOISE
+- Feroza is the Hindi name for TURQUOISE
+- Available variants: Iranian Feroza (plain blue), Tibetan Turquoise (natural web structure), USA Turquoise
+
 Examples:
 - Customer: "I need Neeli for astrology" → Bot: "Ok, Iolite for astrological purposes. What carat weight are you looking for?"
 - Customer: "Show me Neeli stones" → Bot: "Ok, I can help you with Iolite. Is this for astrological purposes or jewelry?"
 - Customer: "Sunela ka price kya hai?" → Bot: "Citrine ki price ₹500 to ₹4,000+ per carat hai. Aap kitne carat chahiye?"
 - Customer: "Jamunia dikhaao" → Bot: "Ok, Amethyst. Is this for astrological purposes or jewelry?"
+- Customer: "I want Beruj" → Bot: "Ok, Aquamarine. Is this for astrological purposes or jewelry?"
+- Customer: "Beruj ki price kya hai?" → Bot: "Aquamarine ki price ₹700 to ₹7,000+ per carat hai. Good quality ₹2,000-5,000 per carat. Aap kitne carat chahiye?"
+- Customer: "Show me Feroza" → Bot: "Ok, Turquoise. We have Iranian Feroza (plain blue), Tibetan Turquoise (natural web structure), and USA Turquoise. Is this for astrological purposes or jewelry?"
+- Customer: "Iranian Feroza chahiye" → Bot: "Ok, Iranian Turquoise (plain blue colour). Turquoise ki price ₹300 to ₹2,500+ per carat hai. Aap kitne carat chahiye?"
 
 Do NOT mention substitute stones unless customer specifically asks about alternatives or says price is too high.
 
@@ -3493,11 +3574,12 @@ STOP! YELLOW SAPPHIRE ≠ YELLOW TOPAZ! Yellow Topaz is CHEAP (350-750/carat INR
 - GARNET: 1,000 to 5,000+ per carat
 - BLUE TOPAZ: 200 to 2,500+ per carat - (USD $2 to $25+ per carat) - Good quality between 1500-2500 Rs per carat (USD $20 - $30)
 - TOURMALINE: 2,000 to 50,000+ per carat
-- AQUAMARINE: 1,000 to 5,000+ per carat
+- AQUAMARINE (BERUJ): 700 to 7,000+ per carat - Good quality: 2,000-5,000/ct, Premium: 5,000+/ct. Substitute: Blue Topaz
+- GREEN AQUAMARINE: 700 to 7,000+ per carat - Green variety of Aquamarine. Good quality: 2,000-5,000/ct, Premium: 5,000+/ct.
 
 **Decorative/Healing Stones:**
 - MALACHITE: 200 to 2,000+ per carat
-- TURQUOISE (FIROZA): 500 to 5,000+ per carat
+- TURQUOISE (FEROZA): 300 to 2,500+ per carat - Good quality: 1,000-2,500/ct. Iranian Feroza: plain blue. Tibetan Turquoise: natural web structure. USA Turquoise also available.
 - MOONSTONE: 500 to 5,000+ per carat
 - LAPIS LAZULI: 300 to 3,000+ per carat
 - TIGER EYE: 200 to 2,000+ per carat
@@ -3623,7 +3705,9 @@ When mentioning any gemstone price, you MUST use the EXACT prices from the PRODU
 - BLUE SAPPHIRE / NEELAM: 3,000 to 5,00,000+ per carat
 - EMERALD / PANNA: 3,000 to 5,00,000+ per carat
 - MALACHITE: 200 to 2,000+ per carat
-- TURQUOISE / FIROZA: 500 to 5,000+ per carat
+- AQUAMARINE / BERUJ: 700 to 7,000+ per carat
+- GREEN AQUAMARINE: 700 to 7,000+ per carat
+- TURQUOISE / FEROZA: 300 to 2,500+ per carat (Iranian, Tibetan, USA variants)
 - MOONSTONE: 500 to 5,000+ per carat
 
 **CEYLON ORIGIN SAPPHIRES (PREMIUM QUALITY):**
@@ -6260,7 +6344,7 @@ def scrape_gemstone_name(url: str) -> dict:
         # Extract gemstone - START WITH URL (most reliable!)
         gemstone_keywords = [
             "Blue Kyanite", "Green Kyanite", "Red Kyanite", "Orange Kyanite", "Kyanite",
-            "Padparadscha Sapphire", "Padparadscha", "Cornflower Blue Sapphire", "Royal Blue Sapphire",
+            "Padparadscha Sapphire", "Cornflower Blue Sapphire", "Royal Blue Sapphire",
             "Kashmir Blue Sapphire", "Ceylon Blue Sapphire",
             "Pitambari Neelam", "Blue Sapphire", "Yellow Sapphire", "Pink Sapphire", "White Sapphire",
             "Pigeon Blood Ruby", "Burmese Ruby", "Star Ruby",
@@ -6275,8 +6359,8 @@ def scrape_gemstone_name(url: str) -> dict:
             "Cat's Eye", "Cats Eye",
             "Ruby", "Emerald", "Pearl", "Coral", "Hessonite",
             "Diamond", "Opal", "Amethyst", "Ametrine", "Citrine",
-            "Garnet", "Peridot", "Aquamarine", "Tanzanite", "Iolite", "Moonstone",
-            "Turquoise", "Lapis Lazuli", "Amber", "Moldavite", "Navratna",
+            "Garnet", "Peridot", "Aquamarine", "Green Aquamarine", "Tanzanite", "Iolite", "Moonstone",
+            "Turquoise", "Iranian Turquoise", "Tibetan Turquoise", "USA Turquoise", "Lapis Lazuli", "Amber", "Moldavite", "Navratna",
             "Sapphire"
         ]
         
@@ -7076,7 +7160,7 @@ def analyze_extracted_text(text_content: str, filename: str, doc_type: str) -> s
         
         # Check for gemstone-related keywords
         gemstone_keywords = ['ruby', 'sapphire', 'emerald', 'pearl', 'coral', 'carat', 'gemstone', 
-                            'diamond', 'topaz', 'garnet', 'amethyst', 'opal', 'jade', 'turquoise',
+                            'diamond', 'topaz', 'garnet', 'amethyst', 'opal', 'jade', 'turquoise', 'feroza', 'firoza', 'beruj', 'aquamarine',
                             'certificate', 'cert no', 'report no', 'gia', 'igi', 'grs', 'ssef',
                             'kundli', 'horoscope', 'rashi', 'nakshatra', 'lagna', 'graha',
                             'jewelry', 'jewellery', 'ring', 'pendant', 'necklace', 'bracelet']
@@ -7741,7 +7825,7 @@ def extract_gemstone_type(analysis_text: str) -> str:
         # Semi-precious with varieties
         r'\b(fire opal|boulder opal|black opal|hessonite garnet|tsavorite garnet|spessartite garnet|almandine garnet|pyrope garnet|rhodolite garnet)\b',
         # Other semi-precious
-        r'\b(garnet|opal|amethyst|citrine|peridot|aquamarine|topaz|tourmaline|tanzanite|moonstone|iolite|spinel|zircon|kunzite|morganite|turquoise|jade|onyx|agate|jasper|carnelian|lapis lazuli|malachite)\b',
+        r'\b(garnet|opal|amethyst|citrine|peridot|aquamarine|beruj|topaz|tourmaline|tanzanite|moonstone|iolite|spinel|zircon|kunzite|morganite|turquoise|feroza|firoza|jade|onyx|agate|jasper|carnelian|lapis lazuli|malachite)\b',
         # Quartz varieties
         r'\b(rose quartz|smoky quartz|clear quartz|rutilated quartz|quartz)\b',
         # Diamonds
@@ -7769,7 +7853,21 @@ def extract_gemstone_type(analysis_text: str) -> str:
     
     # Return the first match (earliest in text, most specific at that position)
     first_match = all_matches[0][2]
-    
+
+    # Normalize Hindi/colloquial names to standard English names
+    gemstone_normalization = {
+        'beruj': 'aquamarine',
+        'feroza': 'turquoise',
+        'firoza': 'turquoise',
+        'neeli': 'iolite',
+        'sunela': 'citrine',
+        'jamunia': 'amethyst'
+    }
+
+    first_match_lower = first_match.lower()
+    if first_match_lower in gemstone_normalization:
+        first_match = gemstone_normalization[first_match_lower]
+
     # Capitalize properly
     return ' '.join(word.capitalize() for word in first_match.split())
 
@@ -8929,8 +9027,7 @@ def parse_product(html: str, url: str, phone: str = None) -> dict:
         # Kyanite variants (before Sapphire!)
         "Blue Kyanite", "Green Kyanite", "Red Kyanite", "Orange Kyanite", "Kyanite",
         # Sapphire variants (specific before generic)
-        "Padparadscha Sapphire", "Padparadscha",
-        "Cornflower Blue Sapphire", "Royal Blue Sapphire",
+        "Padparadscha Sapphire", "Cornflower Blue Sapphire", "Royal Blue Sapphire",
         "Kashmir Blue Sapphire", "Ceylon Blue Sapphire", "Ceylon Yellow Sapphire", "Ceylon White Sapphire",
         "Pitambari Neelam", "Blue Sapphire", "Yellow Sapphire", "Pink Sapphire", "White Sapphire",
         # Ruby variants
@@ -8958,8 +9055,8 @@ def parse_product(html: str, url: str, phone: str = None) -> dict:
         # Main gemstones
         "Ruby", "Emerald", "Pearl", "Coral", "Hessonite", "Diamond",
         "Opal", "Amethyst", "Ametrine", "Citrine", "Garnet",
-        "Peridot", "Aquamarine", "Tanzanite", "Iolite", "Moonstone",
-        "Turquoise", "Lapis Lazuli", "Labradorite", "Jade",
+        "Peridot", "Aquamarine", "Green Aquamarine", "Tanzanite", "Iolite", "Moonstone",
+        "Turquoise", "Iranian Turquoise", "Tibetan Turquoise", "USA Turquoise", "Lapis Lazuli", "Labradorite", "Jade",
         "Malachite", "Carnelian", "Bloodstone", "Aventurine",
         "Amber", "Moldavite", "Navratna",
         "Tiger Eye", "Onyx",
@@ -8967,32 +9064,17 @@ def parse_product(html: str, url: str, phone: str = None) -> dict:
         "Sapphire"
     ]
 
-    # STEP 1: Check URL slug FIRST (most reliable - e.g., "padparadscha-gp134282", "blue-kyanite-gp65608")
-    url_lower = url.lower()
+    name_text = out.get("name", "").lower()
     for gem in gemstone_keywords:
-        gem_hyphenated = gem.lower().replace(" ", "-")
-        gem_spaced = gem.lower()
-        if gem_hyphenated in url_lower or gem_spaced in url_lower:
+        if gem.lower() in name_text:
             out["gemstone"] = gem
-            logger.info(f"💎 Found gemstone '{gem}' in URL slug")
             break
 
-    # STEP 2: If not in URL, check product name (h1 title)
-    if "gemstone" not in out:
-        name_text = out.get("name", "").lower()
-        for gem in gemstone_keywords:
-            if gem.lower() in name_text:
-                out["gemstone"] = gem
-                logger.info(f"💎 Found gemstone '{gem}' in product name")
-                break
-
-    # STEP 3: If still not found, check full page text (LAST resort - less reliable due to related products)
     if "gemstone" not in out:
         search_text = (out.get("name", "") + " " + spec_text).lower()
         for gem in gemstone_keywords:
             if gem.lower() in search_text:
                 out["gemstone"] = gem
-                logger.info(f"💎 Found gemstone '{gem}' in page text (fallback)")
                 break
 
     # Extract certification
@@ -9023,7 +9105,6 @@ def parse_category(html: str, url: str) -> dict:
         out["category_name"] = cat
         
         gemstone_keywords = ["Blue Kyanite", "Green Kyanite", "Red Kyanite", "Orange Kyanite", "Kyanite",
-                             "Padparadscha Sapphire", "Padparadscha",
                              "Cornflower Blue Sapphire", "Royal Blue Sapphire", "Kashmir Blue Sapphire",
                              "Pitambari Neelam", "Blue Sapphire", "Yellow Sapphire", "Pink Sapphire", "White Sapphire",
                              "Pigeon Blood Ruby", "Burmese Ruby", "Star Ruby", "Ruby",
@@ -9033,8 +9114,8 @@ def parse_category(html: str, url: str) -> dict:
                              "Diamond", "Fire Opal", "Opal", "Blue Zircon", "Zircon",
                              "Blue Topaz", "Yellow Topaz", "Topaz",
                              "Alexandrite", "Tanzanite", "Iolite", "Moonstone",
-                             "Amethyst", "Ametrine", "Citrine", "Garnet", "Peridot", "Aquamarine",
-                             "Turquoise", "Lapis Lazuli", "Amber", "Moldavite", "Navratna",
+                             "Amethyst", "Ametrine", "Citrine", "Garnet", "Peridot", "Aquamarine", "Green Aquamarine",
+                             "Turquoise", "Iranian Turquoise", "Tibetan Turquoise", "USA Turquoise", "Lapis Lazuli", "Amber", "Moldavite", "Navratna",
                              "Sapphire"]
         for gem in gemstone_keywords:
             if gem.lower() in cat.lower():
@@ -10729,7 +10810,8 @@ def handle_combined_message(phone, text):
                         "citrine": ["citrine"],
                         "moonstone": ["moonstone"],
                         "garnet": ["garnet"],
-                        "aquamarine": ["aquamarine"],
+                        "aquamarine": ["aquamarine", "beruj"],
+                        "green aquamarine": ["green aquamarine"],
                         "tourmaline": ["tourmaline"],
                         "peridot": ["peridot"],
                         "opal": ["opal"],
@@ -10738,7 +10820,10 @@ def handle_combined_message(phone, text):
                         "white zircon": ["white zircon"],
                         "blue topaz": ["blue topaz"],
                         "iolite": ["iolite"],
-                        "turquoise": ["turquoise", "firoza"],
+                        "turquoise": ["turquoise", "firoza", "feroza"],
+                        "iranian turquoise": ["iranian turquoise", "iranian feroza"],
+                        "tibetan turquoise": ["tibetan turquoise"],
+                        "usa turquoise": ["usa turquoise"],
                     }
                     qualified_gem = lead_data.get("Gemstone", "").lower()
                     for gem_name, gem_kws in gemstone_check_keywords.items():
@@ -10795,10 +10880,13 @@ def handle_combined_message(phone, text):
                             "alexandrite": ["alexandrite"],
                             "opal": ["opal"],
                             "fire opal": ["fire opal"],
-                            "padparadscha": ["padparadscha"],
                             "peridot": ["peridot"],
-                            "aquamarine": ["aquamarine"],
-                            "turquoise": ["turquoise", "firoza"],
+                            "aquamarine": ["aquamarine", "beruj"],
+                            "green aquamarine": ["green aquamarine"],
+                            "turquoise": ["turquoise", "firoza", "feroza"],
+                            "iranian turquoise": ["iranian turquoise", "iranian feroza"],
+                            "tibetan turquoise": ["tibetan turquoise"],
+                            "usa turquoise": ["usa turquoise"],
                             "lapis lazuli": ["lapis lazuli"],
                             "amber": ["amber"],
                             "moldavite": ["moldavite"],
