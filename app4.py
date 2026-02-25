@@ -1028,16 +1028,72 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "9000+"
     },
     "GARNET": {
-        "min_price_per_carat": 1000,
+        "min_price_per_carat": 700,
+        "max_price_per_carat": "10000+"
+    },
+    "RED GARNET": {
+        "min_price_per_carat": 500,
         "max_price_per_carat": "5000+"
     },
+    "PYROPE GARNET": {
+        "min_price_per_carat": 400,
+        "max_price_per_carat": "9000+"
+    },
+    "PURPLE GARNET": {
+        "min_price_per_carat": 300,
+        "max_price_per_carat": "16000+"
+    },
+    "YELLOW GARNET": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "2000+"
+    },
+    "STAR GARNET": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "600+"
+    },
+    "BROWN GARNET": {
+        "min_price_per_carat": 300,
+        "max_price_per_carat": "400+"
+    },
+    "COLOR CHANGE GARNET": {
+        "min_price_per_carat": 6000,
+        "max_price_per_carat": "25000+"
+    },
+    "GREEN GARNET": {
+        "min_price_per_carat": 7000,
+        "max_price_per_carat": "22000+"
+    },
+    "MALAYA GARNET": {
+        "min_price_per_carat": 10000,
+        "max_price_per_carat": "18000+"
+    },
+    "DEMANTOID GARNET": {
+        "min_price_per_carat": 150000,
+        "max_price_per_carat": "700000+"
+    },
+    "PYRALSPITE GARNET": {
+        "min_price_per_carat": 4000,
+        "max_price_per_carat": "5000+"
+    },
+    "GREEN SPESSARTITE": {
+        "min_price_per_carat": 12000,
+        "max_price_per_carat": "15000+"
+    },
     "BLUE TOPAZ": {
-        "min_price_per_carat": 200,
-        "max_price_per_carat": "2500+"
+        "min_price_per_carat": 700,
+        "max_price_per_carat": "3000+"
     },
     "SWISS BLUE TOPAZ": {
-        "min_price_per_carat": 200,
-        "max_price_per_carat": "2500+"
+        "min_price_per_carat": 700,
+        "max_price_per_carat": "3000+"
+    },
+    "SKY BLUE TOPAZ": {
+        "min_price_per_carat": 700,
+        "max_price_per_carat": "3000+"
+    },
+    "LONDON BLUE TOPAZ": {
+        "min_price_per_carat": 700,
+        "max_price_per_carat": "3000+"
     },
     "BLUE SPINEL": {
         "min_price_per_carat": 1000,
@@ -1256,8 +1312,20 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "15000+"
     },
     "WHITE CORAL": {
-        "min_price_per_carat": 500,
-        "max_price_per_carat": "5000+"
+        "min_price_per_carat": 700,
+        "max_price_per_carat": "1000+"
+    },
+    "SUNSTONE": {
+        "min_price_per_carat": 700,
+        "max_price_per_carat": "7000+"
+    },
+    "OREGON SUNSTONE": {
+        "min_price_per_carat": 700,
+        "max_price_per_carat": "7000+"
+    },
+    "GREEN OREGON SUNSTONE": {
+        "min_price_per_carat": 700,
+        "max_price_per_carat": "9000+"
     },
     "NAVRATNA": {
         "min_price_per_carat": 2000,
@@ -2715,8 +2783,8 @@ Semi-Precious:
 - Yellow Topaz: ₹750
 - Citrine: ₹5,000
 - Amethyst: ₹2,000
-- Blue Topaz: ₹2,500
-- Garnet: ₹5,000
+- Blue Topaz: ₹3,000 (Swiss Blue / Sky Blue / London Blue Topaz same range)
+- Garnet: ₹10,000 (general); premium varieties (Color Change, Green, Malaya) up to ₹25,000+; Demantoid ₹1,50,000+
 - Aquamarine (Beruj): ₹7,000+
 - Green Aquamarine: ₹6,500+
 - Iolite: ₹9,000
@@ -3588,6 +3656,10 @@ STOP! YELLOW SAPPHIRE ≠ YELLOW TOPAZ! Yellow Topaz is CHEAP (350-750/carat INR
 - AUSTRALIAN OPAL: 1,500 to 20,000+ INR per carat
 - RED CORAL: 1,500 to 20,000+ INR per carat
 - RED CORAL (MOONGA): 1,000 to 5,000+ per carat
+- WHITE CORAL: 700 to 1,000+ per carat
+- SUNSTONE: 700 to 7,000+ per carat
+- OREGON SUNSTONE: 700 to 7,000+ per carat
+- GREEN OREGON SUNSTONE: 700 to 9,000+ per carat (premium green color commands higher prices)
 - GOMED (HESSONITE): 1,500 to 20,000+ INR per carat
 - PERIDOT: 1,500 to 10,000+ per carat
 - SPESSARTITE: 2,000 to 15,000+ per carat
@@ -3597,8 +3669,20 @@ STOP! YELLOW SAPPHIRE ≠ YELLOW TOPAZ! Yellow Topaz is CHEAP (350-750/carat INR
 - AMETHYST: 200 to 2,000+ per carat (USD $3 to $25+ per carat) - Good quality between 800-2000 Rs per carat (USD $10 - $25)
 - CITRINE: 500 to 4,000+ per carat
 - IOLITE: 500 to 9,000+ per carat (USD $5 to $100+ per carat) - Good quality between 3000-7000 Rs per carat (USD $35 - $80)
-- GARNET: 1,000 to 5,000+ per carat
-- BLUE TOPAZ: 200 to 2,500+ per carat - (USD $2 to $25+ per carat) - Good quality between 1500-2500 Rs per carat (USD $20 - $30)
+- GARNET: 700 to 10,000+ per carat
+  - Red Garnet: 500 to 5,000+/ct
+  - Pyrope Garnet: 400 to 9,000+/ct
+  - Purple Garnet: 300 to 16,000+/ct
+  - Yellow Garnet: 500 to 2,000+/ct
+  - Star Garnet: 500 to 600+/ct
+  - Brown Garnet: 300 to 400+/ct
+  - Color Change Garnet: 6,000 to 25,000+/ct (rare, premium variety)
+  - Green Garnet: 7,000 to 22,000+/ct
+  - Malaya Garnet: 10,000 to 18,000+/ct
+  - Pyralspite Garnet: 4,000 to 5,000+/ct
+  - Green Spessartite: 12,000 to 15,000+/ct
+  - Demantoid Garnet: 1,50,000 to 7,00,000+/ct (extremely rare, top-tier)
+- BLUE TOPAZ: 700 to 3,000+ per carat - Swiss Blue Topaz: 700-3,000+/ct. Sky Blue Topaz: 700-3,000+/ct. London Blue Topaz: 700-3,000+/ct.
 - TOURMALINE: 2,000 to 50,000+ per carat
 - AQUAMARINE (BERUJ): 700 to 7,000+ per carat - Good quality: 2,000-5,000/ct, Premium: 5,000+/ct. Substitute: Blue Topaz
 - GREEN AQUAMARINE: 800 to 6,500+ per carat - Green variety of Aquamarine. Good quality: 2,000-4,500/ct, Premium: 4,500+/ct.
@@ -3625,7 +3709,7 @@ CRITICAL WARNING - YELLOW TOPAZ ≠ YELLOW SAPPHIRE**THESE ARE COMPLETELY DIFFER
 
 **NEVER confuse these two!** If customer asks about Yellow Topaz, quote Yellow Topaz prices (350-750/carat INR or $4-$10/carat USD).
 Yellow Topaz is NOT a substitute for Yellow Sapphire - they are entirely different gemstones.
-Same applies to: Blue Topaz (cheap) vs Blue Sapphire (expensive), Citrine (cheap) vs Yellow Sapphire (expensive).
+Same applies to: Blue Topaz (affordable, 700-3,000/ct) vs Blue Sapphire (expensive), Citrine (cheap) vs Yellow Sapphire (expensive).
 
 YELLOW TOPAZ TREATMENT INFORMATION
 **IMPORTANT FACT:** Yellow Topaz is commonly dyed yellow. Naturally, topaz is white/colorless and is treated to make it appear yellow.
@@ -9614,7 +9698,7 @@ When customer's budget is TOO LOW for their requested gemstone (less than 30% of
 1. **Ruby (50,000-500,000 INR/carat)** → Suggest: Red Garnet, Red Coral, Red Carnelian (1,000-5,000 INR/carat)
    - Reason: "Red gemstones for Mars/Sun energy"
    
-2. **Blue Sapphire (25,000-50,000+ INR/carat)** → Suggest: Iolite (9,000+ INR/carat), Blue Topaz (200-2,500 INR/carat), Lapis Lazuli (300-3,000 INR/carat)
+2. **Blue Sapphire (25,000-50,000+ INR/carat)** → Suggest: Iolite (9,000+ INR/carat), Blue Topaz (700-3,000 INR/carat), Lapis Lazuli (300-3,000 INR/carat)
    - Reason: "Blue gemstones for Saturn energy"
    - NOTE: Blue Topaz is MUCH cheaper than Blue Sapphire - they are NOT the same!
    
