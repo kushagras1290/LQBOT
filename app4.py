@@ -240,8 +240,8 @@ def extract_urls_from_conversation(context: list) -> list:
                 # Find all URLs in this message
                 found_urls = re.findall(url_pattern, content)
                 for url in found_urls:
-                    # Clean up trailing punctuation
-                    url = url.rstrip('.,;:!?)')
+                    # Clean up trailing punctuation and backslashes
+                    url = url.rstrip('.,;:!?)\\/')
                     if url not in urls:  # Avoid duplicates
                         urls.append(url)
     
