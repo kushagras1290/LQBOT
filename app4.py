@@ -552,6 +552,19 @@ def detect_correction_intent(text: str) -> bool:
     return any(keyword in text_lower for keyword in correction_keywords)
 
 
+def was_previously_disqualified(context_messages: list) -> bool:
+    """
+    Check if the conversation history contains a previous disqualification JSON.
+    Used to detect when a disqualified customer is re-engaging / correcting themselves.
+    """
+    for msg in context_messages:
+        if msg.get("role") == "assistant":
+            content = msg.get("content", "")
+            if '"Qualification Decision": "Disqualified"' in content:
+                return True
+    return False
+
+
 def detect_support_ticket_intent(text: str) -> bool:
     """
     Detect if customer needs support (not sales)
@@ -909,15 +922,65 @@ PRODUCT_PRICES = {
     },
 
     "OPAL": {
-        "min_price_per_carat": 2000,
-        "max_price_per_carat": "20000+",
-        "notes": "Ethiopian opal: 1000-10000+/ct"
+        "min_price_per_carat": 300,
+        "max_price_per_carat": "11000+"
+    },
+    "OPAL WITH FIRE": {
+        "min_price_per_carat": 300,
+        "max_price_per_carat": "11000+"
+    },
+    "BLACK OPAL": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "5000+"
+    },
+    "BLUE OPAL": {
+        "min_price_per_carat": 100,
+        "max_price_per_carat": "8000+"
+    },
+    "BOULDER OPAL": {
+        "min_price_per_carat": 3000,
+        "max_price_per_carat": "13000+"
+    },
+    "BROWN OPAL": {
+        "min_price_per_carat": 900,
+        "max_price_per_carat": "6500+"
+    },
+    "DOUBLET OPAL": {
+        "min_price_per_carat": 1300,
+        "max_price_per_carat": "11000+"
+    },
+    "JELLY PINK OPAL": {
+        "min_price_per_carat": 400,
+        "max_price_per_carat": "1500+"
+    },
+    "OPAL MATRIX": {
+        "min_price_per_carat": 2800,
+        "max_price_per_carat": "12000+"
+    },
+    "PINK OPAL": {
+        "min_price_per_carat": 250,
+        "max_price_per_carat": "1500+"
+    },
+    "PLAIN OPAL": {
+        "min_price_per_carat": 300,
+        "max_price_per_carat": "3500+"
+    },
+    "WHITE OPAL": {
+        "min_price_per_carat": 350,
+        "max_price_per_carat": "400+"
+    },
+    "YELLOW OPAL": {
+        "min_price_per_carat": 1500,
+        "max_price_per_carat": "12000+"
+    },
+    "ORANGE OPAL": {
+        "min_price_per_carat": 3500,
+        "max_price_per_carat": "4000+"
     },
 
     "PERIDOT": {
-        "min_price_per_carat": 1500,
-        "max_price_per_carat": "10000+",
-        "notes": "Converted from USD $8-$352"
+        "min_price_per_carat": 700,
+        "max_price_per_carat": "7000+"
     },
 
     "RED CORAL": {
@@ -953,9 +1016,8 @@ PRODUCT_PRICES = {
     },
 
     "TANZANITE": {
-        "min_price_per_carat": 2500,
-        "max_price_per_carat": "60000+",
-        "notes": "Converted from USD $14-$825"
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "50000+"
     },
 
     "YELLOW SAPPHIRE": {
@@ -1015,8 +1077,30 @@ PRODUCT_PRICES = {
     },
 
     "PARAIBA TOURMALINE": {
-        "min_price_per_carat": "200000",
-        "max_price_per_carat": "1000000+"
+        "min_price_per_carat": 3000,
+        "max_price_per_carat": "1500000+",
+        "notes": "Yellow: 6,000-12,000/ct. Green: 3,000-11,33,333/ct. Blue: 8,500-14,54,839/ct. 0-priced listings = 5,00,000+/ct."
+    },
+    "YELLOW PARAIBA TOURMALINE": {
+        "min_price_per_carat": 6000,
+        "max_price_per_carat": "12000+"
+    },
+    "GREEN PARAIBA TOURMALINE": {
+        "min_price_per_carat": 3000,
+        "max_price_per_carat": "1133333+"
+    },
+    "BLUE PARAIBA TOURMALINE": {
+        "min_price_per_carat": 8500,
+        "max_price_per_carat": "1454839+"
+    },
+    "PARAIBA TOURMALINE INTENSE": {
+        "min_price_per_carat": 42000,
+        "max_price_per_carat": "50000+"
+    },
+    "PASTEL PARAIBA TOURMALINE": {
+        "min_price_per_carat": 500000,
+        "max_price_per_carat": "1000000+",
+        "notes": "Pastel Blue = 5,00,000+. Pastel Green seen at 9,67,143/ct."
     },
 
     "CITRINE": {
@@ -1268,16 +1352,56 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "3000+"
     },
     "TOURMALINE": {
-        "min_price_per_carat": 2000,
-        "max_price_per_carat": "50000+"
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "25000+"
     },
     "GREEN TOURMALINE": {
-        "min_price_per_carat": 2000,
-        "max_price_per_carat": "30000+"
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "10000+"
     },
     "PINK TOURMALINE": {
-        "min_price_per_carat": 2000,
-        "max_price_per_carat": "30000+"
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "15000+"
+    },
+    "BLACK TOURMALINE": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "1500+"
+    },
+    "BLUE TOURMALINE": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "10000+"
+    },
+    "RED TOURMALINE": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "10000+"
+    },
+    "WATERMELON TOURMALINE": {
+        "min_price_per_carat": 1500,
+        "max_price_per_carat": "22000+"
+    },
+    "BI COLOR TOURMALINE": {
+        "min_price_per_carat": 1500,
+        "max_price_per_carat": "12000+"
+    },
+    "YELLOW TOURMALINE": {
+        "min_price_per_carat": 2500,
+        "max_price_per_carat": "20000+"
+    },
+    "BROWN TOURMALINE": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "8500+"
+    },
+    "ORANGE TOURMALINE": {
+        "min_price_per_carat": 2500,
+        "max_price_per_carat": "8000+"
+    },
+    "DEEP GREEN TOURMALINE": {
+        "min_price_per_carat": 8000,
+        "max_price_per_carat": "44000+"
+    },
+    "TOURMALINE CATS EYE": {
+        "min_price_per_carat": 16500,
+        "max_price_per_carat": "20500+"
     },
     "ZIRCON": {
         "min_price_per_carat": 2000,
@@ -1308,8 +1432,8 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "5000+"
     },
     "FIRE OPAL": {
-        "min_price_per_carat": 1000,
-        "max_price_per_carat": "15000+"
+        "min_price_per_carat": 1500,
+        "max_price_per_carat": "18000+"
     },
     "WHITE CORAL": {
         "min_price_per_carat": 700,
@@ -1368,9 +1492,17 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "5000+"
     },
     "MOLDAVITE": {
-        "min_price_per_carat": 1000,
-        "max_price_per_carat": "15000+",
-        "notes": "Rare meteorite impact glass - Czech origin"
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "7500+",
+        "notes": "Rare meteorite impact glass - Czech origin. Rough: 500-1,000+/ct. Faceted: 5,000-7,500+/ct."
+    },
+    "ROUGH MOLDAVITE": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "1000+"
+    },
+    "FACETED MOLDAVITE": {
+        "min_price_per_carat": 5000,
+        "max_price_per_carat": "7500+"
     }
 }
 
@@ -3620,7 +3752,13 @@ BEFORE QUOTING ANY PRICE: Yellow TOPAZ (350-750/ct INR or $4-$10/ct USD) ≠ Yel
 **Premium Gemstones:**
 - ALEXANDRITE: 80,000 to 7,00,000+ per carat
 - ALEXANDRITE CATS EYE: 60,000 to 60,000+ per carat
-- PARAIBA TOURMALINE: 2,00,000 to 10,00,000+ per carat
+- PARAIBA TOURMALINE: 3,000 to 14,54,839+ per carat (wide range by color)
+  - Yellow Paraiba: 6,000 to 12,000+/ct
+  - Green Paraiba: 3,000 to 11,33,333+/ct
+  - Blue Paraiba: 8,500 to 14,54,839+/ct
+  - Intense Green: ~42,000/ct | Intense Blue: ~49,000/ct
+  - Pastel Green: ~9,67,143/ct | Pastel Blue: 5,00,000+/ct
+  - NOTE: Products listed at ₹0 are priced on request at 5,00,000+ per carat
 - PADPARADSCHA SAPPHIRE: 1,00,000 to 20,00,000+ per carat
 - PIGEON BLOOD RUBY: 2,00,000 to 1,00,00,000+ per carat
 - KASHMIR BLUE SAPPHIRE: 5,00,000 to 3,00,00,000 per carat
@@ -3650,10 +3788,26 @@ STOP! YELLOW SAPPHIRE ≠ YELLOW TOPAZ! Yellow Topaz is CHEAP (350-750/carat INR
 - QUARTZ CATS EYE: 500 to 2,000+ per carat
 
 **Other Gemstones:**
-- TANZANITE: 2,500 to 60,000+ per carat
+- TANZANITE: 1,000 to 50,000+ per carat
 - CULTURED PEARLS: 1,000 to 20,000+ INR per carat
-- OPAL: 2,000 to 20,000+ INR per carat
+- OPAL: 300 to 11,000+ per carat
+  - Opal with Fire: 300 to 11,000+/ct
+  - Black Opal: 500 to 5,000+/ct
+  - Blue Opal: 100 to 8,000+/ct
+  - Boulder Opal: 3,000 to 13,000+/ct
+  - Brown Opal: 900 to 6,500+/ct
+  - Doublet Opal: 1,300 to 11,000+/ct
+  - Fire Opal: 1,500 to 18,000+/ct
+  - Jelly Pink Opal: 400 to 1,500+/ct
+  - Opal Matrix: 2,800 to 12,000+/ct
+  - Pink Opal: 250 to 1,500+/ct
+  - Plain Opal: 300 to 3,500+/ct
+  - White Opal: 350 to 400+/ct
+  - Yellow Opal: 1,500 to 12,000+/ct
 - AUSTRALIAN OPAL: 1,500 to 20,000+ INR per carat
+- MOLDAVITE: 500 to 7,500+ per carat (rare meteorite glass - Czech origin)
+  - Rough Moldavite: 500 to 1,000+/ct
+  - Faceted Moldavite: 5,000 to 7,500+/ct
 - RED CORAL: 1,500 to 20,000+ INR per carat
 - RED CORAL (MOONGA): 1,000 to 5,000+ per carat
 - WHITE CORAL: 700 to 1,000+ per carat
@@ -3661,7 +3815,7 @@ STOP! YELLOW SAPPHIRE ≠ YELLOW TOPAZ! Yellow Topaz is CHEAP (350-750/carat INR
 - OREGON SUNSTONE: 700 to 7,000+ per carat
 - GREEN OREGON SUNSTONE: 700 to 9,000+ per carat (premium green color commands higher prices)
 - GOMED (HESSONITE): 1,500 to 20,000+ INR per carat
-- PERIDOT: 1,500 to 10,000+ per carat
+- PERIDOT: 700 to 7,000+ per carat
 - SPESSARTITE: 2,000 to 15,000+ per carat
 
 **Semi-Precious (INEXPENSIVE - INCLUDING YELLOW TOPAZ!):**
@@ -3683,7 +3837,20 @@ STOP! YELLOW SAPPHIRE ≠ YELLOW TOPAZ! Yellow Topaz is CHEAP (350-750/carat INR
   - Green Spessartite: 12,000 to 15,000+/ct
   - Demantoid Garnet: 1,50,000 to 7,00,000+/ct (extremely rare, top-tier)
 - BLUE TOPAZ: 700 to 3,000+ per carat - Swiss Blue Topaz: 700-3,000+/ct. Sky Blue Topaz: 700-3,000+/ct. London Blue Topaz: 700-3,000+/ct.
-- TOURMALINE: 2,000 to 50,000+ per carat
+- TOURMALINE: 500 to 25,000+ per carat
+  - Black Tourmaline: 500 to 1,500+/ct
+  - Green Tourmaline: 500 to 10,000+/ct
+  - Pink Tourmaline: 500 to 15,000+/ct
+  - Blue Tourmaline: 500 to 10,000+/ct
+  - Red Tourmaline: 500 to 10,000+/ct
+  - Brown Tourmaline: 500 to 8,500+/ct
+  - Orange Tourmaline: 2,500 to 8,000+/ct
+  - Yellow Tourmaline: 2,500 to 20,000+/ct
+  - Bi Color Tourmaline: 1,500 to 12,000+/ct
+  - Watermelon Tourmaline: 1,500 to 22,000+/ct
+  - Deep Green Tourmaline: 8,000 to 44,000+/ct
+  - Tourmaline Cats Eye: 16,500 to 20,500+/ct
+  - Paraiba Tourmaline: Yellow 6,000–12,000/ct; Green 3,000–11,33,333/ct; Blue 8,500–14,54,839/ct; 0-priced = 5,00,000+/ct
 - AQUAMARINE (BERUJ): 700 to 7,000+ per carat - Good quality: 2,000-5,000/ct, Premium: 5,000+/ct. Substitute: Blue Topaz
 - GREEN AQUAMARINE: 800 to 6,500+ per carat - Green variety of Aquamarine. Good quality: 2,000-4,500/ct, Premium: 4,500+/ct.
 
@@ -10358,8 +10525,36 @@ NEVER:
 ❌ Forget to calculate total price when per-carat pricing is detected
 ❌ Ignore timezone/business hours information when qualifying leads"""
         
+        # If customer was previously disqualified and is now re-engaging, inject correction rules
+        if was_previously_disqualified(messages):
+            logger.info(f"🔄 Previously disqualified customer {phone} is re-engaging - injecting correction prompt")
+            enhanced_system += """
+
+🔄 CUSTOMER RE-ENGAGING AFTER PREVIOUS DISQUALIFICATION — CRITICAL RULES:
+The conversation history shows this customer was previously disqualified, but they have now sent a new message. This means they are CORRECTING themselves or have changed their mind.
+
+YOU MUST:
+✅ Welcome them back warmly and naturally ("Of course!", "No problem at all!", "Happy to help!")
+✅ Accept their correction at face value — new budget, change of mind, clarification, misunderstanding
+✅ Re-engage with the qualification process as if starting fresh from their new message
+✅ Treat all NEW information they provide as the current truth — it overrides old information
+✅ Pick up naturally from exactly what they just said
+
+YOU MUST NOT:
+❌ Re-disqualify for the SAME reason as before
+❌ Reference or remind them that they previously said they weren't interested
+❌ Be skeptical, cold, or judgmental about their re-engagement
+❌ Generate another disqualification JSON unless they give a completely NEW, different reason
+❌ Start with "As I mentioned before..." or reference how the conversation previously ended
+
+EXAMPLES OF HOW TO HANDLE:
+- "wait I can pay 5000 actually" → Accept new budget warmly, continue qualification
+- "actually I do want to buy" → "Of course! Happy to help. What gemstone are you looking for?"
+- "I changed my mind" → "No problem! What would you like to know?"
+- Any re-engagement → Treat as fresh, genuine interest. Never penalize for previous response."""
+
         messages[0] = {"role": "system", "content": enhanced_system}
-        
+
         try:
             resp = client.chat.completions.create(
                 model=OPENAI_MODEL,
