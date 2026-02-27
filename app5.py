@@ -84,37 +84,66 @@ def sanitize_website_prefill(text: str) -> str:
     Reduce website widget/prefill marketing blocks so the bot receives:
       1) All customer-written content (e.g., "I'm interested in Yellow Topaz", "I want 5 carat")
       2) ALL product URLs (not just first one)
-    
-    Removes marketing fluff like emoji bullets, delivery info, offers, benefits.
-    Only processes if message has website prefill markers.
+
+    Removes known static marker lines from website prefill blocks.
+    Only processes if a message contains one of the known marker lines.
     """
     if not text:
         return text
-    
-    # Check if this looks like a website prefill (has marketing bullets/emoji)
-    has_prefill_markers = any([
-        "✅" in text,
-        "✨" in text,
-        "🚚" in text,
-        "🔁" in text,
-        "⭐" in text,
-        "fast delivery" in text.lower(),
-        "10-day returns" in text.lower(),
-        "google reviews" in text.lower(),
-        "whatsapp-only offers" in text.lower(),
-        "stable domestic" in text.lower(),
-        "good for academics" in text.lower(),
-        "boosts financial" in text.lower(),
-        "promotes good health" in text.lower()
-    ])
-    
+
+    raw_lines = [l.strip() for l in text.splitlines() if l.strip()]
+    static_prefill_markers = {
+        "deaddiction, remove negativity",
+        "advancement in fine arts, luxurious life",
+        "self expression, truthfulness",
+        "growth in business, oratorship",
+        "improves financial level, enthusiasm, positivity",
+        "positivity, good health",
+        "success in business, popularity",
+        "courageous behaviour",
+        "improves leadership qualities",
+        "financial growth, good health",
+        "professional and academic success",
+        "affectionate tendency, mental stability",
+        "stimulates creativity & intellect",
+        "good in litigations, spiritual growth",
+        "provides balance and stability",
+        "ideal for writers & artists",
+        "success in business, spiritual growth",
+        "sudden gain, growth in politics",
+        "good for married life",
+        "popularity",
+        "inspires creativity, improves health",
+        "spiritual growth, success in business",
+        "mental stability, affectionate tendency",
+        "improves confidence and thinking abilities",
+        "financial growth",
+        "luxurious life, wealth improvement",
+        "strengthens determination",
+        "oratorship",
+        "growth in speculation, singing ability",
+        "singing ability, growth in speculation",
+        "ideal for writers & artists, promotes financial & personal growth",
+    }
+
+    def normalize_prefill_line(line: str) -> str:
+        normalized = re.sub(r"\s+", " ", line.lower()).strip()
+        normalized = re.sub(r"^[^a-z0-9]+", "", normalized)
+        normalized = re.sub(r"[^a-z0-9]+$", "", normalized)
+        return normalized
+
+    def is_prefill_marker_line(line: str) -> bool:
+        line_without_url = re.sub(r'https?://\S+', '', line).strip()
+        return normalize_prefill_line(line_without_url) in static_prefill_markers
+
+    # Only sanitize if message contains known marker lines.
+    has_prefill_markers = any(is_prefill_marker_line(line) for line in raw_lines)
+
     # If no prefill markers, return original text COMPLETELY UNCHANGED
     # This preserves normal multi-line customer messages like:
     # "Hi\nFor astrology\nWhich is better\nYellow Topaz or Citrine?"
     if not has_prefill_markers:
         return text
-
-    raw_lines = [l.strip() for l in text.splitlines() if l.strip()]
 
     # Capture ALL URLs (not just first one)
     all_urls = []
@@ -125,49 +154,35 @@ def sanitize_website_prefill(text: str) -> str:
 
     cleaned_lines = []
     for l in raw_lines:
-        low = l.lower()
-
-        # skip URLs inside main text block (we'll append clean URLs at the end)
+        # Skip URLs inside main text block (we'll append clean URLs at the end)
         if re.search(r'https?://\S+', l):
             continue
 
-        # Check if line CONTAINS marketing emoji (anywhere in line, not just start)
-        # This catches: "✅ Stable Life", "Stable Life ✅", "🚚 Fast | 🔁 Returns"
-        if any(emoji in l for emoji in ["✅", "✨", "🚚", "🔁", "⭐"]):
+        # Skip isolated symbol-only lines.
+        if len(l) <= 3 and not re.search(r"[A-Za-z0-9]", l):
             continue
 
-        # Check if line is a marketing phrase (but NOT if customer is talking about it)
-        # Customer lines usually have: I, my, me, I'm, want, need, looking
-        has_personal_indicator = any(word in low for word in [
-            "i'm", "i am", "my", "me ", " i ", "want", "need", "looking", "interested"
-        ])
-        
-        if not has_personal_indicator:
-            # If no personal indicators, check if it's a marketing phrase
-            marketing_phrases = [
-                "fast delivery", "10-day returns", "google reviews",
-                "unlock whatsapp-only offers", "whatsapp-only offers",
-                "stable domestic", "good for academics", "boosts financial", 
-                "promotes good health", "promotes health", "financial growth",
-                "domestic life", "4.7/5", "2,700+", "reviews"
-            ]
-            if any(phrase in low for phrase in marketing_phrases):
-                continue
+        # Drop static prefill marker lines.
+        if is_prefill_marker_line(l):
+            continue
 
         # Keep this line - it's customer content
         cleaned_lines.append(l)
 
     # Join all customer content lines
     customer_content = "\n".join(cleaned_lines) if cleaned_lines else ""
-    
+
     if not customer_content:
         # Fallback: try to get first non-marketing line
         for l in raw_lines:
-            if not any(marker in l for marker in ["✅", "✨", "🚚", "🔁", "⭐"]):
-                customer_content = re.sub(r'https?://\S+', '', l).strip()
-                if customer_content:
-                    break
-    
+            if len(l) <= 3 and not re.search(r"[A-Za-z0-9]", l):
+                continue
+            if is_prefill_marker_line(l):
+                continue
+            customer_content = re.sub(r'https?://\S+', '', l).strip()
+            if customer_content:
+                break
+
     # Return customer content + ALL URLs (not just one)
     if all_urls:
         urls_text = "\n".join(all_urls)
@@ -415,7 +430,7 @@ def extract_budget_advanced(text: str, currency_hint: str = "INR") -> dict:
             else:
                 # Single value pattern
                 val = float(match.group(1))
-                if "under" in pattern or "below" in pattern or "not more" in pattern or "max" in pattern:
+                if "under" in pattern or "below" in pattern or "not\\s+more" in pattern or "max" in pattern:
                     result["max_amount"] = val
                     result["confidence"] = "medium"
                 elif "around" in pattern:
@@ -471,20 +486,27 @@ def extract_name_email_smart(text: str) -> dict:
         result["email"] = email_match.group(0)
         result["confidence"] = "high"
     
-    # Name extraction (very basic - GPT will do better)
-    name_patterns = [
-        r'(?:my name is|i am|call me|name:)\s+([A-Za-z\s]{2,30})',
-        r'^([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,3})',  # Capitalized words at start
-    ]
-    
-    for pattern in name_patterns:
-        name_match = re.search(pattern, text, re.IGNORECASE)
-        if name_match:
-            potential_name = name_match.group(1).strip()
-            # Filter out common non-names
-            if potential_name.lower() not in ['customer', 'user', 'sir', 'madam', 'hello', 'hi']:
-                result["name"] = potential_name
-                break
+    # Name extraction
+    generic_non_names = {'name', 'customer', 'user', 'sir', 'madam', 'hello', 'hi'}
+
+    # Handles: "i am rahul", "i'm rahul", "my name ravi kumar", "call me sandy", "name: Rahul"
+    explicit_name_pattern = (
+        r"(?:my name is|my name|i am|i['’]?m|im|call me|name:)\s+"
+        r"([A-Za-z][A-Za-z\s]{1,40}?)(?=\s+(?:from|email|mail|at)\b|$|[,.;])"
+    )
+    explicit_match = re.search(explicit_name_pattern, text, re.IGNORECASE)
+    if explicit_match:
+        potential_name = " ".join(explicit_match.group(1).split()).strip()
+        if potential_name and potential_name.lower() not in generic_non_names:
+            result["name"] = potential_name
+            return result
+
+    # Fallback: capitalize-first free text at start, without case-insensitive matching.
+    start_match = re.search(r'^([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,3})', text)
+    if start_match:
+        potential_name = start_match.group(1).strip()
+        if potential_name and potential_name.lower() not in generic_non_names:
+            result["name"] = potential_name
     
     return result
 
@@ -1511,16 +1533,16 @@ PRODUCT_PRICES = {
 # We DO NOT sell plain metal bullion - only gemstone jewelry settings
 # ============================================================================
 
-# Gold rates per 10 grams (as of Feb 23, 2026) - FOR GEMSTONE JEWELRY
+# Gold rates per 10 grams (as of Feb 27, 2026) - FOR GEMSTONE JEWELRY
 GOLD_RATES_PER_10G = {
-    "14K": 97864,
-    "18K": 124555,
-    "22K": 150436,
-    "24K": 161760
+    "14K": 98173,
+    "18K": 124947,
+    "22K": 150911,
+    "24K": 162270
 }
 
 # Platinum rate per 10 grams - FOR GEMSTONE JEWELRY
-PLATINUM_RATE_PER_10G = 78780
+PLATINUM_RATE_PER_10G = 76020
 
 # Silver & Panchdhatu fixed price ranges by jewelry type - FOR GEMSTONE JEWELRY
 SILVER_PANCHDHATU_PRICES = {
@@ -2277,8 +2299,8 @@ JEWELRY PURPOSE QUALIFICATION FLOW:
 When customer confirms "for jewelry" (not astrological), collect the following IN ORDER:
 1. What type of jewelry? → Ask: "What type of jewelry are you looking for? Ring, pendant, bracelet, earrings, or necklace?"
 2. What metal? → Ask: "And what metal would you prefer — gold, silver, or platinum?"
-   - If gold: Ask karat preference if relevant (14K / 18K / 22K)
-3. Weight (carat/ratti) is OPTIONAL for jewelry — skip if they're buying a ready piece or don't know
+   - If gold: Ask karat preference if relevant (14K / 18K / 22K / 24K)
+3. Carat weight is REQUIRED for jewelry → Ask: "What carat weight are you looking for?"
 4. Budget → Ask budget for the complete piece (gemstone + setting)
 5. Name → collect name
 
@@ -2294,13 +2316,15 @@ Bot: "What type of jewelry are you looking for? Ring, pendant, bracelet, earring
 User: "Ring"
 Bot: "What metal would you prefer — gold, silver, or platinum?"
 User: "Gold"
+Bot: "What carat weight are you looking for?"
+User: "4 carat"
 Bot: "What's your budget for the complete ring (stone + setting)?"
 User: "15-20K"
 Bot: "May I have your name?"
 
 CRITICAL RULE - QUALIFICATION FLOW:
 When you have collected: gemstone + carat/ratti + budget → Proceed directly to name collection.
-For jewelry: gemstone + jewelry type + metal + budget → Proceed directly to name collection.
+For jewelry: gemstone + jewelry type + metal + carat weight + budget → Proceed directly to name collection.
 
 ABSOLUTE RULE: MAXIMUM ONE QUESTION PER MESSAGE**THIS IS NOT NEGOTIABLE. THIS IS NOT A SUGGESTION. THIS IS MANDATORY.**
 
@@ -3420,16 +3444,16 @@ Bot: "We specialize in gemstone jewelry. All our jewelry pieces are designed to 
 
 Which gemstone are you interested in setting?"
 
-**GEMSTONE JEWELRY RATES (as of Feb 23, 2026):**
+**GEMSTONE JEWELRY RATES (as of Feb 27, 2026):**
 
 **GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY:**
-- 14K Gold: ₹97,864
-- 18K Gold: ₹1,24,555
-- 22K Gold: ₹1,50,436
-- 24K Gold: ₹1,61,760
+- 14K Gold: ₹98,173
+- 18K Gold: ₹1,24,947
+- 22K Gold: ₹1,50,911
+- 24K Gold: ₹1,62,270
 
 **PLATINUM RATE (per 10 grams):**
-- Platinum: ₹78,780
+- Platinum: ₹76,020
 
 **SILVER & PANCHDHATU PRICE RANGES:**
 - Rings: ₹1,800 - ₹3,500
@@ -3452,10 +3476,10 @@ REMEMBER: We only sell gemstone jewelry. If they ask for plain metal, redirect t
 **Example - Gold Jewelry:**
 User: "How much for a 22K gold ring?"
 Bot: "Our current gold pricing for gemstone jewelry:
-- 14K Gold: ₹97,864 per 10g
-- 18K Gold: ₹1,24,555 per 10g
-- 22K Gold: ₹1,50,436 per 10g
-- 24K Gold: ₹1,61,760 per 10g
+- 14K Gold: ₹98,173 per 10g
+- 18K Gold: ₹1,24,947 per 10g
+- 22K Gold: ₹1,50,911 per 10g
+- 24K Gold: ₹1,62,270 per 10g
 
 These are base gold rates and don't include other charges. Our expert can provide exact pricing based on your specific requirements.
 
@@ -3463,7 +3487,7 @@ Which gemstone are you looking to set in the ring?"
 
 **Example - Platinum Jewelry:**
 User: "Platinum ring price?"
-Bot: "Our current platinum rate for gemstone jewelry is ₹78,780 per 10g.
+Bot: "Our current platinum rate for gemstone jewelry is ₹76,020 per 10g.
 
 This is the base platinum rate and doesn't include other charges. Our expert can provide exact pricing based on your requirements.
 
@@ -4867,7 +4891,21 @@ merge_thread_lock = threading.Lock()
 MERGE_QUEUE_DIR = "logs/merge_queue"
 os.makedirs(MERGE_QUEUE_DIR, exist_ok=True)
 
-import fcntl
+try:
+    import fcntl
+except ImportError:
+    # Windows/local fallback: keep app runnable without POSIX file locking.
+    class _NoOpFcntl:
+        LOCK_EX = 0
+        LOCK_UN = 0
+        LOCK_SH = 0
+
+        @staticmethod
+        def flock(_fd, _op):
+            return None
+
+    fcntl = _NoOpFcntl()
+    logger.warning("fcntl unavailable on this platform; file locking is disabled.")
 
 def get_merge_file_path(phone):
     """Get the merge queue file path for a phone"""
