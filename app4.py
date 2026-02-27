@@ -84,37 +84,66 @@ def sanitize_website_prefill(text: str) -> str:
     Reduce website widget/prefill marketing blocks so the bot receives:
       1) All customer-written content (e.g., "I'm interested in Yellow Topaz", "I want 5 carat")
       2) ALL product URLs (not just first one)
-    
-    Removes marketing fluff like emoji bullets, delivery info, offers, benefits.
-    Only processes if message has website prefill markers.
+
+    Removes known static marker lines from website prefill blocks.
+    Only processes if a message contains one of the known marker lines.
     """
     if not text:
         return text
-    
-    # Check if this looks like a website prefill (has marketing bullets/emoji)
-    has_prefill_markers = any([
-        "✅" in text,
-        "✨" in text,
-        "🚚" in text,
-        "🔁" in text,
-        "⭐" in text,
-        "fast delivery" in text.lower(),
-        "10-day returns" in text.lower(),
-        "google reviews" in text.lower(),
-        "whatsapp-only offers" in text.lower(),
-        "stable domestic" in text.lower(),
-        "good for academics" in text.lower(),
-        "boosts financial" in text.lower(),
-        "promotes good health" in text.lower()
-    ])
-    
+
+    raw_lines = [l.strip() for l in text.splitlines() if l.strip()]
+    static_prefill_markers = {
+        "deaddiction", "remove negativity",
+        "advancement in fine arts", "luxurious life",
+        "self expression", "truthfulness",
+        "growth in business", "oratorship",
+        "improves financial level", "enthusiasm", "positivity",
+        "positivity", "good health",
+        "success in business", "popularity",
+        "courageous behaviour",
+        "improves leadership qualities",
+        "financial growth", "good health",
+        "professional and academic success",
+        "affectionate tendency", "mental stability",
+        "stimulates creativity", "intellect",
+        "good in litigations", "spiritual growth",
+        "provides balance ", "stability",
+        "ideal for writers & artists",
+        "success in business", "spiritual growth",
+        "sudden gain", "growth in politics",
+        "good for married life",
+        "popularity",
+        "inspires creativity", "improves health",
+        "spiritual growth", "success in business",
+        "mental stability", "affectionate tendency",
+        "improves confidence and thinking abilities",
+        "financial growth",
+        "luxurious life", "wealth improvement",
+        "strengthens determination",
+        "oratorship",
+        "growth in speculation", "singing ability",
+        "singing ability", "growth in speculation",
+        "ideal for writers & artists", "promotes financial & personal growth",
+    }
+
+    def normalize_prefill_line(line: str) -> str:
+        normalized = re.sub(r"\s+", " ", line.lower()).strip()
+        normalized = re.sub(r"^[^a-z0-9]+", "", normalized)
+        normalized = re.sub(r"[^a-z0-9]+$", "", normalized)
+        return normalized
+
+    def is_prefill_marker_line(line: str) -> bool:
+        line_without_url = re.sub(r'https?://\S+', '', line).strip()
+        return normalize_prefill_line(line_without_url) in static_prefill_markers
+
+    # Only sanitize if message contains known marker lines.
+    has_prefill_markers = any(is_prefill_marker_line(line) for line in raw_lines)
+
     # If no prefill markers, return original text COMPLETELY UNCHANGED
     # This preserves normal multi-line customer messages like:
     # "Hi\nFor astrology\nWhich is better\nYellow Topaz or Citrine?"
     if not has_prefill_markers:
         return text
-
-    raw_lines = [l.strip() for l in text.splitlines() if l.strip()]
 
     # Capture ALL URLs (not just first one)
     all_urls = []
@@ -125,49 +154,35 @@ def sanitize_website_prefill(text: str) -> str:
 
     cleaned_lines = []
     for l in raw_lines:
-        low = l.lower()
-
-        # skip URLs inside main text block (we'll append clean URLs at the end)
+        # Skip URLs inside main text block (we'll append clean URLs at the end)
         if re.search(r'https?://\S+', l):
             continue
 
-        # Check if line CONTAINS marketing emoji (anywhere in line, not just start)
-        # This catches: "✅ Stable Life", "Stable Life ✅", "🚚 Fast | 🔁 Returns"
-        if any(emoji in l for emoji in ["✅", "✨", "🚚", "🔁", "⭐"]):
+        # Skip isolated symbol-only lines.
+        if len(l) <= 3 and not re.search(r"[A-Za-z0-9]", l):
             continue
 
-        # Check if line is a marketing phrase (but NOT if customer is talking about it)
-        # Customer lines usually have: I, my, me, I'm, want, need, looking
-        has_personal_indicator = any(word in low for word in [
-            "i'm", "i am", "my", "me ", " i ", "want", "need", "looking", "interested"
-        ])
-        
-        if not has_personal_indicator:
-            # If no personal indicators, check if it's a marketing phrase
-            marketing_phrases = [
-                "fast delivery", "10-day returns", "google reviews",
-                "unlock whatsapp-only offers", "whatsapp-only offers",
-                "stable domestic", "good for academics", "boosts financial", 
-                "promotes good health", "promotes health", "financial growth",
-                "domestic life", "4.7/5", "2,700+", "reviews"
-            ]
-            if any(phrase in low for phrase in marketing_phrases):
-                continue
+        # Drop static prefill marker lines.
+        if is_prefill_marker_line(l):
+            continue
 
         # Keep this line - it's customer content
         cleaned_lines.append(l)
 
     # Join all customer content lines
     customer_content = "\n".join(cleaned_lines) if cleaned_lines else ""
-    
+
     if not customer_content:
         # Fallback: try to get first non-marketing line
         for l in raw_lines:
-            if not any(marker in l for marker in ["✅", "✨", "🚚", "🔁", "⭐"]):
-                customer_content = re.sub(r'https?://\S+', '', l).strip()
-                if customer_content:
-                    break
-    
+            if len(l) <= 3 and not re.search(r"[A-Za-z0-9]", l):
+                continue
+            if is_prefill_marker_line(l):
+                continue
+            customer_content = re.sub(r'https?://\S+', '', l).strip()
+            if customer_content:
+                break
+
     # Return customer content + ALL URLs (not just one)
     if all_urls:
         urls_text = "\n".join(all_urls)
@@ -415,7 +430,7 @@ def extract_budget_advanced(text: str, currency_hint: str = "INR") -> dict:
             else:
                 # Single value pattern
                 val = float(match.group(1))
-                if "under" in pattern or "below" in pattern or "not more" in pattern or "max" in pattern:
+                if "under" in pattern or "below" in pattern or "not\\s+more" in pattern or "max" in pattern:
                     result["max_amount"] = val
                     result["confidence"] = "medium"
                 elif "around" in pattern:
