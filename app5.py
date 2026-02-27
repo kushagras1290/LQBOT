@@ -1511,16 +1511,16 @@ PRODUCT_PRICES = {
 # We DO NOT sell plain metal bullion - only gemstone jewelry settings
 # ============================================================================
 
-# Gold rates per 10 grams (as of Feb 23, 2026) - FOR GEMSTONE JEWELRY
+# Gold rates per 10 grams (as of Feb 27, 2026) - FOR GEMSTONE JEWELRY
 GOLD_RATES_PER_10G = {
-    "14K": 97864,
-    "18K": 124555,
-    "22K": 150436,
-    "24K": 161760
+    "14K": 98173,
+    "18K": 124947,
+    "22K": 150911,
+    "24K": 162270
 }
 
 # Platinum rate per 10 grams - FOR GEMSTONE JEWELRY
-PLATINUM_RATE_PER_10G = 78780
+PLATINUM_RATE_PER_10G = 76020
 
 # Silver & Panchdhatu fixed price ranges by jewelry type - FOR GEMSTONE JEWELRY
 SILVER_PANCHDHATU_PRICES = {
@@ -2277,8 +2277,8 @@ JEWELRY PURPOSE QUALIFICATION FLOW:
 When customer confirms "for jewelry" (not astrological), collect the following IN ORDER:
 1. What type of jewelry? → Ask: "What type of jewelry are you looking for? Ring, pendant, bracelet, earrings, or necklace?"
 2. What metal? → Ask: "And what metal would you prefer — gold, silver, or platinum?"
-   - If gold: Ask karat preference if relevant (14K / 18K / 22K)
-3. Weight (carat/ratti) is OPTIONAL for jewelry — skip if they're buying a ready piece or don't know
+   - If gold: Ask karat preference if relevant (14K / 18K / 22K / 24K)
+3. Carat weight is REQUIRED for jewelry → Ask: "What carat weight are you looking for?"
 4. Budget → Ask budget for the complete piece (gemstone + setting)
 5. Name → collect name
 
@@ -2294,13 +2294,15 @@ Bot: "What type of jewelry are you looking for? Ring, pendant, bracelet, earring
 User: "Ring"
 Bot: "What metal would you prefer — gold, silver, or platinum?"
 User: "Gold"
+Bot: "What carat weight are you looking for?"
+User: "4 carat"
 Bot: "What's your budget for the complete ring (stone + setting)?"
 User: "15-20K"
 Bot: "May I have your name?"
 
 CRITICAL RULE - QUALIFICATION FLOW:
 When you have collected: gemstone + carat/ratti + budget → Proceed directly to name collection.
-For jewelry: gemstone + jewelry type + metal + budget → Proceed directly to name collection.
+For jewelry: gemstone + jewelry type + metal + carat weight + budget → Proceed directly to name collection.
 
 ABSOLUTE RULE: MAXIMUM ONE QUESTION PER MESSAGE**THIS IS NOT NEGOTIABLE. THIS IS NOT A SUGGESTION. THIS IS MANDATORY.**
 
@@ -3420,16 +3422,16 @@ Bot: "We specialize in gemstone jewelry. All our jewelry pieces are designed to 
 
 Which gemstone are you interested in setting?"
 
-**GEMSTONE JEWELRY RATES (as of Feb 23, 2026):**
+**GEMSTONE JEWELRY RATES (as of Feb 27, 2026):**
 
 **GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY:**
-- 14K Gold: ₹97,864
-- 18K Gold: ₹1,24,555
-- 22K Gold: ₹1,50,436
-- 24K Gold: ₹1,61,760
+- 14K Gold: ₹98,173
+- 18K Gold: ₹1,24,947
+- 22K Gold: ₹1,50,911
+- 24K Gold: ₹1,62,270
 
 **PLATINUM RATE (per 10 grams):**
-- Platinum: ₹78,780
+- Platinum: ₹76,020
 
 **SILVER & PANCHDHATU PRICE RANGES:**
 - Rings: ₹1,800 - ₹3,500
@@ -3452,10 +3454,10 @@ REMEMBER: We only sell gemstone jewelry. If they ask for plain metal, redirect t
 **Example - Gold Jewelry:**
 User: "How much for a 22K gold ring?"
 Bot: "Our current gold pricing for gemstone jewelry:
-- 14K Gold: ₹97,864 per 10g
-- 18K Gold: ₹1,24,555 per 10g
-- 22K Gold: ₹1,50,436 per 10g
-- 24K Gold: ₹1,61,760 per 10g
+- 14K Gold: ₹98,173 per 10g
+- 18K Gold: ₹1,24,947 per 10g
+- 22K Gold: ₹1,50,911 per 10g
+- 24K Gold: ₹1,62,270 per 10g
 
 These are base gold rates and don't include other charges. Our expert can provide exact pricing based on your specific requirements.
 
@@ -3463,7 +3465,7 @@ Which gemstone are you looking to set in the ring?"
 
 **Example - Platinum Jewelry:**
 User: "Platinum ring price?"
-Bot: "Our current platinum rate for gemstone jewelry is ₹78,780 per 10g.
+Bot: "Our current platinum rate for gemstone jewelry is ₹76,020 per 10g.
 
 This is the base platinum rate and doesn't include other charges. Our expert can provide exact pricing based on your requirements.
 
@@ -4867,7 +4869,21 @@ merge_thread_lock = threading.Lock()
 MERGE_QUEUE_DIR = "logs/merge_queue"
 os.makedirs(MERGE_QUEUE_DIR, exist_ok=True)
 
-import fcntl
+try:
+    import fcntl
+except ImportError:
+    # Windows/local fallback: keep app runnable without POSIX file locking.
+    class _NoOpFcntl:
+        LOCK_EX = 0
+        LOCK_UN = 0
+        LOCK_SH = 0
+
+        @staticmethod
+        def flock(_fd, _op):
+            return None
+
+    fcntl = _NoOpFcntl()
+    logger.warning("fcntl unavailable on this platform; file locking is disabled.")
 
 def get_merge_file_path(phone):
     """Get the merge queue file path for a phone"""
