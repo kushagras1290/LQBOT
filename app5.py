@@ -93,37 +93,37 @@ def sanitize_website_prefill(text: str) -> str:
 
     raw_lines = [l.strip() for l in text.splitlines() if l.strip()]
     static_prefill_markers = {
-        "deaddiction, remove negativity",
-        "advancement in fine arts, luxurious life",
-        "self expression, truthfulness",
-        "growth in business, oratorship",
-        "improves financial level, enthusiasm, positivity",
-        "positivity, good health",
-        "success in business, popularity",
+        "deaddiction", "remove negativity",
+        "advancement in fine arts", "luxurious life",
+        "self expression", "truthfulness",
+        "growth in business", "oratorship",
+        "improves financial level", "enthusiasm", "positivity",
+        "positivity", "good health",
+        "success in business", "popularity",
         "courageous behaviour",
         "improves leadership qualities",
-        "financial growth, good health",
+        "financial growth", "good health",
         "professional and academic success",
-        "affectionate tendency, mental stability",
-        "stimulates creativity & intellect",
-        "good in litigations, spiritual growth",
-        "provides balance and stability",
+        "affectionate tendency", "mental stability",
+        "stimulates creativity", "intellect",
+        "good in litigations", "spiritual growth",
+        "provides balance ", "stability",
         "ideal for writers & artists",
-        "success in business, spiritual growth",
-        "sudden gain, growth in politics",
+        "success in business", "spiritual growth",
+        "sudden gain", "growth in politics",
         "good for married life",
         "popularity",
-        "inspires creativity, improves health",
-        "spiritual growth, success in business",
-        "mental stability, affectionate tendency",
+        "inspires creativity", "improves health",
+        "spiritual growth", "success in business",
+        "mental stability", "affectionate tendency",
         "improves confidence and thinking abilities",
         "financial growth",
-        "luxurious life, wealth improvement",
+        "luxurious life", "wealth improvement",
         "strengthens determination",
         "oratorship",
-        "growth in speculation, singing ability",
-        "singing ability, growth in speculation",
-        "ideal for writers & artists, promotes financial & personal growth",
+        "growth in speculation", "singing ability",
+        "singing ability", "growth in speculation",
+        "ideal for writers & artists", "promotes financial & personal growth",
     }
 
     def normalize_prefill_line(line: str) -> str:
@@ -486,27 +486,20 @@ def extract_name_email_smart(text: str) -> dict:
         result["email"] = email_match.group(0)
         result["confidence"] = "high"
     
-    # Name extraction
-    generic_non_names = {'name', 'customer', 'user', 'sir', 'madam', 'hello', 'hi'}
-
-    # Handles: "i am rahul", "i'm rahul", "my name ravi kumar", "call me sandy", "name: Rahul"
-    explicit_name_pattern = (
-        r"(?:my name is|my name|i am|i['’]?m|im|call me|name:)\s+"
-        r"([A-Za-z][A-Za-z\s]{1,40}?)(?=\s+(?:from|email|mail|at)\b|$|[,.;])"
-    )
-    explicit_match = re.search(explicit_name_pattern, text, re.IGNORECASE)
-    if explicit_match:
-        potential_name = " ".join(explicit_match.group(1).split()).strip()
-        if potential_name and potential_name.lower() not in generic_non_names:
-            result["name"] = potential_name
-            return result
-
-    # Fallback: capitalize-first free text at start, without case-insensitive matching.
-    start_match = re.search(r'^([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,3})', text)
-    if start_match:
-        potential_name = start_match.group(1).strip()
-        if potential_name and potential_name.lower() not in generic_non_names:
-            result["name"] = potential_name
+    # Name extraction (very basic - GPT will do better)
+    name_patterns = [
+        r'(?:my name is|i am|call me|name:)\s+([A-Za-z\s]{2,30})',
+        r'^([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,3})',  # Capitalized words at start
+    ]
+    
+    for pattern in name_patterns:
+        name_match = re.search(pattern, text, re.IGNORECASE)
+        if name_match:
+            potential_name = name_match.group(1).strip()
+            # Filter out common non-names
+            if potential_name.lower() not in ['customer', 'user', 'sir', 'madam', 'hello', 'hi']:
+                result["name"] = potential_name
+                break
     
     return result
 
