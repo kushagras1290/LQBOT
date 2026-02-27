@@ -866,9 +866,9 @@ PRODUCT_PRICES = {
     },
 
     "AMETHYST": {
-        "min_price_per_carat": 600,
-        "max_price_per_carat": "8000+",
-        "notes": "Sri Lankan origin NOT available. Available origins: Brazilian, African (Zambia) ONLY"
+        "min_price_per_carat": 300,
+        "max_price_per_carat": "2000+",
+        "notes": "Good quality range: 800-2000+ per carat. Sri Lankan origin NOT available. Available origins: Brazilian, African (Zambia) ONLY"
     },
 
     "AUSTRALIAN OPAL": {
@@ -3299,7 +3299,7 @@ STOP! YELLOW SAPPHIRE ≠ YELLOW TOPAZ! Yellow Topaz is CHEAP (350-750/carat INR
 
 **Semi-Precious (INEXPENSIVE - INCLUDING YELLOW TOPAZ!):**
 ⭐ YELLOW TOPAZ: 350 to 750+ per carat (USD $4 to $10+ per carat) - Good quality betweem 600-700 Rs per carat (USD $7 - $8)
-- AMETHYST: 200 to 2,000+ per carat (USD $3 to $25+ per carat) - Good quality between 800-2000 Rs per carat (USD $10 - $25)
+- AMETHYST: 300 to 2,000+ per carat (USD $4 to $25+ per carat) - Good quality between 800-2000+ Rs per carat (USD $10 - $25)
 - CITRINE: 500 to 4,000+ per carat
 - IOLITE: 500 to 9,000+ per carat (USD $5 to $100+ per carat) - Good quality between 3000-7000 Rs per carat (USD $35 - $80)
 - GARNET: 700 to 10,000+ per carat
@@ -3891,7 +3891,11 @@ Please enter your details and book the session."
 
 Note that typical reasons for disqualification are:
 1. Was only looking for a free gemstone recommendation with NO serious intent AND NO budget (see ASTROLOGY PUSH rule above - if customer has budget/interest, push astro consultation FIRST!) (in which case we politely nudge him to our free online gem recommendation tool at https://gempundit.com/gem-recommendation and/or offer astro consultation)
-2. The gemstone budget is estimated to be below Rs 10000 (either explicitly stated, or perceived if gemstone is a typical low value semi-precious gemstone). In which case we will double check if he is willing to raise his budget to explore better options (if the gemstone typically has options in higher price points as well) and try to help him ourself as much as we can, but nudge him to explore the website which has all the ecommerce features (take them for granted)
+2. Budget is truly non-viable AFTER feasibility check and education:
+   - First calculate per-carat budget = total budget ÷ carat weight (or use given per-carat budget directly)
+   - If per-carat budget is within the gemstone's price range, DO NOT disqualify even if total budget is low
+   - Example: Amethyst 3-5 carat with ₹3000-₹5000 total = ₹600-₹1667 per carat (feasible) -> continue qualification
+   - Disqualify only when budget stays below feasible range even after clarification/education
 3. The person is actually looking to sell gemstones to us (in which case  we ask him to rather reach out to procurement@gempundit.com)
 4. The person is looking for a job with our company and not to buy a gemstone! (in which case we ask him to reach out to career@gempundit.com)
 5. Its not a product related to gems and jewellery. In which case, we politely inform and stop responding to the conversation
@@ -5616,9 +5620,9 @@ def classify_sales_team(budget_inr: float) -> dict:
     
     if budget_inr < 5000:
         return {
-            "team": "DISQUALIFY",
-            "team_name": "Disqualified - Low Budget",
-            "reason": f"Budget INR {budget_inr:,.0f} below minimum threshold"
+            "team": "LQ-REVIEW",
+            "team_name": "Lead Qualification Team - Manual Review",
+            "reason": f"Low budget INR {budget_inr:,.0f} - verify per-carat feasibility before disqualification"
         }
     
     if 5000 <= budget_inr <= 15000:
@@ -5654,6 +5658,171 @@ def classify_sales_team(budget_inr: float) -> dict:
         "team_name": SALES_TEAM_CLASSIFICATION["SP-P"]["name"],
         "reason": "Default assignment"
     }
+
+
+def extract_budget_inr_for_validation(lead_data: dict) -> tuple:
+    """
+    Extract budget from lead JSON in INR.
+    Returns (budget_value, is_per_carat).
+    """
+    budget_text = (
+        str(lead_data.get("Budget", "") or "")
+        + " "
+        + str(lead_data.get("Budget (INR)", "") or "")
+        + " "
+        + str(lead_data.get("Budget (INR approx)", "") or "")
+        + " "
+        + str(lead_data.get("Budget (Customer Currency)", "") or "")
+    ).strip()
+
+    if not budget_text:
+        return None, False
+
+    is_per_carat = "per carat" in budget_text.lower() or "/ct" in budget_text.lower()
+
+    # Prefer INR approx if available
+    inr_approx = str(lead_data.get("Budget (INR approx)", "") or "")
+    if inr_approx:
+        m = re.search(r'[\d,]+(?:\.\d+)?', inr_approx)
+        if m:
+            try:
+                return float(m.group().replace(",", "")), is_per_carat
+            except ValueError:
+                pass
+
+    # Fallback: parse any numeric from budget text
+    m = re.search(r'[\d,]+(?:\.\d+)?', budget_text)
+    if not m:
+        return None, is_per_carat
+
+    try:
+        budget_value = float(m.group().replace(",", ""))
+    except ValueError:
+        return None, is_per_carat
+
+    # Convert to INR if needed
+    user_currency = lead_data.get("User Currency", "INR")
+    if user_currency != "INR" and user_currency in INR_TO_CURRENCY:
+        rate = INR_TO_CURRENCY.get(user_currency, 1)
+        if rate > 0:
+            budget_value = budget_value / rate
+
+    return budget_value, is_per_carat
+
+
+def extract_mean_carat_for_validation(lead_data: dict) -> float:
+    """
+    Extract approximate mean carat from lead JSON (supports carat and ratti).
+    """
+    sources = [
+        str(lead_data.get("Carat Weight", "") or ""),
+        str(lead_data.get("Gemstone and Carat Weight Range Combinations", "") or ""),
+        str(lead_data.get("Conversation Summary", "") or ""),
+    ]
+    text = " | ".join(sources)
+
+    # Range first: e.g. 3-5 carat, 5-7 ratti
+    range_match = re.search(
+        r'(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\s*(carat|carats|ct|ratti|ratt?i)',
+        text,
+        re.IGNORECASE,
+    )
+    if range_match:
+        low = float(range_match.group(1))
+        high = float(range_match.group(2))
+        mean_val = (low + high) / 2
+        unit = range_match.group(3).lower()
+        return mean_val * 0.91 if "rat" in unit else mean_val
+
+    # Single value: e.g. 5 carat, 7 ratti
+    single_match = re.search(
+        r'(\d+(?:\.\d+)?)\s*(carat|carats|ct|ratti|ratt?i)',
+        text,
+        re.IGNORECASE,
+    )
+    if single_match:
+        value = float(single_match.group(1))
+        unit = single_match.group(2).lower()
+        return value * 0.91 if "rat" in unit else value
+
+    return None
+
+
+def extract_gemstone_for_validation(lead_data: dict) -> str:
+    """
+    Extract gemstone name from lead JSON.
+    """
+    if lead_data.get("Gemstone"):
+        return str(lead_data.get("Gemstone")).strip()
+
+    combo = str(lead_data.get("Gemstone and Carat Weight Range Combinations", "") or "").strip()
+    if combo:
+        # Usually format: "Amethyst, 3-5 carat"
+        return combo.split(",")[0].strip()
+
+    summary = str(lead_data.get("Conversation Summary", "") or "").strip()
+    if summary:
+        # Try matching known gemstone list against summary text
+        summary_upper = summary.upper()
+        for gem in sorted(PRODUCT_PRICES.keys(), key=len, reverse=True):
+            if gem in summary_upper:
+                return gem
+    return ""
+
+
+def is_budget_disqualification_misfire(lead_data: dict) -> tuple:
+    """
+    Detect misfire where lead is disqualified for budget even though
+    budget-per-carat is feasible for requested gemstone.
+    Returns (is_misfire, reason_text).
+    """
+    qd = str(lead_data.get("Qualification Decision", "") or "").lower()
+    if "disqualified" not in qd:
+        return False, ""
+
+    reason_text = str(lead_data.get("Disqualification Reason", "") or "").lower()
+    summary_text = str(lead_data.get("Conversation Summary", "") or "").lower()
+    combined = f"{reason_text} {summary_text}"
+    budget_keywords = ["budget", "price", "not possible", "too low", "unrealistic"]
+    if not any(k in combined for k in budget_keywords):
+        return False, ""
+
+    gemstone = extract_gemstone_for_validation(lead_data)
+    if not gemstone:
+        return False, "No gemstone found"
+
+    price_info = get_product_price_info(gemstone, "INR")
+    if not price_info:
+        return False, f"No price table for gemstone '{gemstone}'"
+
+    try:
+        min_price = float(str(price_info.get("min_price")).replace(",", ""))
+    except (ValueError, TypeError):
+        return False, f"Invalid min price for gemstone '{gemstone}'"
+
+    budget_inr, is_per_carat = extract_budget_inr_for_validation(lead_data)
+    if not budget_inr or budget_inr <= 0:
+        return False, "No valid budget"
+
+    if is_per_carat:
+        per_carat_budget = budget_inr
+    else:
+        mean_carat = extract_mean_carat_for_validation(lead_data)
+        if not mean_carat or mean_carat <= 0:
+            return False, "No valid carat weight"
+        per_carat_budget = budget_inr / mean_carat
+
+    if per_carat_budget >= min_price:
+        reason = (
+            f"Feasible budget detected: per-carat INR {per_carat_budget:,.0f} "
+            f">= minimum INR {min_price:,.0f} for {price_info.get('gemstone', gemstone)}"
+        )
+        return True, reason
+
+    return False, (
+        f"Still not feasible: per-carat INR {per_carat_budget:,.0f} "
+        f"< minimum INR {min_price:,.0f}"
+    )
 
 
 def get_lead_disposition_category(disposition: str) -> str:
@@ -8903,6 +9072,12 @@ DISQUALIFICATION TRIGGERS (ONLY after multiple attempts fail):
 SPECIAL CASE: ABSURD/IMPOSSIBLE BUDGET HANDLING
 When customer gives absurd budget (e.g., ₹500 for 4ct Paraiba Tourmaline):
 
+**STEP 0 - FEASIBILITY CHECK (MANDATORY):**
+Calculate per-carat budget before deciding.
+- If per-carat budget fits product range -> FEASIBLE -> continue qualification
+- Do NOT disqualify only because total budget looks small
+- Example: Amethyst 3-5ct with ₹3000-₹5000 total -> ₹600-₹1667/ct -> feasible
+
 **STEP 1 - CLARIFY:**
 "Just to confirm, did you mean ₹5,000?" (or appropriate amount)
 
@@ -10601,7 +10776,8 @@ def handle_combined_message(phone, text):
     else:
         logger.info(f"ℹ️ No JSON blocks found in GPT response")
         
-        # FALLBACK DETECTION: GPT said "expert will call" but forgot to include JSON!
+        # FALLBACK DETECTION: GPT response indicates qualification/disqualification
+        # but forgot to include valid JSON.
         reply_lower = cleaned_reply.lower()
         qualification_phrases = [
             "expert will call",
@@ -10613,8 +10789,19 @@ def handle_combined_message(phone, text):
             "call you within",
             "contact you at the start of business"
         ]
+
+        disqualification_phrases = [
+            "not possible at this price",
+            "thank you for your time",
+            "have a great day",
+            "not interested",
+            "unable to help with this request"
+        ]
         
-        if any(phrase in reply_lower for phrase in qualification_phrases):
+        has_qualification_signal = any(phrase in reply_lower for phrase in qualification_phrases)
+        has_disqualification_signal = any(phrase in reply_lower for phrase in disqualification_phrases)
+        
+        if has_qualification_signal:
             logger.warning(f"CRITICAL BUG: GPT said 'expert will call' but NO JSON generated!")
             logger.warning(f"This lead should have been qualified but JSON is missing!")
             logger.warning(f"📝 GPT Response (first 500 chars): {cleaned_reply[:500]}")
@@ -10671,6 +10858,47 @@ def handle_combined_message(phone, text):
             qualified_leads.add(phone)
             cancel_ping_cycle(phone)
             logger.info(f"✅ Auto-flagged lead for manual review: {phone} - stopping all pings")
+        
+        elif has_disqualification_signal:
+            logger.warning("CRITICAL BUG: GPT sent disqualification-style message but NO JSON generated!")
+            logger.warning(f"📝 GPT Response (first 500 chars): {cleaned_reply[:500]}")
+
+            # Try to extract a probable name for dashboard visibility
+            name_found = "Unknown"
+            for msg in reversed(context):
+                if msg.get("role") == "user":
+                    content = msg.get("content", "").strip()
+                    if content and len(content) < 50 and not any(c.isdigit() for c in content[:10]):
+                        if len(content.split()) <= 3:
+                            name_found = content
+                            break
+
+            fallback_disq_data = {
+                "Unique Ticket ID": f"GP-{datetime.datetime.now().strftime('%d%b%Y').upper()}-NOJSONDQ-{phone[-4:]}",
+                "Qualification Decision": "Disqualified",
+                "Disqualification Reason": "Disqualification message sent but JSON missing",
+                "Customer Phone": phone,
+                "Customer Name": name_found,
+                "Conversation Summary": cleaned_reply[:300],
+                "Timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                "User Phone Country": country_info.get('country', 'Unknown'),
+                "User Currency": country_info.get('currency_code', 'USD'),
+                "User Timezone": customer_timezone,
+            }
+
+            urls = extract_urls_from_conversation(context)
+            if urls:
+                fallback_disq_data["URLs Shared by Customer"] = urls
+
+            lead_id = fallback_disq_data.get("Unique Ticket ID", "UNKNOWN")
+            saved_images = extract_and_save_images_from_conversation(context, phone, lead_id)
+            if saved_images:
+                fallback_disq_data["Images Sent by Customer"] = saved_images
+
+            log_disqualified_lead(phone, fallback_disq_data)
+            qualified_leads.add(phone)
+            cancel_ping_cycle(phone)
+            logger.info(f"✅ Auto-logged missing-JSON disqualification for {phone}")
     
     # Safety check: if cleaned_reply still contains JSON-like patterns, log warning
     if '{' in cleaned_reply and ('"Qualification Decision"' in cleaned_reply or '"Unique Ticket ID"' in cleaned_reply):
@@ -10679,6 +10907,16 @@ def handle_combined_message(phone, text):
     
     if json_blocks:
         for lead_data in json_blocks:
+            # Safety correction: prevent wrong budget-based disqualification when budget is feasible per carat.
+            budget_misfire, misfire_reason = is_budget_disqualification_misfire(lead_data)
+            if budget_misfire:
+                logger.warning(f"🛡️ Correcting budget disqualification misfire for {phone}: {misfire_reason}")
+                lead_data["Qualification Decision"] = "Qualified - Manual Review Required"
+                lead_data["Manual Review Decision"] = "Yes"
+                lead_data["Manual Review Reason"] = f"Auto-corrected budget disqualification. {misfire_reason}"
+                lead_data.pop("Disqualification Reason", None)
+                lead_data["Disposition Category"] = "manual_review"
+
             # AUTO-POPULATE customer info that code already knows
             # Phone number - NEVER ask GPT for this
             if "Customer Phone" not in lead_data or not lead_data.get("Customer Phone"):
