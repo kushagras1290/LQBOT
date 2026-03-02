@@ -5803,6 +5803,9 @@ SYSTEM_PROMPT = compress_pricing_sections(SYSTEM_PROMPT)
 post_compression_prompt_len = len(SYSTEM_PROMPT)
 SYSTEM_PROMPT = strip_prompt_price_literals(SYSTEM_PROMPT)
 
+# Set to True to inject the full PRODUCT_PRICES table into the system prompt
+INJECT_PRODUCT_PRICES_INTO_PROMPT = False
+
 # Append authoritative price table from PRODUCT_PRICES (added after strip so numbers survive)
 def _build_product_prices_prompt_section() -> str:
     lines = [
@@ -5819,7 +5822,8 @@ def _build_product_prices_prompt_section() -> str:
         lines.append(entry)
     return "\n".join(lines)
 
-SYSTEM_PROMPT = SYSTEM_PROMPT + _build_product_prices_prompt_section()
+if INJECT_PRODUCT_PRICES_INTO_PROMPT:
+    SYSTEM_PROMPT = SYSTEM_PROMPT + _build_product_prices_prompt_section()
 
 logger.info(
     f"📉 Prompt pricing sections compressed ({pre_compression_prompt_len} -> {post_compression_prompt_len} chars), "
