@@ -2601,618 +2601,6 @@ def format_price_range(price_info, include_origin_notes=False):
     return result
 
 
-GEMSTONE_DETECTION_ALIASES = {
-    "BERUJ": "AQUAMARINE",
-    "FEROZA": "TURQUOISE",
-    "FIROZA": "TURQUOISE",
-    "NEELI": "IOLITE",
-    "SUNELA": "CITRINE",
-    "JAMUNIA": "AMETHYST",
-}
-
-
-def match_gemstone_name_in_text(text: str) -> str:
-    """Return the best gemstone match found in free text."""
-    if not text:
-        return None
-
-    text_upper = str(text).upper()
-
-    for alias, canonical in sorted(GEMSTONE_DETECTION_ALIASES.items(), key=lambda item: len(item[0]), reverse=True):
-        if alias in text_upper:
-            return canonical
-
-    for gemstone in sorted(PRODUCT_PRICES.keys(), key=len, reverse=True):
-        if gemstone in text_upper:
-            return gemstone
-
-    return None
-
-
-def detect_gemstone_from_conversation(current_text: str, context: list, scraped_data: dict = None) -> tuple:
-    """Detect gemstone from scraped data, latest message, or recent user context."""
-    if scraped_data and not scraped_data.get("error"):
-        for candidate in [scraped_data.get("gemstone"), scraped_data.get("name")]:
-            gemstone = match_gemstone_name_in_text(candidate)
-            if gemstone:
-                return gemstone, "scraped_data"
-
-    gemstone = match_gemstone_name_in_text(current_text)
-    if gemstone:
-        return gemstone, "current_message"
-
-    if context:
-        for msg in reversed(context[-12:]):
-            if msg.get("role") != "user":
-                continue
-            gemstone = match_gemstone_name_in_text(msg.get("content", ""))
-            if gemstone:
-                return gemstone, "recent_context"
-
-    return None, None
-
-
-def analyze_pricing_intent(text: str) -> dict:
-    """Detect whether pricing context should be injected for the current turn."""
-    text_lower = (text or "").lower()
-    budget_info = extract_budget_advanced(text)
-
-    price_query_keywords = ["price", "cost", "how much", "pricing", "rate", "charges", "quote"]
-    budget_keywords = ["budget", "afford", "under", "below", "range", "per carat", "/ct"]
-    concern_keywords = ["too expensive", "expensive", "costly", "too much", "too high", "discount", "offer", "cheap", "cheaper", "kam", "zyada", "jyada"]
-    origin_keywords = ["origin", "where from", "from where", "which country", "ceylon", "burma", "kashmir", "sri lanka", "brazilian", "african", "zambian"]
-
-    is_price_query = any(keyword in text_lower for keyword in price_query_keywords)
-    has_budget_signal = any(keyword in text_lower for keyword in budget_keywords)
-    has_price_concern = any(keyword in text_lower for keyword in concern_keywords)
-    is_origin_query = any(keyword in text_lower for keyword in origin_keywords)
-    has_budget_value = budget_info.get("min_amount") is not None or budget_info.get("max_amount") is not None
-
-    return {
-        "is_price_query": is_price_query,
-        "has_budget_signal": has_budget_signal,
-        "has_price_concern": has_price_concern,
-        "is_origin_query": is_origin_query,
-        "has_budget_value": has_budget_value,
-        "should_inject_pricing": any([is_price_query, has_budget_signal, has_price_concern, has_budget_value, is_origin_query]),
-        "budget_info": budget_info,
-        "weight_info": extract_weight_info(text),
-    }
-
-
-def detect_jewelry_pricing_context(current_text: str, context: list) -> dict:
-    """Detect jewelry pricing context from the current turn plus recent user messages."""
-    recent_user_texts = []
-    for msg in context:
-        if msg.get("role") != "user":
-            continue
-        content = msg.get("content", "")
-        if isinstance(content, str) and content.strip():
-            recent_user_texts.append(content.strip())
-
-    combined_text = "\n".join(recent_user_texts[-5:] + [current_text or ""])
-    combined_lower = combined_text.lower()
-
-    jewelry_types = [
-        "ring", "pendant", "bracelet", "brooch", "earring", "earrings",
-        "necklace", "jewelry", "jewellery",
-    ]
-    metal_keywords = {
-        "gold": ["gold", "14k", "18k", "22k", "24k"],
-        "platinum": ["platinum"],
-        "silver": ["silver"],
-        "panchdhatu": ["panchdhatu"],
-    }
-
-    detected_metal = None
-    detected_karats = []
-    detected_jewelry_type = None
-
-    for jewelry_type in jewelry_types:
-        if jewelry_type in combined_lower:
-            detected_jewelry_type = jewelry_type
-            break
-
-    for metal, keywords in metal_keywords.items():
-        if any(keyword in combined_lower for keyword in keywords):
-            detected_metal = metal
-            break
-
-    if detected_metal == "gold":
-        detected_karats = [karat for karat in GOLD_RATES_PER_10G if karat.lower() in combined_lower]
-
-    has_jewelry_context = bool(detected_jewelry_type or detected_metal)
-
-    return {
-        "has_jewelry_context": has_jewelry_context,
-        "jewelry_type": detected_jewelry_type,
-        "metal": detected_metal,
-        "gold_karats": detected_karats,
-    }
-
-
-def _format_budget_range_for_context(budget_info: dict, currency_code: str) -> str:
-    min_amount = budget_info.get("min_amount")
-    max_amount = budget_info.get("max_amount")
-    if min_amount is None and max_amount is None:
-        return ""
-    if min_amount is not None and max_amount is not None:
-        if abs(min_amount - max_amount) < 1e-9:
-            return f"{currency_code} {min_amount:,.0f}"
-        return f"{currency_code} {min_amount:,.0f} - {max_amount:,.0f}"
-    if max_amount is not None:
-        return f"Up to {currency_code} {max_amount:,.0f}"
-    return f"From {currency_code} {min_amount:,.0f}"
-
-
-def build_jewelry_pricing_context_block(jewelry_context: dict) -> str:
-    """Build a compact injected jewelry pricing block from code-side rates."""
-    lines = [
-        "[JEWELRY_PRICING_INFO]",
-        "Gemstone jewelry only. Do not describe plain metal bullion products.",
-        "Share only base rates or setting ranges. Say exact pricing needs expert review and other charges may apply.",
-    ]
-
-    jewelry_type = jewelry_context.get("jewelry_type")
-    metal = jewelry_context.get("metal")
-    gold_karats = jewelry_context.get("gold_karats") or []
-
-    if jewelry_type:
-        lines.append(f"Detected Jewelry Type: {jewelry_type.title()}")
-
-    if metal == "gold":
-        if gold_karats:
-            rate_text = "; ".join(f"{karat} {GOLD_RATES_PER_10G[karat]:,.0f}/10g" for karat in gold_karats)
-        else:
-            rate_text = "; ".join(f"{karat} {rate:,.0f}/10g" for karat, rate in GOLD_RATES_PER_10G.items())
-        lines.append(f"Gold Base Rates: {rate_text}")
-    elif metal == "platinum":
-        lines.append(f"Platinum Base Rate: {PLATINUM_RATE_PER_10G:,.0f}/10g")
-    elif metal in {"silver", "panchdhatu"}:
-        if jewelry_type in SILVER_PANCHDHATU_PRICES:
-            price_range = SILVER_PANCHDHATU_PRICES[jewelry_type]
-            lines.append(
-                f"{metal.title()} Setting Range for {jewelry_type.title()}: {price_range['min']:,}-{price_range['max']:,}"
-            )
-        else:
-            range_text = "; ".join(
-                f"{item.title()} {price_range['min']:,}-{price_range['max']:,}"
-                for item, price_range in SILVER_PANCHDHATU_PRICES.items()
-            )
-            lines.append(f"{metal.title()} Setting Ranges: {range_text}")
-    elif jewelry_context.get("has_jewelry_context"):
-        range_text = "; ".join(
-            f"{item.title()} {price_range['min']:,}-{price_range['max']:,}"
-            for item, price_range in SILVER_PANCHDHATU_PRICES.items()
-        )
-        gold_text = "; ".join(f"{karat} {rate:,.0f}/10g" for karat, rate in GOLD_RATES_PER_10G.items())
-        lines.append(f"Gold Base Rates: {gold_text}")
-        lines.append(f"Platinum Base Rate: {PLATINUM_RATE_PER_10G:,.0f}/10g")
-        lines.append(f"Silver/Panchdhatu Setting Ranges: {range_text}")
-
-    return "\n".join(lines)
-
-
-def build_structured_pricing_context(
-    original_user_text: str,
-    context: list,
-    scraped_data: dict,
-    currency_code: str,
-) -> tuple:
-    """Build compact conversation-aware pricing context blocks for GPT."""
-    gemstone, gemstone_source = detect_gemstone_from_conversation(original_user_text, context, scraped_data)
-    intent = analyze_pricing_intent(original_user_text)
-    jewelry_context = detect_jewelry_pricing_context(original_user_text, context)
-    blocks = []
-
-    if gemstone:
-        gemstone_block = [
-            "[DETECTED_GEMSTONE]",
-            f"Name: {gemstone}",
-            f"Detected From: {gemstone_source}",
-        ]
-        if scraped_data:
-            if scraped_data.get("carat"):
-                gemstone_block.append(f"Scraped Weight: {scraped_data['carat']} {scraped_data.get('unit', 'carat')}")
-            if scraped_data.get("origin"):
-                gemstone_block.append(f"Scraped Origin: {scraped_data['origin']}")
-        blocks.append("\n".join(gemstone_block))
-
-    if gemstone and intent["should_inject_pricing"]:
-        price_info = get_product_price_info(gemstone, currency_code)
-        if price_info:
-            pricing_block = [
-                "[PRODUCT_PRICING_INFO]",
-                format_price_range(price_info, include_origin_notes=intent["is_origin_query"]),
-                f"Customer Asked Price Explicitly: {'Yes' if intent['is_price_query'] else 'No'}",
-            ]
-
-            budget_text = _format_budget_range_for_context(intent["budget_info"], currency_code)
-            if budget_text:
-                pricing_block.append(f"Customer Budget Mentioned: {budget_text}")
-
-            weight_info = intent["weight_info"]
-            if weight_info.get("original_value") is not None:
-                pricing_block.append(
-                    f"Customer Weight Mentioned: {weight_info['original_value']} {weight_info['original_unit']}"
-                )
-
-            blocks.append("\n".join(pricing_block))
-
-            if intent["has_price_concern"]:
-                alternatives = get_gemstone_alternatives(gemstone, currency_code)
-                if alternatives:
-                    blocks.append(f"[BUDGET_ALTERNATIVES]\n{alternatives.strip()}")
-
-    if intent["should_inject_pricing"] and jewelry_context["has_jewelry_context"]:
-        blocks.append(build_jewelry_pricing_context_block(jewelry_context))
-
-    return gemstone, intent, blocks
-
-
-ORIGIN_SPECIFIC_GEMSTONE_MARKERS = {
-    "CEYLON", "BURMESE", "COLOMBIAN", "MOGOK", "MOZAMBIQUE", "TANZANIA",
-    "INDIAN", "KASHMIR", "PANJSHIR", "ZAMBIAN", "IRANIAN", "TIBETAN",
-}
-
-SAME_PRODUCT_REFERENCES = {
-    "same", "the same", "same piece", "this piece", "same one", "this one", "that piece", "that one"
-}
-
-PRICING_CONTINUITY_SECONDS = 1800
-
-
-def is_same_product_reference(text: str) -> bool:
-    """Check whether the user is referring to the previously discussed exact product."""
-    text_lower = (text or "").strip().lower()
-    if not text_lower:
-        return False
-    return text_lower in SAME_PRODUCT_REFERENCES or any(phrase in text_lower for phrase in SAME_PRODUCT_REFERENCES)
-
-
-def extract_price_text_only(price_info: dict, include_origin_notes: bool = False) -> str:
-    """Extract just the price range text from format_price_range()."""
-    formatted = format_price_range(price_info, include_origin_notes=include_origin_notes)
-    for line in formatted.splitlines():
-        if line.startswith("Price Range: "):
-            price_text = line.replace("Price Range: ", "", 1).strip()
-            currency_code = price_info.get("currency", "INR")
-            currency_symbol = get_currency_symbol(currency_code)
-            if price_text.startswith(f"{currency_code} "):
-                amount_text = price_text[len(currency_code) + 1:]
-                if currency_symbol in {"₹", "$", "£", "€", "¥", "₩", "฿", "₱", "₫", "₽", "₪", "₺", "৳"}:
-                    return f"{currency_symbol}{amount_text}"
-                return f"{currency_symbol} {amount_text}"
-            return price_text
-    return formatted.strip()
-
-
-def detect_purpose_from_conversation(current_text: str, context: list) -> str:
-    """Infer purpose from current and recent user messages."""
-    texts = [current_text or ""]
-    for msg in context[-12:]:
-        if msg.get("role") == "user":
-            content = msg.get("content", "")
-            if isinstance(content, str):
-                texts.append(content)
-    combined_lower = "\n".join(texts).lower()
-
-    if any(term in combined_lower for term in ["investment", "for investment"]):
-        return "Investment"
-    if any(term in combined_lower for term in ["collection", "collect gemstones", "i collect gemstones"]):
-        return "Collection"
-    if any(term in combined_lower for term in ["jewelry", "jewellery", "ring", "pendant", "bracelet", "necklace", "earring", "brooch"]):
-        return "Jewelry"
-    if any(term in combined_lower for term in ["astro", "astrological", "astrology", "jyotish"]):
-        return "Astrological"
-    return None
-
-
-def extract_known_weight_from_conversation(current_text: str, context: list, scraped_data: dict = None) -> dict:
-    """Find the latest weight mentioned in user messages or scraped product data."""
-    if scraped_data and scraped_data.get("carat"):
-        unit = scraped_data.get("unit", "carat")
-        try:
-            original_value = float(scraped_data["carat"])
-        except (TypeError, ValueError):
-            original_value = scraped_data["carat"]
-        return {
-            "original_unit": unit,
-            "original_value": original_value,
-        }
-
-    texts = [current_text or ""]
-    for msg in reversed(context[-12:]):
-        if msg.get("role") != "user":
-            continue
-        content = msg.get("content", "")
-        if isinstance(content, str):
-            texts.append(content)
-
-    for text in texts:
-        weight_info = extract_weight_info(text)
-        if weight_info.get("original_value") is not None:
-            return weight_info
-    return {}
-
-
-def extract_known_budget_from_conversation(current_text: str, context: list) -> dict:
-    """Find the latest budget mentioned in user messages."""
-    texts = [current_text or ""]
-    for msg in reversed(context[-12:]):
-        if msg.get("role") != "user":
-            continue
-        content = msg.get("content", "")
-        if isinstance(content, str):
-            texts.append(content)
-
-    for text in texts:
-        budget_info = extract_budget_advanced(text)
-        if budget_info.get("min_amount") is not None or budget_info.get("max_amount") is not None:
-            return budget_info
-    return {"min_amount": None, "max_amount": None}
-
-
-def build_next_question_after_price(
-    current_text: str,
-    context: list,
-    scraped_data: dict,
-    gemstone: str,
-    jewelry_context: dict,
-) -> str:
-    """Choose the next qualifying question after a deterministic pricing reply."""
-    purpose = detect_purpose_from_conversation(current_text, context)
-    weight_info = extract_known_weight_from_conversation(current_text, context, scraped_data)
-    budget_info = extract_known_budget_from_conversation(current_text, context)
-
-    has_weight = weight_info.get("original_value") is not None
-    has_budget = budget_info.get("min_amount") is not None or budget_info.get("max_amount") is not None
-    has_exact_product = bool(scraped_data and scraped_data.get("type") == "product")
-
-    if has_exact_product:
-        if not purpose:
-            return "Is this for astrological purposes or jewelry?"
-        return "May I have your name?"
-
-    if jewelry_context.get("has_jewelry_context"):
-        if not jewelry_context.get("metal"):
-            return "What metal would you prefer — gold, silver, or platinum?"
-        if not gemstone:
-            return "Which gemstone would you like to set in it?"
-        if not has_budget:
-            return "What budget range are you considering for the complete piece?"
-        if not purpose:
-            return "Is this for astrological purposes or jewelry?"
-        return "May I have your name?"
-
-    if not has_weight:
-        return "What carat weight are you looking for?"
-    if not has_budget:
-        return "What budget range are you considering?"
-    if not purpose:
-        return "Is this for astrological purposes or jewelry?"
-    return "May I have your name?"
-
-
-def build_exact_product_price_reply(product_data: dict, context: list, current_text: str) -> str:
-    """Build a deterministic reply for exact-product pricing."""
-    product_name = product_data.get("name") or product_data.get("gemstone") or "this gemstone"
-    currency_symbol = product_data.get("currency_symbol", get_currency_symbol(product_data.get("currency", "USD")))
-    currency_code = product_data.get("currency", "USD")
-
-    if product_data.get("is_call_for_price"):
-        first_line = "This is an exclusive premium piece."
-        second_line = "Our gemstone expert can share the exact price and details."
-    elif product_data.get("price_extracted"):
-        price = product_data.get("price")
-        if product_data.get("is_per_carat_price") and product_data.get("carat"):
-            try:
-                carat_weight = float(product_data.get("carat"))
-                total_price = float(price) * carat_weight
-                first_line = (
-                    f"{product_name} is {currency_symbol}{float(price):,.2f} per carat, "
-                    f"so the total for this {carat_weight:g} carat piece is {currency_symbol}{total_price:,.2f}."
-                )
-            except (TypeError, ValueError):
-                first_line = f"{product_name} is priced at {currency_symbol}{float(price):,.2f} per carat."
-        else:
-            first_line = f"{product_name} is priced at {currency_symbol}{float(price):,.2f}."
-        second_line = build_next_question_after_price(
-            current_text=current_text,
-            context=context,
-            scraped_data=product_data,
-            gemstone=match_gemstone_name_in_text(product_data.get("gemstone") or product_data.get("name")),
-            jewelry_context=detect_jewelry_pricing_context(current_text, context),
-        )
-    else:
-        return None
-
-    return f"{first_line}\n\n{second_line}"
-
-
-def build_gemstone_price_reply(gemstone: str, currency_code: str, current_text: str, context: list, scraped_data: dict = None) -> str:
-    """Build a deterministic reply for a gemstone price query."""
-    price_info = get_product_price_info(gemstone, currency_code)
-    if not price_info:
-        return None
-
-    price_text = extract_price_text_only(
-        price_info,
-        include_origin_notes=any(marker in gemstone for marker in ORIGIN_SPECIFIC_GEMSTONE_MARKERS),
-    )
-    dependency = (
-        "depending on quality, clarity and treatment."
-        if any(marker in gemstone for marker in ORIGIN_SPECIFIC_GEMSTONE_MARKERS)
-        else "depending on quality, origin and treatment."
-    )
-    next_question = build_next_question_after_price(
-        current_text=current_text,
-        context=context,
-        scraped_data=scraped_data,
-        gemstone=gemstone,
-        jewelry_context=detect_jewelry_pricing_context(current_text, context),
-    )
-    return f"{gemstone.title()} prices range from {price_text} {dependency}\n\n{next_question}"
-
-
-def build_jewelry_price_reply(current_text: str, context: list, gemstone: str, jewelry_context: dict) -> str:
-    """Build a deterministic reply for jewelry pricing queries."""
-    jewelry_type = jewelry_context.get("jewelry_type")
-    metal = jewelry_context.get("metal")
-    next_question = build_next_question_after_price(
-        current_text=current_text,
-        context=context,
-        scraped_data=None,
-        gemstone=gemstone,
-        jewelry_context=jewelry_context,
-    )
-
-    if metal == "gold":
-        karats = jewelry_context.get("gold_karats") or list(GOLD_RATES_PER_10G.keys())
-        rate_text = "; ".join(f"{karat} ₹{GOLD_RATES_PER_10G[karat]:,} per 10g" for karat in karats)
-        return (
-            f"Our current gold base rates for gemstone jewelry are {rate_text}.\n\n"
-            f"These are base rates and other charges may apply.\n\n{next_question}"
-        )
-    if metal == "platinum":
-        return (
-            f"Our current platinum base rate for gemstone jewelry is ₹{PLATINUM_RATE_PER_10G:,} per 10g.\n\n"
-            f"This is the base rate and other charges may apply.\n\n{next_question}"
-        )
-    if metal in {"silver", "panchdhatu"}:
-        if jewelry_type in SILVER_PANCHDHATU_PRICES:
-            price_range = SILVER_PANCHDHATU_PRICES[jewelry_type]
-            return (
-                f"Our {metal} {jewelry_type} settings for gemstone jewelry range from "
-                f"₹{price_range['min']:,} to ₹{price_range['max']:,}.\n\n"
-                f"Other charges may apply.\n\n{next_question}"
-            )
-
-        range_text = "; ".join(
-            f"{item.title()} ₹{price_range['min']:,}-₹{price_range['max']:,}"
-            for item, price_range in SILVER_PANCHDHATU_PRICES.items()
-        )
-        return (
-            f"Our {metal} gemstone jewelry setting ranges are {range_text}.\n\n"
-            f"Other charges may apply.\n\n{next_question}"
-        )
-
-    return None
-
-
-def update_pricing_state_for_turn(phone: str, current_text: str, context: list, scraped_data: dict, currency_code: str, pricing_reply_sent: bool = False):
-    """Persist gemstone/product pricing continuity for later follow-ups."""
-    state = load_pricing_state(phone)
-    gemstone, _ = detect_gemstone_from_conversation(current_text, context, scraped_data)
-    pricing_intent = analyze_pricing_intent(current_text)
-    jewelry_context = detect_jewelry_pricing_context(current_text, context)
-
-    if gemstone:
-        state["last_gemstone"] = gemstone
-
-    if jewelry_context.get("has_jewelry_context"):
-        state["last_jewelry_context"] = jewelry_context
-
-    if scraped_data and not scraped_data.get("error") and scraped_data.get("type") == "product":
-        state["last_product"] = {
-            "type": "product",
-            "name": scraped_data.get("name"),
-            "gemstone": scraped_data.get("gemstone"),
-            "sku": scraped_data.get("sku"),
-            "carat": scraped_data.get("carat"),
-            "unit": scraped_data.get("unit"),
-            "origin": scraped_data.get("origin"),
-            "treatment": scraped_data.get("treatment"),
-            "shape": scraped_data.get("shape"),
-            "price": scraped_data.get("price"),
-            "currency": scraped_data.get("currency"),
-            "currency_symbol": scraped_data.get("currency_symbol"),
-            "price_extracted": bool(scraped_data.get("price_extracted")),
-            "is_per_carat_price": bool(scraped_data.get("is_per_carat_price")),
-            "is_call_for_price": bool(scraped_data.get("is_call_for_price")),
-        }
-
-    if pricing_intent["should_inject_pricing"] or pricing_reply_sent:
-        state["pricing_active_at"] = time.time()
-
-    state["currency_code"] = currency_code
-    save_pricing_state(phone, state)
-
-
-def maybe_build_deterministic_pricing_reply(
-    phone: str,
-    current_text: str,
-    context: list,
-    scraped_data: dict,
-    currency_code: str,
-) -> str:
-    """Return a deterministic pricing reply when the turn is clearly price-driven."""
-    # If the customer sent only a URL with no actual question, let GPT handle it naturally
-    text_without_urls = URL_RE.sub("", current_text or "").strip()
-    if not text_without_urls:
-        return None
-
-    state = load_pricing_state(phone)
-    pricing_intent = analyze_pricing_intent(current_text)
-    gemstone, _ = detect_gemstone_from_conversation(current_text, context, scraped_data)
-    jewelry_context = detect_jewelry_pricing_context(current_text, context)
-    same_product_ref = is_same_product_reference(current_text)
-    pricing_continuity_active = (
-        bool(state.get("pricing_active_at")) and
-        (time.time() - float(state.get("pricing_active_at", 0))) <= PRICING_CONTINUITY_SECONDS
-    )
-    explicit_current_gemstone = match_gemstone_name_in_text(current_text)
-
-    product_data = None
-    if scraped_data and not scraped_data.get("error") and scraped_data.get("type") == "product":
-        product_data = scraped_data
-    elif state.get("last_product") and (
-        same_product_ref or (pricing_intent["is_price_query"] and not explicit_current_gemstone)
-    ):
-        product_data = state.get("last_product")
-
-    # Exact product continuity: same piece or explicit price on the exact product.
-    if product_data and (pricing_intent["is_price_query"] or (same_product_ref and pricing_continuity_active)):
-        reply = build_exact_product_price_reply(product_data, context, current_text)
-        if reply:
-            update_pricing_state_for_turn(phone, current_text, context, scraped_data or product_data, currency_code, pricing_reply_sent=True)
-            return reply
-
-    # Origin or variant follow-up after a recent pricing discussion.
-    if not pricing_intent["is_price_query"] and gemstone and pricing_continuity_active:
-        reply = build_gemstone_price_reply(gemstone, currency_code, current_text, context, scraped_data)
-        if reply:
-            update_pricing_state_for_turn(phone, current_text, context, scraped_data, currency_code, pricing_reply_sent=True)
-            return reply
-
-    # Direct gemstone pricing.
-    if gemstone and pricing_intent["is_price_query"]:
-        reply = build_gemstone_price_reply(gemstone, currency_code, current_text, context, scraped_data)
-        if reply:
-            update_pricing_state_for_turn(phone, current_text, context, scraped_data, currency_code, pricing_reply_sent=True)
-            return reply
-
-    # Direct jewelry pricing.
-    if pricing_intent["is_price_query"] and jewelry_context.get("has_jewelry_context"):
-        reply = build_jewelry_price_reply(current_text, context, gemstone, jewelry_context)
-        if reply:
-            update_pricing_state_for_turn(phone, current_text, context, scraped_data, currency_code, pricing_reply_sent=True)
-            return reply
-
-    # Exact product continuity without re-scraping: same piece after purpose already known.
-    if product_data and same_product_ref:
-        next_question = build_next_question_after_price(
-            current_text=current_text,
-            context=context,
-            scraped_data=product_data,
-            gemstone=match_gemstone_name_in_text(product_data.get("gemstone") or product_data.get("name")),
-            jewelry_context=jewelry_context,
-        )
-        update_pricing_state_for_turn(phone, current_text, context, scraped_data or product_data, currency_code)
-        return next_question
-
-    update_pricing_state_for_turn(phone, current_text, context, scraped_data, currency_code)
-    return None
 
 
 def build_compact_price_prompt() -> str:
@@ -6414,6 +5802,25 @@ pre_compression_prompt_len = len(SYSTEM_PROMPT)
 SYSTEM_PROMPT = compress_pricing_sections(SYSTEM_PROMPT)
 post_compression_prompt_len = len(SYSTEM_PROMPT)
 SYSTEM_PROMPT = strip_prompt_price_literals(SYSTEM_PROMPT)
+
+# Append authoritative price table from PRODUCT_PRICES (added after strip so numbers survive)
+def _build_product_prices_prompt_section() -> str:
+    lines = [
+        "\n\nGEMSTONE PRICE REFERENCE (INR per carat) — USE THESE EXACT PRICES, NEVER INVENT:",
+        "Format: GEMSTONE NAME: min - max per carat",
+    ]
+    for gem, data in sorted(PRODUCT_PRICES.items()):
+        min_p = data.get("min_price_per_carat", 0)
+        max_p = data.get("max_price_per_carat", "")
+        note = data.get("notes", "")
+        entry = f"- {gem}: ₹{min_p:,} to ₹{max_p} per carat"
+        if note:
+            entry += f" ({note})"
+        lines.append(entry)
+    return "\n".join(lines)
+
+SYSTEM_PROMPT = SYSTEM_PROMPT + _build_product_prices_prompt_section()
+
 logger.info(
     f"📉 Prompt pricing sections compressed ({pre_compression_prompt_len} -> {post_compression_prompt_len} chars), "
     f"price literals stripped to {len(SYSTEM_PROMPT)} chars"
@@ -6487,60 +5894,10 @@ except ImportError:
     fcntl = _NoOpFcntl()
     logger.warning("fcntl unavailable on this platform; file locking is disabled.")
 
-PRICING_STATE_DIR = "logs/pricing_state"
-os.makedirs(PRICING_STATE_DIR, exist_ok=True)
-
 def get_merge_file_path(phone):
     """Get the merge queue file path for a phone"""
     return os.path.join(MERGE_QUEUE_DIR, f"{phone}.json")
 
-
-def get_pricing_state_file_path(phone):
-    """Get pricing state file path for a phone."""
-    phone_safe = str(phone).strip().replace("+", "")
-    return os.path.join(PRICING_STATE_DIR, f"{phone_safe}.json")
-
-
-def load_pricing_state(phone):
-    """Load pricing continuity state for a phone."""
-    filepath = get_pricing_state_file_path(phone)
-    if not os.path.exists(filepath):
-        return {}
-    try:
-        with open(filepath, "r", encoding="utf-8") as f:
-            fcntl.flock(f.fileno(), fcntl.LOCK_SH)
-            state = json.load(f)
-            fcntl.flock(f.fileno(), fcntl.LOCK_UN)
-        if not isinstance(state, dict):
-            return {}
-        return state
-    except Exception as e:
-        logger.error(f"load_pricing_state() error for {phone}: {e}")
-        return {}
-
-
-def save_pricing_state(phone, state):
-    """Persist pricing continuity state for a phone."""
-    filepath = get_pricing_state_file_path(phone)
-    try:
-        state = dict(state or {})
-        state["updated_at"] = time.time()
-        with open(filepath, "w", encoding="utf-8") as f:
-            fcntl.flock(f.fileno(), fcntl.LOCK_EX)
-            json.dump(state, f, ensure_ascii=False)
-            fcntl.flock(f.fileno(), fcntl.LOCK_UN)
-    except Exception as e:
-        logger.error(f"save_pricing_state() error for {phone}: {e}")
-
-
-def clear_pricing_state(phone):
-    """Clear pricing continuity state for a phone."""
-    try:
-        filepath = get_pricing_state_file_path(phone)
-        if os.path.exists(filepath):
-            os.remove(filepath)
-    except Exception as e:
-        logger.error(f"clear_pricing_state() error for {phone}: {e}")
 
 def add_to_merge_queue(phone, text):
     """Add a message to the file-based merge queue (process-safe)"""
@@ -11594,21 +10951,42 @@ def call_openai_with_websearch(user_text: str, context: list, scraped_data: dict
                 original_user_text = original_user_text[:idx].strip()
                 break
 
-        gemstone_mentioned, pricing_intent, pricing_context_blocks = build_structured_pricing_context(
-            original_user_text=original_user_text,
-            context=context,
-            scraped_data=scraped_data,
-            currency_code=currency_code,
-        )
+        price_query_keywords = ["price", "cost", "how much", "pricing", "rate", "charges"]
+        is_price_query = any(keyword in original_user_text.lower() for keyword in price_query_keywords)
+
+        origin_keywords = ["origin", "where from", "from where", "which country", "ceylon", "burma", "kashmir", "sri lanka", "brazilian", "african", "zambian"]
+        is_origin_query = any(keyword in original_user_text.lower() for keyword in origin_keywords)
+
+        gemstone_mentioned = None
+
+        # Priority 1: gemstone from scraped product data
+        if scraped_data and not scraped_data.get("error"):
+            scraped_gemstone = (scraped_data.get("gemstone") or scraped_data.get("name") or "").upper().strip()
+            if scraped_gemstone:
+                if scraped_gemstone in PRODUCT_PRICES:
+                    gemstone_mentioned = scraped_gemstone
+                else:
+                    for key in sorted(PRODUCT_PRICES.keys(), key=len, reverse=True):
+                        if key in scraped_gemstone or scraped_gemstone in key:
+                            gemstone_mentioned = key
+                            break
+
+        # Priority 2: gemstone from user's text
+        if not gemstone_mentioned:
+            for gemstone in sorted(PRODUCT_PRICES.keys(), key=len, reverse=True):
+                if gemstone.lower() in original_user_text.lower():
+                    gemstone_mentioned = gemstone
+                    break
 
         enhanced_user_text = user_text
 
-        if pricing_context_blocks:
-            enhanced_user_text = f"{enhanced_user_text}\n\n" + "\n\n".join(pricing_context_blocks)
-            logger.info(
-                f"💰 Injected pricing context blocks for {gemstone_mentioned or 'unknown gemstone'} in {currency_code}"
-            )
-        
+        if gemstone_mentioned:
+            price_info = get_product_price_info(gemstone_mentioned, currency_code)
+            if price_info:
+                formatted_price = format_price_range(price_info, include_origin_notes=is_origin_query)
+                enhanced_user_text = f"{user_text}\n\n[PRODUCT PRICING INFO]\n{formatted_price}"
+                logger.info(f"💰 Injected pricing info for {gemstone_mentioned} in {currency_code}")
+
         if scraped_data and not scraped_data.get("error"):
             formatted_data = format_scraped_data(scraped_data, currency_code)
             enhanced_user_text = f"{enhanced_user_text}\n\n{formatted_data}"
@@ -12895,7 +12273,6 @@ def handle_combined_message(phone, text):
         pending_confirmations.pop(phone, None)
         conversation_state_db.pop(phone, None)
         ping_scheduled.pop(phone, None)
-        clear_pricing_state(phone)
 
         # ================================================================
         # 6. CLEAR FILE-BASED STATE
@@ -13486,20 +12863,8 @@ def handle_combined_message(phone, text):
         current_image_b64 = img_data.get("base64") if isinstance(img_data, dict) else img_data
         logger.info(f"📸 Passing image directly to GPT vision for {phone}")
 
-    deterministic_pricing_reply = maybe_build_deterministic_pricing_reply(
-        phone=phone,
-        current_text=text,
-        context=context,
-        scraped_data=scraped_data_for_call,
-        currency_code=country_info.get("currency_code", "USD"),
-    )
-
-    if deterministic_pricing_reply:
-        logger.info(f"💰 Using deterministic pricing reply for {phone}: {deterministic_pricing_reply[:120]}")
-        bot_reply = deterministic_pricing_reply
-    else:
-        result = call_openai(enhanced_text, context, scraped_data_for_call, phone, image_base64=current_image_b64)
-        bot_reply = result["output_text"]
+    result = call_openai(enhanced_text, context, scraped_data_for_call, phone, image_base64=current_image_b64)
+    bot_reply = result["output_text"]
     
     json_blocks, cleaned_reply = extract_json_blocks(bot_reply)
     
@@ -13972,7 +13337,6 @@ def reset_test_phone_state(phone):
     processed_media_ids.pop(phone_normalized, None)
     pending_confirmations.pop(phone_normalized, None)
     conversation_state_db.pop(phone_normalized, None)
-    clear_pricing_state(phone_normalized)
 
     try:
         merge_file = get_merge_file_path(phone_normalized)
