@@ -3147,6 +3147,11 @@ def maybe_build_deterministic_pricing_reply(
     currency_code: str,
 ) -> str:
     """Return a deterministic pricing reply when the turn is clearly price-driven."""
+    # If the customer sent only a URL with no actual question, let GPT handle it naturally
+    text_without_urls = URL_RE.sub("", current_text or "").strip()
+    if not text_without_urls:
+        return None
+
     state = load_pricing_state(phone)
     pricing_intent = analyze_pricing_intent(current_text)
     gemstone, _ = detect_gemstone_from_conversation(current_text, context, scraped_data)
