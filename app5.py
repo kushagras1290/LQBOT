@@ -866,9 +866,15 @@ PRODUCT_PRICES = {
     },
 
     "AMETHYST": {
+<<<<<<< HEAD
         "min_price_per_carat": 200,
         "max_price_per_carat": "2000+",
         "notes": "Good quality range: 800-1700+ per carat. Sri Lankan origin NOT available. Available origins: Brazilian, African (Zambia) ONLY"
+=======
+        "min_price_per_carat": 300,
+        "max_price_per_carat": "2000+",
+        "notes": "Good quality range: 800-2000+ per carat. Sri Lankan origin NOT available. Available origins: Brazilian, African (Zambia) ONLY"
+>>>>>>> b156cd64c17b7b6fbd3f7309cb9766591373f21a
     },
 
     "AUSTRALIAN OPAL": {
