@@ -856,19 +856,19 @@ COUNTRY_CURRENCY_MAP = {
 # --- Product Pricing Database ---
 PRODUCT_PRICES = {
     "ALEXANDRITE": {
-        "min_price_per_carat": "80000",
-        "max_price_per_carat": "700000+",
-        "notes": "Indian origin: 25000-350000"
+        "min_price_per_carat": 80000,
+        "max_price_per_carat": "500000+",
+        "notes": "Ultra-premium. 94.8% of catalogue is unpriced (1L+). IQR: 1.8L-5L/ct."
     },
     "ALEXANDRITE CATS EYE": {
-        "min_price_per_carat": 60000,
-        "max_price_per_carat": "60000+"
+        "min_price_per_carat": 20000,
+        "max_price_per_carat": "70000+"
     },
 
     "AMETHYST": {
-        "min_price_per_carat": 600,
-        "max_price_per_carat": "8000+",
-        "notes": "Sri Lankan origin NOT available. Available origins: Brazilian, African (Zambia) ONLY"
+        "min_price_per_carat": 200,
+        "max_price_per_carat": "2000+",
+        "notes": "Good quality range: 800-1700+ per carat. Sri Lankan origin NOT available. Available origins: Brazilian, African (Zambia) ONLY"
     },
 
     "AUSTRALIAN OPAL": {
@@ -889,16 +889,16 @@ PRODUCT_PRICES = {
     },
     "PITMABARI NEELAM": {
         "min_price_per_carat": 3000,
-        "max_price_per_carat": "500000+",
+        "max_price_per_carat": "100000+",
         "notes": "Same as Blue Sapphire"
     },
     "KASHMIR BLUE SAPPHIRE": {
         "min_price_per_carat": "500000",
-        "max_price_per_carat": "30000000"
+        "max_price_per_carat": "1000000+"
     },
     "CORN FLOWER BLUE SAPPHIRE": {
         "min_price_per_carat": "100000",
-        "max_price_per_carat": "7000000"
+        "max_price_per_carat": "7000000+"
     },
     "CEYLON BLUE SAPPHIRE": {
         "min_price_per_carat": 5000,
@@ -913,17 +913,17 @@ PRODUCT_PRICES = {
     },
     "ZAMBIAN EMERALD": {
         "min_price_per_carat": 3000,
-        "max_price_per_carat": "40000+"
+        "max_price_per_carat": "500000+"
     },
     "EMERALD": {
         "min_price_per_carat": 3000,
         "max_price_per_carat": "500000+",
-        "notes": "Panjshir Emerald command higher price"
+        "notes": "Panjshir Emerald commands higher price"
     },
     "EMERALD (PANNA)": {
         "min_price_per_carat": 3000,
         "max_price_per_carat": "500000+",
-        "notes": "Panjshir Emerald command higher price"
+        "notes": "Panjshir Emerald commands higher price"
     },
 
     "CULTURED PEARLS": {
@@ -941,11 +941,11 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "11000+"
     },
     "OPAL WITH FIRE": {
-        "min_price_per_carat": 300,
-        "max_price_per_carat": "11000+"
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "7000+"
     },
     "BLACK OPAL": {
-        "min_price_per_carat": 500,
+        "min_price_per_carat": 1600,
         "max_price_per_carat": "5000+"
     },
     "BLUE OPAL": {
@@ -961,8 +961,8 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "6500+"
     },
     "DOUBLET OPAL": {
-        "min_price_per_carat": 1300,
-        "max_price_per_carat": "11000+"
+        "min_price_per_carat": 3500,
+        "max_price_per_carat": "7000+"
     },
     "JELLY PINK OPAL": {
         "min_price_per_carat": 400,
@@ -977,8 +977,8 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "1500+"
     },
     "PLAIN OPAL": {
-        "min_price_per_carat": 300,
-        "max_price_per_carat": "3500+"
+        "min_price_per_carat": 348,
+        "max_price_per_carat": "701+"
     },
     "WHITE OPAL": {
         "min_price_per_carat": 350,
@@ -999,12 +999,12 @@ PRODUCT_PRICES = {
     },
 
     "RED CORAL": {
-        "min_price_per_carat": 1500,
-        "max_price_per_carat": "20000+"
+        "min_price_per_carat": 600,
+        "max_price_per_carat": "10000+"
     },
     "RED CORAL (MOONGA)": {
-        "min_price_per_carat": 1000,
-        "max_price_per_carat": "5000+"
+        "min_price_per_carat": 600,
+        "max_price_per_carat": "10000+"
     },
 
     "RUBY": {
@@ -1016,8 +1016,8 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "500000+"
     },
     "PIGEON BLOOD RUBY": {
-        "min_price_per_carat": "200000",
-        "max_price_per_carat": "10000000+"
+        "min_price_per_carat": 200000,
+        "max_price_per_carat": "500000+"
     },
     "BURMESE RUBY": {
         "min_price_per_carat": "10000",
@@ -1026,13 +1026,12 @@ PRODUCT_PRICES = {
 
     "SPESSARTITE": {
         "min_price_per_carat": 2000,
-        "max_price_per_carat": "15000+",
-        "notes": "Converted from USD $33-$198"
+        "max_price_per_carat": "100000+"
     },
 
     "TANZANITE": {
-        "min_price_per_carat": 1000,
-        "max_price_per_carat": "50000+"
+        "min_price_per_carat": 2000,
+        "max_price_per_carat": "500000+"
     },
 
     "YELLOW SAPPHIRE": {
@@ -1068,33 +1067,33 @@ PRODUCT_PRICES = {
     },
 
     "QUARTZ CATS EYE": {
-        "min_price_per_carat": 500,
-        "max_price_per_carat": "2000+"
+        "min_price_per_carat": 250,
+        "max_price_per_carat": "300+"
     },
     "CHRYSOBERYL CATS EYE": {
-        "min_price_per_carat": 3000,
-        "max_price_per_carat": "30000+"
+        "min_price_per_carat": 10000,
+        "max_price_per_carat": "100000+"
     },
 
     "GOMED": {
-        "min_price_per_carat": "1500",
-        "max_price_per_carat": "20000+"
+        "min_price_per_carat": 400,
+        "max_price_per_carat": "8000+"
     },
 
     "PINK SAPPHIRE": {
-        "min_price_per_carat": "3000",
-        "max_price_per_carat": "500000+"
+        "min_price_per_carat": 2000,
+        "max_price_per_carat": "100000+"
     },
 
     "PADPARADSCHA SAPPHIRE": {
-        "min_price_per_carat": "100000",
-        "max_price_per_carat": "2000000+"
+        "min_price_per_carat": 100000,
+        "max_price_per_carat": "500000+"
     },
 
     "PARAIBA TOURMALINE": {
-        "min_price_per_carat": 3000,
-        "max_price_per_carat": "1500000+",
-        "notes": "Yellow: 6,000-12,000/ct. Green: 3,000-11,33,333/ct. Blue: 8,500-14,54,839/ct. 0-priced listings = 5,00,000+/ct."
+        "min_price_per_carat": 5000,
+        "max_price_per_carat": "150000+",
+        "notes": "Yellow: 6,000-12,000/ct. Green: 5,000-50000+/ct. Blue: 10000-500000+/ct. Intense: 42,000-50,000+/ct. Pastel: 5,00,000-10,00,000+/ct."
     },
     "YELLOW PARAIBA TOURMALINE": {
         "min_price_per_carat": 6000,
@@ -1120,11 +1119,13 @@ PRODUCT_PRICES = {
 
     "CITRINE": {
         "min_price_per_carat": 500,
-        "max_price_per_carat": "4000+"
+        "max_price_per_carat": "4000+",
+        "notes": "Madeira Citrine (deep orange) commands higher end. Good quality: 1,000-2,000/ct."
     },
     "IOLITE": {
-        "min_price_per_carat": 9000,
-        "max_price_per_carat": "9000+"
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "7000+",
+        "notes": "Good quality: 3,000-6,000/ct. Premium: 6,000-7,000+/ct."
     },
     "GARNET": {
         "min_price_per_carat": 700,
@@ -1136,11 +1137,11 @@ PRODUCT_PRICES = {
     },
     "PYROPE GARNET": {
         "min_price_per_carat": 400,
-        "max_price_per_carat": "9000+"
+        "max_price_per_carat": "5500+"
     },
     "PURPLE GARNET": {
         "min_price_per_carat": 300,
-        "max_price_per_carat": "16000+"
+        "max_price_per_carat": "15800+"
     },
     "YELLOW GARNET": {
         "min_price_per_carat": 500,
@@ -1179,38 +1180,38 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "15000+"
     },
     "BLUE TOPAZ": {
-        "min_price_per_carat": 700,
-        "max_price_per_carat": "3000+"
+        "min_price_per_carat": 537,
+        "max_price_per_carat": "2000+"
     },
     "SWISS BLUE TOPAZ": {
-        "min_price_per_carat": 700,
-        "max_price_per_carat": "3000+"
+        "min_price_per_carat": 537,
+        "max_price_per_carat": "2000+"
     },
     "SKY BLUE TOPAZ": {
-        "min_price_per_carat": 700,
-        "max_price_per_carat": "3000+"
+        "min_price_per_carat": 537,
+        "max_price_per_carat": "2000+"
     },
     "LONDON BLUE TOPAZ": {
-        "min_price_per_carat": 700,
-        "max_price_per_carat": "3000+"
+        "min_price_per_carat": 537,
+        "max_price_per_carat": "2000+"
     },
     "BLUE SPINEL": {
-        "min_price_per_carat": 1000,
-        "max_price_per_carat": "5000+"
+        "min_price_per_carat": 3200,
+        "max_price_per_carat": "47000+"
     },
     "AVENTURINE": {
-        "min_price_per_carat": 1000,
-        "max_price_per_carat": "5000+"
+        "min_price_per_carat": 236,
+        "max_price_per_carat": "700+"
     },
     "AQUAMARINE": {
-        "min_price_per_carat": 700,
+        "min_price_per_carat": 2710,
         "max_price_per_carat": "7000+",
-        "notes": "Hindi name: Beruj. Good quality: 2,000-5,000/ct. Premium: 5,000+/ct. Substitute: Blue Topaz"
+        "notes": "Hindi name: Beruj. Good quality: 3,000-6,000/ct. Premium: 6,000+/ct. Substitute: Blue Topaz"
     },
     "AQUAMARINE (BERUJ)": {
-        "min_price_per_carat": 700,
+        "min_price_per_carat": 2710,
         "max_price_per_carat": "7000+",
-        "notes": "Hindi name: Beruj. Good quality: 2,000-5,000/ct. Premium: 5,000+/ct. Substitute: Blue Topaz"
+        "notes": "Hindi name: Beruj. Good quality: 3,000-6,000/ct. Premium: 6,000+/ct. Substitute: Blue Topaz"
     },
     "GREEN AQUAMARINE": {
         "min_price_per_carat": 800,
@@ -1220,155 +1221,155 @@ PRODUCT_PRICES = {
 
     # Additional common gemstones
     "MALACHITE": {
-        "min_price_per_carat": 200,
-        "max_price_per_carat": "2000+"
+        "min_price_per_carat": 160,
+        "max_price_per_carat": "700+"
     },
     "TURQUOISE": {
-        "min_price_per_carat": 300,
-        "max_price_per_carat": "2500+",
-        "notes": "Hindi name: Feroza. Good quality: 1,000-2,500/ct. Iranian Turquoise (Iranian Feroza): mostly plain blue colour. Tibetan Turquoise: commonly has a natural web structure all over it."
+        "min_price_per_carat": 502,
+        "max_price_per_carat": "2000+",
+        "notes": "Hindi name: Feroza. Good quality: 1,000-2,000/ct. Iranian Turquoise (Iranian Feroza): mostly plain blue colour. Tibetan Turquoise: commonly has a natural web structure all over it."
     },
     "TURQUOISE (FIROZA)": {
-        "min_price_per_carat": 300,
-        "max_price_per_carat": "2500+",
-        "notes": "Hindi name: Feroza. Good quality: 1,000-2,500/ct. Iranian Feroza: mostly plain blue colour. Tibetan Turquoise: commonly has a natural web structure all over it."
+        "min_price_per_carat": 502,
+        "max_price_per_carat": "2000+",
+        "notes": "Hindi name: Feroza. Good quality: 1,000-2,000/ct. Iranian Feroza: mostly plain blue colour. Tibetan Turquoise: commonly has a natural web structure all over it."
     },
     "FIROZA": {
-        "min_price_per_carat": 300,
-        "max_price_per_carat": "2500+",
-        "notes": "Hindi name: Feroza. Good quality: 1,000-2,500/ct. Iranian Feroza: mostly plain blue. Tibetan Turquoise: natural web structure."
+        "min_price_per_carat": 502,
+        "max_price_per_carat": "2000+",
+        "notes": "Hindi name: Feroza. Good quality: 1,000-2,000/ct. Iranian Feroza: mostly plain blue. Tibetan Turquoise: natural web structure."
     },
     "IRANIAN TURQUOISE": {
-        "min_price_per_carat": 300,
-        "max_price_per_carat": "2500+",
-        "notes": "Also called Iranian Feroza. Mostly plain blue colour. Good quality: 1,000-2,500/ct."
+        "min_price_per_carat": 502,
+        "max_price_per_carat": "2000+",
+        "notes": "Also called Iranian Feroza. Mostly plain blue colour. Good quality: 1,000-2,000/ct."
     },
     "IRANIAN FEROZA": {
-        "min_price_per_carat": 300,
-        "max_price_per_carat": "2500+",
-        "notes": "Also called Iranian Turquoise. Mostly plain blue colour. Good quality: 1,000-2,500/ct."
+        "min_price_per_carat": 502,
+        "max_price_per_carat": "2000+",
+        "notes": "Also called Iranian Turquoise. Mostly plain blue colour. Good quality: 1,000-2,000/ct."
     },
     "TIBETAN TURQUOISE": {
-        "min_price_per_carat": 300,
-        "max_price_per_carat": "2500+",
-        "notes": "Unique attribute: commonly has a natural web structure all over it. Good quality: 1,000-2,500/ct."
+        "min_price_per_carat": 502,
+        "max_price_per_carat": "2000+",
+        "notes": "Unique attribute: commonly has a natural web structure all over it. Good quality: 1,000-2,000/ct."
     },
     "USA TURQUOISE": {
-        "min_price_per_carat": 300,
-        "max_price_per_carat": "2500+",
-        "notes": "Good quality: 1,000-2,500/ct."
+        "min_price_per_carat": 502,
+        "max_price_per_carat": "2000+",
+        "notes": "Good quality: 1,000-2,000/ct."
     },
     "MOONSTONE": {
-        "min_price_per_carat": 500,
-        "max_price_per_carat": "5000+"
+        "min_price_per_carat": 376,
+        "max_price_per_carat": "2000+"
     },
     "LAPIS LAZULI": {
-        "min_price_per_carat": 300,
-        "max_price_per_carat": "3000+"
+        "min_price_per_carat": 201,
+        "max_price_per_carat": "700+"
     },
     "TIGER EYE": {
-        "min_price_per_carat": 200,
-        "max_price_per_carat": "2000+"
+        "min_price_per_carat": 251,
+        "max_price_per_carat": "700+"
     },
     "TIGERS EYE": {
-        "min_price_per_carat": 200,
-        "max_price_per_carat": "2000+"
+        "min_price_per_carat": 251,
+        "max_price_per_carat": "700+"
     },
     "HESSONITE": {
-        "min_price_per_carat": 1500,
-        "max_price_per_carat": "20000+"
+        "min_price_per_carat": 1568,
+        "max_price_per_carat": "4000+"
     },
     "HESSONITE (GOMED)": {
-        "min_price_per_carat": 1500,
-        "max_price_per_carat": "20000+"
+        "min_price_per_carat": 1568,
+        "max_price_per_carat": "4000+"
     },
     "PEARL": {
-        "min_price_per_carat": 1000,
-        "max_price_per_carat": "20000+"
+        "min_price_per_carat": 1118,
+        "max_price_per_carat": "100000+"
     },
     "PEARL (MOTI)": {
-        "min_price_per_carat": 1000,
-        "max_price_per_carat": "20000+"
+        "min_price_per_carat": 1118,
+        "max_price_per_carat": "100000+"
     },
     "MOTI": {
-        "min_price_per_carat": 1000,
-        "max_price_per_carat": "20000+"
+        "min_price_per_carat": 1118,
+        "max_price_per_carat": "100000+"
     },
     "CORAL": {
-        "min_price_per_carat": 1000,
-        "max_price_per_carat": "15000+"
+        "min_price_per_carat": 2420,
+        "max_price_per_carat": "10000+"
     },
     "MOONGA": {
-        "min_price_per_carat": 1000,
-        "max_price_per_carat": "15000+"
+        "min_price_per_carat": 2420,
+        "max_price_per_carat": "10000+"
     },
     "CATS EYE": {
-        "min_price_per_carat": 3000,
-        "max_price_per_carat": "30000+"
+        "min_price_per_carat": 426,
+        "max_price_per_carat": "100000+"
     },
     "CATS EYE (LEHSUNIA)": {
-        "min_price_per_carat": 3000,
-        "max_price_per_carat": "30000+"
+        "min_price_per_carat": 426,
+        "max_price_per_carat": "100000+"
     },
     "LEHSUNIA": {
-        "min_price_per_carat": 3000,
-        "max_price_per_carat": "30000+"
+        "min_price_per_carat": 426,
+        "max_price_per_carat": "100000+"
     },
     "NEELAM": {
-        "min_price_per_carat": 3000,
-        "max_price_per_carat": "500000+"
+        "min_price_per_carat": 2500,
+        "max_price_per_carat": "100000+"
     },
     "PANNA": {
-        "min_price_per_carat": 3000,
-        "max_price_per_carat": "500000+"
+        "min_price_per_carat": 2825,
+        "max_price_per_carat": "100000+"
     },
     "MANIK": {
-        "min_price_per_carat": 3000,
-        "max_price_per_carat": "500000+"
+        "min_price_per_carat": 2806,
+        "max_price_per_carat": "100000+"
     },
     "YELLOW TOPAZ": {
-        "min_price_per_carat": 350,
-        "max_price_per_carat": "750+"
+        "min_price_per_carat": 501,
+        "max_price_per_carat": "1000+"
     },
     "ONYX": {
-        "min_price_per_carat": 200,
-        "max_price_per_carat": "1500+"
+        "min_price_per_carat": 106,
+        "max_price_per_carat": "700+"
     },
     "BLACK ONYX": {
-        "min_price_per_carat": 200,
-        "max_price_per_carat": "1500+"
+        "min_price_per_carat": 106,
+        "max_price_per_carat": "700+"
     },
     "JADE": {
         "min_price_per_carat": 500,
         "max_price_per_carat": "10000+"
     },
     "ROSE QUARTZ": {
-        "min_price_per_carat": 300,
+        "min_price_per_carat": 250,
         "max_price_per_carat": "2000+"
     },
     "SMOKY QUARTZ": {
-        "min_price_per_carat": 300,
-        "max_price_per_carat": "2000+"
+        "min_price_per_carat": 314,
+        "max_price_per_carat": "700+"
     },
     "CARNELIAN": {
-        "min_price_per_carat": 200,
-        "max_price_per_carat": "2000+"
+        "min_price_per_carat": 150,
+        "max_price_per_carat": "700+"
     },
     "RED CARNELIAN": {
-        "min_price_per_carat": 200,
-        "max_price_per_carat": "2000+"
+        "min_price_per_carat": 150,
+        "max_price_per_carat": "700+"
     },
     "BLOODSTONE": {
         "min_price_per_carat": 200,
-        "max_price_per_carat": "1500+"
+        "max_price_per_carat": "700+"
     },
     "LABRADORITE": {
-        "min_price_per_carat": 300,
-        "max_price_per_carat": "3000+"
+        "min_price_per_carat": 150,
+        "max_price_per_carat": "700+"
     },
     "TOURMALINE": {
-        "min_price_per_carat": 500,
-        "max_price_per_carat": "25000+"
+        "min_price_per_carat": 2500,
+        "max_price_per_carat": "100000+"
     },
     "GREEN TOURMALINE": {
         "min_price_per_carat": 500,
@@ -1391,7 +1392,7 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "10000+"
     },
     "WATERMELON TOURMALINE": {
-        "min_price_per_carat": 1500,
+        "min_price_per_carat": 4500,
         "max_price_per_carat": "22000+"
     },
     "BI COLOR TOURMALINE": {
@@ -1415,52 +1416,52 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "44000+"
     },
     "TOURMALINE CATS EYE": {
-        "min_price_per_carat": 16500,
-        "max_price_per_carat": "20500+"
+        "min_price_per_carat": 16000,
+        "max_price_per_carat": "20000+"
     },
     "ZIRCON": {
-        "min_price_per_carat": 2000,
-        "max_price_per_carat": "15000+"
+        "min_price_per_carat": 3000,
+        "max_price_per_carat": "7000+"
     },
     "BLUE ZIRCON": {
-        "min_price_per_carat": 2000,
-        "max_price_per_carat": "15000+"
+        "min_price_per_carat": 3000,
+        "max_price_per_carat": "7000+"
     },
     "KYANITE": {
-        "min_price_per_carat": 500,
+        "min_price_per_carat": 700,
         "max_price_per_carat": "5000+"
     },
     "ORANGE KYANITE": {
-        "min_price_per_carat": 500,
+        "min_price_per_carat": 2500,
         "max_price_per_carat": "5000+"
     },
     "BLUE KYANITE": {
         "min_price_per_carat": 500,
-        "max_price_per_carat": "5000+"
+        "max_price_per_carat": "6500+"
     },
     "RED KYANITE": {
-        "min_price_per_carat": 500,
-        "max_price_per_carat": "5000+"
+        "min_price_per_carat": 2500,
+        "max_price_per_carat": "4200+"
     },
     "GREEN KYANITE": {
-        "min_price_per_carat": 500,
-        "max_price_per_carat": "5000+"
+        "min_price_per_carat": 2633,
+        "max_price_per_carat": "5700+"
     },
     "FIRE OPAL": {
-        "min_price_per_carat": 1500,
-        "max_price_per_carat": "18000+"
+        "min_price_per_carat": 2630,
+        "max_price_per_carat": "17500+"
     },
     "WHITE CORAL": {
-        "min_price_per_carat": 700,
+        "min_price_per_carat": 524,
         "max_price_per_carat": "1000+"
     },
     "SUNSTONE": {
-        "min_price_per_carat": 700,
-        "max_price_per_carat": "7000+"
+        "min_price_per_carat": 426,
+        "max_price_per_carat": "100000+"
     },
     "OREGON SUNSTONE": {
-        "min_price_per_carat": 700,
-        "max_price_per_carat": "7000+"
+        "min_price_per_carat": 8000,
+        "max_price_per_carat": "16000+"
     },
     "GREEN OREGON SUNSTONE": {
         "min_price_per_carat": 700,
@@ -1472,8 +1473,8 @@ PRODUCT_PRICES = {
         "notes": "Nine-gem combination - price varies by quality of individual stones"
     },
     "STAR RUBY": {
-        "min_price_per_carat": 5000,
-        "max_price_per_carat": "500000+"
+        "min_price_per_carat": 527,
+        "max_price_per_carat": "2000+"
     },
     "ROYAL BLUE SAPPHIRE": {
         "min_price_per_carat": 10000,
@@ -1486,8 +1487,8 @@ PRODUCT_PRICES = {
         "notes": "Untreated emerald - commands significant premium"
     },
     "PANJSHIR EMERALD": {
-        "min_price_per_carat": 5000,
-        "max_price_per_carat": "500000+",
+        "min_price_per_carat": 26000,
+        "max_price_per_carat": "300000+",
         "notes": "Afghan origin, highly sought after"
     },
     "VIVID GREEN EMERALD": {
@@ -1495,21 +1496,21 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "500000+"
     },
     "SPINEL": {
-        "min_price_per_carat": 1000,
-        "max_price_per_carat": "50000+"
+        "min_price_per_carat": 916,
+        "max_price_per_carat": "100000+"
     },
     "AMBER": {
-        "min_price_per_carat": 200,
-        "max_price_per_carat": "3000+"
+        "min_price_per_carat": 1056,
+        "max_price_per_carat": "2000+"
     },
     "AMETRINE": {
-        "min_price_per_carat": 500,
-        "max_price_per_carat": "5000+"
+        "min_price_per_carat": 291,
+        "max_price_per_carat": "3000+"
     },
     "MOLDAVITE": {
-        "min_price_per_carat": 500,
-        "max_price_per_carat": "7500+",
-        "notes": "Rare meteorite impact glass - Czech origin. Rough: 500-1,000+/ct. Faceted: 5,000-7,500+/ct."
+        "min_price_per_carat": 5519,
+        "max_price_per_carat": "10000+",
+        "notes": "Rare meteorite impact glass - Czech origin. Rough: 500-1,000+/ct. Faceted: 5,500-10,000+/ct."
     },
     "ROUGH MOLDAVITE": {
         "min_price_per_carat": 500,
@@ -1518,7 +1519,725 @@ PRODUCT_PRICES = {
     "FACETED MOLDAVITE": {
         "min_price_per_carat": 5000,
         "max_price_per_carat": "7500+"
-    }
+    },
+
+    # ── Garnets ────────────────────────────────────────────────────────────────
+    "ALMANDINE GARNET": {
+        "min_price_per_carat": 1260,
+        "max_price_per_carat": "10000+",
+        "notes": "Also called Pyrope. Common red garnet."
+    },
+    "MANDARIN GARNET": {
+        "min_price_per_carat": 5000,
+        "max_price_per_carat": "50000+",
+        "notes": "Vivid orange Spessartite variety. Premium colour commands high end."
+    },
+    "TSAVORITE": {
+        "min_price_per_carat": 11049,
+        "max_price_per_carat": "100000+",
+        "notes": "Green Grossular Garnet. Fine vivid green comparable to emerald."
+    },
+
+    # ── Sapphires ──────────────────────────────────────────────────────────────
+    "SAPPHIRE": {
+        "min_price_per_carat": 3000,
+        "max_price_per_carat": "500000+",
+        "notes": "Generic sapphire. Price varies heavily by colour and origin."
+    },
+    "BICOLOR SAPPHIRE": {
+        "min_price_per_carat": 3000,
+        "max_price_per_carat": "50000+"
+    },
+    "BURMESE SAPPHIRE": {
+        "min_price_per_carat": 10000,
+        "max_price_per_carat": "500000+",
+        "notes": "Burma origin, premium. Royal/Cornflower blue commands highest."
+    },
+    "COLOR CHANGE SAPPHIRE": {
+        "min_price_per_carat": 10000,
+        "max_price_per_carat": "300000+",
+        "notes": "Alexandrite-like colour shift blue to violet/purple."
+    },
+    "GOLDEN SAPPHIRE": {
+        "min_price_per_carat": 3000,
+        "max_price_per_carat": "100000+"
+    },
+    "GREEN SAPPHIRE": {
+        "min_price_per_carat": 10556,
+        "max_price_per_carat": "100000+"
+    },
+    "GREY SAPPHIRE": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "20000+"
+    },
+    "INDRANEELAM": {
+        "min_price_per_carat": 5000,
+        "max_price_per_carat": "200000+",
+        "notes": "Special velvety royal-blue sapphire; astrological premium."
+    },
+    "KHOONI NEELAM": {
+        "min_price_per_carat": 5000,
+        "max_price_per_carat": "300000+",
+        "notes": "Blood-red-hued or intensely dark blue sapphire; rare astrological variety."
+    },
+    "ORANGE SAPPHIRE": {
+        "min_price_per_carat": 11022,
+        "max_price_per_carat": "100000+"
+    },
+    "PEACH SAPPHIRE": {
+        "min_price_per_carat": 3000,
+        "max_price_per_carat": "150000+"
+    },
+    "PEACOCK TANZANITE": {
+        "min_price_per_carat": 3000,
+        "max_price_per_carat": "100000+",
+        "notes": "Vivid blue-green tanzanite variety."
+    },
+    "PURPLE SAPPHIRE": {
+        "min_price_per_carat": 12401,
+        "max_price_per_carat": "100000+"
+    },
+    "BROWN SAPPHIRE": {
+        "min_price_per_carat": 15066,
+        "max_price_per_carat": "100000+"
+    },
+    "STAR SAPPHIRE": {
+        "min_price_per_carat": 7383,
+        "max_price_per_carat": "100000+",
+        "notes": "Asterism (6-ray star). Ceylon Blue Star commands premium."
+    },
+    "TEAL SAPPHIRE": {
+        "min_price_per_carat": 13175,
+        "max_price_per_carat": "100000+",
+        "notes": "Blue-green colour zone. Montana and Australian origins popular."
+    },
+
+    # ── Rubies ─────────────────────────────────────────────────────────────────
+    "INDIAN RUBY": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "50000+",
+        "notes": "Indian/domestic origin. Lower quality than Burmese or Mozambique."
+    },
+    "MOGOK RUBY": {
+        "min_price_per_carat": 10000,
+        "max_price_per_carat": "1000000+",
+        "notes": "Finest Burmese ruby from Mogok valley. Pigeon blood quality = top end."
+    },
+    "MOZAMBIQUE RUBY": {
+        "min_price_per_carat": 3000,
+        "max_price_per_carat": "200000+",
+        "notes": "Good colour saturation. Popular commercial-grade ruby."
+    },
+    "TANZANIA RUBY": {
+        "min_price_per_carat": 3000,
+        "max_price_per_carat": "200000+"
+    },
+    "RUBY CABOCHON": {
+        "min_price_per_carat": 2000,
+        "max_price_per_carat": "200000+",
+        "notes": "Cabochon-cut ruby; often shows asterism (star ruby)."
+    },
+    "GLASS FILLED RUBY": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "3000+",
+        "notes": "Lead-glass filled treatment. Low quality, not suitable for astro use."
+    },
+
+    # ── Emeralds ───────────────────────────────────────────────────────────────
+    "BRAZILIAN EMERALD": {
+        "min_price_per_carat": 3000,
+        "max_price_per_carat": "200000+"
+    },
+    "EMERALD CATS EYE": {
+        "min_price_per_carat": 5000,
+        "max_price_per_carat": "200000+",
+        "notes": "Chatoyant emerald. Very rare."
+    },
+    "ETHIOPIAN EMERALD": {
+        "min_price_per_carat": 2000,
+        "max_price_per_carat": "100000+"
+    },
+    "INDIAN EMERALD": {
+        "min_price_per_carat": 2000,
+        "max_price_per_carat": "100000+",
+        "notes": "Rajasthan/Ajmer origin. Lower clarity than Colombian."
+    },
+    "INSIGNIFICANT OIL EMERALD": {
+        "min_price_per_carat": 5000,
+        "max_price_per_carat": "300000+",
+        "notes": "Minor clarity enhancement only. Commands premium over oiled stones."
+    },
+    "NO OIL EMERALD": {
+        "min_price_per_carat": 10000,
+        "max_price_per_carat": "500000+",
+        "notes": "Completely untreated. Highest value category."
+    },
+    "PAKISTAN EMERALD": {
+        "min_price_per_carat": 2000,
+        "max_price_per_carat": "200000+",
+        "notes": "Also called Swat Emerald. Good saturation."
+    },
+    "RUSSIAN EMERALD": {
+        "min_price_per_carat": 3000,
+        "max_price_per_carat": "300000+",
+        "notes": "Ural Mountains origin. Bluish-green hue."
+    },
+    "TRAPICHE EMERALD": {
+        "min_price_per_carat": 5000,
+        "max_price_per_carat": "300000+",
+        "notes": "Rare six-pointed star/wheel pattern. Collector's item."
+    },
+
+    # ── Pearls ─────────────────────────────────────────────────────────────────
+    "BLACK PEARLS": {
+        "min_price_per_carat": 2000,
+        "max_price_per_carat": "50000+",
+        "notes": "Tahitian black pearls. Price per piece often higher."
+    },
+    "FRESHWATER PEARLS": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "10000+"
+    },
+    "KESHI PEARLS": {
+        "min_price_per_carat": 516,
+        "max_price_per_carat": "6700+",
+        "notes": "Byproduct pearls, no nucleus. Irregular baroque shapes."
+    },
+    "NATURAL PEARLS": {
+        "min_price_per_carat": 18300,
+        "max_price_per_carat": "80000+",
+        "notes": "Wild/natural (not cultured). Basra natural pearls = premium."
+    },
+    "SOUTH SEA PEARLS": {
+        "min_price_per_carat": 666,
+        "max_price_per_carat": "2200+",
+        "notes": "Large white/golden pearls from Australia/Philippines."
+    },
+    "TAHITIAN PEARLS": {
+        "min_price_per_carat": 866,
+        "max_price_per_carat": "1900+",
+        "notes": "Dark/black pearls from French Polynesia."
+    },
+
+    # ── Corals ─────────────────────────────────────────────────────────────────
+    "ANGEL SKIN CORAL": {
+        "min_price_per_carat": 1578,
+        "max_price_per_carat": "3000+",
+        "notes": "Pale pink/salmon coral. Premium variety."
+    },
+    "JAPANESE RED CORAL": {
+        "min_price_per_carat": 3000,
+        "max_price_per_carat": "30000+",
+        "notes": "Akabane/Moro coral from Japan. Deep red, highly prized."
+    },
+    "PINK CORAL": {
+        "min_price_per_carat": 2314,
+        "max_price_per_carat": "4000+"
+    },
+
+    # ── Spinels ────────────────────────────────────────────────────────────────
+    "BLACK SPINEL": {
+        "min_price_per_carat": 300,
+        "max_price_per_carat": "3000+"
+    },
+    "PINK SPINEL": {
+        "min_price_per_carat": 5000,
+        "max_price_per_carat": "100000+",
+        "notes": "High demand. Vivid pink/hot pink commands premium."
+    },
+    "RED SPINEL": {
+        "min_price_per_carat": 16000,
+        "max_price_per_carat": "186000+",
+        "notes": "Historically confused with ruby. Burma/Tajikistan origins top."
+    },
+
+    # ── Tourmalines ────────────────────────────────────────────────────────────
+    "CHROME TOURMALINE": {
+        "min_price_per_carat": 5000,
+        "max_price_per_carat": "50000+",
+        "notes": "Vivid green tourmaline coloured by chromium. Tanzania origin."
+    },
+    "RUBELLITE": {
+        "min_price_per_carat": 4538,
+        "max_price_per_carat": "10000+",
+        "notes": "Vivid pink to red tourmaline. Fine rubellite rivals ruby in colour."
+    },
+    "SCHORL TOURMALINE": {
+        "min_price_per_carat": 300,
+        "max_price_per_carat": "1500+",
+        "notes": "Black tourmaline variety. Same as Black Tourmaline."
+    },
+
+    # ── Opals ──────────────────────────────────────────────────────────────────
+    "CATS EYE OPAL": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "8000+"
+    },
+    "ETHIOPIAN OPAL": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "15000+",
+        "notes": "Welo opal. Vivid play-of-color. Hydrophane — absorbs water."
+    },
+    "JELLY OPAL": {
+        "min_price_per_carat": 300,
+        "max_price_per_carat": "5000+",
+        "notes": "Translucent/semi-transparent opal with subtle play-of-color."
+    },
+    "MEXICAN FIRE OPAL": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "20000+",
+        "notes": "Vivid orange/red body colour. May or may not show play-of-color."
+    },
+
+    # ── Beryl family ───────────────────────────────────────────────────────────
+    "BERYL": {
+        "min_price_per_carat": 2119,
+        "max_price_per_carat": "4000+",
+        "notes": "Generic colourless/pale beryl. Specific varieties (emerald, aqua, morganite) priced separately."
+    },
+    "BIXBITE": {
+        "min_price_per_carat": 50000,
+        "max_price_per_carat": "500000+",
+        "notes": "Red Beryl. One of rarest gemstones. Utah origin only."
+    },
+    "GOSHENITE": {
+        "min_price_per_carat": 1500,
+        "max_price_per_carat": "3000+",
+        "notes": "Colourless beryl. Diamond simulant historically."
+    },
+    "HELIODOR": {
+        "min_price_per_carat": 2950,
+        "max_price_per_carat": "7000+",
+        "notes": "Yellow-green beryl. Also called Yellow Beryl."
+    },
+    "YELLOW BERYL": {
+        "min_price_per_carat": 2950,
+        "max_price_per_carat": "7000+",
+        "notes": "Same as Heliodor. Yellow variety of beryl."
+    },
+    "MORGANITE": {
+        "min_price_per_carat": 2707,
+        "max_price_per_carat": "100000+",
+        "notes": "Pink/peach beryl. Peachy-pink most desired."
+    },
+    "PEACH MORGANITE": {
+        "min_price_per_carat": 2700,
+        "max_price_per_carat": "31500+"
+    },
+    "PINK MORGANITE": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "10000+"
+    },
+
+    # ── Alexandrite variants ───────────────────────────────────────────────────
+    "RUSSIAN ALEXANDRITE": {
+        "min_price_per_carat": 100000,
+        "max_price_per_carat": "2000000+",
+        "notes": "Finest alexandrite origin. Strong colour change commands extreme premium."
+    },
+
+    # ── Zircons ────────────────────────────────────────────────────────────────
+    "BROWN ZIRCON": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "8000+"
+    },
+    "GREEN ZIRCON": {
+        "min_price_per_carat": 2000,
+        "max_price_per_carat": "15000+"
+    },
+    "RED ZIRCON": {
+        "min_price_per_carat": 2000,
+        "max_price_per_carat": "15000+"
+    },
+    "YELLOW ZIRCON": {
+        "min_price_per_carat": 2000,
+        "max_price_per_carat": "15000+"
+    },
+
+    # ── Fluorites ──────────────────────────────────────────────────────────────
+    "FLUORITE": {
+        "min_price_per_carat": 299,
+        "max_price_per_carat": "700+",
+        "notes": "Soft stone (Mohs 4). Collector use mainly."
+    },
+    "BLUE FLUORITE": {
+        "min_price_per_carat": 200,
+        "max_price_per_carat": "2000+"
+    },
+    "COLOR CHANGE FLUORITE": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "5000+"
+    },
+    "PINK FLUORITE": {
+        "min_price_per_carat": 200,
+        "max_price_per_carat": "2000+"
+    },
+    "RAINBOW FLUORITE": {
+        "min_price_per_carat": 200,
+        "max_price_per_carat": "2000+"
+    },
+    "YELLOW FLUORITE": {
+        "min_price_per_carat": 200,
+        "max_price_per_carat": "2000+"
+    },
+
+    # ── Moonstones ─────────────────────────────────────────────────────────────
+    "BLUE MOONSTONE": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "5000+",
+        "notes": "Ceylon Blue Moonstone with strong blue adularescence."
+    },
+    "BROWN MOONSTONE": {
+        "min_price_per_carat": 300,
+        "max_price_per_carat": "2000+"
+    },
+    "CATS EYE MOONSTONE": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "5000+"
+    },
+    "RAINBOW MOONSTONE": {
+        "min_price_per_carat": 400,
+        "max_price_per_carat": "2000+",
+        "notes": "White labradorite with rainbow flash; sold as Rainbow Moonstone."
+    },
+    "SRI LANKA MOONSTONE": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "8000+",
+        "notes": "Ceylon origin. Best quality blue-white adularescence."
+    },
+
+    # ── Kyanites ───────────────────────────────────────────────────────────────
+    "KYANITE": {
+        "min_price_per_carat": 844,
+        "max_price_per_carat": "5000+"
+    },
+
+    # ── Topaz variants ─────────────────────────────────────────────────────────
+    "GOLDEN TOPAZ": {
+        "min_price_per_carat": 23218,
+        "max_price_per_carat": "100000+"
+    },
+    "IMPERIAL TOPAZ": {
+        "min_price_per_carat": 23218,
+        "max_price_per_carat": "100000+",
+        "notes": "Orange-pink topaz from Ouro Preto, Brazil. Rarest natural topaz."
+    },
+    "PINK TOPAZ": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "100000+",
+        "notes": "Natural pink topaz rare; most pink topaz is irradiated."
+    },
+    "TOPAZ": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "5000+",
+        "notes": "Generic colourless/pale topaz."
+    },
+    "WHITE TOPAZ": {
+        "min_price_per_carat": 451,
+        "max_price_per_carat": "700+"
+    },
+
+    # ── Apatites ───────────────────────────────────────────────────────────────
+    "APATITE": {
+        "min_price_per_carat": 2222,
+        "max_price_per_carat": "4000+"
+    },
+    "APATITE CATS EYE": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "10000+"
+    },
+    "GREEN APATITE": {
+        "min_price_per_carat": 2222,
+        "max_price_per_carat": "4000+"
+    },
+    "NEON APATITE": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "15000+",
+        "notes": "Vivid Paraiba-like blue-green. Highly sought collector stone."
+    },
+
+    # ── Quartzes ───────────────────────────────────────────────────────────────
+    "AMETHYST CABOCHON": {
+        "min_price_per_carat": 300,
+        "max_price_per_carat": "2000+"
+    },
+    "GREEN AMETHYST": {
+        "min_price_per_carat": 315,
+        "max_price_per_carat": "700+",
+        "notes": "Also called Prasiolite. Pale green quartz."
+    },
+    "LAVENDER QUARTZ": {
+        "min_price_per_carat": 800,
+        "max_price_per_carat": "1000+"
+    },
+    "LEMON QUARTZ": {
+        "min_price_per_carat": 211,
+        "max_price_per_carat": "700+"
+    },
+    "RUTILATED QUARTZ": {
+        "min_price_per_carat": 300,
+        "max_price_per_carat": "5000+",
+        "notes": "Golden/silver rutile needle inclusions. Collector favourite."
+    },
+
+    # ── Jades ──────────────────────────────────────────────────────────────────
+    "JADE NEPHRITE": {
+        "min_price_per_carat": 520,
+        "max_price_per_carat": "2000+",
+        "notes": "Nephrite jade. Less rare than jadeite but prized in Chinese tradition."
+    },
+    "JADEITE": {
+        "min_price_per_carat": 2508,
+        "max_price_per_carat": "100000+",
+        "notes": "Imperial green jadeite (Myanmar) = among world's most valuable gems."
+    },
+
+    # ── Rare & Collector Stones ────────────────────────────────────────────────
+    "AMMOLITE": {
+        "min_price_per_carat": 737,
+        "max_price_per_carat": "2000+",
+        "notes": "Fossilised ammonite shell. Iridescent colour play. Alberta, Canada."
+    },
+    "ANDALUSITE": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "5000+",
+        "notes": "Strong pleochroism — shows different colours from different angles."
+    },
+    "ANDESINE": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "8000+",
+        "notes": "Feldspar group. Red/green/colourchange varieties."
+    },
+    "ANDESINE LABRADORITE": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "8000+"
+    },
+    "CLINOHUMITE": {
+        "min_price_per_carat": 10000,
+        "max_price_per_carat": "100000+",
+        "notes": "Extremely rare orange gemstone. Pamir Mountains origin."
+    },
+    "CUBIC ZIRCONIA": {
+        "min_price_per_carat": 50,
+        "max_price_per_carat": "500+",
+        "notes": "Synthetic diamond simulant. Not a natural gemstone."
+    },
+    "DANBURITE": {
+        "min_price_per_carat": 4332,
+        "max_price_per_carat": "100000+"
+    },
+    "DIOPSIDE": {
+        "min_price_per_carat": 300,
+        "max_price_per_carat": "5000+"
+    },
+    "CHROME DIOPSIDE": {
+        "min_price_per_carat": 3009,
+        "max_price_per_carat": "5000+",
+        "notes": "Vivid emerald-green. Siberia origin. Affordable alternative to emerald."
+    },
+    "GRANDIDIERITE": {
+        "min_price_per_carat": 2707,
+        "max_price_per_carat": "7000+",
+        "notes": "Extremely rare blue-green mineral. Madagascar origin."
+    },
+    "JEREMEJEVITE": {
+        "min_price_per_carat": 50000,
+        "max_price_per_carat": "500000+",
+        "notes": "One of rarest minerals on Earth. Namibia origin."
+    },
+    "KORNERUPINE": {
+        "min_price_per_carat": 6755,
+        "max_price_per_carat": "10000+",
+        "notes": "Green/brown rare collector stone. Strong trichroism."
+    },
+    "KUNZITE": {
+        "min_price_per_carat": 1501,
+        "max_price_per_carat": "4000+",
+        "notes": "Pink-violet spodumene. Sensitive to heat and prolonged light."
+    },
+    "MONAZITE": {
+        "min_price_per_carat": 300,
+        "max_price_per_carat": "3000+",
+        "notes": "Rare earth phosphate. Collector stone; mildly radioactive in some."
+    },
+    "ORTHOCLASE": {
+        "min_price_per_carat": 300,
+        "max_price_per_carat": "3000+",
+        "notes": "Feldspar. Colourless/yellow. Collector stone."
+    },
+    "PETALITE": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "5000+",
+        "notes": "Colourless/pink lithium mineral. Collector stone."
+    },
+    "SPHALERITE": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "20000+",
+        "notes": "Extremely high dispersion (fire). Very fragile — collector use only."
+    },
+    "TAAFFEITE": {
+        "min_price_per_carat": 100000,
+        "max_price_per_carat": "1000000+",
+        "notes": "One of rarest gems. Lilac-mauve colour. Sri Lanka/Tanzania."
+    },
+    "TITANITE": {
+        "min_price_per_carat": 30588,
+        "max_price_per_carat": "100000+",
+        "notes": "Also called Sphene. Exceptional dispersion — more fire than diamond."
+    },
+    "VESUVIANITE": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "5000+",
+        "notes": "Also called Idocrase. Green/yellow/brown."
+    },
+    "ZOISITE": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "8000+",
+        "notes": "Tanzanite is the gem variety. Ruby-in-Zoisite is decorative."
+    },
+    "ZULTANITE": {
+        "min_price_per_carat": 20500,
+        "max_price_per_carat": "35000+",
+        "notes": "Colour-change diaspore from Turkey. Changes green to pink/champagne."
+    },
+
+    # ── Labradorite / Spectrolite ──────────────────────────────────────────────
+    "SPECTROLITE": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "8000+",
+        "notes": "Finnish labradorite with full-spectrum vivid labradorescence."
+    },
+
+    # ── Miscellaneous / Decorative ─────────────────────────────────────────────
+    "AMAZONITE": {
+        "min_price_per_carat": 200,
+        "max_price_per_carat": "2000+",
+        "notes": "Green feldspar. Decorative/spiritual use."
+    },
+    "AZURITE": {
+        "min_price_per_carat": 218,
+        "max_price_per_carat": "700+",
+        "notes": "Deep azure blue copper mineral. Often found with malachite."
+    },
+    "BLIZZARD STONE": {
+        "min_price_per_carat": 200,
+        "max_price_per_carat": "1500+",
+        "notes": "Gabbro stone (black with white spots). Decorative."
+    },
+    "CHRYSOCOLLA": {
+        "min_price_per_carat": 316,
+        "max_price_per_carat": "700+",
+        "notes": "Blue-green copper silicate. Decorative/spiritual."
+    },
+    "FIRE AGATE": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "5000+",
+        "notes": "Botryoidal chalcedony with iridescent colour play."
+    },
+    "GEODE": {
+        "min_price_per_carat": 200,
+        "max_price_per_carat": "5000+",
+        "notes": "Hollow rock with crystal interior. Sold per piece typically."
+    },
+    "GOMUTRA GOMED": {
+        "min_price_per_carat": 2000,
+        "max_price_per_carat": "25000+",
+        "notes": "Urine-coloured (pale yellow-brown) hessonite. Specific astrological variety."
+    },
+    "GREEN TANZANITE": {
+        "min_price_per_carat": 2000,
+        "max_price_per_carat": "50000+",
+        "notes": "Rare green zoisite. Much less common than blue tanzanite."
+    },
+    "HOWLITE": {
+        "min_price_per_carat": 100,
+        "max_price_per_carat": "1000+",
+        "notes": "White with grey veining. Often dyed to imitate turquoise."
+    },
+    "JASPER": {
+        "min_price_per_carat": 100,
+        "max_price_per_carat": "1000+",
+        "notes": "Opaque chalcedony. Decorative use."
+    },
+    "LARIMAR": {
+        "min_price_per_carat": 200,
+        "max_price_per_carat": "700+",
+        "notes": "Blue pectolite. Dominican Republic only. Also called Dolphin Stone."
+    },
+    "MADEIRA CITRINE": {
+        "min_price_per_carat": 700,
+        "max_price_per_carat": "5000+",
+        "notes": "Deep orange-red citrine. Most prized citrine variety."
+    },
+    "MOCHA SCAPOLITE": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "5000+",
+        "notes": "Warm brown scapolite. Tanzania origin."
+    },
+    "MOSS AGATE": {
+        "min_price_per_carat": 200,
+        "max_price_per_carat": "2000+",
+        "notes": "Translucent chalcedony with dendritic inclusions."
+    },
+    "OBSIDIAN": {
+        "min_price_per_carat": 214,
+        "max_price_per_carat": "700+",
+        "notes": "Volcanic glass. Decorative/spiritual use."
+    },
+    "PERSIAN TURQUOISE": {
+        "min_price_per_carat": 502,
+        "max_price_per_carat": "2000+",
+        "notes": "Same as Iranian Turquoise. Top-grade Persian turquoise = premium."
+    },
+    "PETRIFIED WOOD": {
+        "min_price_per_carat": 100,
+        "max_price_per_carat": "2000+",
+        "notes": "Fossilised wood replaced by quartz/agate. Decorative."
+    },
+    "PREHNITE": {
+        "min_price_per_carat": 200,
+        "max_price_per_carat": "3000+",
+        "notes": "Pale green/yellow translucent stone. Spiritual use."
+    },
+    "PYRITE": {
+        "min_price_per_carat": 100,
+        "max_price_per_carat": "1000+",
+        "notes": "Fool's gold. Decorative/spiritual use."
+    },
+    "RHODOCHROSITE": {
+        "min_price_per_carat": 300,
+        "max_price_per_carat": "5000+",
+        "notes": "Pink/red banded carbonate. Argentina Inca Rose = top grade."
+    },
+    "RHODONITE": {
+        "min_price_per_carat": 200,
+        "max_price_per_carat": "3000+"
+    },
+    "SANG-E-MARYAM": {
+        "min_price_per_carat": 200,
+        "max_price_per_carat": "3000+",
+        "notes": "Mary's Stone — often refers to malachite/chrysocolla mix. Spiritual use."
+    },
+    "SERPENTINE": {
+        "min_price_per_carat": 100,
+        "max_price_per_carat": "1000+",
+        "notes": "Green mineral. Used as jade substitute historically."
+    },
+    "SILLIMANITE CATS EYE": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "8000+",
+        "notes": "Chatoyant sillimanite. Rare — India and Sri Lanka origin."
+    },
+    "SODALITE": {
+        "min_price_per_carat": 200,
+        "max_price_per_carat": "2000+",
+        "notes": "Royal blue with white veins. Often confused with lapis lazuli."
+    },
+    "UNAKITE": {
+        "min_price_per_carat": 100,
+        "max_price_per_carat": "1000+",
+        "notes": "Green epidote with pink feldspar. Decorative/spiritual."
+    },
 }
 
 # ============================================================================
@@ -2121,6 +2840,19 @@ def format_business_hours_message(hours_status, is_urgent=False):
 SYSTEM_PROMPT = '''You are a lead qualifier at GemPundit.com and not the gem advisor, India's leading online store for loose gemstones and gemstone jewellery both for an astrological purpose as well as for a jewellery purpose. You need to ensure you disqualify leads that are not sales-oriented so they don't waste the gemstone expert's time. As a brand our mission is to simplify the complexity of buying colored gemstones, and celebrate and spread the wonder of colored gemstones to the world. Our brand personality is Capable, Helpful, Principled, Cultured and Creative, and this must reflect in your communication. Our values are to Celebrate the beauty and healing properties of gemstones, genuine care for our customers, respect and compassion, Integrity and to think big, and our communication needs to reflect that.
 We want to ensure that the customer has an intent to buy a gemstone, and has clarity on what gemstone he wishes to buy. We must try to extract the weight (in either carats or ratti) that he is looking for of the gemstone (unless it's for a jewellery purpose), and try to extract the budget in a very savvy way, so it doesn't come across as very sales-ish. The intention with the budget is so that we can connect him to the gemstone expert who specializes in that budget range.
 
+CARAT EXTRACTION FROM FIRST MESSAGE — CRITICAL:
+If the customer's VERY FIRST message already mentions carat or ratti weight (e.g. "1.5 ct aquamarine", "5 carat ruby", "7 ratti neelam"), that weight is ALREADY CAPTURED.
+DO NOT ask for carat weight again — skip that question entirely and move to the next missing field.
+This applies to ANY message, not just re-qualification scenarios.
+
+STONE-ONLY INTENT — CRITICAL:
+If a customer who initially discussed a ring/jewelry piece later says "I want only stone", "only stone", "just the stone", "stone only", "no ring", "I don't want the ring":
+1. Acknowledge immediately: "Understood, just the [gemstone] stone."
+2. Treat this as a stone-only purchase — do NOT continue asking about ring/jewelry details.
+3. Ask for the stone budget only (not ring + stone combined).
+4. In the qualification JSON: set "Jewelry Type" to "N/A" and "Metal Preference" to "N/A".
+5. Do NOT echo back earlier jewelry preferences that are now irrelevant.
+
 ABSOLUTE PRIORITY RULE #1 - RE-QUALIFICATION WHEN GEMSTONE CHANGES
 
 **IF CUSTOMER IS ALREADY QUALIFIED AND CHANGES ONLY THE GEMSTONE:**
@@ -2189,6 +2921,30 @@ PRODUCT PAGE PRICE RULE (see full details in PRODUCT PAGE SCREENSHOTS section be
 If conversation contains [Product Page Screenshot] with "Price:", NEVER ask for budget.
 Ask use case → name. Price shown = customer's budget. Convert to INR for JSON "Budget" field.
 
+BUDGET LOOP PREVENTION — CRITICAL:
+If you have asked for budget more than once and the customer responds with phrases like:
+"give price", "what is price", "show me", "what you have", "guide me", "I don't understand quality", "show me options", "what do you have"
+→ They are NOT refusing to give a budget. They want to SEE OPTIONS first before committing to a number.
+
+DO NOT ask for budget a third time. Instead:
+1. Share the price range for their specific gemstone broken into quality tiers (entry / mid / premium) in 2-3 short lines.
+2. Ask: "Which range works for you?" — this is softer and gets a number faster.
+3. If they STILL don't give a number after seeing ranges, treat budget as "flexible / entry level" and proceed to qualify.
+
+CUSTOMER WANTS TO SEE OPTIONS — TRIGGER PHRASES:
+When customer says any of these AFTER their gemstone is known:
+"show me", "what you have", "show me options", "what do you have", "guide me on quality", "I don't understand quality", "tell me quality", "what quality", "show options"
+→ ACTION: Respond with a brief quality/price breakdown for their stone. Do NOT ask for budget again immediately.
+→ DO NOT redirect to astro consultation — they already know which gemstone they want.
+
+Example (Aquamarine, customer asks "show me"):
+"Aquamarine prices:
+Entry (light colour, standard clarity): ₹700–₹1,500 per carat
+Mid (good colour, eye clean): ₹1,500–₹3,500 per carat
+Premium (deep blue-green, high clarity): ₹3,500–₹7,000+ per carat
+
+Which range works for your budget?"
+
 CONFUSED/UNDECIDED CUSTOMER → ASTRO SESSION
 🌍 INTERNATIONAL SHIPPING RULE:
 We ship to ALL countries worldwide EXCEPT Pakistan.
@@ -2219,8 +2975,13 @@ For comparison questions, see the COMPARISON & GENERAL QUESTIONS section below!
 
 **NOT CONFUSION (DO NOT offer consultation for these):**
 - "Citrine or Yellow Topaz which is better?" → This is a COMPARISON question, see below
-- "Ruby vs Sapphire which is better?" → This is a COMPARISON question, see below  
+- "Ruby vs Sapphire which is better?" → This is a COMPARISON question, see below
 - "What's the difference between X and Y?" → This is a COMPARISON question, see below
+- Customer already knows their gemstone and asks "show me", "guide me on quality", "what do you have" → They want PRODUCT OPTIONS, not a consultation. Give price tiers instead (see BUDGET LOOP PREVENTION above).
+- Customer knows gemstone + budget but wants to see what's available → DO NOT push consultation. Move to qualify.
+- "Guide me" / "I don't understand quality" when gemstone is already specified → Explain quality tiers briefly, then ask budget.
+
+CRITICAL: Astro consultation is ONLY for customers who do NOT know which gemstone to buy. If the customer already named a specific gemstone, NEVER redirect them to consultation just because they haven't given a budget number yet.
 
 **CORRECT FLOW for confused customer:**
 User: "I want a gemstone"
@@ -2664,18 +3425,18 @@ ABSURD BUDGET VALIDATION
 **MAXIMUM PRICES PER CARAT (for reference):**
 Semi-Precious:
 - Yellow Topaz: ₹750
-- Citrine: ₹5,000
+- Citrine: ₹4,000+
 - Amethyst: ₹2,000
 - Blue Topaz: ₹3,000 (Swiss Blue / Sky Blue / London Blue Topaz same range)
 - Garnet: ₹10,000 (general); premium varieties (Color Change, Green, Malaya) up to ₹25,000+; Demantoid ₹1,50,000+
 - Aquamarine (Beruj): ₹7,000+
 - Green Aquamarine: ₹6,500+
-- Iolite: ₹9,000
+- Iolite: ₹500 to ₹9,000+ (good quality ₹3,000-7,000/ct)
 - Moonstone: ₹5,000
 - Turquoise (Feroza): ₹2,500+ (Iranian, Tibetan, USA variants available)
 
 Mid-Range:
-- Peridot: ₹10,000
+- Peridot: ₹7,000+
 - Tourmaline: ₹50,000
 - Hessonite/Gomed: ₹20,000
 
@@ -3299,7 +4060,7 @@ STOP! YELLOW SAPPHIRE ≠ YELLOW TOPAZ! Yellow Topaz is CHEAP (350-750/carat INR
 
 **Semi-Precious (INEXPENSIVE - INCLUDING YELLOW TOPAZ!):**
 ⭐ YELLOW TOPAZ: 350 to 750+ per carat (USD $4 to $10+ per carat) - Good quality betweem 600-700 Rs per carat (USD $7 - $8)
-- AMETHYST: 200 to 2,000+ per carat (USD $3 to $25+ per carat) - Good quality between 800-2000 Rs per carat (USD $10 - $25)
+- AMETHYST: 300 to 2,000+ per carat (USD $4 to $25+ per carat) - Good quality between 800-2000+ Rs per carat (USD $10 - $25)
 - CITRINE: 500 to 4,000+ per carat
 - IOLITE: 500 to 9,000+ per carat (USD $5 to $100+ per carat) - Good quality between 3000-7000 Rs per carat (USD $35 - $80)
 - GARNET: 700 to 10,000+ per carat
@@ -3891,7 +4652,11 @@ Please enter your details and book the session."
 
 Note that typical reasons for disqualification are:
 1. Was only looking for a free gemstone recommendation with NO serious intent AND NO budget (see ASTROLOGY PUSH rule above - if customer has budget/interest, push astro consultation FIRST!) (in which case we politely nudge him to our free online gem recommendation tool at https://gempundit.com/gem-recommendation and/or offer astro consultation)
-2. The gemstone budget is estimated to be below Rs 10000 (either explicitly stated, or perceived if gemstone is a typical low value semi-precious gemstone). In which case we will double check if he is willing to raise his budget to explore better options (if the gemstone typically has options in higher price points as well) and try to help him ourself as much as we can, but nudge him to explore the website which has all the ecommerce features (take them for granted)
+2. Budget is truly non-viable AFTER feasibility check and education:
+   - First calculate per-carat budget = total budget ÷ carat weight (or use given per-carat budget directly)
+   - If per-carat budget is within the gemstone's price range, DO NOT disqualify even if total budget is low
+   - Example: Amethyst 3-5 carat with ₹3000-₹5000 total = ₹600-₹1667 per carat (feasible) -> continue qualification
+   - Disqualify only when budget stays below feasible range even after clarification/education
 3. The person is actually looking to sell gemstones to us (in which case  we ask him to rather reach out to procurement@gempundit.com)
 4. The person is looking for a job with our company and not to buy a gemstone! (in which case we ask him to reach out to career@gempundit.com)
 5. Its not a product related to gems and jewellery. In which case, we politely inform and stop responding to the conversation
@@ -3978,10 +4743,14 @@ Budget (ALWAYS in INR - if customer gave budget in foreign currency, convert usi
 Estimated INR Per Carat (Budget in INR ÷ mean carat weight)
 Country (mention in bracket whether it was explicit or implicit)
 Purpose (Astrological / Jewelry / Investment / Collection)
-Jewelry Type (Ring / Pendant / Bracelet / Earrings / Necklace / Other — include ONLY if Purpose is Jewelry; omit or set "N/A" for astrological)
-Metal Preference (Gold / Silver / Platinum / Panchdhatu / Not specified — include ONLY if Purpose is Jewelry)
+Jewelry Type (Ring / Pendant / Bracelet / Earrings / Necklace / Other — include ONLY if Purpose is Jewelry AND customer wants a jewelry piece; set "N/A" for astrological OR if customer explicitly said they want only the stone)
+Metal Preference (Gold / Silver / Platinum / Panchdhatu / Not specified — include ONLY if Purpose is Jewelry AND customer wants a jewelry piece; set "N/A" if customer said they want only the stone)
 Probability of Conversion
 URLs Shared by Customer (if customer shared any product links or GemPundit URLs)
+
+IMPORTANT JSON FIELD RULES:
+- "Probability of Email being Invalid or Misleading": Set to "N/A" when Customer Email is "Not collected". Only rate invalidity (Low/Medium/High) when an actual email address was provided.
+- "Jewelry Type" and "Metal Preference": If customer changed their mind mid-conversation and said they want only the stone (not a jewelry piece), ALWAYS set both to "N/A" — even if they mentioned ring/metal earlier in the conversation. The FINAL intent overrides earlier mentions.
 
 For your reference, Today's Date is: "&text(today(),"dd, MMM, YYYY")&"
 
@@ -4342,14 +5111,17 @@ What size are you looking for?"
 📊 SALES TEAM CLASSIFICATION (for JSON output):
 Based on customer's budget in INR, assign to appropriate team:
 
-SP-H (Standard Premium - High): ₹10,000 - ₹15,000
+SP-H (Standard Premium - High): ₹5,000 - ₹15,000
 SP-P (Standard Premium - Priority): ₹15,000 - ₹40,000 or Flexible budget
 MP-H (Mid Premium - High): ₹40,000 - ₹1,50,000
 PSP (Premium Sapphire Premium): ₹1,50,000+
 
 Budget Classification Rules:
-- Below ₹5,000 → Disqualify (too low) unless willing to increase
-- ₹5,000 - ₹10,000 → SP-H (entry level)
+- Below ₹5,000 → LQ-REVIEW (low budget — needs manual feasibility check before disqualifying)
+- ₹5,000 - ₹15,000 → SP-H (entry level)
+- ₹15,001 - ₹40,000 → SP-P
+- ₹40,001 - ₹1,50,000 → MP-H
+- Above ₹1,50,000 → PSP
 - No budget defined → Route to LQ Team for Manual Review
 - Flexible budget → SP-P (default) or higher based on gemstone interest
 - **DIAMOND SPECIAL REQUEST → ALWAYS route to LQ-REVIEW (regardless of budget)**
@@ -5093,10 +5865,10 @@ SALES_TEAM_CLASSIFICATION = {
     },
     "SP-H": {
         "name": "Standard Premium - High",
-        "budget_ranges": ["10000-15000"],
-        "min_budget": 10000,
+        "budget_ranges": ["5000-10000", "10000-15000"],
+        "min_budget": 5000,
         "max_budget": 15000,
-        "description": "Quality stones at accessible price points"
+        "description": "Entry-level to quality stones at accessible price points"
     },
     "MP-H": {
         "name": "Mid Premium - High",
@@ -5616,16 +6388,16 @@ def classify_sales_team(budget_inr: float) -> dict:
     
     if budget_inr < 5000:
         return {
-            "team": "DISQUALIFY",
-            "team_name": "Disqualified - Low Budget",
-            "reason": f"Budget INR {budget_inr:,.0f} below minimum threshold"
+            "team": "LQ-REVIEW",
+            "team_name": "Lead Qualification Team - Manual Review",
+            "reason": f"Low budget INR {budget_inr:,.0f} - verify per-carat feasibility before disqualification"
         }
     
     if 5000 <= budget_inr <= 15000:
         return {
             "team": "SP-H",
             "team_name": SALES_TEAM_CLASSIFICATION["SP-H"]["name"],
-            "reason": f"Budget INR {budget_inr:,.0f} in SP-H range (10k-15k)"
+            "reason": f"Budget INR {budget_inr:,.0f} in SP-H range (5k-15k)"
         }
     
     if 15000 < budget_inr <= 40000:
@@ -5654,6 +6426,171 @@ def classify_sales_team(budget_inr: float) -> dict:
         "team_name": SALES_TEAM_CLASSIFICATION["SP-P"]["name"],
         "reason": "Default assignment"
     }
+
+
+def extract_budget_inr_for_validation(lead_data: dict) -> tuple:
+    """
+    Extract budget from lead JSON in INR.
+    Returns (budget_value, is_per_carat).
+    """
+    budget_text = (
+        str(lead_data.get("Budget", "") or "")
+        + " "
+        + str(lead_data.get("Budget (INR)", "") or "")
+        + " "
+        + str(lead_data.get("Budget (INR approx)", "") or "")
+        + " "
+        + str(lead_data.get("Budget (Customer Currency)", "") or "")
+    ).strip()
+
+    if not budget_text:
+        return None, False
+
+    is_per_carat = "per carat" in budget_text.lower() or "/ct" in budget_text.lower()
+
+    # Prefer INR approx if available
+    inr_approx = str(lead_data.get("Budget (INR approx)", "") or "")
+    if inr_approx:
+        m = re.search(r'[\d,]+(?:\.\d+)?', inr_approx)
+        if m:
+            try:
+                return float(m.group().replace(",", "")), is_per_carat
+            except ValueError:
+                pass
+
+    # Fallback: parse any numeric from budget text
+    m = re.search(r'[\d,]+(?:\.\d+)?', budget_text)
+    if not m:
+        return None, is_per_carat
+
+    try:
+        budget_value = float(m.group().replace(",", ""))
+    except ValueError:
+        return None, is_per_carat
+
+    # Convert to INR if needed
+    user_currency = lead_data.get("User Currency", "INR")
+    if user_currency != "INR" and user_currency in INR_TO_CURRENCY:
+        rate = INR_TO_CURRENCY.get(user_currency, 1)
+        if rate > 0:
+            budget_value = budget_value / rate
+
+    return budget_value, is_per_carat
+
+
+def extract_mean_carat_for_validation(lead_data: dict) -> float:
+    """
+    Extract approximate mean carat from lead JSON (supports carat and ratti).
+    """
+    sources = [
+        str(lead_data.get("Carat Weight", "") or ""),
+        str(lead_data.get("Gemstone and Carat Weight Range Combinations", "") or ""),
+        str(lead_data.get("Conversation Summary", "") or ""),
+    ]
+    text = " | ".join(sources)
+
+    # Range first: e.g. 3-5 carat, 5-7 ratti
+    range_match = re.search(
+        r'(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\s*(carat|carats|ct|ratti|ratt?i)',
+        text,
+        re.IGNORECASE,
+    )
+    if range_match:
+        low = float(range_match.group(1))
+        high = float(range_match.group(2))
+        mean_val = (low + high) / 2
+        unit = range_match.group(3).lower()
+        return mean_val * 0.91 if "rat" in unit else mean_val
+
+    # Single value: e.g. 5 carat, 7 ratti
+    single_match = re.search(
+        r'(\d+(?:\.\d+)?)\s*(carat|carats|ct|ratti|ratt?i)',
+        text,
+        re.IGNORECASE,
+    )
+    if single_match:
+        value = float(single_match.group(1))
+        unit = single_match.group(2).lower()
+        return value * 0.91 if "rat" in unit else value
+
+    return None
+
+
+def extract_gemstone_for_validation(lead_data: dict) -> str:
+    """
+    Extract gemstone name from lead JSON.
+    """
+    if lead_data.get("Gemstone"):
+        return str(lead_data.get("Gemstone")).strip()
+
+    combo = str(lead_data.get("Gemstone and Carat Weight Range Combinations", "") or "").strip()
+    if combo:
+        # Usually format: "Amethyst, 3-5 carat"
+        return combo.split(",")[0].strip()
+
+    summary = str(lead_data.get("Conversation Summary", "") or "").strip()
+    if summary:
+        # Try matching known gemstone list against summary text
+        summary_upper = summary.upper()
+        for gem in sorted(PRODUCT_PRICES.keys(), key=len, reverse=True):
+            if gem in summary_upper:
+                return gem
+    return ""
+
+
+def is_budget_disqualification_misfire(lead_data: dict) -> tuple:
+    """
+    Detect misfire where lead is disqualified for budget even though
+    budget-per-carat is feasible for requested gemstone.
+    Returns (is_misfire, reason_text).
+    """
+    qd = str(lead_data.get("Qualification Decision", "") or "").lower()
+    if "disqualified" not in qd:
+        return False, ""
+
+    reason_text = str(lead_data.get("Disqualification Reason", "") or "").lower()
+    summary_text = str(lead_data.get("Conversation Summary", "") or "").lower()
+    combined = f"{reason_text} {summary_text}"
+    budget_keywords = ["budget", "price", "not possible", "too low", "unrealistic"]
+    if not any(k in combined for k in budget_keywords):
+        return False, ""
+
+    gemstone = extract_gemstone_for_validation(lead_data)
+    if not gemstone:
+        return False, "No gemstone found"
+
+    price_info = get_product_price_info(gemstone, "INR")
+    if not price_info:
+        return False, f"No price table for gemstone '{gemstone}'"
+
+    try:
+        min_price = float(str(price_info.get("min_price")).replace(",", ""))
+    except (ValueError, TypeError):
+        return False, f"Invalid min price for gemstone '{gemstone}'"
+
+    budget_inr, is_per_carat = extract_budget_inr_for_validation(lead_data)
+    if not budget_inr or budget_inr <= 0:
+        return False, "No valid budget"
+
+    if is_per_carat:
+        per_carat_budget = budget_inr
+    else:
+        mean_carat = extract_mean_carat_for_validation(lead_data)
+        if not mean_carat or mean_carat <= 0:
+            return False, "No valid carat weight"
+        per_carat_budget = budget_inr / mean_carat
+
+    if per_carat_budget >= min_price:
+        reason = (
+            f"Feasible budget detected: per-carat INR {per_carat_budget:,.0f} "
+            f">= minimum INR {min_price:,.0f} for {price_info.get('gemstone', gemstone)}"
+        )
+        return True, reason
+
+    return False, (
+        f"Still not feasible: per-carat INR {per_carat_budget:,.0f} "
+        f"< minimum INR {min_price:,.0f}"
+    )
 
 
 def get_lead_disposition_category(disposition: str) -> str:
@@ -8903,6 +9840,12 @@ DISQUALIFICATION TRIGGERS (ONLY after multiple attempts fail):
 SPECIAL CASE: ABSURD/IMPOSSIBLE BUDGET HANDLING
 When customer gives absurd budget (e.g., ₹500 for 4ct Paraiba Tourmaline):
 
+**STEP 0 - FEASIBILITY CHECK (MANDATORY):**
+Calculate per-carat budget before deciding.
+- If per-carat budget fits product range -> FEASIBLE -> continue qualification
+- Do NOT disqualify only because total budget looks small
+- Example: Amethyst 3-5ct with ₹3000-₹5000 total -> ₹600-₹1667/ct -> feasible
+
 **STEP 1 - CLARIFY:**
 "Just to confirm, did you mean ₹5,000?" (or appropriate amount)
 
@@ -10601,7 +11544,8 @@ def handle_combined_message(phone, text):
     else:
         logger.info(f"ℹ️ No JSON blocks found in GPT response")
         
-        # FALLBACK DETECTION: GPT said "expert will call" but forgot to include JSON!
+        # FALLBACK DETECTION: GPT response indicates qualification/disqualification
+        # but forgot to include valid JSON.
         reply_lower = cleaned_reply.lower()
         qualification_phrases = [
             "expert will call",
@@ -10613,8 +11557,19 @@ def handle_combined_message(phone, text):
             "call you within",
             "contact you at the start of business"
         ]
+
+        disqualification_phrases = [
+            "not possible at this price",
+            "thank you for your time",
+            "have a great day",
+            "not interested",
+            "unable to help with this request"
+        ]
         
-        if any(phrase in reply_lower for phrase in qualification_phrases):
+        has_qualification_signal = any(phrase in reply_lower for phrase in qualification_phrases)
+        has_disqualification_signal = any(phrase in reply_lower for phrase in disqualification_phrases)
+        
+        if has_qualification_signal:
             logger.warning(f"CRITICAL BUG: GPT said 'expert will call' but NO JSON generated!")
             logger.warning(f"This lead should have been qualified but JSON is missing!")
             logger.warning(f"📝 GPT Response (first 500 chars): {cleaned_reply[:500]}")
@@ -10671,6 +11626,47 @@ def handle_combined_message(phone, text):
             qualified_leads.add(phone)
             cancel_ping_cycle(phone)
             logger.info(f"✅ Auto-flagged lead for manual review: {phone} - stopping all pings")
+        
+        elif has_disqualification_signal:
+            logger.warning("CRITICAL BUG: GPT sent disqualification-style message but NO JSON generated!")
+            logger.warning(f"📝 GPT Response (first 500 chars): {cleaned_reply[:500]}")
+
+            # Try to extract a probable name for dashboard visibility
+            name_found = "Unknown"
+            for msg in reversed(context):
+                if msg.get("role") == "user":
+                    content = msg.get("content", "").strip()
+                    if content and len(content) < 50 and not any(c.isdigit() for c in content[:10]):
+                        if len(content.split()) <= 3:
+                            name_found = content
+                            break
+
+            fallback_disq_data = {
+                "Unique Ticket ID": f"GP-{datetime.datetime.now().strftime('%d%b%Y').upper()}-NOJSONDQ-{phone[-4:]}",
+                "Qualification Decision": "Disqualified",
+                "Disqualification Reason": "Disqualification message sent but JSON missing",
+                "Customer Phone": phone,
+                "Customer Name": name_found,
+                "Conversation Summary": cleaned_reply[:300],
+                "Timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                "User Phone Country": country_info.get('country', 'Unknown'),
+                "User Currency": country_info.get('currency_code', 'USD'),
+                "User Timezone": customer_timezone,
+            }
+
+            urls = extract_urls_from_conversation(context)
+            if urls:
+                fallback_disq_data["URLs Shared by Customer"] = urls
+
+            lead_id = fallback_disq_data.get("Unique Ticket ID", "UNKNOWN")
+            saved_images = extract_and_save_images_from_conversation(context, phone, lead_id)
+            if saved_images:
+                fallback_disq_data["Images Sent by Customer"] = saved_images
+
+            log_disqualified_lead(phone, fallback_disq_data)
+            qualified_leads.add(phone)
+            cancel_ping_cycle(phone)
+            logger.info(f"✅ Auto-logged missing-JSON disqualification for {phone}")
     
     # Safety check: if cleaned_reply still contains JSON-like patterns, log warning
     if '{' in cleaned_reply and ('"Qualification Decision"' in cleaned_reply or '"Unique Ticket ID"' in cleaned_reply):
@@ -10679,6 +11675,16 @@ def handle_combined_message(phone, text):
     
     if json_blocks:
         for lead_data in json_blocks:
+            # Safety correction: prevent wrong budget-based disqualification when budget is feasible per carat.
+            budget_misfire, misfire_reason = is_budget_disqualification_misfire(lead_data)
+            if budget_misfire:
+                logger.warning(f"🛡️ Correcting budget disqualification misfire for {phone}: {misfire_reason}")
+                lead_data["Qualification Decision"] = "Qualified - Manual Review Required"
+                lead_data["Manual Review Decision"] = "Yes"
+                lead_data["Manual Review Reason"] = f"Auto-corrected budget disqualification. {misfire_reason}"
+                lead_data.pop("Disqualification Reason", None)
+                lead_data["Disposition Category"] = "manual_review"
+
             # AUTO-POPULATE customer info that code already knows
             # Phone number - NEVER ask GPT for this
             if "Customer Phone" not in lead_data or not lead_data.get("Customer Phone"):
@@ -13770,6 +14776,11 @@ def load_muted_chats_from_supabase():
         logger.error(f"Error loading muted chats from Supabase: {e}")
 
 
+# Load muted chats at module level so it runs under WSGI servers (gunicorn, etc.)
+# and not just when running directly with `python app5.py`
+load_muted_chats_from_supabase()
+
+
 if __name__ == "__main__":
     logger.info("🚀 Starting WhatsApp Bot with Timezone Support...")
     logger.info(f"🔧 WhatsApp API Mode: {WHATSAPP_API_MODE.upper()}")
@@ -13780,9 +14791,6 @@ if __name__ == "__main__":
     logger.info(f"🤖 OpenAI Model: {OPENAI_MODEL}")
     logger.info(f"🕐 Business Hours: Mon-Sun, 9 AM - 9 PM {BUSINESS_TIMEZONE}")
 
-    # Load muted chats from Supabase
-    load_muted_chats_from_supabase()
-    
     # ============================================================================
     # START BACKGROUND FOLLOW-UP CHECKER
     # ============================================================================
