@@ -4650,6 +4650,10 @@ Once you have collected all required information for an astro session (name, DOB
    - OUTSIDE business hours: "Thank you Our astrologer will contact you at the start of business hours. Ticket: [ID]"
 5. Then output the JSON qualification data (INTERNAL USE ONLY - will be extracted automatically)
 
+⚠️ JSON TIMING RULE — CRITICAL:
+- NEVER generate JSON in the same message where you ask "What is your name?"
+- Generate JSON ONLY after the customer has replied with their name in the conversation.
+
 **JSON FORMATTING RULES FOR ASTRO SESSION**
 IMPORTANT- The JSON is 100% INVISIBLE to the customer - it's extracted by the system automatically
 - Customer ONLY sees your SHORT message (e.g., "Thank you Our astrologer will contact you shortly.")
@@ -4877,6 +4881,14 @@ If we are able to qualify the lead:
    - DURING business hours (NOW): "Ok, [gemstone] [carat] carat for [use case]. Our expert will call you [shortly/at scheduled time]." (NO TICKET - even if scheduled for later!)
    - OUTSIDE business hours (NOW): "Ok, [gemstone] [carat] carat for [use case]. Our expert will contact you at the start of business hours. Ticket: [ID]"
 6. Then output the JSON qualification data (INTERNAL USE ONLY - will be extracted automatically)
+
+⚠️ JSON TIMING RULE — CRITICAL:
+- NEVER generate the JSON in the same message where you are ASKING for the customer's name.
+- When you ask "May I have your name?" → NO JSON in that message. Just ask the question.
+- Generate the JSON ONLY on the turn AFTER the customer has replied with their name.
+- The name must already be present in the customer's message before you output any JSON.
+- Wrong: Bot asks "May I have your name?" + outputs JSON ❌
+- Correct: Customer replies "My name is Rahul" → Bot confirms + outputs JSON ✅
 
 **JSON FORMATTING RULES**
 IMPORTANT- The JSON is 100% INVISIBLE to the customer - it's extracted by the system automatically
