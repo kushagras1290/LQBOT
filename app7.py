@@ -4109,10 +4109,12 @@ If Website is NOT GemPundit (competitor):
 - Response: "What budget are you considering?"
 
 **KEY DIFFERENCE:**
-- GemPundit product with price → Customer chose this specific product, price IS their budget, DON'T ask
+- GemPundit product with TOTAL price (is_per_carat_price: FALSE) → Customer chose this specific product, price IS their budget, DON'T ask for budget
+- GemPundit product with PER CARAT price (is_per_carat_price: TRUE) → Price is a per-carat rate, NOT their total budget. Customer is browsing. ASK for carat weight and budget.
 - Competitor product with price → We note the price for reference, but STILL ASK for budget (they're shopping around)
 
-CRITICAL RULE: If you see "Price: [amount]" in GemPundit product page data, NEVER ask for budget. The customer already told you their price point by sharing that specific product.
+CRITICAL RULE: If you see "Price: [amount]" in GemPundit product page data AND is_per_carat_price is FALSE, NEVER ask for budget — the price IS their budget.
+EXCEPTION: If is_per_carat_price is TRUE, the price is just the per-carat rate. You DO NOT know their total budget or carat weight. Ask: "What carat weight are you looking for?" then "What budget are you considering?"
 
 
 RATTI = CARAT WEIGHT (NOT BODY WEIGHT)
@@ -10762,18 +10764,14 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
             parts.append(f"Price: {currency_symbol}{price:,.2f} ({currency})")
             
             if data.get("is_per_carat_price"):
-                parts.append("Note: Price shown is PER CARAT")
+                parts.append("Note: Price shown is PER CARAT (is_per_carat_price: TRUE)")
                 parts.append("")
                 parts.append("CRITICAL INSTRUCTION:")
-                parts.append("- Customer is viewing a per-carat price")
-                parts.append("- To get TOTAL PRICE: multiply price × carat weight")
-                if data.get("carat"):
-                    carat_weight = float(data["carat"])
-                    total_price = price * carat_weight
-                    parts.append(f"- This product is {carat_weight} carat")
-                    parts.append(f"- Total Price: {currency_symbol}{total_price:,.2f} ({currency})")
+                parts.append("- Customer is browsing a per-carat price page — this is NOT their total budget")
+                parts.append("- Do NOT treat this price as their budget")
+                parts.append("- Ask: 'What carat weight are you looking for?' then ask for budget")
             else:
-                parts.append("Note: This is the TOTAL PRICE for this product")
+                parts.append("Note: This is the TOTAL PRICE for this specific product (is_per_carat_price: FALSE)")
             
             parts.append("")
             parts.append("RESPONSE TO CUSTOMER:")
@@ -11539,17 +11537,18 @@ The customer is viewing a SPECIFIC product with ALL details already known:
 - Origin, treatment, shape: ALREADY KNOWN
 
 ⚠ CHECK IF PRICE IS "PER CARAT" OR "TOTAL" ⚠
-- If scraped data shows "is_per_carat_price": TRUE → Price shown is PER CARAT
-- You MUST calculate and mention BOTH per-carat AND total price
-- Example: "The price is INR 40,000 per carat, so for 1.5 carat the total is INR 60,000"
 
-YOUR RESPONSE MUST BE:
-1. Acknowledge: "I can see you're viewing [Full Product Name] - [X] carat [Gemstone]"
-2. Highlight 1-2 KEY features ONLY: "[Origin] origin, [Treatment] treatment" OR "[Color], [Shape] cut"
-3. Quote price CORRECTLY:
-   - If per-carat pricing: "Price: [CURRENCY] [X] per carat, total [CURRENCY] [Y] for [Z] carat"
-   - If total pricing: "Total Price: approximately [CURRENCY] [CONVERTED_AMOUNT]"
-4. Ask ONLY ONE question: "Would you like to proceed with this gemstone, or see similar options?"
+If is_per_carat_price: FALSE (total price):
+- Price shown is the TOTAL price for this specific product
+- Treat this as the customer's budget — do NOT ask for budget again
+- YOUR RESPONSE: Acknowledge the product → highlight 1-2 features → confirm total price → ask purpose or next missing field
+
+If is_per_carat_price: TRUE (per-carat rate):
+- Price shown is a PER CARAT rate — customer is browsing, not committing to a specific stone
+- You do NOT know their carat weight or total budget
+- YOUR RESPONSE: Acknowledge the gemstone type → mention the per-carat starting price → ask "What carat weight are you looking for?" → then ask budget
+- Do NOT calculate a total or assume any carat weight
+- Example: "I can see you're interested in Citrine. The price starts at ₹X per carat. What carat weight are you looking for?"
 
 AFTER USER CONFIRMS INTEREST (says "yes", "proceed", "I want this"):
 CRITICAL NEXT STEP: Ask about PURPOSE FIRST
