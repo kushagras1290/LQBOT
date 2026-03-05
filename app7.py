@@ -1536,8 +1536,8 @@ PRODUCT_PRICES = {
         "notes": "Vivid orange Spessartite variety. Premium colour commands high end."
     },
     "TSAVORITE": {
-        "min_price_per_carat": 11050,
-        "max_price_per_carat": "100000+",
+        "min_price_per_carat": 8000,
+        "max_price_per_carat": "80000+",
         "notes": "Green Grossular Garnet. Fine vivid green comparable to emerald."
     },
 
@@ -5812,15 +5812,19 @@ CRITICAL RULES FOR DOCUMENT HANDLING:
 
 SYSTEM_PROMPT = SYSTEM_PROMPT + BUDGET_ESCALATION_RULES
 
+# Set to False to disable stripping of price literals from the prompt
+STRIP_PROMPT_PRICE_LITERALS = False
+
+# Set to True to inject the full PRODUCT_PRICES table into the system prompt
+INJECT_PRODUCT_PRICES_INTO_PROMPT = True
+
 pre_compression_prompt_len = len(SYSTEM_PROMPT)
 SYSTEM_PROMPT = compress_pricing_sections(SYSTEM_PROMPT)
 post_compression_prompt_len = len(SYSTEM_PROMPT)
-SYSTEM_PROMPT = strip_prompt_price_literals(SYSTEM_PROMPT)
+if STRIP_PROMPT_PRICE_LITERALS:
+    SYSTEM_PROMPT = strip_prompt_price_literals(SYSTEM_PROMPT)
 
-# Set to True to inject the full PRODUCT_PRICES table into the system prompt
-INJECT_PRODUCT_PRICES_INTO_PROMPT = False
-
-# Append authoritative price table from PRODUCT_PRICES (added after strip so numbers survive)
+# Append authoritative price table from PRODUCT_PRICES
 def _build_product_prices_prompt_section() -> str:
     lines = [
         "\n\nGEMSTONE PRICE REFERENCE (INR per carat) — USE THESE EXACT PRICES, NEVER INVENT:",
@@ -10942,6 +10946,67 @@ def apply_product_page_safety_filter(output_text: str, messages: list, phone: st
 
 
 
+def build_scraped_data_fallback_reply(scraped_data: dict) -> str:
+    """
+    Build a deterministic local reply from scraped URL data when OpenAI is unavailable.
+    Used mainly for local testing with dummy/missing API key.
+    """
+    if not scraped_data or scraped_data.get("error"):
+        return ""
+
+    page_type = scraped_data.get("type")
+
+    if page_type == "product":
+        product_name = scraped_data.get("name") or "this product"
+        gemstone = scraped_data.get("gemstone")
+        carat = scraped_data.get("carat")
+        unit = scraped_data.get("unit", "carat")
+        origin = scraped_data.get("origin")
+
+        details = []
+        if gemstone:
+            details.append(gemstone)
+        if carat:
+            details.append(f"{carat} {unit}")
+        if origin:
+            details.append(f"{origin} origin")
+
+        intro = f"I can see you're viewing {product_name}."
+        if details:
+            intro = f"I can see you're viewing {product_name} ({', '.join(details)})."
+
+        if scraped_data.get("is_call_for_price"):
+            price_line = "This is a premium piece with price on request."
+        elif scraped_data.get("price_extracted"):
+            price = scraped_data.get("price")
+            currency = scraped_data.get("currency", "USD")
+            currency_symbol = scraped_data.get("currency_symbol") or get_currency_symbol(currency)
+            try:
+                price_val = float(price)
+                if scraped_data.get("is_per_carat_price"):
+                    price_line = f"Price shown: {currency_symbol}{price_val:,.2f} per carat ({currency})."
+                else:
+                    price_line = f"Price shown: {currency_symbol}{price_val:,.2f} ({currency})."
+            except Exception:
+                if scraped_data.get("is_per_carat_price"):
+                    price_line = f"Price shown: {price} per carat ({currency})."
+                else:
+                    price_line = f"Price shown: {price} ({currency})."
+        else:
+            price_line = "Price is not visible from this page."
+
+        return f"{intro}\n\n{price_line}\n\nIs this for astrological purposes or jewelry?"
+
+    if page_type == "category":
+        category_name = scraped_data.get("category_name") or "that category"
+        gemstone = scraped_data.get("gemstone")
+        if gemstone:
+            return f"I can see you're browsing the {category_name} category for {gemstone}.\n\nIs this for astrological purposes or jewelry?"
+        return f"I can see you're browsing the {category_name} category.\n\nIs this for astrological purposes or jewelry?"
+
+    return ""
+
+
 def call_openai_with_websearch(user_text: str, context: list, scraped_data: dict = None, phone: str = None, image_base64: str = None):
     """Call OpenAI API with context and optional scraped data. Pass image_base64 for vision-aware calls."""
     try:
@@ -10955,6 +11020,14 @@ def call_openai_with_websearch(user_text: str, context: list, scraped_data: dict
             currency_code = user_country_codes[phone].get("currency_code", "USD")
             currency_name = user_country_codes[phone].get("currency_name", "United States Dollar")
             customer_timezone = user_country_codes[phone].get("timezone", "UTC")
+
+        # Local/dev fallback: if key is missing or dummy, respond from scraped URL details.
+        is_openai_configured = bool(OPENAI_API_KEY and OPENAI_API_KEY != "test-key")
+        if not is_openai_configured:
+            fallback_reply = build_scraped_data_fallback_reply(scraped_data)
+            if fallback_reply:
+                logger.info("🧪 Using local scraped-data fallback reply (OpenAI key missing/dummy)")
+                return {"output_text": fallback_reply}
         
         # Extract the original user message (before scraped data was appended)
         # The caller appends [PRODUCT 1], [PRODUCT DETAILS, [MULTIPLE PRODUCTS, etc.
@@ -11806,6 +11879,11 @@ EXAMPLES OF HOW TO HANDLE:
             error_msg = str(e)
             logger.error(f"❌ OpenAI API call failed: {error_msg}")
             
+            fallback_reply = build_scraped_data_fallback_reply(scraped_data)
+            if fallback_reply:
+                logger.info("🧪 Using local scraped-data fallback reply after OpenAI API failure")
+                return {"output_text": fallback_reply}
+
             # If timeout or API error, return friendly message
             if "timeout" in error_msg.lower() or "timed out" in error_msg.lower():
                 return {"output_text": "I apologize for the delay. Our system is experiencing high load. Please try again in a moment."}
