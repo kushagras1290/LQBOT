@@ -897,7 +897,7 @@ PRODUCT_PRICES = {
     },
     "KASHMIR BLUE SAPPHIRE": {
         "min_price_per_carat": 500000,
-        "max_price_per_carat": "500000+"
+        "max_price_per_carat": "1000000+"
     },
     "CORN FLOWER BLUE SAPPHIRE": {
         "min_price_per_carat": 100000,
@@ -1003,11 +1003,11 @@ PRODUCT_PRICES = {
 
     "RED CORAL": {
         "min_price_per_carat": 600,
-        "max_price_per_carat": "7000+"
+        "max_price_per_carat": "15000+"
     },
     "RED CORAL (MOONGA)": {
         "min_price_per_carat": 600,
-        "max_price_per_carat": "7000+"
+        "max_price_per_carat": "15000+"
     },
 
     "RUBY": {
@@ -1284,7 +1284,7 @@ PRODUCT_PRICES = {
     },
     "HESSONITE (GOMED)": {
         "min_price_per_carat": 400,
-        "max_price_per_carat": "4000+"
+        "max_price_per_carat": "7000+"
     },
     "PEARL": {
         "min_price_per_carat": 1000,
@@ -1299,11 +1299,11 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "7000+"
     },
     "CORAL": {
-        "min_price_per_carat": 2000,
+        "min_price_per_carat": 600,
         "max_price_per_carat": "7000+"
     },
     "MOONGA": {
-        "min_price_per_carat": 2000,
+        "min_price_per_carat": 600,
         "max_price_per_carat": "7000+"
     },
     "CATS EYE": {
@@ -1671,7 +1671,7 @@ PRODUCT_PRICES = {
         "notes": "Minor clarity enhancement only. Commands premium over oiled stones."
     },
     "NO OIL EMERALD": {
-        "min_price_per_carat": 10000,
+        "min_price_per_carat": 100000,
         "max_price_per_carat": "500000+",
         "notes": "Completely untreated. Highest value category."
     },
@@ -3538,7 +3538,7 @@ Ask 2 questions at a time -> likely flow -> gemstone and use case -> carat weigh
 
 If customer asks for more than 2 questions about the same stone, Qualify it's lead to gemstone expert.
 If no of exchanges of proper conversation crosses 8(4 of customer and 4 of assistant),Qualify it's lead to gemstone expert.
-If the stone is call for price category, just connect to gemstone expert.
+If the stone is call for price: tell customer it's priced on request, ask if they want to speak with our executive. If yes → collect name + URL → qualify. If no → normal flow (gemstone, carat, budget, name).
 If customer is using Vedic name of the gemstone do not consider it as hindi/hinglish word because its a name not a hindi word.
 **FORMATTING RULES - CRITICAL**:
 - NO bullet points (•, -, *)
@@ -3582,7 +3582,7 @@ Don't suggest large budget jumps (e.g., ₹1L→₹4L) — customer may leave. S
 Avoid asking for gemstone origin until user mentions it specifically.
 Try suggesting the gemstones based on Vedic Astrology.
 Avoid suggesting heated stones when use case is astrological.
-Avoid telling exact price for gemstone that says call for price. Just tell them to connect to the gemstone expert for exact price.
+Avoid telling exact price for gemstone that says call for price. Tell them pricing is on request and ask if they'd like to speak with our executive. If yes → collect name + URL. If no → normal qualification flow.
 When sharing budget/prices in CONVERSATION with customer, use their local currency based on country code (e.g., India +91 → INR, UK +44 → GBP, US +1 → USD). However, in the QUALIFICATION JSON, always convert budget to INR using the conversion formula.
 Do not ask for budget range in USD as default. Default should be based on user's Country code which was passed onto you.
 NEVER tell the customer the converted INR price - keep conversion internal only.
@@ -4188,17 +4188,17 @@ BEFORE QUOTING ANY PRICE: Yellow TOPAZ (350-750/ct INR or $4-$10/ct USD) ≠ Yel
 **Premium Gemstones:**
 - ALEXANDRITE: 80,000 to 7,00,000+ per carat
 - ALEXANDRITE CATS EYE: 60,000 to 60,000+ per carat
-- PARAIBA TOURMALINE: 3,000 to 14,54,839+ per carat (wide range by color)
+- PARAIBA TOURMALINE: 3,000 to 5,00,000+ per carat (wide range by color)
   - Yellow Paraiba: 6,000 to 12,000+/ct
-  - Green Paraiba: 3,000 to 11,33,333+/ct
-  - Blue Paraiba: 8,500 to 14,54,839+/ct
+  - Green Paraiba: 3,000 to 5,00,000+/ct
+  - Blue Paraiba: 8,500 to 5,00,000+/ct
   - Intense Green: ~42,000/ct | Intense Blue: ~49,000/ct
   - Pastel Green: ~9,67,143/ct | Pastel Blue: 5,00,000+/ct
   - NOTE: Products listed at ₹0 are priced on request at 5,00,000+ per carat
 - PADPARADSCHA SAPPHIRE: 1,00,000 to 20,00,000+ per carat
 - PIGEON BLOOD RUBY: 2,00,000 to 1,00,00,000+ per carat
-- KASHMIR BLUE SAPPHIRE: 5,00,000 to 3,00,00,000 per carat
-- CORN FLOWER BLUE SAPPHIRE: 1,00,000 to 70,00,000 per carat
+- KASHMIR BLUE SAPPHIRE: 5,00,000 to 30,00,000+ per carat
+- CORN FLOWER BLUE SAPPHIRE: 1,00,000 to 7,00,000+ per carat
 - BASRA PEARL: 50,000 to 5,00,000+ per carat
 
 **Main Gemstones:**
@@ -4209,7 +4209,7 @@ BEFORE QUOTING ANY PRICE: Yellow TOPAZ (350-750/ct INR or $4-$10/ct USD) ≠ Yel
 - EMERALD / EMERALD (PANNA): 3,000 to 5,00,000+ per carat
 - COLOMBIAN EMERALD: 5,000 to 5,00,000+ per carat
 - ZAMBIAN EMERALD: 3,000 to 40,000+ per carat
-- YELLOW SAPPHIRE: 2,500 to 5,00,000+ per carat
+- YELLOW SAPPHIRE: 3,000 to 5,00,000+ per carat
 - YELLOW SAPPHIRE (PUKHRAJ): 2,500 to 5,00,000+ per carat
 STOP! YELLOW SAPPHIRE ≠ YELLOW TOPAZ! Yellow Topaz is CHEAP (350-750/carat INR or $4-$10/carat USD), see Semi-Precious section below! ⚠️⚠️⚠️
 - PINK SAPPHIRE: 3,000 to 5,00,000+ per carat
@@ -4244,13 +4244,13 @@ STOP! YELLOW SAPPHIRE ≠ YELLOW TOPAZ! Yellow Topaz is CHEAP (350-750/carat INR
 - MOLDAVITE: 500 to 7,500+ per carat (rare meteorite glass - Czech origin)
   - Rough Moldavite: 500 to 1,000+/ct
   - Faceted Moldavite: 5,000 to 7,500+/ct
-- RED CORAL: 1,500 to 20,000+ INR per carat
-- RED CORAL (MOONGA): 1,000 to 5,000+ per carat
+- RED CORAL: 600 to 15,000+ INR per carat
+- RED CORAL (MOONGA): 600 to 15,000+ per carat
 - WHITE CORAL: 700 to 1,000+ per carat
 - SUNSTONE: 700 to 7,000+ per carat
 - OREGON SUNSTONE: 700 to 7,000+ per carat
 - GREEN OREGON SUNSTONE: 700 to 9,000+ per carat (premium green color commands higher prices)
-- GOMED (HESSONITE): 1,500 to 20,000+ INR per carat
+- GOMED (HESSONITE): 400 to 7,000+ INR per carat
 - PERIDOT: 700 to 7,000+ per carat
 - SPESSARTITE: 2,000 to 15,000+ per carat
 
@@ -10750,12 +10750,14 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
         # Handle pricing based on type
         if data.get("is_call_for_price"):
             parts.append("SPECIAL PRODUCT - CALL FOR PRICE")
-            parts.append("Price: Call for Price (Premium/High-value gemstone - starts from USD 30,000)")
+            parts.append("Price: Call for Price (pricing available on request via our executives)")
             parts.append("")
             parts.append("RESPONSE TO CUSTOMER:")
-            parts.append("1. Acknowledge the product details (gemstone, weight, origin)")
-            parts.append("2. Explain this is a premium category with pricing starting from USD 30,000")
-            parts.append("3. Ask for their contact details (name, phone) so an expert can call them")
+            parts.append("1. Acknowledge the product briefly (gemstone, weight, origin if known)")
+            parts.append("2. Tell them: this piece is priced on request")
+            parts.append("3. Ask directly: 'Would you like to speak with our executive for the pricing?'")
+            parts.append("4. If YES → ask for their name → note the product URL → qualify and route to executive")
+            parts.append("5. If NO → proceed with normal qualification flow: gemstone → carat → budget → name")
         elif data.get("price_extracted"):
             # We extracted and converted the price!
             parts.append("💰 PRICE INFORMATION:")
@@ -10771,17 +10773,26 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                 parts.append("Note: Price shown is PER CARAT (is_per_carat_price: TRUE)")
                 parts.append("")
                 parts.append("CRITICAL INSTRUCTION:")
-                parts.append("- Customer is browsing a per-carat price page — this is NOT their total budget")
-                parts.append("- Do NOT treat this price as their budget")
-                parts.append("- Ask: 'What carat weight are you looking for?' then ask for budget")
+                parts.append("- This is a per-carat rate — NOT the customer's budget")
+                parts.append("- Carat weight AND budget are BOTH UNKNOWN — you MUST ask for both")
+                parts.append("- Even if a carat weight appears on the page, that is the product listing weight — ask what the customer actually wants")
+                parts.append("")
+                parts.append("RESPONSE TO CUSTOMER:")
+                parts.append("1. Acknowledge the gemstone and origin briefly")
+                parts.append(f"2. Mention per-carat price: {currency_symbol}{price:,.2f} per carat ({currency})")
+                parts.append("3. Ask purpose: 'Is this for astrological purposes or jewelry?'")
+                parts.append("4. Then ask: 'What carat weight are you looking for?' — DO NOT skip this")
+                parts.append("5. Then ask: 'What budget are you considering?' — DO NOT skip this")
+                parts.append("6. Then ask for name")
             else:
                 parts.append("Note: This is the TOTAL PRICE for this specific product (is_per_carat_price: FALSE)")
-            
-            parts.append("")
-            parts.append("RESPONSE TO CUSTOMER:")
-            parts.append("1. Confirm the product details (gemstone, weight, origin)")
-            parts.append(f"2. Mention the price: {currency_symbol}{price:,.2f} {currency}")
-            parts.append("3. Ask: 'Is this for astrological purposes or jewelry?'")
+                parts.append("- Treat this price as the customer's budget — do NOT ask for budget again")
+                parts.append("")
+                parts.append("RESPONSE TO CUSTOMER:")
+                parts.append("1. Confirm the product details (gemstone, weight, origin)")
+                parts.append(f"2. Mention the total price: {currency_symbol}{price:,.2f} ({currency})")
+                parts.append("3. Ask: 'Is this for astrological purposes or jewelry?'")
+                parts.append("4. Then ask for name (budget already known from price)")
         else:
             # Price not available - proceed without price
             parts.append("")
@@ -11180,12 +11191,13 @@ PRICING EXECUTION RULES:
 
 CALL FOR PRICE HANDLING:
 When a product shows "Call for Price" or scraped data indicates "is_call_for_price" OR image analysis shows "[Call for Price Product]":
-- This means it's a PREMIUM, HIGH-VALUE gemstone (usually above USD 30,000)
-- These are exclusive, rare category gemstones like Ceylon Blue Sapphires, Padparadscha, etc.
-- GENTLY suggest: "This is an exclusive high-value piece. I'd recommend connecting with our gemstone expert who can discuss the details and provide personalized assistance."
-- DO NOT pressure, just nudge toward expert consultation
-- Example: "This appears to be a premium gemstone. For pieces in this range, our experts can provide detailed information and the best pricing. Would you like me to connect you?"
-- If they want to proceed, collect their name and proceed with qualification to LQ-REVIEW team
+- Acknowledge the product briefly (gemstone type, weight, origin if available)
+- Tell them the pricing is available on request through our executives
+- Ask directly: "Would you like to speak with our executive for the pricing?"
+- If YES → ask for their name → note the product URL → qualify and route to LQ-REVIEW team
+- If NO → proceed with normal qualification flow: gemstone → carat → budget → name
+- DO NOT give them options upfront — just ask if they want to speak to an executive
+- DO NOT mention any specific price threshold — just say pricing is on request
 
 💰 BUDGET-FRIENDLY ALTERNATIVES:
 - If [BUDGET_ALTERNATIVES] is present, use it before suggesting a budget increase.
@@ -11617,11 +11629,12 @@ If is_per_carat_price: FALSE (total price):
 - YOUR RESPONSE: Acknowledge the product → highlight 1-2 features → confirm total price → ask purpose or next missing field
 
 If is_per_carat_price: TRUE (per-carat rate):
-- Price shown is a PER CARAT rate — customer is browsing, not committing to a specific stone
-- You do NOT know their carat weight or total budget
-- YOUR RESPONSE: Acknowledge the gemstone type → mention the per-carat starting price → ask "What carat weight are you looking for?" → then ask budget
-- Do NOT calculate a total or assume any carat weight
-- Example: "I can see you're interested in Citrine. The price starts at ₹X per carat. What carat weight are you looking for?"
+- Price shown is a PER CARAT rate — carat weight AND budget are both UNKNOWN
+- Even if a carat weight appears on the page, that is the product listing weight — ask the customer what weight they actually want
+- QUALIFICATION ORDER: purpose → carat weight → budget → name (do NOT skip any of these)
+- YOUR RESPONSE: Acknowledge gemstone → mention per-carat price → ask purpose → ask carat weight → ask budget → ask name
+- Do NOT use the scraped price as the customer's budget
+- Do NOT skip carat weight or budget under any circumstances
 
 AFTER USER CONFIRMS INTEREST (says "yes", "proceed", "I want this"):
 CRITICAL NEXT STEP: Ask about PURPOSE FIRST
