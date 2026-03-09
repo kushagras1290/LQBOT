@@ -1131,48 +1131,76 @@ PRODUCT_PRICES = {
         "notes": "Good quality: 3,000-6,000/ct. Premium: 6,000-7,000+/ct."
     },
     "GARNET": {
-        "min_price_per_carat": 700,
-        "max_price_per_carat": "10000+"
+        "min_price_per_carat": 300,
+        "max_price_per_carat": "200000+"
     },
     "RED GARNET": {
         "min_price_per_carat": 500,
-        "max_price_per_carat": "4000+"
+        "max_price_per_carat": "3500+"
+    },
+    "RED GARNET (ALMANDINE)": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "3500+"
     },
     "PYROPE GARNET": {
         "min_price_per_carat": 400,
-        "max_price_per_carat": "4000+"
+        "max_price_per_carat": "4500+"
+    },
+    "PYROPE-ALMANDINE": {
+        "min_price_per_carat": 400,
+        "max_price_per_carat": "4500+"
     },
     "PURPLE GARNET": {
         "min_price_per_carat": 300,
-        "max_price_per_carat": "10000+"
+        "max_price_per_carat": "8000+"
+    },
+    "PURPLE GARNET (GROSSULAR)": {
+        "min_price_per_carat": 300,
+        "max_price_per_carat": "350+"
+    },
+    "PURPLE GARNET (MOZAMBIQUE)": {
+        "min_price_per_carat": 7000,
+        "max_price_per_carat": "8000+"
     },
     "YELLOW GARNET": {
         "min_price_per_carat": 500,
-        "max_price_per_carat": "2000+"
+        "max_price_per_carat": "800+"
+    },
+    "YELLOW GARNET (GROSSULAR)": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "800+"
     },
     "STAR GARNET": {
         "min_price_per_carat": 500,
-        "max_price_per_carat": "1000+"
+        "max_price_per_carat": "550+"
     },
     "BROWN GARNET": {
         "min_price_per_carat": 300,
-        "max_price_per_carat": "1000+"
+        "max_price_per_carat": "350+"
+    },
+    "BROWN GARNET (GROSSULAR)": {
+        "min_price_per_carat": 300,
+        "max_price_per_carat": "350+"
     },
     "COLOR CHANGE GARNET": {
         "min_price_per_carat": 6000,
-        "max_price_per_carat": "100000+"
+        "max_price_per_carat": "22500+"
     },
     "GREEN GARNET": {
-        "min_price_per_carat": 7000,
-        "max_price_per_carat": "100000+"
+        "min_price_per_carat": 8000,
+        "max_price_per_carat": "18500+"
+    },
+    "GREEN GARNET (ANDRADITE)": {
+        "min_price_per_carat": 8000,
+        "max_price_per_carat": "18500+"
     },
     "MALAYA GARNET": {
         "min_price_per_carat": 10000,
-        "max_price_per_carat": "100000+"
+        "max_price_per_carat": "15500+"
     },
     "DEMANTOID GARNET": {
-        "min_price_per_carat": 15000,
-        "max_price_per_carat": "500000+"
+        "min_price_per_carat": 150000,
+        "max_price_per_carat": "200000+"
     },
     "PYRALSPITE GARNET": {
         "min_price_per_carat": 4000,
@@ -1375,8 +1403,8 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "10000+"
     },
     "GREEN TOURMALINE": {
-        "min_price_per_carat": 500,
-        "max_price_per_carat": "7000+"
+        "min_price_per_carat": 700,
+        "max_price_per_carat": "15000+"
     },
     "PINK TOURMALINE": {
         "min_price_per_carat": 500,
@@ -1526,9 +1554,13 @@ PRODUCT_PRICES = {
 
     # ── Garnets ────────────────────────────────────────────────────────────────
     "ALMANDINE GARNET": {
-        "min_price_per_carat": 1250,
-        "max_price_per_carat": "10000+",
-        "notes": "Also called Pyrope. Common red garnet."
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "3500+",
+        "notes": "Common red garnet variety."
+    },
+    "ANDRADITE GARNET": {
+        "min_price_per_carat": 8000,
+        "max_price_per_carat": "18500+"
     },
     "MANDARIN GARNET": {
         "min_price_per_carat": 5000,
@@ -1536,8 +1568,13 @@ PRODUCT_PRICES = {
         "notes": "Vivid orange Spessartite variety. Premium colour commands high end."
     },
     "TSAVORITE": {
-        "min_price_per_carat": 8000,
-        "max_price_per_carat": "80000+",
+        "min_price_per_carat": 6500,
+        "max_price_per_carat": "30000+",
+        "notes": "Green Grossular Garnet. Fine vivid green comparable to emerald."
+    },
+    "TSAVORITE GARNET": {
+        "min_price_per_carat": 6500,
+        "max_price_per_carat": "30000+",
         "notes": "Green Grossular Garnet. Fine vivid green comparable to emerald."
     },
 
@@ -1818,6 +1855,21 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "7000+",
         "notes": "Same as Heliodor. Yellow variety of beryl."
     },
+    "CATS EYE BERYL": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "1800+",
+        "notes": "Chatoyant beryl showing a cat's eye effect."
+    },
+    "BLUE BERYL": {
+        "min_price_per_carat": 1500,
+        "max_price_per_carat": "2500+",
+        "notes": "Blue variety of beryl."
+    },
+    "GREEN BERYL": {
+        "min_price_per_carat": 1200,
+        "max_price_per_carat": "2200+",
+        "notes": "Green variety of beryl."
+    },
     "MORGANITE": {
         "min_price_per_carat": 2500,
         "max_price_per_carat": "100000+",
@@ -1917,17 +1969,28 @@ PRODUCT_PRICES = {
 
     # ── Topaz variants ─────────────────────────────────────────────────────────
     "GOLDEN TOPAZ": {
-        "min_price_per_carat": 20000,
-        "max_price_per_carat": "100000+"
+        "min_price_per_carat": 15000,
+        "max_price_per_carat": "30000+",
+        "notes": "Yellow Imperial Topaz / Golden Topaz."
     },
     "IMPERIAL TOPAZ": {
-        "min_price_per_carat": 20000,
-        "max_price_per_carat": "100000+",
+        "min_price_per_carat": 18000,
+        "max_price_per_carat": 25000,
         "notes": "Orange-pink topaz from Ouro Preto, Brazil. Rarest natural topaz."
     },
+    "IMPERIAL TOPAZ (PINK)": {
+        "min_price_per_carat": 18000,
+        "max_price_per_carat": 25000,
+        "notes": "Pink Imperial Topaz."
+    },
+    "IMPERIAL TOPAZ (YELLOW)": {
+        "min_price_per_carat": 15000,
+        "max_price_per_carat": "30000+",
+        "notes": "Yellow Imperial Topaz. Also called Golden Topaz."
+    },
     "PINK TOPAZ": {
-        "min_price_per_carat": 1000,
-        "max_price_per_carat": "100000+",
+        "min_price_per_carat": 950,
+        "max_price_per_carat": "10000+",
         "notes": "Natural pink topaz rare; most pink topaz is irradiated."
     },
     "TOPAZ": {
@@ -1936,8 +1999,8 @@ PRODUCT_PRICES = {
         "notes": "Generic colourless/pale topaz."
     },
     "WHITE TOPAZ": {
-        "min_price_per_carat": 450,
-        "max_price_per_carat": "700+"
+        "min_price_per_carat": 350,
+        "max_price_per_carat": "650+"
     },
 
     # ── Apatites ───────────────────────────────────────────────────────────────
@@ -1996,6 +2059,10 @@ PRODUCT_PRICES = {
     },
 
     # ── Rare & Collector Stones ────────────────────────────────────────────────
+    "AMBLYGONITE": {
+        "min_price_per_carat": 8500,
+        "max_price_per_carat": 12000
+    },
     "AMMOLITE": {
         "min_price_per_carat": 750,
         "max_price_per_carat": "2000+",
@@ -2026,8 +2093,16 @@ PRODUCT_PRICES = {
         "notes": "Synthetic diamond simulant. Not a natural gemstone."
     },
     "DANBURITE": {
-        "min_price_per_carat": 4350,
-        "max_price_per_carat": "100000+"
+        "min_price_per_carat": 2700,
+        "max_price_per_carat": "12000+"
+    },
+    "WHITE DANBURITE": {
+        "min_price_per_carat": 2700,
+        "max_price_per_carat": 3000
+    },
+    "YELLOW DANBURITE": {
+        "min_price_per_carat": 3600,
+        "max_price_per_carat": "10000+"
     },
     "DIOPSIDE": {
         "min_price_per_carat": 300,
@@ -2049,8 +2124,8 @@ PRODUCT_PRICES = {
         "notes": "One of rarest minerals on Earth. Namibia origin."
     },
     "KORNERUPINE": {
-        "min_price_per_carat": 6750,
-        "max_price_per_carat": "10000+",
+        "min_price_per_carat": 6000,
+        "max_price_per_carat": 90000,
         "notes": "Green/brown rare collector stone. Strong trichroism."
     },
     "KUNZITE": {
@@ -2072,6 +2147,10 @@ PRODUCT_PRICES = {
         "min_price_per_carat": 500,
         "max_price_per_carat": "4000+",
         "notes": "Colourless/pink lithium mineral. Collector stone."
+    },
+    "SINHALITE": {
+        "min_price_per_carat": 8500,
+        "max_price_per_carat": 17000
     },
     "SPHALERITE": {
         "min_price_per_carat": 1000,
@@ -4259,23 +4338,25 @@ STOP! YELLOW SAPPHIRE ≠ YELLOW TOPAZ! Yellow Topaz is CHEAP (350-750/carat INR
 - AMETHYST: 300 to 2,000+ per carat (USD $4 to $25+ per carat) - Good quality between 800-2000+ Rs per carat (USD $10 - $25)
 - CITRINE: 500 to 4,000+ per carat
 - IOLITE: 500 to 9,000+ per carat (USD $5 to $100+ per carat) - Good quality between 3000-7000 Rs per carat (USD $35 - $80)
-- GARNET: 700 to 10,000+ per carat
-  - Red Garnet: 500 to 5,000+/ct
-  - Pyrope Garnet: 400 to 9,000+/ct
-  - Purple Garnet: 300 to 16,000+/ct
-  - Yellow Garnet: 500 to 2,000+/ct
-  - Star Garnet: 500 to 600+/ct
-  - Brown Garnet: 300 to 400+/ct
-  - Color Change Garnet: 6,000 to 25,000+/ct (rare, premium variety)
-  - Green Garnet: 7,000 to 22,000+/ct
-  - Malaya Garnet: 10,000 to 18,000+/ct
+- GARNET: 300 to 2,00,000+ per carat
+  - Red Garnet (Almandine): 500 to 3,500+/ct
+  - Pyrope Garnet / Pyrope-Almandine: 400 to 4,500+/ct
+  - Purple Garnet (Grossular): 300 to 350+/ct
+  - Purple Garnet (Mozambique): 7,000 to 8,000+/ct
+  - Yellow Garnet (Grossular): 500 to 800+/ct
+  - Star Garnet: 500 to 550+/ct
+  - Brown Garnet (Grossular): 300 to 350+/ct
+  - Color Change Garnet: 6,000 to 22,500+/ct (rare, premium variety)
+  - Green Garnet (Andradite): 8,000 to 18,500+/ct
+  - Malaya Garnet: 10,000 to 15,500+/ct
+  - Tsavorite Garnet: 6,500 to 30,000+/ct
   - Pyralspite Garnet: 4,000 to 5,000+/ct
   - Green Spessartite: 12,000 to 15,000+/ct
-  - Demantoid Garnet: 1,50,000 to 7,00,000+/ct (extremely rare, top-tier)
+  - Demantoid Garnet: 1,50,000 to 2,00,000+/ct (extremely rare, top-tier)
 - BLUE TOPAZ: 700 to 3,000+ per carat - Swiss Blue Topaz: 700-3,000+/ct. Sky Blue Topaz: 700-3,000+/ct. London Blue Topaz: 700-3,000+/ct.
 - TOURMALINE: 500 to 25,000+ per carat
   - Black Tourmaline: 500 to 1,500+/ct
-  - Green Tourmaline: 500 to 10,000+/ct
+  - Green Tourmaline: 700 to 15,000+/ct
   - Pink Tourmaline: 500 to 15,000+/ct
   - Blue Tourmaline: 500 to 10,000+/ct
   - Red Tourmaline: 500 to 10,000+/ct
@@ -6392,6 +6473,8 @@ def detect_conversation_stage(text: str, context: list) -> tuple:
             "Zircon",
             "Golden Topaz",
             "Imperial Topaz",
+            "Imperial Topaz (Pink)",
+            "Imperial Topaz (Yellow)",
             "Swiss Blue Topaz",
             "Sky Blue Topaz",
             "London Blue Topaz",
@@ -6423,22 +6506,31 @@ def detect_conversation_stage(text: str, context: list) -> tuple:
             "Russian Alexandrite",
             "Alexandrite Cats Eye",
             "Alexandrite",
+            "Andradite Garnet",
             "Demantoid Garnet",
             "Tsavorite",
+            "Tsavorite Garnet",
             "Malaya Garnet",
             "Mandarin Garnet",
             "Color Change Garnet",
             "Green Garnet",
+            "Green Garnet (Andradite)",
             "Green Spessartite",
             "Spessartite",
             "Almandine Garnet",
             "Pyralspite Garnet",
             "Pyrope Garnet",
+            "Pyrope-Almandine",
             "Purple Garnet",
+            "Purple Garnet (Grossular)",
+            "Purple Garnet (Mozambique)",
             "Red Garnet",
+            "Red Garnet (Almandine)",
             "Yellow Garnet",
+            "Yellow Garnet (Grossular)",
             "Star Garnet",
             "Brown Garnet",
+            "Brown Garnet (Grossular)",
             "Garnet",
             "Japanese Red Coral",
             "Angel Skin Coral",
@@ -6495,6 +6587,9 @@ def detect_conversation_stage(text: str, context: list) -> tuple:
             "Pink Morganite",
             "Heliodor",
             "Yellow Beryl",
+            "Cats Eye Beryl",
+            "Blue Beryl",
+            "Green Beryl",
             "Goshenite",
             "Beryl",
             "Persian Turquoise",
@@ -6533,6 +6628,7 @@ def detect_conversation_stage(text: str, context: list) -> tuple:
             "Iolite",
             "Citrine",
             "Madeira Citrine",
+            "Amblygonite",
             "Kunzite",
             "Kornerupine",
             "Grandidierite",
@@ -6559,8 +6655,11 @@ def detect_conversation_stage(text: str, context: list) -> tuple:
             "Taaffeite",
             "Titanite",
             "Danburite",
+            "White Danburite",
+            "Yellow Danburite",
             "Jeremejevite",
             "Clinohumite",
+            "Sinhalite",
             "Sphalerite",
             "Andalusite",
             "Vesuvianite",
@@ -6969,6 +7068,8 @@ def scrape_gemstone_name(url: str) -> dict:
             "Zircon",
             "Golden Topaz",
             "Imperial Topaz",
+            "Imperial Topaz (Pink)",
+            "Imperial Topaz (Yellow)",
             "Swiss Blue Topaz",
             "Sky Blue Topaz",
             "London Blue Topaz",
@@ -7000,22 +7101,31 @@ def scrape_gemstone_name(url: str) -> dict:
             "Russian Alexandrite",
             "Alexandrite Cats Eye",
             "Alexandrite",
+            "Andradite Garnet",
             "Demantoid Garnet",
             "Tsavorite",
+            "Tsavorite Garnet",
             "Malaya Garnet",
             "Mandarin Garnet",
             "Color Change Garnet",
             "Green Garnet",
+            "Green Garnet (Andradite)",
             "Green Spessartite",
             "Spessartite",
             "Almandine Garnet",
             "Pyralspite Garnet",
             "Pyrope Garnet",
+            "Pyrope-Almandine",
             "Purple Garnet",
+            "Purple Garnet (Grossular)",
+            "Purple Garnet (Mozambique)",
             "Red Garnet",
+            "Red Garnet (Almandine)",
             "Yellow Garnet",
+            "Yellow Garnet (Grossular)",
             "Star Garnet",
             "Brown Garnet",
+            "Brown Garnet (Grossular)",
             "Garnet",
             "Japanese Red Coral",
             "Angel Skin Coral",
@@ -7072,6 +7182,9 @@ def scrape_gemstone_name(url: str) -> dict:
             "Pink Morganite",
             "Heliodor",
             "Yellow Beryl",
+            "Cats Eye Beryl",
+            "Blue Beryl",
+            "Green Beryl",
             "Goshenite",
             "Beryl",
             "Persian Turquoise",
@@ -7110,6 +7223,7 @@ def scrape_gemstone_name(url: str) -> dict:
             "Iolite",
             "Citrine",
             "Madeira Citrine",
+            "Amblygonite",
             "Kunzite",
             "Kornerupine",
             "Grandidierite",
@@ -7136,8 +7250,11 @@ def scrape_gemstone_name(url: str) -> dict:
             "Taaffeite",
             "Titanite",
             "Danburite",
+            "White Danburite",
+            "Yellow Danburite",
             "Jeremejevite",
             "Clinohumite",
+            "Sinhalite",
             "Sphalerite",
             "Andalusite",
             "Vesuvianite",
@@ -10126,6 +10243,8 @@ def parse_product(html: str, url: str, phone: str = None) -> dict:
         "Zircon",
         "Golden Topaz",
         "Imperial Topaz",
+        "Imperial Topaz (Pink)",
+        "Imperial Topaz (Yellow)",
         "Swiss Blue Topaz",
         "Sky Blue Topaz",
         "London Blue Topaz",
@@ -10157,22 +10276,31 @@ def parse_product(html: str, url: str, phone: str = None) -> dict:
         "Russian Alexandrite",
         "Alexandrite Cats Eye",
         "Alexandrite",
+        "Andradite Garnet",
         "Demantoid Garnet",
         "Tsavorite",
+        "Tsavorite Garnet",
         "Malaya Garnet",
         "Mandarin Garnet",
         "Color Change Garnet",
         "Green Garnet",
+        "Green Garnet (Andradite)",
         "Green Spessartite",
         "Spessartite",
         "Almandine Garnet",
         "Pyralspite Garnet",
         "Pyrope Garnet",
+        "Pyrope-Almandine",
         "Purple Garnet",
+        "Purple Garnet (Grossular)",
+        "Purple Garnet (Mozambique)",
         "Red Garnet",
+        "Red Garnet (Almandine)",
         "Yellow Garnet",
+        "Yellow Garnet (Grossular)",
         "Star Garnet",
         "Brown Garnet",
+        "Brown Garnet (Grossular)",
         "Garnet",
         "Japanese Red Coral",
         "Angel Skin Coral",
@@ -10229,6 +10357,9 @@ def parse_product(html: str, url: str, phone: str = None) -> dict:
         "Pink Morganite",
         "Heliodor",
         "Yellow Beryl",
+        "Cats Eye Beryl",
+        "Blue Beryl",
+        "Green Beryl",
         "Goshenite",
         "Beryl",
         "Persian Turquoise",
@@ -10267,6 +10398,7 @@ def parse_product(html: str, url: str, phone: str = None) -> dict:
         "Iolite",
         "Citrine",
         "Madeira Citrine",
+        "Amblygonite",
         "Kunzite",
         "Kornerupine",
         "Grandidierite",
@@ -10293,8 +10425,11 @@ def parse_product(html: str, url: str, phone: str = None) -> dict:
         "Taaffeite",
         "Titanite",
         "Danburite",
+        "White Danburite",
+        "Yellow Danburite",
         "Jeremejevite",
         "Clinohumite",
+        "Sinhalite",
         "Sphalerite",
         "Andalusite",
         "Vesuvianite",
@@ -10471,6 +10606,8 @@ def parse_category(html: str, url: str) -> dict:
             "Zircon",
             "Golden Topaz",
             "Imperial Topaz",
+            "Imperial Topaz (Pink)",
+            "Imperial Topaz (Yellow)",
             "Swiss Blue Topaz",
             "Sky Blue Topaz",
             "London Blue Topaz",
@@ -10502,22 +10639,31 @@ def parse_category(html: str, url: str) -> dict:
             "Russian Alexandrite",
             "Alexandrite Cats Eye",
             "Alexandrite",
+            "Andradite Garnet",
             "Demantoid Garnet",
             "Tsavorite",
+            "Tsavorite Garnet",
             "Malaya Garnet",
             "Mandarin Garnet",
             "Color Change Garnet",
             "Green Garnet",
+            "Green Garnet (Andradite)",
             "Green Spessartite",
             "Spessartite",
             "Almandine Garnet",
             "Pyralspite Garnet",
             "Pyrope Garnet",
+            "Pyrope-Almandine",
             "Purple Garnet",
+            "Purple Garnet (Grossular)",
+            "Purple Garnet (Mozambique)",
             "Red Garnet",
+            "Red Garnet (Almandine)",
             "Yellow Garnet",
+            "Yellow Garnet (Grossular)",
             "Star Garnet",
             "Brown Garnet",
+            "Brown Garnet (Grossular)",
             "Garnet",
             "Japanese Red Coral",
             "Angel Skin Coral",
@@ -10574,6 +10720,9 @@ def parse_category(html: str, url: str) -> dict:
             "Pink Morganite",
             "Heliodor",
             "Yellow Beryl",
+            "Cats Eye Beryl",
+            "Blue Beryl",
+            "Green Beryl",
             "Goshenite",
             "Beryl",
             "Persian Turquoise",
@@ -10612,6 +10761,7 @@ def parse_category(html: str, url: str) -> dict:
             "Iolite",
             "Citrine",
             "Madeira Citrine",
+            "Amblygonite",
             "Kunzite",
             "Kornerupine",
             "Grandidierite",
@@ -10638,8 +10788,11 @@ def parse_category(html: str, url: str) -> dict:
             "Taaffeite",
             "Titanite",
             "Danburite",
+            "White Danburite",
+            "Yellow Danburite",
             "Jeremejevite",
             "Clinohumite",
+            "Sinhalite",
             "Sphalerite",
             "Andalusite",
             "Vesuvianite",
