@@ -8,3 +8,5 @@ beautifulsoup4
 pytz
 supabase
 PyMuPDF
+gspread
+google-auth

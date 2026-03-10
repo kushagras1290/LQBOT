@@ -1,0 +1,15 @@
+# Secrets & credentials
+.env
+*.json
+
+# Logs
+logs/
+*.jsonl
+*.log
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
