@@ -8048,7 +8048,16 @@ def build_low_budget_message(lead_data: dict, context: list, budget_inr: float) 
     product listing URL or a direct add-to-cart prompt for a product page.
     Returns "" if not enough info to build the URL.
     """
-    gemstone = lead_data.get("Gemstone", "")
+    # --- Gemstone name ---
+    # GPT may output "Gemstone" OR "Gemstone and Carat Weight Range Combinations"
+    gemstone = (
+        lead_data.get("Gemstone", "")
+        or lead_data.get("Gemstone and Carat Weight Range Combinations", "")
+    )
+    # If it's the combo field ("Blue Topaz, 2-4 carats"), strip the carat part
+    if gemstone and not lead_data.get("Gemstone", ""):
+        gemstone = re.split(r'[,\(]', gemstone)[0].strip()
+
     # Extract only what customer explicitly stated
     prefs = extract_gemstone_preferences(context, lead_data)
 
@@ -8075,6 +8084,7 @@ def build_low_budget_message(lead_data: dict, context: list, budget_inr: float) 
     elif gemstone:
         slug = get_gemstone_url_slug(gemstone)
     else:
+        logger.warning(f"build_low_budget_message: no gemstone found in lead_data keys: {list(lead_data.keys())}")
         return ""
 
     if not slug:
@@ -14157,6 +14167,7 @@ def handle_combined_message(phone, text):
                         _lb_msg = build_low_budget_message(lead_data, context, budget_inr)
                         if _lb_msg:
                             cleaned_reply = _lb_msg
+                            bot_reply = _lb_msg  # keep GPT history consistent with what customer receives
                             logger.info(f"🛒 Low-budget self-serve URL sent to {phone} (₹{budget_inr:,.0f})")
             else:
                 # For astro sessions, ensure fields exist (they should be in GPT's JSON already)
