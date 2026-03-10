@@ -1640,7 +1640,7 @@ PRODUCT_PRICES = {
     },
     "MOLDAVITE": {
         "min_price_per_carat": 500,
-        "max_price_per_carat": "10000+",
+        "max_price_per_carat": "7500+",
         "notes": "Rare meteorite impact glass - Czech origin. Rough: 500-1,000+/ct. Faceted: 5,500-10,000+/ct."
     },
     "ROUGH MOLDAVITE": {
@@ -4483,6 +4483,7 @@ STOP! YELLOW SAPPHIRE ≠ YELLOW TOPAZ! Yellow Topaz is CHEAP (350-750/carat INR
 - GREEN AQUAMARINE: 800 to 6,500+ per carat - Green variety of Aquamarine. Good quality: 2,000-4,500/ct, Premium: 4,500+/ct.
 
 **Decorative/Healing Stones:**
+- KUNZITE: 1500 to 3,000+ per carat
 - MALACHITE: 200 to 2,000+ per carat
 - TURQUOISE (FEROZA): 300 to 2,500+ per carat - Good quality: 1,000-2,500/ct. Iranian Feroza: plain blue. Tibetan Turquoise: natural web structure. USA Turquoise also available.
 - MOONSTONE: 500 to 5,000+ per carat
