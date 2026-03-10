@@ -130,7 +130,7 @@ def _init_gsheet():
         logging.info("✅ Google Sheets client initialised")
         return _gsheet_doc
     except Exception as e:
-        logging.error(f"❌ Google Sheets init failed: {e}")
+        logging.error(f"❌ Google Sheets init failed: {e}\n{traceback.format_exc()}")
         return None
 
 _GSHEET_HEADERS = [
