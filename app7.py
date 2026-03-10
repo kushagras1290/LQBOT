@@ -7843,13 +7843,16 @@ def extract_gemstone_preferences(context: list, lead_data: dict) -> dict:
     )
     # Budget: matches explicit total-price mentions
     # Handles: "budget is 4000", "budget is around 4000", "₹4000", "4000 rs",
-    #          "4000 rupees", "4000 ka budget", "budget 4000", "around 4000"
+    #          "4000 rupees", "4000 ka budget", "budget 4000", "around 4000",
+    #          "3000 max", "max 3000", "upto 3000", "up to 3000"
     _budget_re = re.compile(
         r'(?:'
         r'(?:budget|price|cost|pay|spend)\s*(?:(?:is|of)\s+)?(?:around|about|approx\.?)?\s*(?:₹\s*)?[\d,]+'
         r'|(?:₹\s*)[\d,]+'
         r'|[\d,]+\s*(?:rupees|rs\.?|inr\b|ka\s+budget)'
         r'|(?:around|about|approx\.?)\s*(?:₹\s*)?[\d,]+'
+        r'|[\d,]+\s*(?:max|maximum)'
+        r'|(?:max|maximum|upto|up\s+to)\s*(?:₹\s*)?[\d,]+'
         r')',
         re.I
     )
@@ -7898,6 +7901,22 @@ def extract_gemstone_preferences(context: list, lead_data: dict) -> dict:
 
     # --- Weight: ratti takes priority if mentioned, else carat ---
     carat_field = str(lead_data.get("Carat Weight", "")).strip()
+    # GPT may embed carat weight in combo field: "Blue Topaz, 2-3 carats"
+    if not carat_field:
+        _combo = str(lead_data.get("Gemstone and Carat Weight Range Combinations", ""))
+        _combo_m = re.search(r',\s*(.+)', _combo)
+        if _combo_m:
+            carat_field = _combo_m.group(1).strip()
+    # Last resort: scan user text for "X-Y carat/ct" or "X carat/ct"
+    if not carat_field:
+        _ct_m = re.search(r'([\d.]+)\s*(?:to|-)\s*([\d.]+)\s*(?:carat|ct)\b', full_text, re.I)
+        if _ct_m:
+            carat_field = f"{_ct_m.group(1)}-{_ct_m.group(2)} carat"
+        else:
+            _ct_m2 = re.search(r'([\d.]+)\s*(?:carat|ct)\b', full_text, re.I)
+            if _ct_m2:
+                carat_field = f"{_ct_m2.group(1)} carat"
+
     use_ratti = "ratti" in carat_field.lower() or bool(
         re.search(r'\d+(?:\.\d+)?\s*ratti', full_text, re.I)
     )
@@ -7936,7 +7955,18 @@ def extract_gemstone_preferences(context: list, lead_data: dict) -> dict:
     if cert:
         prefs["certification"] = cert
 
-    colour = _extract_keyword_filter(full_text, _COLOUR_KEYWORDS)
+    # Colour: strip the gemstone name words first to avoid false matches.
+    # e.g. "Blue Topaz" must not trigger colour="blue".
+    _gemstone_raw = (
+        lead_data.get("Gemstone", "")
+        or lead_data.get("Gemstone and Carat Weight Range Combinations", "")
+    )
+    if _gemstone_raw:
+        _gname = re.split(r'[,\(]', _gemstone_raw)[0].strip()
+        _colour_text = re.sub(re.escape(_gname), " ", full_text, flags=re.I)
+    else:
+        _colour_text = full_text
+    colour = _extract_keyword_filter(_colour_text, _COLOUR_KEYWORDS)
     if colour:
         prefs["colour"] = colour
 
@@ -8073,9 +8103,8 @@ def build_low_budget_message(lead_data: dict, context: list, budget_inr: float) 
     if gp_type == "product":
         # Customer shared a specific product — just guide to checkout
         return (
-            f"Great choice! You can add this directly to your cart and complete your purchase here:\n"
-            f"{gp_value}\n\n"
-            f"Let me know if you need any help with the order."
+            f"That looks like a great pick! 😊 You can go ahead and place the order directly from here:\n"
+            f"{gp_value}"
         )
 
     # Category page or no URL — build a filtered listing URL
@@ -8092,9 +8121,10 @@ def build_low_budget_message(lead_data: dict, context: list, budget_inr: float) 
 
     filter_url = build_gempundit_filter_url(slug, budget_inr, prefs)
     return (
-        f"Here are options matching your budget and requirements — browse, pick your stone, and place the order directly:\n"
+        f"Great news — we have options that fit your budget nicely! 🙂\n\n"
+        f"Here's a filtered listing based on your requirements:\n"
         f"{filter_url}\n\n"
-        f"Just add it to your cart and proceed to checkout. Feel free to reach out if you need any help!"
+        f"Browse through, pick the one you like, and you can place the order directly from there."
     )
 
 
@@ -12780,18 +12810,14 @@ EXAMPLES OF HOW TO HANDLE:
                 logger.info("🧪 Using local scraped-data fallback reply after OpenAI API failure")
                 return {"output_text": fallback_reply}
 
-            # If timeout or API error, return friendly message
-            if "timeout" in error_msg.lower() or "timed out" in error_msg.lower():
-                return {"output_text": "I apologize for the delay. Our system is experiencing high load. Please try again in a moment."}
-            elif "model" in error_msg.lower() or "not found" in error_msg.lower():
+            # On any API error, return None — caller will silently drop the message
+            if "model" in error_msg.lower() or "not found" in error_msg.lower():
                 logger.error(f"Invalid model {OPENAI_MODEL}! Check OPENAI_MODEL env var!")
-                return {"output_text": "Technical error occurred. Our team has been notified."}
-            else:
-                return {"output_text": "I'm having trouble connecting right now. Please try again in a moment."}
-        
+            return {"output_text": None}
+
         output_text = resp.choices[0].message.content if resp.choices else ""
-        
-        output_text = output_text.strip() or "Sorry, I couldn't generate a reply."
+
+        output_text = output_text.strip() or None
         
         # SAFETY FILTER: Block budget questions when product page with price was sent
         output_text = apply_product_page_safety_filter(output_text, messages, phone)
@@ -12801,7 +12827,7 @@ EXAMPLES OF HOW TO HANDLE:
 
     except Exception as e:
         logger.error(f"call_openai_with_websearch() error: {e}\n{traceback.format_exc()}")
-        return {"output_text": "I'm having trouble right now. Could you try again?"}
+        return {"output_text": None}
 
 
 def call_openai(user_text: str, context: list, scraped_data: dict = None, phone: str = None, image_base64: str = None):
@@ -13854,6 +13880,11 @@ def handle_combined_message(phone, text):
 
     result = call_openai(enhanced_text, context, scraped_data_for_call, phone, image_base64=current_image_b64)
     bot_reply = result["output_text"]
+
+    # API error — log and silently drop. Never send an error message to the customer.
+    if not bot_reply:
+        logger.warning(f"⚠️ GPT returned no output for {phone} — not sending anything to customer")
+        return
     
     json_blocks, cleaned_reply = extract_json_blocks(bot_reply)
     
