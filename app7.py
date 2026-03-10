@@ -98,8 +98,10 @@ def _init_gsheet():
     """
     global _gsheet_client, _gsheet_doc
     if not _GSPREAD_AVAILABLE:
+        logging.warning("Google Sheets: gspread/google-auth not installed")
         return None
     if not GOOGLE_SHEET_ID:
+        logging.warning("Google Sheets: GOOGLE_SHEET_ID not set")
         return None
     if _gsheet_doc is not None:
         return _gsheet_doc
@@ -159,7 +161,7 @@ def append_lead_to_gsheet(phone: str, data: dict, lead_type: str):
             str(phone),
             lead_type,
             data.get("Unique Ticket ID", ""),
-            data.get("Gemstone", data.get("gemstone", "")),
+            data.get("Gemstone", data.get("gemstone", data.get("Gemstone and Carat Weight Range Combinations", ""))),
             str(data.get("Carat Weight", data.get("carat", ""))),
             str(data.get("Budget", data.get("budget", ""))),
             data.get("Qualification Decision", ""),
@@ -6040,6 +6042,18 @@ logger.info(
 
 logger.info(f"📋 System prompt loaded ({len(SYSTEM_PROMPT)} chars)")
 
+# --- Google Sheets startup check ---
+logger.info(f"📊 GSheet config: SHEET_ID={'set' if GOOGLE_SHEET_ID else 'MISSING'}, "
+            f"CREDS_FILE={'set' if GOOGLE_CREDENTIALS_JSON else 'not set'}, "
+            f"CREDS_CONTENT={'set' if GOOGLE_CREDENTIALS_JSON_CONTENT else 'not set'}, "
+            f"gspread_available={_GSPREAD_AVAILABLE}")
+if GOOGLE_SHEET_ID and _GSPREAD_AVAILABLE:
+    _ws = _init_gsheet()
+    if _ws is None:
+        logger.error("❌ Google Sheets: failed to initialise at startup — leads will NOT be synced")
+    else:
+        logger.info("✅ Google Sheets: connected and ready")
+
 # --- History setup ---
 HISTORY_CSV = "logs/history.csv"
 if not os.path.exists(HISTORY_CSV):
@@ -8109,10 +8123,7 @@ def build_low_budget_message(lead_data: dict, context: list, budget_inr: float) 
 
     if gp_type == "product":
         # Customer shared a specific product — just guide to checkout
-        return (
-            f"That looks like a great pick! 😊 You can go ahead and place the order directly from here:\n"
-            f"{gp_value}"
-        )
+        return f"You can place the order directly from here:\n{gp_value}"
 
     # Category page or no URL — build a filtered listing URL
     if gp_type == "category":
@@ -8128,7 +8139,6 @@ def build_low_budget_message(lead_data: dict, context: list, budget_inr: float) 
 
     filter_url = build_gempundit_filter_url(slug, budget_inr, prefs)
     return (
-        f"Great news — we have options that fit your budget nicely! 🙂\n\n"
         f"Here's a filtered listing based on your requirements:\n"
         f"{filter_url}\n\n"
         f"Browse through, pick the one you like, and you can place the order directly from there."
@@ -11938,6 +11948,78 @@ def build_scraped_data_fallback_reply(scraped_data: dict) -> str:
     return ""
 
 
+def build_local_test_fallback_reply(
+    user_text: str,
+    context: list = None,
+    gemstone_mentioned: str = None,
+    currency_code: str = "USD",
+) -> str:
+    """Deterministic plain-text fallback for local testing with dummy/missing OpenAI key."""
+    lower_text = (user_text or "").strip().lower()
+    context = context or []
+
+    def detect_purpose(text: str) -> str | None:
+        text = (text or "").lower()
+        if any(keyword in text for keyword in ["astrology", "astrological", "astro"]):
+            return "astrological"
+        if any(keyword in text for keyword in ["jewelry", "jewellery", "ring", "pendant", "earring", "bracelet"]):
+            return "jewelry"
+        return None
+
+    if not gemstone_mentioned:
+        for entry in reversed(context):
+            content = entry.get("content", "")
+            if not isinstance(content, str):
+                continue
+            content_upper = content.upper()
+            for gemstone in sorted(PRODUCT_PRICES.keys(), key=len, reverse=True):
+                if gemstone in content_upper:
+                    gemstone_mentioned = gemstone
+                    break
+            if gemstone_mentioned:
+                break
+
+    purpose = detect_purpose(user_text)
+    if not purpose:
+        for entry in reversed(context):
+            if entry.get("role") != "user":
+                continue
+            purpose = detect_purpose(entry.get("content", ""))
+            if purpose:
+                break
+
+    if gemstone_mentioned:
+        display_name = gemstone_mentioned.title()
+        price_info = get_product_price_info(gemstone_mentioned, currency_code)
+        formatted_price = format_price_range(price_info) if price_info else ""
+        price_line = ""
+        if "\nPrice Range: " in formatted_price:
+            price_line = formatted_price.split("\nPrice Range: ", 1)[1].strip()
+        elif formatted_price:
+            price_line = formatted_price.strip()
+
+        if any(keyword in lower_text for keyword in ["price", "cost", "how much", "pricing", "rate", "charges"]):
+            if price_line:
+                return f"{display_name} prices range from {price_line}. What carat weight are you looking for?"
+            return f"{display_name} prices vary by quality. What carat weight are you looking for?"
+
+        if purpose == "astrological":
+            return f"You're interested in {display_name} for astrological purposes. What carat weight are you looking for?"
+
+        if purpose == "jewelry":
+            return f"You're interested in {display_name} for jewelry. What style or carat weight are you looking for?"
+
+        return f"You're interested in {display_name}. Is this for astrological purposes or jewelry?"
+
+    if purpose == "astrological":
+        return "Sure. Which gemstone are you considering for astrological purposes?"
+
+    if any(keyword in lower_text for keyword in ["price", "cost", "how much", "pricing", "rate", "charges"]):
+        return "Which gemstone are you asking about? I can share the per-carat price range."
+
+    return "I can help you with gemstone pricing and selection. Which gemstone or product are you looking at?"
+
+
 def call_openai_with_websearch(user_text: str, context: list, scraped_data: dict = None, phone: str = None, image_base64: str = None):
     """Call OpenAI API with context and optional scraped data. Pass image_base64 for vision-aware calls."""
     try:
@@ -11995,6 +12077,16 @@ def call_openai_with_websearch(user_text: str, context: list, scraped_data: dict
                 if gemstone.lower() in original_user_text.lower():
                     gemstone_mentioned = gemstone
                     break
+
+        if not is_openai_configured:
+            local_reply = build_local_test_fallback_reply(
+                original_user_text,
+                context=context,
+                gemstone_mentioned=gemstone_mentioned,
+                currency_code=currency_code,
+            )
+            logger.info("ðŸ§ª Using local plain-text fallback reply (OpenAI key missing/dummy)")
+            return {"output_text": local_reply}
 
         enhanced_user_text = user_text
 
