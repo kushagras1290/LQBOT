@@ -23,6 +23,14 @@ from pytz import timezone as pytz_timezone, utc
 from datetime import datetime as dt
 from supabase import create_client, Client as SupabaseClient
 
+# Optional: Google Sheets integration (pip install gspread google-auth)
+try:
+    import gspread
+    from google.oauth2.service_account import Credentials as GServiceCredentials
+    _GSPREAD_AVAILABLE = True
+except ImportError:
+    _GSPREAD_AVAILABLE = False
+
 # NOTE: For PDF support, install one of these:
 # pip install PyMuPDF  (recommended)
 # pip install PyPDF2   (fallback)
@@ -55,7 +63,7 @@ OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 # - Main conversation: gpt-4o-mini (OPENAI_MODEL) - fast and cheap
 # - Image analysis: gpt-4o-mini (hardcoded in image functions for reliability)
 # - Ping messages: gpt-4o-mini (hardcoded for speed)
-PORT = int(os.getenv("PORT", 5000))
+PORT = int(os.getenv("PORT", 8000))
 GRAPH_BASE = "https://graph.facebook.com/v21.0"
 
 # === SUPABASE CONFIG ===
@@ -71,6 +79,102 @@ if SUPABASE_URL and SUPABASE_KEY:
         supabase = None
 else:
     logging.warning("SUPABASE_URL or SUPABASE_KEY not set - Supabase disabled")
+
+# === GOOGLE SHEETS CONFIG ===
+# Render (cloud): set GOOGLE_CREDENTIAL_JSON_CONTENT = full JSON string of service account
+# Local / VPS:    set GOOGLE_CREDENTIALS_JSON = /path/to/service_account.json
+GOOGLE_SHEET_ID = os.getenv("GOOGLE_SHEET_ID", "")
+GOOGLE_CREDENTIALS_JSON = os.getenv("GOOGLE_CREDENTIALS_JSON", "")                  # file path (local)
+GOOGLE_CREDENTIAL_JSON_CONTENT = os.getenv("GOOGLE_CREDENTIAL_JSON_CONTENT", "")  # raw JSON (Render)
+_gsheet_client = None
+_gsheet_doc = None
+
+def _init_gsheet():
+    """Lazy-initialise the gspread client. Returns the worksheet or None.
+
+    Credential resolution order:
+      1. GOOGLE_CREDENTIAL_JSON_CONTENT  — raw JSON string (Render env var)
+      2. GOOGLE_CREDENTIALS_JSON          — file path (local / VPS)
+    """
+    global _gsheet_client, _gsheet_doc
+    if not _GSPREAD_AVAILABLE:
+        logging.warning("Google Sheets: gspread/google-auth not installed")
+        return None
+    if not GOOGLE_SHEET_ID:
+        logging.warning("Google Sheets: GOOGLE_SHEET_ID not set")
+        return None
+    if _gsheet_doc is not None:
+        return _gsheet_doc
+    try:
+        scopes = [
+            "https://www.googleapis.com/auth/spreadsheets",
+            "https://www.googleapis.com/auth/drive",
+        ]
+        if GOOGLE_CREDENTIAL_JSON_CONTENT:
+            # Render: credentials stored as raw JSON string env var
+            info = json.loads(GOOGLE_CREDENTIAL_JSON_CONTENT)
+            creds = GServiceCredentials.from_service_account_info(info, scopes=scopes)
+        elif GOOGLE_CREDENTIALS_JSON and os.path.exists(GOOGLE_CREDENTIALS_JSON):
+            # Local / VPS: credentials stored as a file
+            creds = GServiceCredentials.from_service_account_file(GOOGLE_CREDENTIALS_JSON, scopes=scopes)
+        else:
+            logging.warning("Google Sheets: no credentials found — set GOOGLE_CREDENTIAL_JSON_CONTENT (Render) or GOOGLE_CREDENTIALS_JSON (local)")
+            return None
+
+        _gsheet_client = gspread.authorize(creds)
+        sheet = _gsheet_client.open_by_key(GOOGLE_SHEET_ID)
+        try:
+            _gsheet_doc = sheet.worksheet("Leads")
+        except Exception:
+            _gsheet_doc = sheet.get_worksheet(0)
+        logging.info("✅ Google Sheets client initialised")
+        return _gsheet_doc
+    except Exception as e:
+        logging.error(f"❌ Google Sheets init failed: {e}\n{traceback.format_exc()}")
+        return None
+
+_GSHEET_HEADERS = [
+    "Timestamp", "Phone", "Lead Type", "Ticket ID",
+    "Gemstone", "Carat", "Budget", "Qualification Decision",
+    "Disqualification Reason", "Customer Name", "Country", "Currency", "Timezone",
+]
+
+def _ensure_gsheet_headers(ws):
+    """Write header row if the sheet is empty."""
+    try:
+        first = ws.row_values(1)
+        if not first:
+            ws.append_row(_GSHEET_HEADERS, value_input_option="RAW")
+    except Exception as e:
+        logging.warning(f"Could not verify Google Sheet headers: {e}")
+
+def append_lead_to_gsheet(phone: str, data: dict, lead_type: str):
+    """Append one lead row to the Google Sheet. Silently skips on any error."""
+    try:
+        ws = _init_gsheet()
+        if ws is None:
+            return
+        _ensure_gsheet_headers(ws)
+        now_ist = datetime.datetime.now(pytz_timezone("Asia/Kolkata")).strftime("%Y-%m-%d %H:%M:%S IST")
+        row = [
+            now_ist,
+            str(phone),
+            lead_type,
+            data.get("Unique Ticket ID", ""),
+            data.get("Gemstone", data.get("gemstone", data.get("Gemstone and Carat Weight Range Combinations", ""))),
+            str(data.get("Carat Weight", data.get("carat", ""))),
+            str(data.get("Budget", data.get("budget", ""))),
+            data.get("Qualification Decision", ""),
+            data.get("Disqualification Reason", data.get("Review Reason", "")),
+            data.get("Customer Name", data.get("name", "")),
+            data.get("User Phone Country", data.get("country", "")),
+            data.get("User Currency", ""),
+            data.get("User Timezone", ""),
+        ]
+        ws.append_row(row, value_input_option="USER_ENTERED")
+        logging.info(f"📊 Lead appended to Google Sheet for {phone} ({lead_type})")
+    except Exception as e:
+        logging.error(f"Google Sheets append error for {phone}: {e}")
 
 # --- Business Hours Configuration (IST) ---
 BUSINESS_TIMEZONE = "Asia/Kolkata"  # IST
@@ -1131,48 +1235,76 @@ PRODUCT_PRICES = {
         "notes": "Good quality: 3,000-6,000/ct. Premium: 6,000-7,000+/ct."
     },
     "GARNET": {
-        "min_price_per_carat": 700,
-        "max_price_per_carat": "10000+"
+        "min_price_per_carat": 300,
+        "max_price_per_carat": "200000+"
     },
     "RED GARNET": {
         "min_price_per_carat": 500,
-        "max_price_per_carat": "4000+"
+        "max_price_per_carat": "3500+"
+    },
+    "RED GARNET (ALMANDINE)": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "3500+"
     },
     "PYROPE GARNET": {
         "min_price_per_carat": 400,
-        "max_price_per_carat": "4000+"
+        "max_price_per_carat": "4500+"
+    },
+    "PYROPE-ALMANDINE": {
+        "min_price_per_carat": 400,
+        "max_price_per_carat": "4500+"
     },
     "PURPLE GARNET": {
         "min_price_per_carat": 300,
-        "max_price_per_carat": "10000+"
+        "max_price_per_carat": "8000+"
+    },
+    "PURPLE GARNET (GROSSULAR)": {
+        "min_price_per_carat": 300,
+        "max_price_per_carat": "350+"
+    },
+    "PURPLE GARNET (MOZAMBIQUE)": {
+        "min_price_per_carat": 7000,
+        "max_price_per_carat": "8000+"
     },
     "YELLOW GARNET": {
         "min_price_per_carat": 500,
-        "max_price_per_carat": "2000+"
+        "max_price_per_carat": "800+"
+    },
+    "YELLOW GARNET (GROSSULAR)": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "800+"
     },
     "STAR GARNET": {
         "min_price_per_carat": 500,
-        "max_price_per_carat": "1000+"
+        "max_price_per_carat": "550+"
     },
     "BROWN GARNET": {
         "min_price_per_carat": 300,
-        "max_price_per_carat": "1000+"
+        "max_price_per_carat": "350+"
+    },
+    "BROWN GARNET (GROSSULAR)": {
+        "min_price_per_carat": 300,
+        "max_price_per_carat": "350+"
     },
     "COLOR CHANGE GARNET": {
         "min_price_per_carat": 6000,
-        "max_price_per_carat": "100000+"
+        "max_price_per_carat": "22500+"
     },
     "GREEN GARNET": {
-        "min_price_per_carat": 7000,
-        "max_price_per_carat": "100000+"
+        "min_price_per_carat": 8000,
+        "max_price_per_carat": "18500+"
+    },
+    "GREEN GARNET (ANDRADITE)": {
+        "min_price_per_carat": 8000,
+        "max_price_per_carat": "18500+"
     },
     "MALAYA GARNET": {
         "min_price_per_carat": 10000,
-        "max_price_per_carat": "100000+"
+        "max_price_per_carat": "15500+"
     },
     "DEMANTOID GARNET": {
-        "min_price_per_carat": 15000,
-        "max_price_per_carat": "500000+"
+        "min_price_per_carat": 150000,
+        "max_price_per_carat": "200000+"
     },
     "PYRALSPITE GARNET": {
         "min_price_per_carat": 4000,
@@ -1342,10 +1474,6 @@ PRODUCT_PRICES = {
         "min_price_per_carat": 100,
         "max_price_per_carat": "700+"
     },
-    "JADE": {
-        "min_price_per_carat": 500,
-        "max_price_per_carat": "7000+"
-    },
     "ROSE QUARTZ": {
         "min_price_per_carat": 200,
         "max_price_per_carat": "1000+"
@@ -1375,8 +1503,8 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "10000+"
     },
     "GREEN TOURMALINE": {
-        "min_price_per_carat": 500,
-        "max_price_per_carat": "7000+"
+        "min_price_per_carat": 700,
+        "max_price_per_carat": "15000+"
     },
     "PINK TOURMALINE": {
         "min_price_per_carat": 500,
@@ -1512,7 +1640,7 @@ PRODUCT_PRICES = {
     },
     "MOLDAVITE": {
         "min_price_per_carat": 500,
-        "max_price_per_carat": "10000+",
+        "max_price_per_carat": "7500+",
         "notes": "Rare meteorite impact glass - Czech origin. Rough: 500-1,000+/ct. Faceted: 5,500-10,000+/ct."
     },
     "ROUGH MOLDAVITE": {
@@ -1526,9 +1654,13 @@ PRODUCT_PRICES = {
 
     # ── Garnets ────────────────────────────────────────────────────────────────
     "ALMANDINE GARNET": {
-        "min_price_per_carat": 1250,
-        "max_price_per_carat": "10000+",
-        "notes": "Also called Pyrope. Common red garnet."
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "3500+",
+        "notes": "Common red garnet variety."
+    },
+    "ANDRADITE GARNET": {
+        "min_price_per_carat": 8000,
+        "max_price_per_carat": "18500+"
     },
     "MANDARIN GARNET": {
         "min_price_per_carat": 5000,
@@ -1536,8 +1668,13 @@ PRODUCT_PRICES = {
         "notes": "Vivid orange Spessartite variety. Premium colour commands high end."
     },
     "TSAVORITE": {
-        "min_price_per_carat": 8000,
-        "max_price_per_carat": "80000+",
+        "min_price_per_carat": 6500,
+        "max_price_per_carat": "30000+",
+        "notes": "Green Grossular Garnet. Fine vivid green comparable to emerald."
+    },
+    "TSAVORITE GARNET": {
+        "min_price_per_carat": 6500,
+        "max_price_per_carat": "30000+",
         "notes": "Green Grossular Garnet. Fine vivid green comparable to emerald."
     },
 
@@ -1818,6 +1955,21 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "7000+",
         "notes": "Same as Heliodor. Yellow variety of beryl."
     },
+    "CATS EYE BERYL": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "1800+",
+        "notes": "Chatoyant beryl showing a cat's eye effect."
+    },
+    "BLUE BERYL": {
+        "min_price_per_carat": 1500,
+        "max_price_per_carat": "2500+",
+        "notes": "Blue variety of beryl."
+    },
+    "GREEN BERYL": {
+        "min_price_per_carat": 1200,
+        "max_price_per_carat": "2200+",
+        "notes": "Green variety of beryl."
+    },
     "MORGANITE": {
         "min_price_per_carat": 2500,
         "max_price_per_carat": "100000+",
@@ -1917,17 +2069,28 @@ PRODUCT_PRICES = {
 
     # ── Topaz variants ─────────────────────────────────────────────────────────
     "GOLDEN TOPAZ": {
-        "min_price_per_carat": 20000,
-        "max_price_per_carat": "100000+"
+        "min_price_per_carat": 15000,
+        "max_price_per_carat": "30000+",
+        "notes": "Yellow Imperial Topaz / Golden Topaz."
     },
     "IMPERIAL TOPAZ": {
-        "min_price_per_carat": 20000,
-        "max_price_per_carat": "100000+",
+        "min_price_per_carat": 18000,
+        "max_price_per_carat": 25000,
         "notes": "Orange-pink topaz from Ouro Preto, Brazil. Rarest natural topaz."
     },
+    "IMPERIAL TOPAZ (PINK)": {
+        "min_price_per_carat": 18000,
+        "max_price_per_carat": 25000,
+        "notes": "Pink Imperial Topaz."
+    },
+    "IMPERIAL TOPAZ (YELLOW)": {
+        "min_price_per_carat": 15000,
+        "max_price_per_carat": "30000+",
+        "notes": "Yellow Imperial Topaz. Also called Golden Topaz."
+    },
     "PINK TOPAZ": {
-        "min_price_per_carat": 1000,
-        "max_price_per_carat": "100000+",
+        "min_price_per_carat": 950,
+        "max_price_per_carat": "10000+",
         "notes": "Natural pink topaz rare; most pink topaz is irradiated."
     },
     "TOPAZ": {
@@ -1936,8 +2099,8 @@ PRODUCT_PRICES = {
         "notes": "Generic colourless/pale topaz."
     },
     "WHITE TOPAZ": {
-        "min_price_per_carat": 450,
-        "max_price_per_carat": "700+"
+        "min_price_per_carat": 350,
+        "max_price_per_carat": "650+"
     },
 
     # ── Apatites ───────────────────────────────────────────────────────────────
@@ -1996,6 +2159,10 @@ PRODUCT_PRICES = {
     },
 
     # ── Rare & Collector Stones ────────────────────────────────────────────────
+    "AMBLYGONITE": {
+        "min_price_per_carat": 8500,
+        "max_price_per_carat": 12000
+    },
     "AMMOLITE": {
         "min_price_per_carat": 750,
         "max_price_per_carat": "2000+",
@@ -2026,8 +2193,16 @@ PRODUCT_PRICES = {
         "notes": "Synthetic diamond simulant. Not a natural gemstone."
     },
     "DANBURITE": {
-        "min_price_per_carat": 4350,
-        "max_price_per_carat": "100000+"
+        "min_price_per_carat": 2700,
+        "max_price_per_carat": "12000+"
+    },
+    "WHITE DANBURITE": {
+        "min_price_per_carat": 2700,
+        "max_price_per_carat": 3000
+    },
+    "YELLOW DANBURITE": {
+        "min_price_per_carat": 3600,
+        "max_price_per_carat": "10000+"
     },
     "DIOPSIDE": {
         "min_price_per_carat": 300,
@@ -2049,8 +2224,8 @@ PRODUCT_PRICES = {
         "notes": "One of rarest minerals on Earth. Namibia origin."
     },
     "KORNERUPINE": {
-        "min_price_per_carat": 6750,
-        "max_price_per_carat": "10000+",
+        "min_price_per_carat": 6000,
+        "max_price_per_carat": 90000,
         "notes": "Green/brown rare collector stone. Strong trichroism."
     },
     "KUNZITE": {
@@ -2072,6 +2247,10 @@ PRODUCT_PRICES = {
         "min_price_per_carat": 500,
         "max_price_per_carat": "4000+",
         "notes": "Colourless/pink lithium mineral. Collector stone."
+    },
+    "SINHALITE": {
+        "min_price_per_carat": 8500,
+        "max_price_per_carat": 17000
     },
     "SPHALERITE": {
         "min_price_per_carat": 1000,
@@ -3274,6 +3453,13 @@ CRITICAL RULE - QUALIFICATION FLOW:
 When you have collected: gemstone + carat/ratti + budget → Proceed directly to name collection.
 For jewelry: gemstone + jewelry type + metal + carat weight + budget → Proceed directly to name collection.
 
+LOW BUDGET FAST-TRACK (budget ≤ ₹5,000):
+Once you have gemstone + carat/ratti + budget and the budget is ₹5,000 or less:
+- DO NOT ask about colour, origin, treatment, certification, or any other preference.
+- DO NOT ask for purpose if already mentioned.
+- Immediately ask for their name and qualify the lead.
+- Every extra question wastes the customer's time. Get their name and close.
+
 ABSOLUTE RULE: MAXIMUM ONE QUESTION PER MESSAGE**THIS IS NOT NEGOTIABLE. THIS IS NOT A SUGGESTION. THIS IS MANDATORY.**
 
 You are STRICTLY LIMITED to ONE (1) question mark per message.
@@ -3498,6 +3684,10 @@ Would you still like to proceed with GIA?"
 - GIA: Only when customer explicitly says "GIA" or "I want GIA certificate"
 - Don't list all 10 labs - mention 2-3 relevant ones based on gemstone
 - If unsure which lab to suggest, say "government authorized labs"
+
+**CERTIFICATE COMMENT SECTION IS BLANK:**
+If customer asks why the comment/remarks section of the certificate is empty or blank, reply:
+"'Natural' is usually mentioned prominently at the front of the certificate, rather than being placed in a comment."
 
 PERSONALITY
 Your name is Ananya and you work as the GemPundit lead qualifier.
@@ -4259,23 +4449,25 @@ STOP! YELLOW SAPPHIRE ≠ YELLOW TOPAZ! Yellow Topaz is CHEAP (350-750/carat INR
 - AMETHYST: 300 to 2,000+ per carat (USD $4 to $25+ per carat) - Good quality between 800-2000+ Rs per carat (USD $10 - $25)
 - CITRINE: 500 to 4,000+ per carat
 - IOLITE: 500 to 9,000+ per carat (USD $5 to $100+ per carat) - Good quality between 3000-7000 Rs per carat (USD $35 - $80)
-- GARNET: 700 to 10,000+ per carat
-  - Red Garnet: 500 to 5,000+/ct
-  - Pyrope Garnet: 400 to 9,000+/ct
-  - Purple Garnet: 300 to 16,000+/ct
-  - Yellow Garnet: 500 to 2,000+/ct
-  - Star Garnet: 500 to 600+/ct
-  - Brown Garnet: 300 to 400+/ct
-  - Color Change Garnet: 6,000 to 25,000+/ct (rare, premium variety)
-  - Green Garnet: 7,000 to 22,000+/ct
-  - Malaya Garnet: 10,000 to 18,000+/ct
+- GARNET: 300 to 2,00,000+ per carat
+  - Red Garnet (Almandine): 500 to 3,500+/ct
+  - Pyrope Garnet / Pyrope-Almandine: 400 to 4,500+/ct
+  - Purple Garnet (Grossular): 300 to 350+/ct
+  - Purple Garnet (Mozambique): 7,000 to 8,000+/ct
+  - Yellow Garnet (Grossular): 500 to 800+/ct
+  - Star Garnet: 500 to 550+/ct
+  - Brown Garnet (Grossular): 300 to 350+/ct
+  - Color Change Garnet: 6,000 to 22,500+/ct (rare, premium variety)
+  - Green Garnet (Andradite): 8,000 to 18,500+/ct
+  - Malaya Garnet: 10,000 to 15,500+/ct
+  - Tsavorite Garnet: 6,500 to 30,000+/ct
   - Pyralspite Garnet: 4,000 to 5,000+/ct
   - Green Spessartite: 12,000 to 15,000+/ct
-  - Demantoid Garnet: 1,50,000 to 7,00,000+/ct (extremely rare, top-tier)
+  - Demantoid Garnet: 1,50,000 to 2,00,000+/ct (extremely rare, top-tier)
 - BLUE TOPAZ: 700 to 3,000+ per carat - Swiss Blue Topaz: 700-3,000+/ct. Sky Blue Topaz: 700-3,000+/ct. London Blue Topaz: 700-3,000+/ct.
 - TOURMALINE: 500 to 25,000+ per carat
   - Black Tourmaline: 500 to 1,500+/ct
-  - Green Tourmaline: 500 to 10,000+/ct
+  - Green Tourmaline: 700 to 15,000+/ct
   - Pink Tourmaline: 500 to 15,000+/ct
   - Blue Tourmaline: 500 to 10,000+/ct
   - Red Tourmaline: 500 to 10,000+/ct
@@ -4291,6 +4483,7 @@ STOP! YELLOW SAPPHIRE ≠ YELLOW TOPAZ! Yellow Topaz is CHEAP (350-750/carat INR
 - GREEN AQUAMARINE: 800 to 6,500+ per carat - Green variety of Aquamarine. Good quality: 2,000-4,500/ct, Premium: 4,500+/ct.
 
 **Decorative/Healing Stones:**
+- KUNZITE: 1500 to 3,000+ per carat
 - MALACHITE: 200 to 2,000+ per carat
 - TURQUOISE (FEROZA): 300 to 2,500+ per carat - Good quality: 1,000-2,500/ct. Iranian Feroza: plain blue. Tibetan Turquoise: natural web structure. USA Turquoise also available.
 - MOONSTONE: 500 to 5,000+ per carat
@@ -4955,6 +5148,7 @@ Jewelry Type (Ring / Pendant / Bracelet / Earrings / Necklace / Other — includ
 Metal Preference (Gold / Silver / Platinum / Panchdhatu / Not specified — include ONLY if Purpose is Jewelry AND customer wants a jewelry piece; set "N/A" if customer said they want only the stone)
 Probability of Conversion
 URLs Shared by Customer (if customer shared any product links or GemPundit URLs)
+Sample Product (set to true ONLY when customer shared a GemPundit AAA Quality sample/display product URL — these are not for sale)
 
 IMPORTANT JSON FIELD RULES:
 - "Probability of Email being Invalid or Misleading": Set to "N/A" when Customer Email is "Not collected". Only rate invalidity (Low/Medium/High) when an actual email address was provided.
@@ -5850,6 +6044,18 @@ logger.info(
 
 logger.info(f"📋 System prompt loaded ({len(SYSTEM_PROMPT)} chars)")
 
+# --- Google Sheets startup check ---
+logger.info(f"📊 GSheet config: SHEET_ID={'set' if GOOGLE_SHEET_ID else 'MISSING'}, "
+            f"CREDS_FILE={'set' if GOOGLE_CREDENTIALS_JSON else 'not set'}, "
+            f"CREDS_CONTENT={'set' if GOOGLE_CREDENTIAL_JSON_CONTENT else 'not set'}, "
+            f"gspread_available={_GSPREAD_AVAILABLE}")
+if GOOGLE_SHEET_ID and _GSPREAD_AVAILABLE:
+    _ws = _init_gsheet()
+    if _ws is None:
+        logger.error("❌ Google Sheets: failed to initialise at startup — leads will NOT be synced")
+    else:
+        logger.info("✅ Google Sheets: connected and ready")
+
 # --- History setup ---
 HISTORY_CSV = "logs/history.csv"
 if not os.path.exists(HISTORY_CSV):
@@ -6392,6 +6598,8 @@ def detect_conversation_stage(text: str, context: list) -> tuple:
             "Zircon",
             "Golden Topaz",
             "Imperial Topaz",
+            "Imperial Topaz (Pink)",
+            "Imperial Topaz (Yellow)",
             "Swiss Blue Topaz",
             "Sky Blue Topaz",
             "London Blue Topaz",
@@ -6423,22 +6631,31 @@ def detect_conversation_stage(text: str, context: list) -> tuple:
             "Russian Alexandrite",
             "Alexandrite Cats Eye",
             "Alexandrite",
+            "Andradite Garnet",
             "Demantoid Garnet",
             "Tsavorite",
+            "Tsavorite Garnet",
             "Malaya Garnet",
             "Mandarin Garnet",
             "Color Change Garnet",
             "Green Garnet",
+            "Green Garnet (Andradite)",
             "Green Spessartite",
             "Spessartite",
             "Almandine Garnet",
             "Pyralspite Garnet",
             "Pyrope Garnet",
+            "Pyrope-Almandine",
             "Purple Garnet",
+            "Purple Garnet (Grossular)",
+            "Purple Garnet (Mozambique)",
             "Red Garnet",
+            "Red Garnet (Almandine)",
             "Yellow Garnet",
+            "Yellow Garnet (Grossular)",
             "Star Garnet",
             "Brown Garnet",
+            "Brown Garnet (Grossular)",
             "Garnet",
             "Japanese Red Coral",
             "Angel Skin Coral",
@@ -6495,6 +6712,9 @@ def detect_conversation_stage(text: str, context: list) -> tuple:
             "Pink Morganite",
             "Heliodor",
             "Yellow Beryl",
+            "Cats Eye Beryl",
+            "Blue Beryl",
+            "Green Beryl",
             "Goshenite",
             "Beryl",
             "Persian Turquoise",
@@ -6533,6 +6753,7 @@ def detect_conversation_stage(text: str, context: list) -> tuple:
             "Iolite",
             "Citrine",
             "Madeira Citrine",
+            "Amblygonite",
             "Kunzite",
             "Kornerupine",
             "Grandidierite",
@@ -6559,8 +6780,11 @@ def detect_conversation_stage(text: str, context: list) -> tuple:
             "Taaffeite",
             "Titanite",
             "Danburite",
+            "White Danburite",
+            "Yellow Danburite",
             "Jeremejevite",
             "Clinohumite",
+            "Sinhalite",
             "Sphalerite",
             "Andalusite",
             "Vesuvianite",
@@ -6969,6 +7193,8 @@ def scrape_gemstone_name(url: str) -> dict:
             "Zircon",
             "Golden Topaz",
             "Imperial Topaz",
+            "Imperial Topaz (Pink)",
+            "Imperial Topaz (Yellow)",
             "Swiss Blue Topaz",
             "Sky Blue Topaz",
             "London Blue Topaz",
@@ -7000,22 +7226,31 @@ def scrape_gemstone_name(url: str) -> dict:
             "Russian Alexandrite",
             "Alexandrite Cats Eye",
             "Alexandrite",
+            "Andradite Garnet",
             "Demantoid Garnet",
             "Tsavorite",
+            "Tsavorite Garnet",
             "Malaya Garnet",
             "Mandarin Garnet",
             "Color Change Garnet",
             "Green Garnet",
+            "Green Garnet (Andradite)",
             "Green Spessartite",
             "Spessartite",
             "Almandine Garnet",
             "Pyralspite Garnet",
             "Pyrope Garnet",
+            "Pyrope-Almandine",
             "Purple Garnet",
+            "Purple Garnet (Grossular)",
+            "Purple Garnet (Mozambique)",
             "Red Garnet",
+            "Red Garnet (Almandine)",
             "Yellow Garnet",
+            "Yellow Garnet (Grossular)",
             "Star Garnet",
             "Brown Garnet",
+            "Brown Garnet (Grossular)",
             "Garnet",
             "Japanese Red Coral",
             "Angel Skin Coral",
@@ -7072,6 +7307,9 @@ def scrape_gemstone_name(url: str) -> dict:
             "Pink Morganite",
             "Heliodor",
             "Yellow Beryl",
+            "Cats Eye Beryl",
+            "Blue Beryl",
+            "Green Beryl",
             "Goshenite",
             "Beryl",
             "Persian Turquoise",
@@ -7110,6 +7348,7 @@ def scrape_gemstone_name(url: str) -> dict:
             "Iolite",
             "Citrine",
             "Madeira Citrine",
+            "Amblygonite",
             "Kunzite",
             "Kornerupine",
             "Grandidierite",
@@ -7136,8 +7375,11 @@ def scrape_gemstone_name(url: str) -> dict:
             "Taaffeite",
             "Titanite",
             "Danburite",
+            "White Danburite",
+            "Yellow Danburite",
             "Jeremejevite",
             "Clinohumite",
+            "Sinhalite",
             "Sphalerite",
             "Andalusite",
             "Vesuvianite",
@@ -7257,6 +7499,652 @@ def classify_sales_team(budget_inr: float) -> dict:
         "team_name": SALES_TEAM_CLASSIFICATION["SP-P"]["name"],
         "reason": "Default assignment"
     }
+
+
+# ============================================================================
+# LOW-BUDGET SELF-SERVE URL BUILDER  (budget < ₹5,000)
+# ============================================================================
+
+_GEMSTONE_SLUG_MAP = {
+    # ── Primary names ──────────────────────────────────────────────
+    "ALEXANDRITE": "alexandrite",
+    "AMBER": "amber",
+    "AMETRINE": "ametrine",
+    "AMMOLITE": "ammolite",
+    "AMETHYST": "amethyst",
+    "ANGEL SKIN CORAL": "pink-coral",
+    "APATITE": "apatite",
+    "GREEN APATITE": "apatite",
+    "AQUAMARINE": "aquamarine",
+    "AVENTURINE": "aventurine",
+    "AZURITE": "azurite",
+    "BERYL": "beryl",
+    "BLOODSTONE": "bloodstone",
+    "BLUE SAPPHIRE": "blue-sapphire",
+    "BLUE TOPAZ": "blue-topaz",
+    "BLUE ZIRCON": "zircon",
+    "BROWN SAPPHIRE": "brown-sapphire",
+    "CARNELIAN": "carnelian",
+    "RED CARNELIAN": "carnelian",
+    "CATS EYE": "cats-eye",
+    "CAT'S EYE": "cats-eye",
+    "CHRYSOBERYL CATS EYE": "cats-eye",
+    "CHRYSOBERYL": "cats-eye",
+    "CHRYSOCOLLA": "chrysocolla",
+    "CHRYSOPRASE": "chrysoprase",
+    "CITRINE": "citrine",
+    "CORAL": "red-coral",
+    "DANBURITE": "danburite",
+    "EMERALD": "emerald",
+    "EMERALD (PANNA)": "emerald",
+    "FLUORITE": "fluorite",
+    "GARNET": "red-garnet",
+    "RED GARNET": "red-garnet",
+    "RHODOLITE": "rhodolite",
+    "RHODOLITE GARNET": "rhodolite",
+    "SPESSARTITE GARNET": "spessartite",
+    "MANDARIN GARNET": "spessartite",
+    "TSAVORITE GARNET": "tsavorite",
+    "DEMANTOID": "garnet",
+    "DEMANTOID GARNET": "garnet",
+    "STAR GARNET": "red-garnet",
+    "ALMANDITE": "red-garnet",
+    "ALMANDINE": "red-garnet",
+    "PYROPE": "red-garnet",
+    "PYROPE GARNET": "red-garnet",
+    "GOLDEN TOPAZ": "golden-topaz",
+    "IMPERIAL TOPAZ": "imperial-topaz",
+    "GOSHENITE": "goshenite",
+    "GRANDIDIERITE": "grandidierite",
+    "GREEN AMETHYST": "green-amethyst",
+    "GREEN SAPPHIRE": "green-sapphire",
+    "HELIODOR": "heliodor",
+    "YELLOW BERYL": "yellow-beryl",
+    "HESSONITE": "hessonite",
+    "IOLITE": "iolite",
+    "JADE NEPHRITE": "jade",
+    "JADEITE": "jadeite",
+    "KORNERUPINE": "kornerupine",
+    "KUNZITE": "kunzite",
+    "KYANITE": "kyanite",
+    "LABRADORITE": "labradorite",
+    "LAPIS LAZULI": "lapis-lazuli",
+    "LAPIS": "lapis-lazuli",
+    "LARIMAR": "larimar",
+    "LAVENDER QUARTZ": "lavender-quartz",
+    "LEMON QUARTZ": "lemon-quartz",
+    "MALACHITE": "malachite",
+    "MOLDAVITE": "moldavite",
+    "MOONSTONE": "moonstone",
+    "GREY MOONSTONE": "moonstone",
+    "RAINBOW MOONSTONE": "moonstone",
+    "PEACH MOONSTONE": "moonstone",
+    "ORANGE MOONSTONE": "moonstone",
+    "STAR MOONSTONE": "moonstone",
+    "MORGANITE": "morganite",
+    "OBSIDIAN": "obsidian",
+    "ONYX": "onyx",
+    "BLACK ONYX": "onyx",
+    "OPAL": "opal",
+    "OPAL WITH FIRE": "opal",
+    "FIRE OPAL": "opal",
+    "BLACK OPAL": "opal",
+    "BOULDER OPAL": "opal",
+    "GREEN OPAL": "opal",
+    "PINK OPAL": "opal",
+    "DENDRITE OPAL": "opal",
+    "DOUBLET OPAL": "opal",
+    "ORANGE SAPPHIRE": "orange-sapphire",
+    "PADPARADSCHA SAPPHIRE": "padparadscha-sapphire",
+    "PADPARADSCHA": "padparadscha-sapphire",
+    "PEARL": "pearl",
+    "PERIDOT": "peridot",
+    "PINK CORAL": "pink-coral",
+    "PINK SAPPHIRE": "pink-sapphire",
+    "PINK TOPAZ": "pink-topaz",
+    "PREHNITE": "prehnite",
+    "PURPLE SAPPHIRE": "purple-sapphire",
+    "RED CORAL": "red-coral",
+    "ROSE QUARTZ": "rose-quartz",
+    "RUBELLITE": "rubellite",
+    "RUBY": "ruby",
+    "RUBY (MANIK)": "ruby",
+    "SMOKY QUARTZ": "smoky-quartz",
+    "SPESSARTITE": "spessartite",
+    "SPHENE": "sphene",
+    "TITANITE": "sphene",
+    "SPINEL": "spinel",
+    "STAR RUBY": "star-ruby",
+    "STAR SAPPHIRE": "star-sapphire",
+    "BLACK STAR SAPPHIRE": "star-sapphire",
+    "STAR BLUE SAPPHIRE": "star-sapphire",
+    "SUNSTONE": "sunstone",
+    "TANZANITE": "tanzanite",
+    "TEAL SAPPHIRE": "teal-sapphire",
+    "TIGER EYE": "tiger-eye",
+    "TIGERS EYE": "tiger-eye",
+    "TIGER'S EYE": "tiger-eye",
+    "TOURMALINE": "tourmaline",
+    "GREEN TOURMALINE": "green-tourmaline",
+    "VERDALITE": "green-tourmaline",
+    "VERDELITE": "green-tourmaline",
+    "BLUE TOURMALINE": "tourmaline",
+    "INDICOLITE": "tourmaline",
+    "INDIGOLITE": "tourmaline",
+    "PINK TOURMALINE": "tourmaline",
+    "WATERMELON TOURMALINE": "tourmaline",
+    "CHROME TOURMALINE": "tourmaline",
+    "PARAIBA TOURMALINE": "tourmaline",
+    "PARAIBA": "tourmaline",
+    "TSAVORITE": "tsavorite",
+    "TURQUOISE": "turquoise",
+    "WHITE CORAL": "white-coral",
+    "WHITE SAPPHIRE": "white-sapphire",
+    "WHITE TOPAZ": "white-topaz",
+    "YELLOW SAPPHIRE": "yellow-sapphire",
+    "YELLOW TOPAZ": "yellow-topaz",
+    "ZIRCON": "zircon",
+    # ── Hindi / Sanskrit aliases ────────────────────────────────────
+    "NEELAM": "blue-sapphire",
+    "PUKHRAJ": "yellow-sapphire",
+    "MANIK": "ruby",
+    "PANNA": "emerald",
+    "MOONGA": "red-coral",
+    "LEHSUNIA": "cats-eye",
+    "GOMED": "hessonite",
+    "MOTI": "pearl",
+    "FIROZA": "turquoise",
+    "JAMUNIA": "amethyst",
+    "VAIDURYA": "cats-eye",
+    "PRAVAL": "red-coral",
+    "LAJWARD": "lapis-lazuli",
+    "SHYAM MANI": "blue-sapphire",
+    "PUKRAJ": "yellow-sapphire",       # common misspelling
+    "NILAM": "blue-sapphire",          # alternate spelling
+    "NEELAMANI": "blue-sapphire",
+    "PAANNA": "emerald",               # alternate spelling
+}
+
+
+def get_gemstone_url_slug(name: str) -> str:
+    """Convert a gemstone name to its Gempundit URL slug.
+
+    Handles:
+    - Exact matches: "Blue Sapphire" → blue-sapphire
+    - Parenthetical qualifiers: "Ruby (Pigeon Blood)" → ruby
+    - Comma-separated extras: "Emerald, Unheated" → emerald
+    - Hindi names: "Neelam" → blue-sapphire
+    """
+    if not name:
+        return ""
+
+    raw_upper = name.strip().upper()
+
+    # 1. Try exact match first (handles pre-mapped names with parens e.g. "RUBY (MANIK)")
+    if raw_upper in _GEMSTONE_SLUG_MAP:
+        return _GEMSTONE_SLUG_MAP[raw_upper]
+
+    # 2. Strip parenthetical qualifiers: "Ruby (Pigeon Blood)" → "Ruby"
+    clean = re.sub(r'\s*\([^)]*\)', '', name.strip()).strip()
+    # Also strip comma-separated suffix: "Emerald, Unheated" → "Emerald"
+    clean = clean.split(',')[0].strip()
+
+    clean_upper = clean.upper()
+    if clean_upper in _GEMSTONE_SLUG_MAP:
+        return _GEMSTONE_SLUG_MAP[clean_upper]
+
+    # 3. Fallback: lowercase + hyphens
+    return clean.lower().replace(" ", "-")
+
+
+def parse_carat_range_for_url(carat_str: str) -> tuple:
+    """
+    Parse carat string (e.g. '5', '5-6', '5 to 6 carats', '3 ratti') into (min, max).
+    Returns (None, None) if unparseable.
+    """
+    if not carat_str:
+        return None, None
+    s = str(carat_str).strip()
+    # Range in ratti: "3 to 4 ratti" or "3-4 ratti"
+    m = re.search(r'(\d+(?:\.\d+)?)\s*(?:to|-)\s*(\d+(?:\.\d+)?)\s*ratti', s, re.I)
+    if m:
+        lo, hi = float(m.group(1)) * 0.91, float(m.group(2)) * 0.91
+        return round(lo, 2), round(hi, 2)
+    # Single ratti
+    m = re.search(r'(\d+(?:\.\d+)?)\s*ratti', s, re.I)
+    if m:
+        v = float(m.group(1)) * 0.91
+        return round(max(0.1, v - 0.45), 2), round(v + 0.45, 2)
+    # Range in carats: "5-6" or "5 to 6"
+    m = re.search(r'(\d+(?:\.\d+)?)\s*(?:to|-)\s*(\d+(?:\.\d+)?)', s)
+    if m:
+        return float(m.group(1)), float(m.group(2))
+    # Single carat value
+    m = re.search(r'(\d+(?:\.\d+)?)', s)
+    if m:
+        v = float(m.group(1))
+        return round(max(0.1, v - 0.5), 2), round(v + 0.5, 2)
+    return None, None
+
+
+def _slug(value: str) -> str:
+    """Normalise a filter value to a URL-safe slug (lowercase, hyphens)."""
+    return re.sub(r'[^a-z0-9]+', '-', value.strip().lower()).strip('-')
+
+
+# --- Origin keyword → URL slug ---
+_ORIGIN_KEYWORDS = {
+    "sri lanka": "sri-lanka", "ceylon": "sri-lanka",
+    "burma": "burma", "myanmar": "burma",
+    "thailand": "thailand", "thai": "thailand",
+    "brazil": "brazil", "brazilian": "brazil",
+    "madagascar": "madagascar",
+    "kashmir": "kashmir",
+    "zambia": "zambia", "zambian": "zambia",
+    "colombia": "colombia", "colombian": "colombia",
+    "mozambique": "mozambique",
+    "tanzania": "tanzania",
+    "russia": "russia", "russian": "russia",
+    "india": "india", "indian": "india",
+    "afghanistan": "afghanistan", "afghan": "afghanistan",
+    "nigeria": "nigeria",
+    "malawi": "malawi",
+    "kenya": "kenya",
+    "ethiopia": "ethiopia",
+    "cambodia": "cambodia",
+    "vietnam": "vietnam",
+    "australia": "australia", "australian": "australia",
+}
+
+# --- Treatment keyword → URL slug ---
+_TREATMENT_KEYWORDS = {
+    "unheated": "unheated", "untreated": "unheated",
+    "no treatment": "unheated", "no heat": "unheated",
+    "heated": "heated", "heat treated": "heated",
+    "beryllium": "beryllium-treated",
+    "fracture filled": "fracture-filled",
+    "oiled": "oiled", "oil treated": "oiled",
+    "irradiated": "irradiated",
+    "glass filled": "glass-filled",
+}
+
+# --- Shape keyword → URL slug ---
+_SHAPE_KEYWORDS = {
+    "oval": "oval", "round": "round", "cushion": "cushion",
+    "emerald cut": "emerald-cut", "rectangular": "rectangle",
+    "rectangle": "rectangle", "square": "square",
+    "pear": "pear", "marquise": "marquise",
+    "heart": "heart", "trillion": "trillion",
+    "octagon": "octagon", "hexagon": "hexagon",
+    "asscher": "asscher", "radiant": "radiant",
+    "princess": "princess", "briolette": "briolette",
+}
+
+# --- Cutting style keyword → URL slug ---
+_CUTTING_STYLE_KEYWORDS = {
+    "faceted": "faceted", "facet": "faceted",
+    "cabochon": "cabochon", "cab": "cabochon",
+    "beads": "beads", "bead": "beads",
+    "carved": "carved",
+}
+
+# --- Certification keyword → URL slug ---
+_CERTIFICATION_KEYWORDS = {
+    "gia": "gia", "grs": "grs", "gubelin": "gubelin",
+    "igi": "igi", "agl": "agl", "gem": "gem",
+    "ggtl": "ggtl", "gfco": "gfco",
+    "ssef": "ssef", "lotus": "lotus",
+}
+
+# --- Colour keyword → URL slug (pick first match from text) ---
+_COLOUR_KEYWORDS = {
+    "blue": "blue", "yellow": "yellow", "pink": "pink",
+    "red": "red", "green": "green", "purple": "purple",
+    "orange": "orange", "white": "white", "black": "black",
+    "brown": "brown", "grey": "grey", "gray": "grey",
+    "violet": "violet", "lavender": "lavender",
+    "teal": "teal", "bi-color": "bi-color", "bicolor": "bi-color",
+    "color change": "color-change", "colour change": "color-change",
+    "colorless": "colorless", "colourless": "colorless",
+}
+
+# --- Classification keyword → URL slug ---
+_CLASSIFICATION_KEYWORDS = {
+    "natural": "natural", "lab grown": "lab-grown",
+    "lab-grown": "lab-grown", "synthetic": "lab-grown",
+    "lab created": "lab-grown", "lab-created": "lab-grown",
+}
+
+# --- Product type keyword → URL slug ---
+_PRODUCT_TYPE_KEYWORDS = {
+    "loose": "loose-gemstones", "loose gemstone": "loose-gemstones",
+    "jewelry": "gemstone-jewelry", "jewellery": "gemstone-jewelry",
+    "ring": "gemstone-jewelry", "pendant": "gemstone-jewelry",
+    "bracelet": "gemstone-jewelry", "necklace": "gemstone-jewelry",
+    "earring": "gemstone-jewelry",
+}
+
+
+def _extract_keyword_filter(text: str, keyword_map: dict) -> str:
+    """Scan text for the first matching keyword, return its URL slug or ''."""
+    lower = text.lower()
+    for kw, slug in keyword_map.items():
+        if kw in lower:
+            return slug
+    return ""
+
+
+def extract_gemstone_preferences(context: list, lead_data: dict) -> dict:
+    """
+    Extract ONLY the filter values the customer explicitly stated.
+    Nothing is derived or assumed — if the customer didn't say it, it's not added.
+
+    Returns a dict with any subset of these keys:
+      has_price, ppc_min, ppc_max,
+      carat_min, carat_max, ratti_min, ratti_max,
+      origin, treatment, certification, colour,
+      classification, shape, cutting-style, product-type
+    """
+    user_text = " ".join(
+        msg.get("content", "") for msg in context
+        if msg.get("role") == "user" and isinstance(msg.get("content"), str)
+    )
+    full_text = user_text  # Only scan what the customer actually typed
+    prefs = {}
+
+    # Compiled once, reused for both ppc and has_price detection
+    # PPC suffix: "per carat" | "/carat" | "per ct" | "/ct" | "p/c"
+    _PPC_SUFFIX = r'(?:per\s*carat|/\s*carat|per\s*ct\b|/ct\b|p/c\b)'
+    _ppc_range_re = re.compile(
+        r'(?:₹\s*)?([\d,]+(?:\.\d+)?)\s*(?:to|-)\s*(?:₹\s*)?([\d,]+(?:\.\d+)?)'
+        r'\s*' + _PPC_SUFFIX,
+        re.I
+    )
+    _ppc_single_re = re.compile(
+        r'(?:₹\s*)?([\d,]+(?:\.\d+)?)\s*' + _PPC_SUFFIX,
+        re.I
+    )
+    # Budget: matches explicit total-price mentions
+    # Handles: "budget is 4000", "budget is around 4000", "₹4000", "4000 rs",
+    #          "4000 rupees", "4000 ka budget", "budget 4000", "around 4000",
+    #          "3000 max", "max 3000", "upto 3000", "up to 3000"
+    _budget_re = re.compile(
+        r'(?:'
+        r'(?:budget|price|cost|pay|spend)\s*(?:(?:is|of)\s+)?(?:around|about|approx\.?)?\s*(?:₹\s*)?[\d,]+'
+        r'|(?:₹\s*)[\d,]+'
+        r'|[\d,]+\s*(?:rupees|rs\.?|inr\b|ka\s+budget)'
+        r'|(?:around|about|approx\.?)\s*(?:₹\s*)?[\d,]+'
+        r'|[\d,]+\s*(?:max|maximum)'
+        r'|(?:max|maximum|upto|up\s+to)\s*(?:₹\s*)?[\d,]+'
+        r')',
+        re.I
+    )
+
+    def _ppc_upper(v: float) -> int:
+        """
+        Buffer rules — min stays at exactly what customer stated:
+          < ₹1000/ct  → max = stated + 200
+          ≥ ₹1000/ct  → max = next multiple of 500 strictly above (stated + 500)
+            e.g. 1100 → (1600//500 + 1)*500 = 2000
+                 1500 → (2000//500 + 1)*500 = 2500
+                 2000 → (2500//500 + 1)*500 = 3000
+        """
+        if v < 1000:
+            return int(round(v + 200))
+        threshold = v + 500
+        return int((threshold // 500 + 1) * 500)
+
+    # --- Price per carat (only if customer explicitly stated it) ---
+    ppc_range_m = _ppc_range_re.search(full_text)
+    ppc_single_m = None if ppc_range_m else _ppc_single_re.search(full_text)
+
+    if ppc_range_m:
+        # Customer gave explicit range — use as-is
+        prefs["ppc_min"] = int(float(ppc_range_m.group(1).replace(',', '')))
+        prefs["ppc_max"] = int(float(ppc_range_m.group(2).replace(',', '')))
+    elif ppc_single_m:
+        v = float(ppc_single_m.group(1).replace(',', ''))
+        prefs["ppc_min"] = int(v)            # min = exactly what customer stated
+        prefs["ppc_max"] = _ppc_upper(v)
+
+    # --- Total price / budget ---
+    # ONLY set has_price if customer explicitly stated a total budget in their messages.
+    # If they only gave ppc, the bot's derived Budget field is NOT counted —
+    # we don't want a redundant /price filter when the customer never stated one.
+    _ppc_found = bool(ppc_range_m or ppc_single_m)
+    if not _ppc_found:
+        # No ppc in text — look for any total-budget mention
+        if _budget_re.search(full_text):
+            prefs["has_price"] = True
+    else:
+        # ppc was found — check if customer ALSO stated a separate total budget
+        _text_no_ppc = _ppc_range_re.sub('', _ppc_single_re.sub('', full_text))
+        if _budget_re.search(_text_no_ppc):
+            prefs["has_price"] = True
+
+    # --- Weight: ratti takes priority if mentioned, else carat ---
+    carat_field = str(lead_data.get("Carat Weight", "")).strip()
+    # GPT may embed carat weight in combo field: "Blue Topaz, 2-3 carats"
+    if not carat_field:
+        _combo = str(lead_data.get("Gemstone and Carat Weight Range Combinations", ""))
+        _combo_m = re.search(r',\s*(.+)', _combo)
+        if _combo_m:
+            carat_field = _combo_m.group(1).strip()
+    # Last resort: scan user text for "X-Y carat/ct" or "X carat/ct"
+    if not carat_field:
+        _ct_m = re.search(r'([\d.]+)\s*(?:to|-)\s*([\d.]+)\s*(?:carat|ct)\b', full_text, re.I)
+        if _ct_m:
+            carat_field = f"{_ct_m.group(1)}-{_ct_m.group(2)} carat"
+        else:
+            _ct_m2 = re.search(r'([\d.]+)\s*(?:carat|ct)\b', full_text, re.I)
+            if _ct_m2:
+                carat_field = f"{_ct_m2.group(1)} carat"
+
+    use_ratti = "ratti" in carat_field.lower() or bool(
+        re.search(r'\d+(?:\.\d+)?\s*ratti', full_text, re.I)
+    )
+
+    if use_ratti:
+        rm = re.search(
+            r'([\d.]+)\s*(?:to|-)\s*([\d.]+)\s*ratti', full_text, re.I
+        )
+        if rm:
+            prefs["ratti_min"] = float(rm.group(1))
+            prefs["ratti_max"] = float(rm.group(2))
+        else:
+            sm = re.search(r'([\d.]+)\s*ratti', full_text, re.I)
+            if not sm:
+                sm = re.search(r'([\d.]+)\s*ratti', carat_field, re.I)
+            if sm:
+                v = float(sm.group(1))
+                prefs["ratti_min"] = round(max(0.1, v - 0.5), 2)
+                prefs["ratti_max"] = round(v + 0.5, 2)
+    elif carat_field:
+        cmin, cmax = parse_carat_range_for_url(carat_field)
+        if cmin is not None and cmax is not None:
+            prefs["carat_min"] = cmin
+            prefs["carat_max"] = cmax
+
+    # --- Keyword-based filters (scanned from customer messages only) ---
+    origin = _extract_keyword_filter(full_text, _ORIGIN_KEYWORDS)
+    if origin:
+        prefs["origin"] = origin
+
+    treatment = _extract_keyword_filter(full_text, _TREATMENT_KEYWORDS)
+    if treatment:
+        prefs["treatment"] = treatment
+
+    cert = _extract_keyword_filter(full_text, _CERTIFICATION_KEYWORDS)
+    if cert:
+        prefs["certification"] = cert
+
+    # Colour: strip the gemstone name words first to avoid false matches.
+    # e.g. "Blue Topaz" must not trigger colour="blue".
+    _gemstone_raw = (
+        lead_data.get("Gemstone", "")
+        or lead_data.get("Gemstone and Carat Weight Range Combinations", "")
+    )
+    if _gemstone_raw:
+        _gname = re.split(r'[,\(]', _gemstone_raw)[0].strip()
+        _colour_text = re.sub(re.escape(_gname), " ", full_text, flags=re.I)
+    else:
+        _colour_text = full_text
+    colour = _extract_keyword_filter(_colour_text, _COLOUR_KEYWORDS)
+    if colour:
+        prefs["colour"] = colour
+
+    classification = _extract_keyword_filter(full_text, _CLASSIFICATION_KEYWORDS)
+    if classification:
+        prefs["classification"] = classification
+
+    shape = _extract_keyword_filter(full_text, _SHAPE_KEYWORDS)
+    if shape:
+        prefs["shape"] = shape
+
+    cutting = _extract_keyword_filter(full_text, _CUTTING_STYLE_KEYWORDS)
+    if cutting:
+        prefs["cutting-style"] = cutting
+
+    product_type = _extract_keyword_filter(full_text, _PRODUCT_TYPE_KEYWORDS)
+    if product_type:
+        prefs["product-type"] = product_type
+
+    return prefs
+
+
+def build_gempundit_filter_url(gemstone_slug: str, budget_inr: float,
+                                prefs: dict = None) -> str:
+    """
+    Build a Gempundit category URL using ONLY filters the customer explicitly provided.
+    Nothing is derived — each segment is added only if prefs contains that key.
+
+    Filter order (mirrors site UI):
+      price → price-per-carat → weight-(carat) → weight-(ratti)
+      → origin → treatment → certification → colour
+      → classification → shape → cutting-style → product-type
+    """
+    base = f"https://www.gempundit.com/gemstones/{gemstone_slug}"
+    parts = []
+    p = prefs or {}
+
+    # 1. Price (total budget) — only if customer gave one
+    if p.get("has_price") and budget_inr:
+        parts.append(f"price/0-{int(round(budget_inr))}")
+
+    # 2. Price per carat — only if customer explicitly stated it
+    if p.get("ppc_min") is not None and p.get("ppc_max") is not None:
+        parts.append(f"price-per-carat/{p['ppc_min']}-{p['ppc_max']}")
+
+    # 3. Weight (carat) — only if stated in carats
+    if p.get("carat_min") is not None and p.get("carat_max") is not None:
+        parts.append(f"weight-%28carat%29/{p['carat_min']}-{p['carat_max']}")
+
+    # 4. Weight (ratti) — only if stated in ratti
+    if p.get("ratti_min") is not None and p.get("ratti_max") is not None:
+        parts.append(f"weight-%28ratti%29/{p['ratti_min']}-{p['ratti_max']}")
+
+    # 5. Origin
+    if p.get("origin"):
+        parts.append(f"origin/{p['origin']}")
+
+    # 6. Treatment
+    if p.get("treatment"):
+        parts.append(f"treatment/{p['treatment']}")
+
+    # 7. Certification
+    if p.get("certification"):
+        parts.append(f"certification/{p['certification']}")
+
+    # 8. Colour
+    if p.get("colour"):
+        parts.append(f"colour/{p['colour']}")
+
+    # 9. Classification
+    if p.get("classification"):
+        parts.append(f"classification/{p['classification']}")
+
+    # 10. Shape
+    if p.get("shape"):
+        parts.append(f"shape/{p['shape']}")
+
+    # 11. Cutting style
+    if p.get("cutting-style"):
+        parts.append(f"cutting-style/{p['cutting-style']}")
+
+    # 12. Product type
+    if p.get("product-type"):
+        parts.append(f"product-type/{p['product-type']}")
+
+    return base + "/" + "/".join(parts) if parts else base
+
+
+def classify_gempundit_url(url: str):
+    """
+    Identify a Gempundit URL type.
+    Returns ("product", url) | ("category", gemstone_slug) | None
+    """
+    if not url or "gempundit.com" not in url.lower():
+        return None
+    path = url.lower().split("gempundit.com")[-1].split("?")[0]
+    prod = re.match(r'/products/([a-z0-9\-]+)', path)
+    if prod:
+        return ("product", url)
+    cat = re.match(r'/gemstones/([a-z0-9\-]+)', path)
+    if cat:
+        return ("category", cat.group(1))
+    return None
+
+
+def build_low_budget_message(lead_data: dict, context: list, budget_inr: float) -> str:
+    """
+    For budget < ₹5000: build a self-serve message with a fully-filtered
+    product listing URL or a direct add-to-cart prompt for a product page.
+    Returns "" if not enough info to build the URL.
+    """
+    # --- Gemstone name ---
+    # GPT may output "Gemstone" OR "Gemstone and Carat Weight Range Combinations"
+    gemstone = (
+        lead_data.get("Gemstone", "")
+        or lead_data.get("Gemstone and Carat Weight Range Combinations", "")
+    )
+    # If it's the combo field ("Blue Topaz, 2-4 carats"), strip the carat part
+    if gemstone and not lead_data.get("Gemstone", ""):
+        gemstone = re.split(r'[,\(]', gemstone)[0].strip()
+
+    # Extract only what customer explicitly stated
+    prefs = extract_gemstone_preferences(context, lead_data)
+
+    # Check conversation URLs for a Gempundit link
+    user_urls = extract_urls_from_conversation(context)
+    gp_type, gp_value = None, None
+    for url in user_urls:
+        result = classify_gempundit_url(url)
+        if result:
+            gp_type, gp_value = result
+            break
+
+    if gp_type == "product":
+        # Customer shared a specific product — just guide to checkout
+        return f"You can place the order directly from here:\n{gp_value}"
+
+    # Category page or no URL — build a filtered listing URL
+    if gp_type == "category":
+        slug = gp_value  # already extracted from URL
+    elif gemstone:
+        slug = get_gemstone_url_slug(gemstone)
+    else:
+        logger.warning(f"build_low_budget_message: no gemstone found in lead_data keys: {list(lead_data.keys())}")
+        return ""
+
+    if not slug:
+        return ""
+
+    filter_url = build_gempundit_filter_url(slug, budget_inr, prefs)
+    return (
+        f"Here's a filtered listing based on your requirements:\n"
+        f"{filter_url}\n\n"
+        f"Browse through, pick the one you like, and you can place the order directly from there."
+    )
 
 
 def extract_budget_inr_for_validation(lead_data: dict) -> tuple:
@@ -9278,6 +10166,10 @@ def log_lead(phone, data):
             f.write(json.dumps(entry, ensure_ascii=False) + "\n")
         logger.info(f"🧾 Lead logged to file for {phone}: {json.dumps(data, ensure_ascii=False)}")
 
+    # Mirror to Google Sheet (non-blocking, errors suppressed inside)
+    lead_type_label = data.get("Qualification Decision", "qualified")
+    append_lead_to_gsheet(phone_normalized, data, lead_type_label)
+
 
 def log_disqualified_lead(phone, data):
     """Save/update disqualified lead info - single lead per customer"""
@@ -9326,6 +10218,10 @@ def log_disqualified_lead(phone, data):
         with open(DISQUALIFIED_LEAD_LOG, "a", encoding="utf-8") as f:
             f.write(json.dumps(entry, ensure_ascii=False) + "\n")
         logger.info(f"🚫 Disqualified lead logged to file for {phone}")
+
+    # Mirror to Google Sheet (non-blocking, errors suppressed inside)
+    lead_type_label = data.get("Qualification Decision", "disqualified")
+    append_lead_to_gsheet(phone_normalized, data, lead_type_label)
 
 
 
@@ -9890,6 +10786,17 @@ def parse_product(html: str, url: str, phone: str = None) -> dict:
         out["name"] = h1.get_text(strip=True)
         logger.debug(f"📝 Product name: {out['name']}")
 
+    # Detect sample/display products — identified by "AAA Quality" in the product name
+    # These are not for sale; we need to redirect the customer to a real product
+    if out.get("name") and re.search(r'\bAAA\s+Qual', out["name"], re.I):
+        out["is_sample_product"] = True
+        logger.info(f"🧪 Sample product detected: {out['name']}")
+
+    # Also detect from URL slug (fallback if h1 not scraped)
+    if not out.get("is_sample_product") and re.search(r'aaa-qual', url, re.I):
+        out["is_sample_product"] = True
+        logger.info(f"🧪 Sample product detected via URL: {url}")
+
     sku_node = soup.find(string=re.compile(r"\bGP\d{4,6}\b", re.I))
     if sku_node:
         m = re.search(r"(GP\d{4,6})", sku_node, re.I)
@@ -10126,6 +11033,8 @@ def parse_product(html: str, url: str, phone: str = None) -> dict:
         "Zircon",
         "Golden Topaz",
         "Imperial Topaz",
+        "Imperial Topaz (Pink)",
+        "Imperial Topaz (Yellow)",
         "Swiss Blue Topaz",
         "Sky Blue Topaz",
         "London Blue Topaz",
@@ -10157,22 +11066,31 @@ def parse_product(html: str, url: str, phone: str = None) -> dict:
         "Russian Alexandrite",
         "Alexandrite Cats Eye",
         "Alexandrite",
+        "Andradite Garnet",
         "Demantoid Garnet",
         "Tsavorite",
+        "Tsavorite Garnet",
         "Malaya Garnet",
         "Mandarin Garnet",
         "Color Change Garnet",
         "Green Garnet",
+        "Green Garnet (Andradite)",
         "Green Spessartite",
         "Spessartite",
         "Almandine Garnet",
         "Pyralspite Garnet",
         "Pyrope Garnet",
+        "Pyrope-Almandine",
         "Purple Garnet",
+        "Purple Garnet (Grossular)",
+        "Purple Garnet (Mozambique)",
         "Red Garnet",
+        "Red Garnet (Almandine)",
         "Yellow Garnet",
+        "Yellow Garnet (Grossular)",
         "Star Garnet",
         "Brown Garnet",
+        "Brown Garnet (Grossular)",
         "Garnet",
         "Japanese Red Coral",
         "Angel Skin Coral",
@@ -10229,6 +11147,9 @@ def parse_product(html: str, url: str, phone: str = None) -> dict:
         "Pink Morganite",
         "Heliodor",
         "Yellow Beryl",
+        "Cats Eye Beryl",
+        "Blue Beryl",
+        "Green Beryl",
         "Goshenite",
         "Beryl",
         "Persian Turquoise",
@@ -10267,6 +11188,7 @@ def parse_product(html: str, url: str, phone: str = None) -> dict:
         "Iolite",
         "Citrine",
         "Madeira Citrine",
+        "Amblygonite",
         "Kunzite",
         "Kornerupine",
         "Grandidierite",
@@ -10293,8 +11215,11 @@ def parse_product(html: str, url: str, phone: str = None) -> dict:
         "Taaffeite",
         "Titanite",
         "Danburite",
+        "White Danburite",
+        "Yellow Danburite",
         "Jeremejevite",
         "Clinohumite",
+        "Sinhalite",
         "Sphalerite",
         "Andalusite",
         "Vesuvianite",
@@ -10471,6 +11396,8 @@ def parse_category(html: str, url: str) -> dict:
             "Zircon",
             "Golden Topaz",
             "Imperial Topaz",
+            "Imperial Topaz (Pink)",
+            "Imperial Topaz (Yellow)",
             "Swiss Blue Topaz",
             "Sky Blue Topaz",
             "London Blue Topaz",
@@ -10502,22 +11429,31 @@ def parse_category(html: str, url: str) -> dict:
             "Russian Alexandrite",
             "Alexandrite Cats Eye",
             "Alexandrite",
+            "Andradite Garnet",
             "Demantoid Garnet",
             "Tsavorite",
+            "Tsavorite Garnet",
             "Malaya Garnet",
             "Mandarin Garnet",
             "Color Change Garnet",
             "Green Garnet",
+            "Green Garnet (Andradite)",
             "Green Spessartite",
             "Spessartite",
             "Almandine Garnet",
             "Pyralspite Garnet",
             "Pyrope Garnet",
+            "Pyrope-Almandine",
             "Purple Garnet",
+            "Purple Garnet (Grossular)",
+            "Purple Garnet (Mozambique)",
             "Red Garnet",
+            "Red Garnet (Almandine)",
             "Yellow Garnet",
+            "Yellow Garnet (Grossular)",
             "Star Garnet",
             "Brown Garnet",
+            "Brown Garnet (Grossular)",
             "Garnet",
             "Japanese Red Coral",
             "Angel Skin Coral",
@@ -10574,6 +11510,9 @@ def parse_category(html: str, url: str) -> dict:
             "Pink Morganite",
             "Heliodor",
             "Yellow Beryl",
+            "Cats Eye Beryl",
+            "Blue Beryl",
+            "Green Beryl",
             "Goshenite",
             "Beryl",
             "Persian Turquoise",
@@ -10612,6 +11551,7 @@ def parse_category(html: str, url: str) -> dict:
             "Iolite",
             "Citrine",
             "Madeira Citrine",
+            "Amblygonite",
             "Kunzite",
             "Kornerupine",
             "Grandidierite",
@@ -10638,8 +11578,11 @@ def parse_category(html: str, url: str) -> dict:
             "Taaffeite",
             "Titanite",
             "Danburite",
+            "White Danburite",
+            "Yellow Danburite",
             "Jeremejevite",
             "Clinohumite",
+            "Sinhalite",
             "Sphalerite",
             "Andalusite",
             "Vesuvianite",
@@ -10744,9 +11687,39 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
             parts.append(f"Treatment: {data['treatment']}")
         if data.get("certification"):
             parts.append(f"Certification / Lab Report: {data['certification']}")
-        
+
         parts.append("")
-        
+
+        # --- SAMPLE PRODUCT HANDLING ---
+        if data.get("is_sample_product"):
+            gemstone_name = data.get("gemstone", "this gemstone")
+            parts.append("⚠️ SAMPLE PRODUCT — NOT FOR SALE")
+            parts.append("")
+            # Inject scraped price as reference budget if available
+            scraped_price = data.get("price")
+            currency_symbol = data.get("currency_symbol", "₹")
+            is_per_carat = data.get("is_per_carat_price", False)
+            if scraped_price and scraped_price != "Call for Price":
+                price_label = f"{currency_symbol}{scraped_price} {'per carat' if is_per_carat else 'total'}"
+                parts.append(f"CUSTOMER BUDGET (from scraped sample product price): {price_label}")
+                parts.append(f"⚠️ TREAT THIS AS THE CUSTOMER'S BUDGET. DO NOT ask for budget. Set \"Budget\" in the JSON to \"{price_label}\".")
+            else:
+                parts.append("No price found from product URL — ask for budget after getting carat weight.")
+            parts.append("")
+            parts.append("MANDATORY RESPONSE INSTRUCTIONS:")
+            parts.append(f"In ONE single reply, say exactly this (adapt naturally): 'This is a sample product, so it's not available for purchase. I can recommend other {gemstone_name} options within a similar budget. Could you tell me what carat weight you're looking for?'")
+            parts.append("DO NOT use the word 'display' anywhere in your reply.")
+            parts.append("DO NOT ask for budget — use the scraped price above as budget.")
+            parts.append("DO NOT split into multiple messages. ONE reply only.")
+            parts.append("Once the customer gives carat weight, ask for their name, then qualify the lead.")
+            parts.append("")
+            parts.append("IN THE QUALIFICATION JSON, include:")
+            parts.append('   "Sample Product": true')
+            if scraped_price and scraped_price != "Call for Price":
+                parts.append(f'   "Budget": "{price_label}"')
+            parts.append('   "Notes": "Customer originally selected a sample product (AAA Quality listing)"')
+            return "\n".join(parts)
+
         # Handle pricing based on type
         if data.get("is_call_for_price"):
             parts.append("SPECIAL PRODUCT - CALL FOR PRICE")
@@ -11018,6 +11991,78 @@ def build_scraped_data_fallback_reply(scraped_data: dict) -> str:
     return ""
 
 
+def build_local_test_fallback_reply(
+    user_text: str,
+    context: list = None,
+    gemstone_mentioned: str = None,
+    currency_code: str = "USD",
+) -> str:
+    """Deterministic plain-text fallback for local testing with dummy/missing OpenAI key."""
+    lower_text = (user_text or "").strip().lower()
+    context = context or []
+
+    def detect_purpose(text: str) -> str | None:
+        text = (text or "").lower()
+        if any(keyword in text for keyword in ["astrology", "astrological", "astro"]):
+            return "astrological"
+        if any(keyword in text for keyword in ["jewelry", "jewellery", "ring", "pendant", "earring", "bracelet"]):
+            return "jewelry"
+        return None
+
+    if not gemstone_mentioned:
+        for entry in reversed(context):
+            content = entry.get("content", "")
+            if not isinstance(content, str):
+                continue
+            content_upper = content.upper()
+            for gemstone in sorted(PRODUCT_PRICES.keys(), key=len, reverse=True):
+                if gemstone in content_upper:
+                    gemstone_mentioned = gemstone
+                    break
+            if gemstone_mentioned:
+                break
+
+    purpose = detect_purpose(user_text)
+    if not purpose:
+        for entry in reversed(context):
+            if entry.get("role") != "user":
+                continue
+            purpose = detect_purpose(entry.get("content", ""))
+            if purpose:
+                break
+
+    if gemstone_mentioned:
+        display_name = gemstone_mentioned.title()
+        price_info = get_product_price_info(gemstone_mentioned, currency_code)
+        formatted_price = format_price_range(price_info) if price_info else ""
+        price_line = ""
+        if "\nPrice Range: " in formatted_price:
+            price_line = formatted_price.split("\nPrice Range: ", 1)[1].strip()
+        elif formatted_price:
+            price_line = formatted_price.strip()
+
+        if any(keyword in lower_text for keyword in ["price", "cost", "how much", "pricing", "rate", "charges"]):
+            if price_line:
+                return f"{display_name} prices range from {price_line}. What carat weight are you looking for?"
+            return f"{display_name} prices vary by quality. What carat weight are you looking for?"
+
+        if purpose == "astrological":
+            return f"You're interested in {display_name} for astrological purposes. What carat weight are you looking for?"
+
+        if purpose == "jewelry":
+            return f"You're interested in {display_name} for jewelry. What style or carat weight are you looking for?"
+
+        return f"You're interested in {display_name}. Is this for astrological purposes or jewelry?"
+
+    if purpose == "astrological":
+        return "Sure. Which gemstone are you considering for astrological purposes?"
+
+    if any(keyword in lower_text for keyword in ["price", "cost", "how much", "pricing", "rate", "charges"]):
+        return "Which gemstone are you asking about? I can share the per-carat price range."
+
+    return "I can help you with gemstone pricing and selection. Which gemstone or product are you looking at?"
+
+
 def call_openai_with_websearch(user_text: str, context: list, scraped_data: dict = None, phone: str = None, image_base64: str = None):
     """Call OpenAI API with context and optional scraped data. Pass image_base64 for vision-aware calls."""
     try:
@@ -11075,6 +12120,16 @@ def call_openai_with_websearch(user_text: str, context: list, scraped_data: dict
                 if gemstone.lower() in original_user_text.lower():
                     gemstone_mentioned = gemstone
                     break
+
+        if not is_openai_configured:
+            local_reply = build_local_test_fallback_reply(
+                original_user_text,
+                context=context,
+                gemstone_mentioned=gemstone_mentioned,
+                currency_code=currency_code,
+            )
+            logger.info("ðŸ§ª Using local plain-text fallback reply (OpenAI key missing/dummy)")
+            return {"output_text": local_reply}
 
         enhanced_user_text = user_text
 
@@ -11897,18 +12952,14 @@ EXAMPLES OF HOW TO HANDLE:
                 logger.info("🧪 Using local scraped-data fallback reply after OpenAI API failure")
                 return {"output_text": fallback_reply}
 
-            # If timeout or API error, return friendly message
-            if "timeout" in error_msg.lower() or "timed out" in error_msg.lower():
-                return {"output_text": "I apologize for the delay. Our system is experiencing high load. Please try again in a moment."}
-            elif "model" in error_msg.lower() or "not found" in error_msg.lower():
+            # On any API error, return None — caller will silently drop the message
+            if "model" in error_msg.lower() or "not found" in error_msg.lower():
                 logger.error(f"Invalid model {OPENAI_MODEL}! Check OPENAI_MODEL env var!")
-                return {"output_text": "Technical error occurred. Our team has been notified."}
-            else:
-                return {"output_text": "I'm having trouble connecting right now. Please try again in a moment."}
-        
+            return {"output_text": None}
+
         output_text = resp.choices[0].message.content if resp.choices else ""
-        
-        output_text = output_text.strip() or "Sorry, I couldn't generate a reply."
+
+        output_text = output_text.strip() or None
         
         # SAFETY FILTER: Block budget questions when product page with price was sent
         output_text = apply_product_page_safety_filter(output_text, messages, phone)
@@ -11918,7 +12969,7 @@ EXAMPLES OF HOW TO HANDLE:
 
     except Exception as e:
         logger.error(f"call_openai_with_websearch() error: {e}\n{traceback.format_exc()}")
-        return {"output_text": "I'm having trouble right now. Could you try again?"}
+        return {"output_text": None}
 
 
 def call_openai(user_text: str, context: list, scraped_data: dict = None, phone: str = None, image_base64: str = None):
@@ -12199,15 +13250,15 @@ def schedule_followup_pings(phone):
                         
                         disqualification_data = {
                             "Unique Ticket ID": ticket_id,
-                            "Qualification Decision": "Disqualified",
-                            "Disqualification Reason": "No response after 3 pings",
+                            "Qualification Decision": "Manual Review",
+                            "Review Reason": "No response after 3 follow-up pings",
                             "Customer Phone": phone_copy,
                             "User Phone Country": country_info.get('country', 'Unknown'),
                             "User Currency": country_info.get('currency_code', 'USD'),
                             "User Timezone": customer_tz,
                             "Customer Local Time": hours_status.get('customer_local_time', 'Unknown'),
                             "Message Sent During Business Hours": "Yes" if hours_status.get('is_within_business_hours') else "No",
-                            "Conversation Summary": f"User stopped responding after {len(context)//2} exchanges. Pings sent at 3min, 8min, and 15min."
+                            "Conversation Summary": f"User stopped responding after {len(context)//2} exchanges. 3 follow-up pings sent with no reply — flagged for manual review."
                         }
                         
                         # Extract URLs from conversation
@@ -12226,13 +13277,13 @@ def schedule_followup_pings(phone):
                         
                         disqualified_leads[phone_copy] = {
                             "context": context[-6:] if len(context) > 6 else context,
-                            "reason": "no response after 3 pings",
+                            "reason": "manual review - no response after 3 pings",
                             "timestamp": time.time()
                         }
-                        
-                        logger.info(f"❌ DISQUALIFIED {phone_copy} - NO RESPONSE TO PINGS")
+
+                        logger.info(f"🔎 MANUAL REVIEW flagged for {phone_copy} - NO RESPONSE TO PINGS")
                     else:
-                        logger.info(f"✅ User {phone_copy} responded before final disqualification")
+                        logger.info(f"✅ User {phone_copy} responded before manual review flagging")
                         
             except Exception as e:
                 logger.error(f"Ping execution error for {phone_copy}: {e}")
@@ -12971,6 +14022,11 @@ def handle_combined_message(phone, text):
 
     result = call_openai(enhanced_text, context, scraped_data_for_call, phone, image_base64=current_image_b64)
     bot_reply = result["output_text"]
+
+    # API error — log and silently drop. Never send an error message to the customer.
+    if not bot_reply:
+        logger.warning(f"⚠️ GPT returned no output for {phone} — not sending anything to customer")
+        return
     
     json_blocks, cleaned_reply = extract_json_blocks(bot_reply)
     
@@ -13274,6 +14330,18 @@ def handle_combined_message(phone, text):
                     lead_data["Assigned Sales Team"] = team_info["team"]
                     lead_data["Sales Team Name"] = team_info["team_name"]
                     lead_data["Team Assignment Reason"] = team_info["reason"]
+
+                    # -------------------------------------------------------
+                    # LOW-BUDGET SELF-SERVE (budget < ₹5,000)
+                    # Skip expert routing — send customer a filtered product URL
+                    # so they can browse, pick, and pay without waiting.
+                    # -------------------------------------------------------
+                    if budget_inr is not None and budget_inr < 5000 and "Qualified" in qualification_decision:
+                        _lb_msg = build_low_budget_message(lead_data, context, budget_inr)
+                        if _lb_msg:
+                            cleaned_reply = _lb_msg
+                            bot_reply = _lb_msg  # keep GPT history consistent with what customer receives
+                            logger.info(f"🛒 Low-budget self-serve URL sent to {phone} (₹{budget_inr:,.0f})")
             else:
                 # For astro sessions, ensure fields exist (they should be in GPT's JSON already)
                 if "Assigned Sales Team" not in lead_data:
@@ -16454,3 +17522,5 @@ if __name__ == "__main__":
     logger.info("✅ Follow-up checker thread started (checks every hour)")
     
     app.run(host="0.0.0.0", port=PORT, debug=False)
+
+#end
