@@ -11693,19 +11693,31 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
         # --- SAMPLE PRODUCT HANDLING ---
         if data.get("is_sample_product"):
             gemstone_name = data.get("gemstone", "this gemstone")
-            parts.append("⚠️ SAMPLE / DISPLAY PRODUCT — NOT FOR SALE")
+            parts.append("⚠️ SAMPLE PRODUCT — NOT FOR SALE")
+            parts.append("")
+            # Inject scraped price as reference budget if available
+            scraped_price = data.get("price")
+            currency_symbol = data.get("currency_symbol", "₹")
+            is_per_carat = data.get("is_per_carat_price", False)
+            if scraped_price and scraped_price != "Call for Price":
+                price_label = f"{currency_symbol}{scraped_price} {'per carat' if is_per_carat else 'total'}"
+                parts.append(f"CUSTOMER BUDGET (from scraped sample product price): {price_label}")
+                parts.append(f"⚠️ TREAT THIS AS THE CUSTOMER'S BUDGET. DO NOT ask for budget. Set \"Budget\" in the JSON to \"{price_label}\".")
+            else:
+                parts.append("No price found from product URL — ask for budget after getting carat weight.")
             parts.append("")
             parts.append("MANDATORY RESPONSE INSTRUCTIONS:")
-            parts.append(f"1. Tell the customer clearly: 'This is a sample/display product and is not available for purchase.'")
-            parts.append(f"2. Immediately offer to help: 'We can find you a {gemstone_name} in your budget range — could you tell me what carat weight you're looking for?'")
-            parts.append("3. Ask for carat weight (since this is a loose stone inquiry).")
-            parts.append("4. Then ask for their budget.")
-            parts.append("5. Then ask for their name.")
-            parts.append("6. Once all info is collected, qualify the lead normally.")
+            parts.append(f"In ONE single reply, say exactly this (adapt naturally): 'This is a sample product, so it's not available for purchase. I can recommend other {gemstone_name} options within a similar budget. Could you tell me what carat weight you're looking for?'")
+            parts.append("DO NOT use the word 'display' anywhere in your reply.")
+            parts.append("DO NOT ask for budget — use the scraped price above as budget.")
+            parts.append("DO NOT split into multiple messages. ONE reply only.")
+            parts.append("Once the customer gives carat weight, ask for their name, then qualify the lead.")
             parts.append("")
             parts.append("IN THE QUALIFICATION JSON, include:")
             parts.append('   "Sample Product": true')
-            parts.append('   "Notes": "Customer originally selected a sample/display product (AAA Quality listing)"')
+            if scraped_price and scraped_price != "Call for Price":
+                parts.append(f'   "Budget": "{price_label}"')
+            parts.append('   "Notes": "Customer originally selected a sample product (AAA Quality listing)"')
             return "\n".join(parts)
 
         # Handle pricing based on type
@@ -17511,3 +17523,4 @@ if __name__ == "__main__":
     
     app.run(host="0.0.0.0", port=PORT, debug=False)
 
+#end
