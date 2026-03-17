@@ -1039,8 +1039,8 @@ PRODUCT_PRICES = {
         "notes": "South Sea / Tahitian / Basra origins higher"
     },
     "BASRA": {
-        "min_price_per_carat": 50000,
-        "max_price_per_carat": "500000+"
+        "min_price_per_carat": 17500,
+        "max_price_per_carat": "80000+"
     },
 
     "OPAL": {
@@ -1169,8 +1169,8 @@ PRODUCT_PRICES = {
         "notes": "Ceylon origin, premium quality. Starting range: 5,000-7,000 per carat"
     },
     "WHITE ZIRCON": {
-        "min_price_per_carat": 2500,
-        "max_price_per_carat": "7000+"
+        "min_price_per_carat": 1500,
+        "max_price_per_carat": "5200+"
     },
 
     "QUARTZ CATS EYE": {
@@ -1419,12 +1419,14 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "7000+"
     },
     "PEARL": {
-        "min_price_per_carat": 1000,
-        "max_price_per_carat": "7000+"
+        "min_price_per_carat": 400,
+        "max_price_per_carat": "40000+",
+        "notes": "Range covers all varieties: Keshi to Natural. Type determines price."
     },
     "PEARL (MOTI)": {
-        "min_price_per_carat": 1000,
-        "max_price_per_carat": "7000+"
+        "min_price_per_carat": 400,
+        "max_price_per_carat": "40000+",
+        "notes": "Range covers all varieties: Keshi to Natural. Type determines price."
     },
     "MOTI": {
         "min_price_per_carat": 1000,
@@ -1551,12 +1553,13 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "100000+"
     },
     "ZIRCON": {
-        "min_price_per_carat": 3000,
-        "max_price_per_carat": "7000+"
+        "min_price_per_carat": 1200,
+        "max_price_per_carat": "5200+",
+        "notes": "General range across all Zircon varieties."
     },
     "BLUE ZIRCON": {
-        "min_price_per_carat": 3000,
-        "max_price_per_carat": "7000+"
+        "min_price_per_carat": 1600,
+        "max_price_per_carat": "5200+"
     },
     "KYANITE": {
         "min_price_per_carat": 850,
@@ -1599,6 +1602,11 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "7000+"
     },
     "NAVRATNA": {
+        "min_price_per_carat": 2000,
+        "max_price_per_carat": "100000+",
+        "notes": "Nine-gem combination - price varies by quality of individual stones"
+    },
+    "NAVARATNA": {
         "min_price_per_carat": 2000,
         "max_price_per_carat": "100000+",
         "notes": "Nine-gem combination - price varies by quality of individual stones"
@@ -1839,30 +1847,40 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "4000+"
     },
     "KESHI PEARLS": {
-        "min_price_per_carat": 500,
-        "max_price_per_carat": "4000+",
+        "min_price_per_carat": 400,
+        "max_price_per_carat": "5500+",
         "notes": "Byproduct pearls, no nucleus. Irregular baroque shapes."
     },
+    "MABE PEARLS": {
+        "min_price_per_carat": 2900,
+        "max_price_per_carat": "3300+",
+        "notes": "Blister/half pearls grown against shell interior."
+    },
+    "MABE PEARL": {
+        "min_price_per_carat": 2900,
+        "max_price_per_carat": "3300+",
+        "notes": "Blister/half pearls grown against shell interior."
+    },
     "NATURAL PEARLS": {
-        "min_price_per_carat": 18000,
-        "max_price_per_carat": "100000+",
+        "min_price_per_carat": 16500,
+        "max_price_per_carat": "60000+",
         "notes": "Wild/natural (not cultured). Basra natural pearls = premium."
     },
     "SOUTH SEA PEARLS": {
-        "min_price_per_carat": 650,
-        "max_price_per_carat": "3000+",
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "2000+",
         "notes": "Large white/golden pearls from Australia/Philippines."
     },
     "TAHITIAN PEARLS": {
-        "min_price_per_carat": 850,
+        "min_price_per_carat": 800,
         "max_price_per_carat": "2000+",
         "notes": "Dark/black pearls from French Polynesia."
     },
 
     # ── Corals ─────────────────────────────────────────────────────────────────
     "ANGEL SKIN CORAL": {
-        "min_price_per_carat": 1500,
-        "max_price_per_carat": "3000+",
+        "min_price_per_carat": 1300,
+        "max_price_per_carat": "2200+",
         "notes": "Pale pink/salmon coral. Premium variety."
     },
     "JAPANESE RED CORAL": {
@@ -1871,8 +1889,8 @@ PRODUCT_PRICES = {
         "notes": "Akabane/Moro coral from Japan. Deep red, highly prized."
     },
     "PINK CORAL": {
-        "min_price_per_carat": 2000,
-        "max_price_per_carat": "4000+"
+        "min_price_per_carat": 1600,
+        "max_price_per_carat": "3400+"
     },
 
     # ── Spinels ────────────────────────────────────────────────────────────────
@@ -1993,20 +2011,28 @@ PRODUCT_PRICES = {
 
     # ── Zircons ────────────────────────────────────────────────────────────────
     "BROWN ZIRCON": {
-        "min_price_per_carat": 1000,
-        "max_price_per_carat": "7000+"
+        "min_price_per_carat": 1200,
+        "max_price_per_carat": "4000+"
     },
     "GREEN ZIRCON": {
         "min_price_per_carat": 2000,
-        "max_price_per_carat": "10000+"
+        "max_price_per_carat": "6000+"
+    },
+    "PINK ZIRCON": {
+        "min_price_per_carat": 2600,
+        "max_price_per_carat": "5000+"
     },
     "RED ZIRCON": {
-        "min_price_per_carat": 2000,
-        "max_price_per_carat": "10000+"
+        "min_price_per_carat": 4500,
+        "max_price_per_carat": "6000+"
     },
     "YELLOW ZIRCON": {
-        "min_price_per_carat": 2000,
-        "max_price_per_carat": "10000+"
+        "min_price_per_carat": 3100,
+        "max_price_per_carat": "8000+"
+    },
+    "ORANGE ZIRCON": {
+        "min_price_per_carat": 8000,
+        "max_price_per_carat": "8000+"
     },
 
     # ── Fluorites ──────────────────────────────────────────────────────────────
@@ -2317,9 +2343,14 @@ PRODUCT_PRICES = {
         "notes": "Botryoidal chalcedony with iridescent colour play."
     },
     "GEODE": {
-        "min_price_per_carat": 200,
-        "max_price_per_carat": "3000+",
+        "min_price_per_carat": 300,
+        "max_price_per_carat": "350+",
         "notes": "Hollow rock with crystal interior. Sold per piece typically."
+    },
+    "BABY GEODE": {
+        "min_price_per_carat": 300,
+        "max_price_per_carat": "350+",
+        "notes": "Small geode. Sold per piece typically."
     },
     "GOMUTRA GOMED": {
         "min_price_per_carat": 2000,
@@ -2421,6 +2452,47 @@ PRODUCT_PRICES = {
         "notes": "Green epidote with pink feldspar. Decorative/spiritual."
     },
 }
+
+# ============================================================================
+# NAVRATNA PRODUCT CATALOG
+# Nine-gem sets sold as complete ready-to-use lots (price per set, not per carat)
+# ============================================================================
+NAVRATNA_PRODUCTS = [
+    {"name": "Navratna 3 MM - Premium",      "sku": "GEM-NAVRATNA-3MM-PREM",    "size": "3 MM (round)",   "tier": "Premium",     "price": 1100},
+    {"name": "Navratna 3.5 MM - Premium",    "sku": "GEM-NAVRATNA-3.5MM-PREM",  "size": "3.5 MM (round)", "tier": "Premium",     "price": 1500},
+    {"name": "Navratna 4 MM - Super Premium","sku": "GEM-NAVRATNA-4MM-SPREM",   "size": "4 MM (round)",   "tier": "Super Premium","price": 3000},
+    {"name": "Navratna 4.5 MM - Luxury",     "sku": "GEM-NAVRATNA-4MM-LUX",     "size": "4.5 MM (round)", "tier": "Luxury",      "price": 7500},
+    {"name": "Navratna 4.5 MM - Super Luxury","sku": "GEM-NAVRATNA-4.5MM-LUX",  "size": "4.5 MM (round)", "tier": "Super Luxury", "price": 16500},
+    {"name": "Navratna 6×4 MM - Premium",    "sku": "GEM-NAVRATNA-6X4MM-PREM",  "size": "6×4 MM (oval)",  "tier": "Premium",     "price": 9000},
+    {"name": "Navratna 8×6 MM - Premium",    "sku": "GEM-NAVRATNA-6X8-MM-PREM", "size": "8×6 MM (oval)",  "tier": "Premium",     "price": 27600},
+    {"name": "Navratna 9×7 MM - Luxury",     "sku": "GEM-NAVRATNA-9X7MM-LUX",   "size": "9×7 MM (oval)",  "tier": "Luxury",      "price": 66200},
+    {"name": "Navratna 10×8 MM - Luxury",    "sku": "GEM-NAVRATNA-8X10MM-LUX",  "size": "10×8 MM (oval)", "tier": "Luxury",      "price": 132500},
+]
+
+
+def build_navratna_catalog_block() -> str:
+    """Format the Navratna product catalog for GPT injection."""
+    lines = [
+        "[NAVRATNA CATALOG]",
+        "All sets contain 9 certified natural gemstones (Ruby, Pearl, Coral, Emerald,",
+        "Yellow Sapphire, Blue Sapphire, Hessonite, Cat's Eye + Cubic Zirconia for diamond position).",
+        "Prices are per complete set (not per carat). Sizes below are per stone.",
+        "",
+        "DIAMOND POSITION UPGRADE:",
+        "• Default: Cubic Zirconia (CZ) — included in the set price listed below.",
+        "• Upgrade to White Zircon: add ₹2,500 to the set price.",
+        "  Mention this upgrade option when customer asks about the diamond stone or asks for better quality.",
+        "",
+    ]
+    for p in NAVRATNA_PRODUCTS:
+        lines.append(
+            f"• {p['name']} | Size: {p['size']} | Tier: {p['tier']} | ₹{p['price']:,} | SKU: {p['sku']}"
+        )
+    lines.append(
+        "\nShare the customer's size preference or budget to recommend the right set."
+    )
+    return "\n".join(lines)
+
 
 # ============================================================================
 # JEWELRY PRICING - GEMSTONE JEWELRY ONLY (Gold/Platinum/Silver/Panchdhatu)
@@ -6106,6 +6178,37 @@ merge_thread_lock = threading.Lock()
 MERGE_QUEUE_DIR = "logs/merge_queue"
 os.makedirs(MERGE_QUEUE_DIR, exist_ok=True)
 
+# File-based mute flags — one file per muted phone so the check works across
+# all Gunicorn workers without any inter-process communication.
+MUTE_DIR = "logs/muted_chats"
+os.makedirs(MUTE_DIR, exist_ok=True)
+
+
+def _mute_flag_path(phone_clean: str) -> str:
+    return os.path.join(MUTE_DIR, f"{phone_clean}.muted")
+
+
+def _is_muted(phone_clean: str) -> bool:
+    """Cross-worker mute check: file presence is the source of truth."""
+    return os.path.exists(_mute_flag_path(phone_clean))
+
+
+def _write_mute_flag(phone_clean: str, muted_at: str, reason: str) -> None:
+    try:
+        with open(_mute_flag_path(phone_clean), "w") as fh:
+            fh.write(f"{muted_at}\n{reason}")
+    except Exception as e:
+        logger.error(f"Error writing mute flag for {phone_clean}: {e}")
+
+
+def _delete_mute_flag(phone_clean: str) -> None:
+    try:
+        flag = _mute_flag_path(phone_clean)
+        if os.path.exists(flag):
+            os.remove(flag)
+    except Exception as e:
+        logger.error(f"Error deleting mute flag for {phone_clean}: {e}")
+
 try:
     import fcntl
 except ImportError:
@@ -8145,6 +8248,84 @@ def build_low_budget_message(lead_data: dict, context: list, budget_inr: float) 
         f"{filter_url}\n\n"
         f"Browse through, pick the one you like, and you can place the order directly from there."
     )
+
+
+def _get_low_budget_filter_url(lead_data: dict, context: list, budget_inr: float) -> str:
+    """
+    Return a fully-filtered GemPundit category URL for low-budget customers.
+    Skips product-page URLs (those are handled directly by GPT).
+    Returns "" when there is not enough info to build a URL.
+    """
+    gemstone = (
+        lead_data.get("Gemstone", "")
+        or lead_data.get("Gemstone and Carat Weight Range Combinations", "")
+    )
+    if gemstone and not lead_data.get("Gemstone", ""):
+        gemstone = re.split(r"[,\(]", gemstone)[0].strip()
+
+    prefs = extract_gemstone_preferences(context, lead_data)
+
+    # Prefer a category slug from a URL the customer already shared
+    slug = None
+    for url in extract_urls_from_conversation(context):
+        result = classify_gempundit_url(url)
+        if result and result[0] == "category":
+            slug = result[1]
+            break
+
+    if not slug:
+        if not gemstone:
+            logger.warning(
+                "_get_low_budget_filter_url: no gemstone in lead_data keys: %s",
+                list(lead_data.keys()),
+            )
+            return ""
+        slug = get_gemstone_url_slug(gemstone)
+
+    if not slug:
+        return ""
+
+    return build_gempundit_filter_url(slug, budget_inr, prefs)
+
+
+def _fetch_gpt_listing_message(filter_url: str, gemstone: str) -> str:
+    """
+    Ask GPT to phrase a filtered product-listing URL in natural, conversational
+    language. Falls back to a plain string if the call fails.
+    """
+    stone_hint = f" for {gemstone.title()}" if gemstone else ""
+    try:
+        resp = client.chat.completions.create(
+            model=OPENAI_MODEL,
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        "You are Ananya, a gemstone sales assistant at GemPundit. "
+                        "Your tone is helpful, brief, and conversational. "
+                        "Never use exclamation marks. Never ask questions. "
+                        "Maximum 2 sentences."
+                    ),
+                },
+                {
+                    "role": "user",
+                    "content": (
+                        f"Share this filtered product listing URL{stone_hint} with the "
+                        f"customer in 1-2 natural sentences. Tell them to browse and "
+                        f"pick a suitable option.\n\nURL: {filter_url}"
+                    ),
+                },
+            ],
+            max_tokens=120,
+            temperature=0.4,
+        )
+        return resp.choices[0].message.content.strip()
+    except Exception:
+        logger.warning("_fetch_gpt_listing_message: GPT call failed, using fallback")
+        return (
+            f"Here are some options based on your requirements:\n{filter_url}\n\n"
+            f"Browse through and pick the one that suits you."
+        )
 
 
 def extract_budget_inr_for_validation(lead_data: dict) -> tuple:
@@ -12140,6 +12321,12 @@ def call_openai_with_websearch(user_text: str, context: list, scraped_data: dict
                 enhanced_user_text = f"{user_text}\n\n[PRODUCT PRICING INFO]\n{formatted_price}"
                 logger.info(f"💰 Injected pricing info for {gemstone_mentioned} in {currency_code}")
 
+        # Inject Navratna product catalog whenever the customer mentions navratna/navaratna
+        _user_lower = user_text.lower()
+        if "navratna" in _user_lower or "navaratna" in _user_lower or "nav ratna" in _user_lower:
+            enhanced_user_text = f"{enhanced_user_text}\n\n{build_navratna_catalog_block()}"
+            logger.info("💎 Injected Navratna product catalog")
+
         if scraped_data and not scraped_data.get("error"):
             formatted_data = format_scraped_data(scraped_data, currency_code)
             enhanced_user_text = f"{enhanced_user_text}\n\n{formatted_data}"
@@ -14335,13 +14522,101 @@ def handle_combined_message(phone, text):
                     # LOW-BUDGET SELF-SERVE (budget < ₹5,000)
                     # Skip expert routing — send customer a filtered product URL
                     # so they can browse, pick, and pay without waiting.
+                    # Exception: customers explicitly asking for astro consultation
+                    # (don't know which stone, want guidance) should be pushed
+                    # toward the paid astro session instead of product links.
                     # -------------------------------------------------------
                     if budget_inr is not None and budget_inr < 5000 and "Qualified" in qualification_decision:
-                        _lb_msg = build_low_budget_message(lead_data, context, budget_inr)
-                        if _lb_msg:
-                            cleaned_reply = _lb_msg
-                            bot_reply = _lb_msg  # keep GPT history consistent with what customer receives
-                            logger.info(f"🛒 Low-budget self-serve URL sent to {phone} (₹{budget_inr:,.0f})")
+                        # Detect consultation-seeking intent from customer messages.
+                        # Only triggers when customer explicitly asked for guidance /
+                        # session — NOT when they simply said "for astrological use"
+                        # while already knowing their gemstone.
+                        _CONSULTATION_KEYWORDS = (
+                            "consultation", "astro session", "astro call",
+                            "phone session", "phone consultation",
+                            "which stone should", "which gemstone should",
+                            "suitable stone for me", "suitable gemstone for me",
+                            "right stone for me", "right gemstone for me",
+                            "i want to know suitable", "suggest me a stone",
+                            "suggest me gemstone", "which stone to wear",
+                            "which gemstone to wear", "should i wear",
+                            "is suitable for me", "google said", "pandit told",
+                            "jyotish said", "astrologer told",
+                            "as per my birth chart", "horoscope", "kundali", "kundli",
+                            "birth chart", "i don't know which", "i dont know which",
+                            "you tell me which", "you suggest which",
+                        )
+                        _customer_text = " ".join(
+                            msg.get("content", "").lower()
+                            for msg in context
+                            if msg.get("role") == "user"
+                        )
+                        _wants_consultation = any(
+                            kw in _customer_text for kw in _CONSULTATION_KEYWORDS
+                        )
+
+                        if _wants_consultation:
+                            # Customer was asking for astro guidance — push paid
+                            # consultation instead of dropping them at a product list.
+                            _astro_msg = (
+                                "For the right gemstone recommendation based on your horoscope, "
+                                "I'd suggest our astro phone consultation session at Rs 2100.\n\n"
+                                "You can book it here: "
+                                "https://www.gempundit.com/products/astro-phone-consultation\n\n"
+                                "Please enter your details and book the session."
+                            )
+                            cleaned_reply = _astro_msg
+                            bot_reply = _astro_msg
+                            logger.info(
+                                f"🔮 Astro consultation push for low-budget consultation-seeking "
+                                f"customer {phone} (₹{budget_inr:,.0f})"
+                            )
+                        else:
+                            # Check whether the customer already shared a specific
+                            # product URL — if so, GPT already has it in context and
+                            # will naturally tell them to place the order. No override.
+                            _has_product_url = any(
+                                classify_gempundit_url(u) and
+                                classify_gempundit_url(u)[0] == "product"
+                                for u in extract_urls_from_conversation(context)
+                            )
+                            if _has_product_url:
+                                # Single-line order CTA for a specific product.
+                                _prod_url = next(
+                                    u for u in extract_urls_from_conversation(context)
+                                    if classify_gempundit_url(u) and
+                                    classify_gempundit_url(u)[0] == "product"
+                                )
+                                _prod_msg = f"You can place the order directly from here: {_prod_url}"
+                                cleaned_reply = _prod_msg
+                                bot_reply = _prod_msg
+                                logger.info(
+                                    f"🛒 Product order CTA sent to {phone} (₹{budget_inr:,.0f})"
+                                )
+                            else:
+                                # Category / no URL — build a filtered listing URL
+                                # and ask GPT to phrase it naturally.
+                                _filter_url = _get_low_budget_filter_url(
+                                    lead_data, context, budget_inr
+                                )
+                                if _filter_url:
+                                    _gemstone = (
+                                        lead_data.get("Gemstone", "")
+                                        or lead_data.get(
+                                            "Gemstone and Carat Weight Range Combinations", ""
+                                        )
+                                    )
+                                    if _gemstone and "," in _gemstone:
+                                        _gemstone = _gemstone.split(",")[0].strip()
+                                    _lb_reply = _fetch_gpt_listing_message(
+                                        _filter_url, _gemstone
+                                    )
+                                    cleaned_reply = _lb_reply
+                                    bot_reply = _lb_reply  # keep GPT history consistent
+                                    logger.info(
+                                        f"🛒 GPT-phrased listing URL sent to {phone} "
+                                        f"(₹{budget_inr:,.0f})"
+                                    )
             else:
                 # For astro sessions, ensure fields exist (they should be in GPT's JSON already)
                 if "Assigned Sales Team" not in lead_data:
@@ -15003,9 +15278,10 @@ def webhook_handler():
 
                     # ================================================================
                     # CHECK IF CHAT IS MUTED (manual takeover)
+                    # File-based check works across all Gunicorn workers.
                     # ================================================================
                     phone_clean = phone.strip().lstrip('+')
-                    if phone_clean in muted_chats:
+                    if _is_muted(phone_clean):
                         logger.info(f"🔇 MUTED chat {phone_clean} - skipping bot response (manual takeover)")
                         continue
 
@@ -16997,7 +17273,9 @@ def api_mute_chat(phone):
         "muted_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "reason": "Manual takeover from dashboard"
     }
+    # In-memory (this worker) + file (all workers)
     muted_chats[phone_clean] = mute_data
+    _write_mute_flag(phone_clean, mute_data["muted_at"], mute_data["reason"])
 
     # Persist to Supabase
     if supabase:
@@ -17017,7 +17295,9 @@ def api_mute_chat(phone):
 def api_unmute_chat(phone):
     """Unmute a chat - bot will resume responding"""
     phone_clean = phone.strip().lstrip('+')
+    # In-memory (this worker) + file (all workers)
     muted_chats.pop(phone_clean, None)
+    _delete_mute_flag(phone_clean)
 
     # Remove from Supabase
     if supabase:
@@ -17470,7 +17750,7 @@ def api_get_chat_by_phone(phone):
 
 
 def load_muted_chats_from_supabase():
-    """Load muted chats from Supabase on startup"""
+    """Load muted chats from Supabase on startup and seed flag files."""
     if not supabase:
         return
     try:
@@ -17478,10 +17758,11 @@ def load_muted_chats_from_supabase():
         for row in (result.data or []):
             phone = row.get("phone", "")
             if phone:
-                muted_chats[phone] = {
-                    "muted_at": row.get("muted_at", ""),
-                    "reason": row.get("reason", "Manual takeover")
-                }
+                muted_at = row.get("muted_at", "")
+                reason = row.get("reason", "Manual takeover")
+                muted_chats[phone] = {"muted_at": muted_at, "reason": reason}
+                # Seed the flag file so all workers start with correct state
+                _write_mute_flag(phone, muted_at, reason)
         if muted_chats:
             logger.info(f"🔇 Loaded {len(muted_chats)} muted chat(s) from Supabase")
     except Exception as e:
