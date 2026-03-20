@@ -1,0 +1,46 @@
+JSON_MARKERS_TO_REMOVE = [
+    "```json", "```", "json", "JSON",
+    "Here's the JSON:", "JSON:",
+    "Here is the JSON:",
+    "The JSON is:",
+    "Here's your qualification data:",
+    "Here is your qualification data:",
+    "Your qualification data:",
+    "Qualification data:",
+    "The qualification data:",
+    "Here's your ticket for reference:",
+    "Your ticket for reference:",
+    "Ticket for reference:",
+    "Here are the details for your reference:",
+    "Here are the details:",
+    "Here's the details:",
+    "Details for your reference:",
+    "For your reference:",
+    "Here is the qualification JSON:",
+    "Qualification JSON:",
+    "Here are your details:",
+    "Your details for reference:",
+    "Here's your data:",
+    "Here is your data:",
+    "I'll proceed with your request",
+    "Here are the details",
+]
+
+QUALIFICATION_SIGNAL_PHRASES = [
+    "expert will call",
+    "expert will contact",
+    "executive will call",
+    "executive will contact",
+    "will call you shortly",
+    "will contact you shortly",
+    "call you within",
+    "contact you at the start of business",
+]
+
+DISQUALIFICATION_SIGNAL_PHRASES = [
+    "not possible at this price",
+    "thank you for your time",
+    "have a great day",
+    "not interested",
+    "unable to help with this request",
+]
