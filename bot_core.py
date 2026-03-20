@@ -1408,7 +1408,9 @@ def classify_gempundit_url(url: str):
 def build_low_budget_message(lead_data: dict, context: list, budget_inr: float) -> str:
     """
     For budget < ₹5000: build a self-serve message with a fully-filtered
-    product listing URL or a direct add-to-cart prompt for a product page.
+    category listing URL so the customer can browse and pick their own stone.
+    Product-page URLs are NOT converted to order CTAs here — those are handled
+    by the product-page purchase-intent flow (GPT asks, expert is routed).
     Returns "" if not enough info to build the URL.
     """
     # --- Gemstone name ---
@@ -1424,18 +1426,16 @@ def build_low_budget_message(lead_data: dict, context: list, budget_inr: float) 
     # Extract only what customer explicitly stated
     prefs = extract_gemstone_preferences(context, lead_data)
 
-    # Check conversation URLs for a Gempundit link
+    # Check conversation URLs for a Gempundit category link only.
+    # Product-page URLs are intentionally ignored — the product-page flow
+    # handles purchase intent separately (expert routing, not self-serve).
     user_urls = extract_urls_from_conversation(context)
     gp_type, gp_value = None, None
     for url in user_urls:
         result = classify_gempundit_url(url)
-        if result:
+        if result and result[0] == "category":
             gp_type, gp_value = result
             break
-
-    if gp_type == "product":
-        # Customer shared a specific product — just guide to checkout
-        return f"You can place the order directly from here:\n{gp_value}"
 
     # Category page or no URL — build a filtered listing URL
     if gp_type == "category":
@@ -5118,14 +5118,37 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                 parts.append("5. Then ask: 'What budget are you considering?' — DO NOT skip this")
                 parts.append("6. Then ask for name")
             else:
+                # Compute INR equivalent of the total price to detect low-budget products
+                _inr_rate = INR_TO_CURRENCY.get(currency, 0) if currency != "INR" else 1.0
+                _price_inr = price if currency == "INR" else (price / _inr_rate if _inr_rate > 0 else None)
+                _is_low_budget_product = _price_inr is not None and _price_inr < 5000
+
                 parts.append("Note: This is the TOTAL PRICE for this specific product (is_per_carat_price: FALSE)")
                 parts.append("- Treat this price as the customer's budget — do NOT ask for budget again")
                 parts.append("")
-                parts.append("RESPONSE TO CUSTOMER:")
-                parts.append("1. Confirm the product details (gemstone, weight, origin)")
-                parts.append(f"2. Mention the total price: {currency_symbol}{price:,.2f} ({currency})")
-                parts.append("3. Ask: 'Is this for astrological purposes or jewelry?'")
-                parts.append("4. Then ask for name (budget already known from price)")
+
+                if _is_low_budget_product:
+                    parts.append("⚠️ LOW BUDGET PRODUCT — Total price is under ₹5,000 equivalent")
+                    parts.append("")
+                    parts.append("MANDATORY FLOW FOR THIS LOW-BUDGET PRODUCT:")
+                    parts.append("1. Confirm the product details briefly (gemstone, weight, origin)")
+                    parts.append(f"2. Mention the total price: {currency_symbol}{price:,.2f} ({currency})")
+                    parts.append("3. Ask: 'Is this for astrological purposes or jewelry?'")
+                    parts.append("4. Then ask: 'Are you looking to buy this specific product, or would you like to explore other options?'")
+                    parts.append("   IF customer says YES (wants this specific product):")
+                    parts.append("   - Ask for their name")
+                    parts.append("   - Tell them: 'Our gemstone expert will connect with you shortly.'")
+                    parts.append("   - Generate qualification JSON and include: \"Product Purchase Intent\": \"Yes\"")
+                    parts.append("   IF customer says NO (wants to explore other options):")
+                    parts.append("   - Ask: 'What carat weight are you looking for?'")
+                    parts.append("   - Ask: 'What budget are you considering?'")
+                    parts.append("   - Generate qualification JSON normally (system will provide filtered category options)")
+                else:
+                    parts.append("RESPONSE TO CUSTOMER:")
+                    parts.append("1. Confirm the product details (gemstone, weight, origin)")
+                    parts.append(f"2. Mention the total price: {currency_symbol}{price:,.2f} ({currency})")
+                    parts.append("3. Ask: 'Is this for astrological purposes or jewelry?'")
+                    parts.append("4. Then ask for name (budget already known from price)")
         else:
             # Price not available - proceed without price
             parts.append("")
@@ -5973,6 +5996,20 @@ User: "Sinku, sinku@gmail.com"
 You: [Generate JSON
 
  - you know: Cat's Eye, 6.56 carats, price, purpose, name ]
+
+⚠️ EXCEPTION — LOW BUDGET PRODUCT (price under ₹5,000 equivalent):
+If the scraped product data shows "LOW BUDGET PRODUCT", follow this flow INSTEAD:
+
+STEP 1: Ask PURPOSE (astrological or jewelry?) ← FIRST
+STEP 2: Ask: "Are you looking to buy this specific product, or would you like to explore other options?"
+STEP 3a — IF YES (wants this specific product):
+  - Ask for NAME
+  - Say: "Our gemstone expert will connect with you shortly."
+  - Generate qualification JSON with: "Product Purchase Intent": "Yes"
+STEP 3b — IF NO (wants other options):
+  - Ask: "What carat weight are you looking for?"
+  - Ask: "What budget are you considering?"
+  - Generate qualification JSON normally (system provides filtered category link)
 
 🚫 NEVER ASK FOR PHONE NUMBER
 The system already knows the customer's phone number. When generating JSON:
@@ -7167,7 +7204,13 @@ def handle_combined_message(phone, text):
     # 2. Customer wants to sell - Politely decline
     if detect_selling_intent(text):
         logger.info(f"💰 SELLING INTENT detected for {phone}: {text[:100]}")
-        selling_response = "Thank you for reaching out!\n\nWe're a gemstone retailer and don't purchase gemstones from individuals.\n\nYou may want to contact gemstone wholesalers or dealers in your area."
+        selling_response = (
+            "Thank you for reaching out to us. We truly appreciate your interest. "
+            "At the moment, we do not purchase gemstones from individual sellers, "
+            "as we source our materials directly from mines.\n\n"
+            "However, if you are interested in buying gemstones, we would be happy "
+            "to assist you and guide you through our available options."
+        )
         send_whatsapp_text(phone, selling_response)
         
         # Log as disqualified
@@ -7717,30 +7760,34 @@ def handle_combined_message(phone, text):
                                 f"customer {phone} (₹{budget_inr:,.0f})"
                             )
                         else:
-                            # Check whether the customer already shared a specific
-                            # product URL — if so, GPT already has it in context and
-                            # will naturally tell them to place the order. No override.
-                            _has_product_url = any(
-                                classify_gempundit_url(u) and
-                                classify_gempundit_url(u)[0] == "product"
-                                for u in extract_urls_from_conversation(context)
+                            # Check if customer confirmed purchase intent for a specific
+                            # low-budget product. GPT asks "are you looking to buy this
+                            # specific product?" and sets this flag when customer says YES.
+                            _has_product_purchase_intent = (
+                                str(lead_data.get("Product Purchase Intent", "")).strip().lower()
+                                == "yes"
                             )
-                            if _has_product_url:
-                                # Single-line order CTA for a specific product.
-                                _prod_url = next(
-                                    u for u in extract_urls_from_conversation(context)
-                                    if classify_gempundit_url(u) and
-                                    classify_gempundit_url(u)[0] == "product"
+
+                            if _has_product_purchase_intent:
+                                # Customer said YES to buying the specific product page item.
+                                # GPT already told them "expert will connect shortly" —
+                                # preserve that reply and route to SP-H instead of self-serve.
+                                lead_data["Assigned Sales Team"] = "SP-H"
+                                lead_data["Sales Team Name"] = "Sales Person - Hot"
+                                lead_data["Team Assignment Reason"] = (
+                                    f"Product page purchase intent confirmed (₹{budget_inr:,.0f}) "
+                                    f"— customer wants to buy specific product, routed to expert"
                                 )
-                                _prod_msg = f"You can place the order directly from here: {_prod_url}"
-                                cleaned_reply = _prod_msg
-                                bot_reply = _prod_msg
                                 logger.info(
-                                    f"🛒 Product order CTA sent to {phone} (₹{budget_inr:,.0f})"
+                                    f"🛍️ Product purchase intent (YES) for {phone} "
+                                    f"(₹{budget_inr:,.0f}) — SP-H routed, GPT reply preserved"
                                 )
+                                # Do NOT override cleaned_reply — GPT already gave the
+                                # "expert will connect shortly" message to the customer.
                             else:
-                                # Category / no URL — build a filtered listing URL
-                                # and ask GPT to phrase it naturally.
+                                # No product purchase intent confirmed (category page, or
+                                # customer said NO to the specific product) — build a
+                                # filtered category listing URL and phrase it via GPT.
                                 _filter_url = _get_low_budget_filter_url(
                                     lead_data, context, budget_inr
                                 )

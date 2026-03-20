@@ -73,8 +73,35 @@ PRODUCT_QUESTION_PHRASES = [
 ]
 
 SELLING_KEYWORDS = [
-    'want to sell', 'wanna sell', 'i own', 'my gemstone',
-    'sell my', 'buy from me', 'purchase from me', 'i am selling',
+    # Direct English — explicit sell intent
+    'want to sell', 'wanna sell', 'i am selling', 'i need to sell',
+    'looking to sell', 'trying to sell', 'interested in selling',
+    'sell my', 'selling my', 'sell this stone', 'sell this gem',
+    'sell these stones', 'sell these gems', 'sell some stones',
+    'buy from me', 'purchase from me', 'buy my', 'purchase my',
+
+    # Ownership signals with offer context
+    'i have a stone', 'i have some stones', 'i have a gem', 'i have some gems',
+    'i have a ruby', 'i have a sapphire', 'i have an emerald', 'i have a diamond',
+    'i have a pearl', 'i have a coral', 'i have a topaz', 'i have an opal',
+    'i have a gemstone', 'i have gemstones', 'i own a stone', 'i own some stones',
+    'i own a gemstone', 'i own gemstones', 'i have inherited', 'inherited gemstone',
+    'inherited stone', 'inherited gem',
+
+    # Offer / availability phrasing
+    'stone available', 'stones available', 'gem available', 'gems available',
+    'gemstone available', 'available for sale', 'looking for a buyer',
+    'need a buyer', 'find a buyer', 'want to dispose', 'want to liquidate',
+    'get rid of', 'stone for sale', 'gems for sale', 'gemstone for sale',
+    'i have stock', 'stock available', 'i have lot', 'i have lots',
+    'stones to offer', 'gems to offer', 'gemstones to offer',
+
+    # Hindi / Hinglish
+    'bechna hai', 'bechna chahta', 'bechna chahti', 'bech dena',
+    'bikri karna', 'bikri', 'mera panna', 'mera neelam', 'mera manik',
+    'mera pukhraj', 'mera ratan', 'mera ratna', 'mere paas stone hai',
+    'mere paas gems hai', 'kharid lo', 'khareed lo', 'le lo mujhse',
+    'mujhse kharido', 'main bech raha', 'main bech rahi',
 ]
 
 SUPPLIER_KEYWORDS = [
