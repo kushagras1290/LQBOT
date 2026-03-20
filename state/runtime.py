@@ -92,18 +92,38 @@ def _delete_mute_flag(phone_clean: str) -> None:
 try:
     import fcntl
 except ImportError:
-    # Windows/local fallback: keep app runnable without POSIX file locking.
-    class _NoOpFcntl:
-        LOCK_EX = 0
-        LOCK_UN = 0
-        LOCK_SH = 0
+    import msvcrt
+
+    class _WindowsFcntl:
+        """Minimal Windows-compatible flock replacement using byte-range locks."""
+
+        LOCK_EX = 1
+        LOCK_UN = 2
+        LOCK_SH = 3
+        _LOCK_LENGTH = 1
 
         @staticmethod
-        def flock(_fd, _op):
-            return None
+        def _ensure_lock_region(fd):
+            """msvcrt locking is unreliable on empty files; ensure byte 0 exists."""
+            current_pos = os.lseek(fd, 0, os.SEEK_CUR)
+            file_size = os.fstat(fd).st_size
+            if file_size == 0:
+                os.write(fd, b"\0")
+            os.lseek(fd, current_pos, os.SEEK_SET)
 
-    fcntl = _NoOpFcntl()
-    logger.warning("fcntl unavailable on this platform; file locking is disabled.")
+        @staticmethod
+        def flock(fd, op):
+            _WindowsFcntl._ensure_lock_region(fd)
+            os.lseek(fd, 0, os.SEEK_SET)
+            if op == _WindowsFcntl.LOCK_UN:
+                msvcrt.locking(fd, msvcrt.LK_UNLCK, _WindowsFcntl._LOCK_LENGTH)
+                return
+
+            mode = msvcrt.LK_RLCK if op == _WindowsFcntl.LOCK_SH else msvcrt.LK_LOCK
+            msvcrt.locking(fd, mode, _WindowsFcntl._LOCK_LENGTH)
+
+    fcntl = _WindowsFcntl()
+    logger.info("fcntl unavailable; using Windows-compatible file locking via msvcrt.")
 
 def get_merge_file_path(phone):
     """Get the merge queue file path for a phone"""
@@ -210,8 +230,10 @@ def load_ping_state():
 def save_ping_state(state):
     """Save ping state to file (process-safe)"""
     try:
-        with open(PING_STATE_FILE, 'w') as f:
+        with open(PING_STATE_FILE, 'a+', encoding='utf-8') as f:
             fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+            f.seek(0)
+            f.truncate()
             json.dump(state, f)
             fcntl.flock(f.fileno(), fcntl.LOCK_UN)
     except Exception as e:

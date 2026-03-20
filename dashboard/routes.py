@@ -47,11 +47,13 @@ def serve_logs():
 @app.route('/image')
 @app.route('/images')
 def serve_images_gallery():
-    images = list_saved_images(IMAGES_DIR)
+    phone_query = request.args.get('phone', '').strip()
+    images = list_saved_images(IMAGES_DIR, phone_query=phone_query)
     return render_template(
         'images.html',
         images=images,
         image_count=len(images),
+        phone_query=phone_query,
         images_dir=IMAGES_DIR,
     )
 

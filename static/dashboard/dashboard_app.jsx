@@ -673,13 +673,12 @@ const { useState, useEffect, useCallback, useRef } = React;
                     <div className="w-56 bg-white border-r border-gray-200 flex flex-col">
                         {/* Logo */}
                         <div className="p-4 border-b border-gray-100">
-                            <div className="flex items-center gap-3">
+                            <div className="flex items-center">
                                 <img
                                     src="/static/branding/gempundit-logo.png"
                                     alt="GemPundit logo"
-                                    className="h-10 w-auto object-contain"
+                                    className="h-9 w-auto max-w-[10.5rem] object-contain"
                                 />
-                                <span className="font-bold text-gray-800">GemPundit</span>
                             </div>
                         </div>
 
