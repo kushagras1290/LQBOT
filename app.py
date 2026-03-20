@@ -17,19 +17,22 @@ import routes.health  # noqa: F401
 import routes.test_chat  # noqa: F401
 import routes.webhooks  # noqa: F401
 
+FOLLOW_UP_CHECK_INTERVAL_SECONDS = 3600
 
-def periodic_follow_up_checker():
-    """Run follow-up checks every hour."""
+
+def run_follow_up_loop():
+    """Run follow-up checks forever on a fixed interval."""
     while True:
         try:
-            time.sleep(3600)
+            time.sleep(FOLLOW_UP_CHECK_INTERVAL_SECONDS)
             logger.info("Running periodic follow-up check...")
             bot_core.check_follow_ups()
         except Exception as e:
             logger.error(f"Error in periodic follow-up checker: {e}")
 
 
-if __name__ == "__main__":
+def log_startup_configuration():
+    """Log the key runtime configuration for the current process."""
     logger.info("Starting WhatsApp Bot with Timezone Support...")
     logger.info(f"WhatsApp API Mode: {WHATSAPP_API_MODE.upper()}")
     if WHATSAPP_API_MODE == "green":
@@ -39,8 +42,21 @@ if __name__ == "__main__":
     logger.info(f"OpenAI Model: {OPENAI_MODEL}")
     logger.info(f"Business Hours: Mon-Sun, 9 AM - 9 PM {BUSINESS_TIMEZONE}")
 
-    follow_up_thread = threading.Thread(target=periodic_follow_up_checker, daemon=True)
+
+def start_follow_up_thread():
+    """Start the background follow-up worker thread."""
+    follow_up_thread = threading.Thread(target=run_follow_up_loop, daemon=True)
     follow_up_thread.start()
     logger.info("Follow-up checker thread started (checks every hour)")
+    return follow_up_thread
 
+
+def main():
+    """Run the local Flask development server."""
+    log_startup_configuration()
+    start_follow_up_thread()
     app.run(host="0.0.0.0", port=PORT, debug=False)
+
+
+if __name__ == "__main__":
+    main()
