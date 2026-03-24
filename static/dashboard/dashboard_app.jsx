@@ -42,6 +42,23 @@ const { useState, useEffect, useCallback, useRef } = React;
             );
         };
 
+        const formatMessageTime = (isoString) => {
+            if (!isoString) return '';
+            try {
+                const d = new Date(isoString);
+                const now = new Date();
+                const isToday = d.toDateString() === now.toDateString();
+                const yesterday = new Date(now);
+                yesterday.setDate(yesterday.getDate() - 1);
+                const isYesterday = d.toDateString() === yesterday.toDateString();
+
+                const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                if (isToday) return time;
+                if (isYesterday) return `Yesterday ${time}`;
+                return `${d.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${time}`;
+            } catch { return ''; }
+        };
+
         // Chat View Component
         const ChatView = ({ leadId, lead, onClose }) => {
             const [messages, setMessages] = useState([]);
@@ -206,6 +223,11 @@ const { useState, useEffect, useCallback, useRef } = React;
                                         <div key={i} className={`flex ${msg.is_customer ? 'justify-start' : 'justify-end'}`}>
                                             <div className={`max-w-[80%] px-3 py-2 ${msg.is_customer ? 'chat-bubble-customer' : 'chat-bubble-agent'}`}>
                                                 <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
+                                                {msg.timestamp && (
+                                                    <p className={`text-[10px] mt-1 ${msg.is_customer ? 'text-gray-400' : 'text-green-600/60'}`}>
+                                                        {formatMessageTime(msg.timestamp)}
+                                                    </p>
+                                                )}
                                             </div>
                                         </div>
                                     ))}
@@ -348,6 +370,11 @@ const { useState, useEffect, useCallback, useRef } = React;
                                         <div key={i} className={`flex ${msg.is_customer ? 'justify-start' : 'justify-end'}`}>
                                             <div className={`max-w-[80%] px-3 py-2 ${msg.is_customer ? 'chat-bubble-customer' : 'chat-bubble-agent'}`}>
                                                 <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
+                                                {msg.timestamp && (
+                                                    <p className={`text-[10px] mt-1 ${msg.is_customer ? 'text-gray-400' : 'text-green-600/60'}`}>
+                                                        {formatMessageTime(msg.timestamp)}
+                                                    </p>
+                                                )}
                                             </div>
                                         </div>
                                     ))}
@@ -513,6 +540,7 @@ const { useState, useEffect, useCallback, useRef } = React;
                             <thead className="bg-gray-50 sticky top-0">
                                 <tr className="text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                     <th className="px-4 py-3 border-b">Phone</th>
+                                    <th className="px-4 py-3 border-b">Name</th>
                                     <th className="px-4 py-3 border-b">Last Active</th>
                                     <th className="px-4 py-3 border-b">Messages</th>
                                     <th className="px-4 py-3 border-b">Last Customer Message</th>
@@ -524,12 +552,12 @@ const { useState, useEffect, useCallback, useRef } = React;
                             <tbody className="bg-white divide-y divide-gray-100">
                                 {loading ? (
                                     [...Array(8)].map((_, i) => (
-                                        <tr key={i}>{[...Array(7)].map((_, j) => (
+                                        <tr key={i}>{[...Array(8)].map((_, j) => (
                                             <td key={j} className="px-4 py-3"><div className="h-4 bg-gray-100 rounded animate-pulse"></div></td>
                                         ))}</tr>
                                     ))
                                 ) : chats.length === 0 ? (
-                                    <tr><td colSpan={7} className="px-4 py-12 text-center text-gray-400">No active chats found</td></tr>
+                                    <tr><td colSpan={8} className="px-4 py-12 text-center text-gray-400">No active chats found</td></tr>
                                 ) : (
                                     chats.map((chat, idx) => (
                                         <tr key={chat.phone_clean + idx} 
@@ -538,6 +566,7 @@ const { useState, useEffect, useCallback, useRef } = React;
                                             <td className="px-4 py-2.5">
                                                 <span className="font-mono text-xs text-gray-700">+{chat.phone_clean}</span>
                                             </td>
+                                            <td className="px-4 py-2.5 text-xs text-gray-700 max-w-[120px] truncate">{chat.name || '—'}</td>
                                             <td className="px-4 py-2.5 text-xs text-gray-600">{formatTime(chat.last_message_time)}</td>
                                             <td className="px-4 py-2.5 text-xs text-gray-600">{chat.message_count}</td>
                                             <td className="px-4 py-2.5 text-xs text-gray-600 max-w-xs truncate">{chat.last_customer_msg || '—'}</td>

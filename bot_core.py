@@ -5133,12 +5133,14 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                     parts.append("MANDATORY FLOW FOR THIS LOW-BUDGET PRODUCT:")
                     parts.append("1. Confirm the product details briefly (gemstone, weight, origin)")
                     parts.append(f"2. Mention the total price: {currency_symbol}{price:,.2f} ({currency})")
-                    parts.append("3. Ask: 'Is this for astrological purposes or jewelry?'")
-                    parts.append("4. Then ask: 'Are you looking to buy this specific product, or would you like to explore other options?'")
-                    parts.append("   IF customer says YES (wants this specific product):")
-                    parts.append("   - Ask for their name")
-                    parts.append("   - Tell them: 'Our gemstone expert will connect with you shortly.'")
-                    parts.append("   - Generate qualification JSON and include: \"Product Purchase Intent\": \"Yes\"")
+                    parts.append("3. Ask: 'Are you looking to purchase this product?'")
+                    parts.append("")
+                    parts.append("   IF customer says YES:")
+                    parts.append("   - Tell them: 'You can purchase this product directly from our website. Please go ahead and place your order.'")
+                    parts.append("   - Generate qualification JSON with: \"Product Purchase Intent\": \"Yes\"")
+                    parts.append("   - Route to LQ-REVIEW team")
+                    parts.append("   - Do NOT ask for use case, carat weight, budget, or name")
+                    parts.append("")
                     parts.append("   IF customer says NO (wants to explore other options):")
                     parts.append("   - Ask: 'What carat weight are you looking for?'")
                     parts.append("   - Ask: 'What budget are you considering?'")
@@ -5388,7 +5390,10 @@ def build_local_test_fallback_reply(
         text = (text or "").lower()
         if any(keyword in text for keyword in ["astrology", "astrological", "astro"]):
             return "astrological"
-        if any(keyword in text for keyword in ["jewelry", "jewellery", "ring", "pendant", "earring", "bracelet"]):
+        if any(keyword in text for keyword in [
+            "jewelry", "jewellery", "ring", "pendant", "earring", "bracelet",
+            "i'm muslim", "i am muslim", "im muslim", "muslim hoon", "main muslim",
+        ]):
             return "jewelry"
         return None
 
@@ -7769,18 +7774,18 @@ def handle_combined_message(phone, text):
                             )
 
                             if _has_product_purchase_intent:
-                                # Customer said YES to buying the specific product page item.
-                                # GPT already told them "expert will connect shortly" —
-                                # preserve that reply and route to SP-H instead of self-serve.
-                                lead_data["Assigned Sales Team"] = "SP-H"
-                                lead_data["Sales Team Name"] = "Sales Person - Hot"
+                                # Customer said YES to purchasing the specific low-budget product.
+                                # GPT already told them to purchase directly from the website —
+                                # qualify as LQ-REVIEW for low-budget tracking.
+                                lead_data["Assigned Sales Team"] = "LQ-REVIEW"
+                                lead_data["Sales Team Name"] = "Low Quality - Review"
                                 lead_data["Team Assignment Reason"] = (
-                                    f"Product page purchase intent confirmed (₹{budget_inr:,.0f}) "
-                                    f"— customer wants to buy specific product, routed to expert"
+                                    f"Low-budget product purchase intent confirmed (₹{budget_inr:,.0f}) "
+                                    f"— customer directed to purchase directly from website"
                                 )
                                 logger.info(
                                     f"🛍️ Product purchase intent (YES) for {phone} "
-                                    f"(₹{budget_inr:,.0f}) — SP-H routed, GPT reply preserved"
+                                    f"(₹{budget_inr:,.0f}) — LQ-REVIEW, directed to purchase directly"
                                 )
                                 # Do NOT override cleaned_reply — GPT already gave the
                                 # "expert will connect shortly" message to the customer.
@@ -7826,6 +7831,11 @@ def handle_combined_message(phone, text):
                 lead_data["Competitor Interest"] = competitor_data.get("competitor_name", "Unknown")
                 lead_data["Competitor Product"] = competitor_data.get("name", "")
             
+            # Update dashboard name with customer-provided name from qualification
+            _cust_name = lead_data.get("Customer Name", "") or lead_data.get("Possible Customer Name", "")
+            if _cust_name:
+                set_customer_name(phone, _cust_name)
+
             # Log to appropriate file based on qualification status
             if "Disqualified" in qualification_decision:
                 # Log to disqualified_leads.jsonl
@@ -7843,15 +7853,16 @@ def handle_combined_message(phone, text):
                 cancel_ping_cycle(phone)
     
     # Prepare user message - include image if available
-    user_message = {"role": "user", "content": text}
+    msg_timestamp = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    user_message = {"role": "user", "content": text, "timestamp": msg_timestamp}
     if phone in pending_images:
         user_message["image_base64"] = pending_images[phone]
         logger.info(f"📸 Added image to history for {phone}")
         # Clear the pending image after adding to history
         del pending_images[phone]
-    
+
     context.append(user_message)
-    context.append({"role": "assistant", "content": bot_reply})
+    context.append({"role": "assistant", "content": bot_reply, "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()})
     save_history(phone, context)
     
     # EMERGENCY SAFETY CHECK: Remove any remaining JSON-like content before sending to customer

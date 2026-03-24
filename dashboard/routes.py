@@ -85,7 +85,10 @@ def api_get_leads():
     if include_dq: leads.extend(parse_leads_jsonl(DISQUALIFIED_LEAD_LOG))
     
     formatted = [dashboard_format_lead(l, i) for i, l in enumerate(leads, 1)]
-    if state_filter: formatted = [l for l in formatted if l['state'] == state_filter]
+    if state_filter:
+        formatted = [l for l in formatted if l['state'] == state_filter]
+    else:
+        formatted = [l for l in formatted if l['state'] != 'Closed']
     if team_filter and team_filter != 'all-teams': formatted = [l for l in formatted if team_filter in l.get('team', '')]
     if search: formatted = [l for l in formatted if search in l['phone'].lower() or search in l['name'].lower() or search in l['lead_id'].lower() or search in l.get('gemstone', '').lower()]
     formatted.sort(key=lambda x: x.get('created_iso', ''), reverse=(sort_order == 'desc'))
@@ -151,7 +154,8 @@ def api_get_chat_by_lead(lead_id):
                 "role": role,
                 "content": content,
                 "type": msg_type,
-                "is_customer": role == "user"
+                "is_customer": role == "user",
+                "timestamp": msg.get("timestamp", ""),
             }
             if "image_base64" in msg:
                 formatted_msg["image_base64"] = msg["image_base64"]
@@ -384,6 +388,7 @@ def api_get_live_chats():
             chat_data = {
                 "phone": phone,
                 "phone_clean": phone_clean,
+                "name": get_display_name(phone_clean),
                 "last_message_time": last_msg_time_val,
                 "message_count": msg_count,
                 "last_customer_msg": last_customer_msg,
@@ -397,7 +402,7 @@ def api_get_live_chats():
 
             if muted_only and not is_muted:
                 continue
-            if search and search not in phone.lower() and search not in last_customer_msg.lower():
+            if search and search not in phone.lower() and search not in last_customer_msg.lower() and search not in chat_data["name"].lower():
                 continue
 
             if lead_status == "Closed":
@@ -445,7 +450,8 @@ def api_get_chat_by_phone(phone):
                 "role": role,
                 "content": content,
                 "type": msg_type,
-                "is_customer": role == "user"
+                "is_customer": role == "user",
+                "timestamp": msg.get("timestamp", ""),
             }
             if "image_base64" in msg:
                 formatted_msg["image_base64"] = msg["image_base64"]

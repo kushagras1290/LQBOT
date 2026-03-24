@@ -42,6 +42,62 @@ pending_confirmations = {}  # Track pending gemstone confirmations: {phone: {"ge
 
 muted_chats = {}  # Track chats where bot should not respond (manual takeover)
 
+# WhatsApp display names — {phone: {"wa_name": "...", "customer_name": "..."}}
+# wa_name = WhatsApp profile name from webhook, customer_name = name given during chat
+NAMES_FILE = "logs/whatsapp_names.json"
+
+
+def _load_whatsapp_names() -> dict:
+    try:
+        with open(NAMES_FILE, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {}
+
+
+def _save_whatsapp_names(names: dict) -> None:
+    os.makedirs(os.path.dirname(NAMES_FILE), exist_ok=True)
+    with open(NAMES_FILE, "w", encoding="utf-8") as f:
+        json.dump(names, f, ensure_ascii=False, indent=2)
+
+
+whatsapp_names: dict = _load_whatsapp_names()
+_names_lock = threading.Lock()
+
+
+def set_wa_name(phone: str, wa_name: str) -> None:
+    """Store the WhatsApp profile name for a phone number."""
+    phone_clean = phone.strip().lstrip('+')
+    if not wa_name or not phone_clean:
+        return
+    with _names_lock:
+        entry = whatsapp_names.get(phone_clean, {})
+        if entry.get("wa_name") != wa_name:
+            entry["wa_name"] = wa_name
+            whatsapp_names[phone_clean] = entry
+            _save_whatsapp_names(whatsapp_names)
+
+
+def set_customer_name(phone: str, customer_name: str) -> None:
+    """Store the real name the customer gave during conversation."""
+    phone_clean = phone.strip().lstrip('+')
+    if not customer_name or not phone_clean:
+        return
+    if customer_name.strip() in ("", "—", "Not provided", "Unknown", "N/A"):
+        return
+    with _names_lock:
+        entry = whatsapp_names.get(phone_clean, {})
+        entry["customer_name"] = customer_name.strip()
+        whatsapp_names[phone_clean] = entry
+        _save_whatsapp_names(whatsapp_names)
+
+
+def get_display_name(phone: str) -> str:
+    """Return best available name: customer_name > wa_name > empty."""
+    phone_clean = phone.strip().lstrip('+')
+    entry = whatsapp_names.get(phone_clean, {})
+    return entry.get("customer_name") or entry.get("wa_name") or ""
+
 processing_phones = {}  # Track phones actively being processed: {phone: True} - prevents race condition
 # merge_active removed - using merge_threads[phone].is_alive() check instead (more reliable)
 

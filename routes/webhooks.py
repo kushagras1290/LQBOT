@@ -31,13 +31,23 @@ def webhook_handler():
                 value = change.get("value", {})
                 messages = value.get("messages", [])
                 
+                # Extract WhatsApp profile name from contacts array
+                contacts = value.get("contacts", [])
+                wa_profile_name = ""
+                if contacts:
+                    wa_profile_name = contacts[0].get("profile", {}).get("name", "")
+
                 for msg in messages:
                     phone = msg.get("from")
                     msg_id = msg.get("id")
                     timestamp = msg.get("timestamp")
-                    
+
                     if not phone:
                         continue
+
+                    # Store WhatsApp profile name for dashboard display
+                    if wa_profile_name:
+                        set_wa_name(phone, wa_profile_name)
 
                     if msg_id in processed_message_ids:
                         logger.info(f"⏭ Skipping already processed message {msg_id} from {phone}")
@@ -509,6 +519,10 @@ def green_api_webhook_handler():
         phone = chat_id.replace("@c.us", "").replace("@g.us", "")
         if not phone:
             return jsonify({"status": "no phone"}), 200
+
+        # Store WhatsApp profile name for dashboard display
+        if sender_name:
+            set_wa_name(phone, sender_name)
         
         # Get message ID
         id_message = data.get("idMessage", "")
