@@ -6695,25 +6695,28 @@ def schedule_followup_pings(phone):
 
 def combine_pending_messages_file(phone):
     """File-based merge watcher that works across Gunicorn workers"""
-    logger.info(f"⏳ Merge watcher active for {phone}")
-    
-    while True:
-        time.sleep(1)
-        
-        ready, msg_count = check_merge_queue_ready(phone)
-        if msg_count == 0:
-            # Queue was already processed by another worker
-            logger.info(f"📭 Merge queue empty for {phone}, another worker processed it")
-            break
-        
-        if ready:
-            # Time's up, get and process messages
-            texts, _ = get_and_clear_merge_queue(phone)
-            if texts:
-                combined = " ".join(texts).replace("\n", " ").strip()
-                logger.info(f"🧩 Combined {len(texts)} messages for {phone}: {combined}")
-                handle_combined_message(phone, combined)
-            break
+    try:
+        logger.info(f"⏳ Merge watcher active for {phone}")
+
+        while True:
+            time.sleep(1)
+
+            ready, msg_count = check_merge_queue_ready(phone)
+            if msg_count == 0:
+                # Queue was already processed by another worker
+                logger.info(f"📭 Merge queue empty for {phone}, another worker processed it")
+                break
+
+            if ready:
+                # Time's up, get and process messages
+                texts, _ = get_and_clear_merge_queue(phone)
+                if texts:
+                    combined = " ".join(texts).replace("\n", " ").strip()
+                    logger.info(f"🧩 Combined {len(texts)} messages for {phone}: {combined}")
+                    handle_combined_message(phone, combined)
+                break
+    except Exception as e:
+        logger.error(f"❌ Merge watcher CRASHED for {phone}: {e}\n{traceback.format_exc()}")
 
 
 def combine_pending_messages(phone):
