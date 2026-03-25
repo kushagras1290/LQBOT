@@ -16,6 +16,7 @@ import dashboard.routes  # noqa: F401
 import routes.health  # noqa: F401
 import routes.test_chat  # noqa: F401
 import routes.webhooks  # noqa: F401
+from state.runtime import process_orphaned_merge_queues
 
 FOLLOW_UP_CHECK_INTERVAL_SECONDS = 3600
 
@@ -33,6 +34,7 @@ def run_follow_up_loop():
 
 def log_startup_configuration():
     """Log the key runtime configuration for the current process."""
+    process_orphaned_merge_queues()
     logger.info("Starting WhatsApp Bot with Timezone Support...")
     logger.info(f"WhatsApp API Mode: {WHATSAPP_API_MODE.upper()}")
     if WHATSAPP_API_MODE == "green":

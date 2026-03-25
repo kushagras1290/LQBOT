@@ -267,6 +267,51 @@ def check_merge_queue_ready(phone):
         logger.error(f"Error checking merge queue: {e}")
         return False, 0
 
+def process_orphaned_merge_queues():
+    """Process any merge queue files left over from a previous server shutdown.
+
+    During deploys / restarts the daemon merge-watcher thread can be killed
+    before it finishes processing.  The queue file stays on disk.  This
+    function picks them up on startup so no customer message is silently lost.
+    """
+    import glob as _glob
+
+    pattern = os.path.join(MERGE_QUEUE_DIR, "*.json")
+    orphan_files = _glob.glob(pattern)
+    if not orphan_files:
+        return
+
+    logger.info(f"🔄 Found {len(orphan_files)} orphaned merge queue(s) from previous shutdown")
+    for filepath in orphan_files:
+        phone = os.path.basename(filepath).replace(".json", "")
+        try:
+            phone_clean = phone.strip().lstrip('+')
+            if _is_muted(phone_clean):
+                logger.info(f"🔇 Orphaned queue for {phone} is MUTED - clearing without processing")
+                get_and_clear_merge_queue(phone)
+                continue
+
+            texts, _ = get_and_clear_merge_queue(phone)
+            if texts:
+                combined = " ".join(texts).replace("\n", " ").strip()
+                logger.info(f"🔄 Re-processing orphaned message for {phone}: {combined[:100]}")
+                # Import here to avoid circular imports at module level
+                from bot_core import handle_combined_message
+                threading.Thread(
+                    target=handle_combined_message,
+                    args=(phone, combined),
+                    daemon=True,
+                ).start()
+            else:
+                # Empty queue file — clean up
+                try:
+                    os.remove(filepath)
+                except OSError:
+                    pass
+        except Exception as e:
+            logger.error(f"❌ Failed to re-process orphaned queue for {phone}: {e}")
+
+
 # File-based ping tracking (for multi-worker support)
 PING_STATE_FILE = "logs/ping_state.json"
 
