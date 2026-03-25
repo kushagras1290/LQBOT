@@ -28,6 +28,8 @@ from data.url_keywords import (
     _PRODUCT_TYPE_KEYWORDS,
     _SHAPE_KEYWORDS,
     _TREATMENT_KEYWORDS,
+    get_gemstone_url_slug,
+    parse_carat_range_for_url,
 )
 from state.conversation import FOLLOW_UP_STAGES, conversation_state_db
 
