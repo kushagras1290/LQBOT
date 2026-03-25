@@ -2799,7 +2799,7 @@ def mark_as_read(message_id: str, chat_id: str = None):
                 return
             url = f"{GREEN_API_BASE}/readChat/{GREEN_API_TOKEN_INSTANCE}"
             payload = {"chatId": f"{chat_id}@c.us"}
-            r = requests.post(url, json=payload)
+            r = requests.post(url, json=payload, timeout=5)
             if r.ok:
                 logger.debug(f"✓ Marked read for {chat_id}")
             else:
@@ -2818,7 +2818,8 @@ def mark_as_read(message_id: str, chat_id: str = None):
                     "Authorization": f"Bearer {WA_TOKEN}",
                     "Content-Type": "application/json"
                 },
-                json=payload
+                json=payload,
+                timeout=5,
             )
     except Exception as e:
         logger.error(f"mark_as_read() error: {e}")
@@ -2883,7 +2884,7 @@ def send_whatsapp_text(to: str, text: str):
                     "chatId": chat_id,
                     "message": msg[:4096]
                 }
-                r = requests.post(url, json=payload)
+                r = requests.post(url, json=payload, timeout=10)
                 if r.ok:
                     last_sent_time[to] = time.time()
                     if len(messages_to_send) == 1:
@@ -2892,10 +2893,9 @@ def send_whatsapp_text(to: str, text: str):
                         logger.info(f"✅ [GREEN] Sent chunk {i+1}/{len(messages_to_send)} to {to}: {msg[:80]}...")
                 else:
                     logger.error(f"❌ Green API send error: {r.text}")
-                
-                # Add 0.5 second delay between messages
+
                 if i < len(messages_to_send) - 1:
-                    time.sleep(0.5)
+                    time.sleep(0.15)
         else:
             # META WHATSAPP CLOUD API
             if len(messages_to_send) == 1:
@@ -2913,7 +2913,8 @@ def send_whatsapp_text(to: str, text: str):
                         "Authorization": f"Bearer {WA_TOKEN}",
                         "Content-Type": "application/json"
                     },
-                    json=payload
+                    json=payload,
+                    timeout=10,
                 )
                 if r.ok:
                     last_sent_time[to] = time.time()
@@ -2936,17 +2937,17 @@ def send_whatsapp_text(to: str, text: str):
                             "Authorization": f"Bearer {WA_TOKEN}",
                             "Content-Type": "application/json"
                         },
-                        json=payload
+                        json=payload,
+                        timeout=10,
                     )
                     if r.ok:
                         last_sent_time[to] = time.time()
                         logger.info(f"✅ [META] Sent chunk {i+1}/{len(messages_to_send)} to {to}: {msg[:80]}...")
                     else:
                         logger.error(f"❌ WhatsApp send error: {r.text}")
-                    
-                    # Add 0.5 second delay between messages
+
                     if i < len(messages_to_send) - 1:
-                        time.sleep(0.5)
+                        time.sleep(0.15)
                     
     except Exception as e:
         logger.error(f"send_whatsapp_text() error: {e}\n{traceback.format_exc()}")
@@ -2965,7 +2966,7 @@ def download_whatsapp_media(media_id: str, download_url: str = None) -> bytes:
                 logger.error("download_whatsapp_media: download_url required for Green API")
                 return None
             
-            r = requests.get(download_url)
+            r = requests.get(download_url, timeout=30)
             if r.ok:
                 logger.info(f"📥 [GREEN] Downloaded media: {len(r.content)} bytes")
                 return r.content
@@ -2977,19 +2978,21 @@ def download_whatsapp_media(media_id: str, download_url: str = None) -> bytes:
             url = f"{GRAPH_BASE}/{media_id}"
             r = requests.get(
                 url,
-                headers={"Authorization": f"Bearer {WA_TOKEN}"}
+                headers={"Authorization": f"Bearer {WA_TOKEN}"},
+                timeout=10,
             )
             if not r.ok:
                 logger.error(f"Failed to get media URL: {r.text}")
                 return None
-            
+
             media_url = r.json().get("url")
             if not media_url:
                 return None
-            
+
             r = requests.get(
                 media_url,
-                headers={"Authorization": f"Bearer {WA_TOKEN}"}
+                headers={"Authorization": f"Bearer {WA_TOKEN}"},
+                timeout=30,
             )
             if r.ok:
                 logger.info(f"📥 [META] Downloaded media: {len(r.content)} bytes")
@@ -6699,7 +6702,7 @@ def combine_pending_messages_file(phone):
         logger.info(f"⏳ Merge watcher active for {phone}")
 
         while True:
-            time.sleep(1)
+            time.sleep(0.2)
 
             ready, msg_count = check_merge_queue_ready(phone)
             if msg_count == 0:
@@ -7331,51 +7334,68 @@ def handle_combined_message(phone, text):
     scraped_data_list = []  # Store all scraped data
     competitor_data = None
     google_doc_content = None
-    
+
     if urls:
-        for idx, url in enumerate(urls, 1):
-            logger.info(f"🔍 Processing URL {idx}/{len(urls)}: {url[:80]}...")
+        # Separate URLs by type for parallel scraping
+        gempundit_urls = []
+        competitor_url_item = None
+        google_doc_url = None
+
+        for url in urls:
             if is_gempundit_url(url):
-                # Extract product details from URL
-                logger.info(f"🔗 GemPundit URL detected - extracting product details")
-                
-                # Scrape product info
-                scraped_data = scrape_url(url, phone=phone)
-                if scraped_data and not scraped_data.get("error"):
-                    logger.info(f"📦 Extracted product data: {scraped_data.get('name', 'Unknown')}, {scraped_data.get('carat', '?')} carat")
-                    scraped_data_list.append(scraped_data)
-                else:
-                    # If scraping fails, just mention the URL
-                    logger.warning(f"Could not extract details from {url}")
-                    scraped_data_list.append({
-                        "error": True,
-                        "url": url,
-                        "message": f"[PRODUCT LINK DETECTED]\nUser sent GemPundit product link: {url}\nINSTRUCTION: Acknowledge the link and ask what they're interested in."
-                    })
-                # Don't break - continue processing other URLs
-            elif is_google_docs_link(url):
-                google_doc_content = handle_google_docs_link(url)
-                logger.info(f"📄 Google Docs link processed: {url[:50]}...")
-                break  # Only process one Google Doc
-            elif is_competitor_url(url):
-                # For competitor sites: Extract gemstone, then do regular lead qualification
-                logger.info(f"🔗 Competitor URL detected from {get_competitor_name(url)}")
-                
-                # Try to extract gemstone name from competitor site
-                competitor_data = scrape_gemstone_name(url)
-                competitor_name = get_competitor_name(url)
-                
-                if competitor_data and not competitor_data.get("error"):
-                    gemstone = competitor_data.get('gemstone', 'NOT DETECTED')
-                    logger.info(f"🔗 Detected gemstone from {competitor_name}: {gemstone}")
-                    
-                    if gemstone and gemstone != 'NOT DETECTED':
-                        enhanced_text = f"{text}\n\n[COMPETITOR PRODUCT DETECTED]\nCompetitor: {competitor_name}\nDetected Gemstone: {gemstone}\n\nINSTRUCTION: Customer is interested in {gemstone} from a competitor.\n1. Say: 'I can see you're looking at {gemstone}!'\n2. Ask directly: 'What carat weight are you looking for?'\n3. Continue qualification: budget, use case, name\n4. Highlight GemPundit advantages (certified, lifetime guarantee)\n5. DO NOT mention competitor name or 'another website'"
+                gempundit_urls.append(url)
+            elif is_google_docs_link(url) and not google_doc_url:
+                google_doc_url = url
+            elif is_competitor_url(url) and not competitor_url_item:
+                competitor_url_item = url
+
+        # Scrape all GemPundit URLs in parallel
+        if gempundit_urls:
+            from concurrent.futures import ThreadPoolExecutor, as_completed
+
+            def _scrape_one(u):
+                try:
+                    return scrape_url(u, phone=phone)
+                except Exception as e:
+                    logger.error(f"Scrape error for {u[:60]}: {e}")
+                    return None
+
+            with ThreadPoolExecutor(max_workers=min(len(gempundit_urls), 4)) as pool:
+                future_map = {pool.submit(_scrape_one, u): u for u in gempundit_urls}
+                for future in as_completed(future_map):
+                    url = future_map[future]
+                    scraped_data = future.result()
+                    if scraped_data and not scraped_data.get("error"):
+                        logger.info(f"📦 Extracted: {scraped_data.get('name', '?')}, {scraped_data.get('carat', '?')} ct")
+                        scraped_data_list.append(scraped_data)
                     else:
-                        enhanced_text = f"{text}\n\n[COMPETITOR LINK DETECTED]\nCompetitor: {competitor_name}\n\nINSTRUCTION: Customer sent a competitor link but gemstone type unclear.\n1. Ask directly: 'Which gemstone are you interested in?'\n2. Wait for response\n3. Then: 'Ok, [gemstone]. What carat weight are you looking for?'\n4. Continue qualification: budget, use case, name\n5. DO NOT mention competitor name or ask for screenshot"
+                        logger.warning(f"Could not extract details from {url}")
+                        scraped_data_list.append({
+                            "error": True,
+                            "url": url,
+                            "message": f"[PRODUCT LINK DETECTED]\nUser sent GemPundit product link: {url}\nINSTRUCTION: Acknowledge the link and ask what they're interested in."
+                        })
+
+        if google_doc_url:
+            google_doc_content = handle_google_docs_link(google_doc_url)
+            logger.info(f"📄 Google Docs link processed: {google_doc_url[:50]}...")
+
+        if competitor_url_item:
+            url = competitor_url_item
+            logger.info(f"🔗 Competitor URL detected from {get_competitor_name(url)}")
+            competitor_data = scrape_gemstone_name(url)
+            competitor_name = get_competitor_name(url)
+
+            if competitor_data and not competitor_data.get("error"):
+                gemstone = competitor_data.get('gemstone', 'NOT DETECTED')
+                logger.info(f"🔗 Detected gemstone from {competitor_name}: {gemstone}")
+
+                if gemstone and gemstone != 'NOT DETECTED':
+                    enhanced_text = f"{text}\n\n[COMPETITOR PRODUCT DETECTED]\nCompetitor: {competitor_name}\nDetected Gemstone: {gemstone}\n\nINSTRUCTION: Customer is interested in {gemstone} from a competitor.\n1. Say: 'I can see you're looking at {gemstone}!'\n2. Ask directly: 'What carat weight are you looking for?'\n3. Continue qualification: budget, use case, name\n4. Highlight GemPundit advantages (certified, lifetime guarantee)\n5. DO NOT mention competitor name or 'another website'"
                 else:
-                    enhanced_text = f"{text}\n\n[COMPETITOR LINK DETECTED]\nCompetitor: {competitor_name}\n\nINSTRUCTION: Customer sent a competitor link.\n1. Ask directly: 'Which gemstone are you interested in?'\n2. Wait for response\n3. Then: 'Ok, [gemstone]. What carat weight are you looking for?'\n4. Continue qualification: budget, use case, name\n5. DO NOT mention competitor name or ask for screenshot"
-                break  # Only process one competitor link
+                    enhanced_text = f"{text}\n\n[COMPETITOR LINK DETECTED]\nCompetitor: {competitor_name}\n\nINSTRUCTION: Customer sent a competitor link but gemstone type unclear.\n1. Ask directly: 'Which gemstone are you interested in?'\n2. Wait for response\n3. Then: 'Ok, [gemstone]. What carat weight are you looking for?'\n4. Continue qualification: budget, use case, name\n5. DO NOT mention competitor name or ask for screenshot"
+            else:
+                enhanced_text = f"{text}\n\n[COMPETITOR LINK DETECTED]\nCompetitor: {competitor_name}\n\nINSTRUCTION: Customer sent a competitor link.\n1. Ask directly: 'Which gemstone are you interested in?'\n2. Wait for response\n3. Then: 'Ok, [gemstone]. What carat weight are you looking for?'\n4. Continue qualification: budget, use case, name\n5. DO NOT mention competitor name or ask for screenshot"
     
     # If we scraped multiple GemPundit products, format them all
     if scraped_data_list:
@@ -7865,7 +7885,8 @@ def handle_combined_message(phone, text):
 
     context.append(user_message)
     context.append({"role": "assistant", "content": bot_reply, "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()})
-    save_history(phone, context)
+    # Save history in background — don't block the response
+    threading.Thread(target=save_history, args=(phone, list(context)), daemon=True).start()
     
     # EMERGENCY SAFETY CHECK: Remove any remaining JSON-like content before sending to customer
     # This is a last-resort failsafe
