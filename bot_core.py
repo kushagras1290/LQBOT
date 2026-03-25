@@ -5127,30 +5127,27 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                 parts.append("- Treat this price as the customer's budget — do NOT ask for budget again")
                 parts.append("")
 
+                parts.append("MANDATORY FLOW FOR THIS PRODUCT PAGE:")
+                parts.append("1. Confirm the product details briefly (gemstone, weight, origin)")
+                parts.append(f"2. Mention the total price: {currency_symbol}{price:,.2f} ({currency})")
+                parts.append("3. Ask: 'Are you looking to purchase this specific product?'")
+                parts.append("")
+                parts.append("   IF customer says YES:")
+                parts.append("   - Ask: 'Is this for astrological purposes or jewelry?'")
+                parts.append("   - Ask: 'May I have your name?'")
+                parts.append("   - Generate qualification JSON with: \"Product Purchase Intent\": \"Yes\"")
                 if _is_low_budget_product:
-                    parts.append("⚠️ LOW BUDGET PRODUCT — Total price is under ₹5,000 equivalent")
-                    parts.append("")
-                    parts.append("MANDATORY FLOW FOR THIS LOW-BUDGET PRODUCT:")
-                    parts.append("1. Confirm the product details briefly (gemstone, weight, origin)")
-                    parts.append(f"2. Mention the total price: {currency_symbol}{price:,.2f} ({currency})")
-                    parts.append("3. Ask: 'Are you looking to purchase this product?'")
-                    parts.append("")
-                    parts.append("   IF customer says YES:")
-                    parts.append("   - Tell them: 'You can purchase this product directly from our website. Please go ahead and place your order.'")
-                    parts.append("   - Generate qualification JSON with: \"Product Purchase Intent\": \"Yes\"")
-                    parts.append("   - Route to LQ-REVIEW team")
-                    parts.append("   - Do NOT ask for use case, carat weight, budget, or name")
-                    parts.append("")
-                    parts.append("   IF customer says NO (wants to explore other options):")
-                    parts.append("   - Ask: 'What carat weight are you looking for?'")
-                    parts.append("   - Ask: 'What budget are you considering?'")
-                    parts.append("   - Generate qualification JSON normally (system will provide filtered category options)")
+                    parts.append("   - ⚠️ LOW BUDGET PRODUCT (under ₹5,000) — route to LQ-REVIEW")
                 else:
-                    parts.append("RESPONSE TO CUSTOMER:")
-                    parts.append("1. Confirm the product details (gemstone, weight, origin)")
-                    parts.append(f"2. Mention the total price: {currency_symbol}{price:,.2f} ({currency})")
-                    parts.append("3. Ask: 'Is this for astrological purposes or jewelry?'")
-                    parts.append("4. Then ask for name (budget already known from price)")
+                    parts.append("   - Route to appropriate team based on budget")
+                parts.append("   - Budget = product price (already known)")
+                parts.append("")
+                parts.append("   IF customer says NO (wants to explore other options):")
+                parts.append("   - Ask: 'Is this for astrological purposes or jewelry?'")
+                parts.append("   - Ask: 'What carat weight are you looking for?'")
+                parts.append("   - Ask: 'What budget are you considering?'")
+                parts.append("   - Ask: 'May I have your name?'")
+                parts.append("   - Generate qualification JSON normally (system will provide filtered category options)")
         else:
             # Price not available - proceed without price
             parts.append("")
@@ -7778,10 +7775,10 @@ def handle_combined_message(phone, text):
                                 # GPT already told them to purchase directly from the website —
                                 # qualify as LQ-REVIEW for low-budget tracking.
                                 lead_data["Assigned Sales Team"] = "LQ-REVIEW"
-                                lead_data["Sales Team Name"] = "Low Quality - Review"
+                                lead_data["Sales Team Name"] = "Low Budget - Product Purchase"
                                 lead_data["Team Assignment Reason"] = (
                                     f"Low-budget product purchase intent confirmed (₹{budget_inr:,.0f}) "
-                                    f"— customer directed to purchase directly from website"
+                                    f"— customer wants to buy specific product"
                                 )
                                 logger.info(
                                     f"🛍️ Product purchase intent (YES) for {phone} "
