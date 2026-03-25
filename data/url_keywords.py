@@ -1,3 +1,5 @@
+import re
+
 _GEMSTONE_SLUG_MAP = {
     # ── Primary names ──────────────────────────────────────────────
     "ALEXANDRITE": "alexandrite",
