@@ -23,6 +23,11 @@ def webhook_handler():
         data = request.get_json()
         logger.info(f"📨 Received webhook: {json.dumps(data, ensure_ascii=False)[:500]}")
         
+        # Auto-detect Green API payload hitting the wrong endpoint
+        if data.get("typeWebhook"):
+            logger.info("🔀 Green API payload detected on /webhook — routing to Green handler")
+            return green_api_webhook_handler()
+
         if not data.get("entry"):
             return jsonify({"status": "no entry"}), 200
         
