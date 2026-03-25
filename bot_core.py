@@ -6744,8 +6744,39 @@ def combine_pending_messages_file(phone):
 
 
 def combine_pending_messages(phone):
-    """Wrapper that uses file-based queue for multi-worker support"""
-    combine_pending_messages_file(phone)
+    """Wrapper that uses file-based queue for multi-worker support.
+    Cleans up merge_threads tracking dict on exit (success or failure).
+    """
+    try:
+        combine_pending_messages_file(phone)
+    finally:
+        with merge_thread_lock:
+            active = merge_threads.get(phone)
+            if active is threading.current_thread():
+                merge_threads.pop(phone, None)
+
+
+def ensure_merge_watcher(phone, msg_count=0):
+    """Start a merge watcher when the queue has work and no watcher is alive.
+    Thread-safe: acquires merge_thread_lock to prevent duplicate watchers.
+    Returns True if a new watcher was started, False if one is already running.
+    """
+    with merge_thread_lock:
+        active = merge_threads.get(phone)
+        if active and active.is_alive():
+            return False
+
+        watcher = threading.Thread(target=combine_pending_messages, args=(phone,), daemon=True)
+        merge_threads[phone] = watcher
+        watcher.start()
+
+    if msg_count > 1:
+        logger.warning(
+            f"🔁 Restarted merge watcher for {phone} with {msg_count} queued messages"
+        )
+    else:
+        logger.info(f"🆕 Starting merge watcher for {phone} (queue size: {msg_count or 1})")
+    return True
 
 
 def handle_combined_message(phone, text):

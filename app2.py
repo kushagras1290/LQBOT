@@ -1674,12 +1674,18 @@ def get_merge_file_path(phone):
     return os.path.join(MERGE_QUEUE_DIR, f"{phone}.json")
 
 
+def _open_json_state_file(path):
+    """Open a JSON state file for in-place read/write without append semantics."""
+    mode = "r+" if os.path.exists(path) else "w+"
+    return open(path, mode, encoding="utf-8")
+
+
 def add_to_merge_queue(phone, text):
     """Add a message to the file-based merge queue (process-safe)"""
     filepath = get_merge_file_path(phone)
     try:
         # Use file locking for process safety
-        with open(filepath, 'a+') as f:
+        with _open_json_state_file(filepath) as f:
             fcntl.flock(f.fileno(), fcntl.LOCK_EX)
             f.seek(0)
             try:
@@ -1706,7 +1712,7 @@ def get_and_clear_merge_queue(phone):
         if not os.path.exists(filepath):
             return [], 0
         
-        with open(filepath, 'r+') as f:
+        with open(filepath, 'r+', encoding='utf-8') as f:
             fcntl.flock(f.fileno(), fcntl.LOCK_EX)
             f.seek(0)
             try:
@@ -1735,7 +1741,7 @@ def check_merge_queue_ready(phone):
         if not os.path.exists(filepath):
             return False, 0  # No queue exists
         
-        with open(filepath, 'r') as f:
+        with open(filepath, 'r', encoding='utf-8') as f:
             fcntl.flock(f.fileno(), fcntl.LOCK_SH)
             try:
                 data = json.load(f)
@@ -1761,7 +1767,7 @@ def _peek_merge_queue_time(phone):
     try:
         if not os.path.exists(filepath):
             return 0, 0
-        with open(filepath, 'r') as f:
+        with open(filepath, 'r', encoding='utf-8') as f:
             fcntl.flock(f.fileno(), fcntl.LOCK_SH)
             try:
                 data = json.load(f)
@@ -1826,7 +1832,7 @@ def load_ping_state():
     try:
         if not os.path.exists(PING_STATE_FILE):
             return {}
-        with open(PING_STATE_FILE, 'r') as f:
+        with open(PING_STATE_FILE, 'r', encoding='utf-8') as f:
             fcntl.flock(f.fileno(), fcntl.LOCK_SH)
             data = json.load(f)
             fcntl.flock(f.fileno(), fcntl.LOCK_UN)
@@ -1837,7 +1843,7 @@ def load_ping_state():
 def save_ping_state(state):
     """Save ping state to file (process-safe)"""
     try:
-        with open(PING_STATE_FILE, 'a+', encoding='utf-8') as f:
+        with _open_json_state_file(PING_STATE_FILE) as f:
             fcntl.flock(f.fileno(), fcntl.LOCK_EX)
             f.seek(0)
             f.truncate()
@@ -13890,7 +13896,33 @@ def combine_pending_messages_file(phone):
 
 def combine_pending_messages(phone):
     """Wrapper that uses file-based queue for multi-worker support"""
-    combine_pending_messages_file(phone)
+    try:
+        combine_pending_messages_file(phone)
+    finally:
+        with merge_thread_lock:
+            active = merge_threads.get(phone)
+            if active is threading.current_thread():
+                merge_threads.pop(phone, None)
+
+
+def ensure_merge_watcher(phone, msg_count=0):
+    """Start a merge watcher when the queue has work and no watcher is alive."""
+    with merge_thread_lock:
+        active = merge_threads.get(phone)
+        if active and active.is_alive():
+            return False
+
+        watcher = threading.Thread(target=combine_pending_messages, args=(phone,), daemon=True)
+        merge_threads[phone] = watcher
+        watcher.start()
+
+    if msg_count > 1:
+        logger.warning(
+            f"🔁 Restarted merge watcher for {phone} with {msg_count} queued messages"
+        )
+    else:
+        logger.info(f"🆕 Starting merge watcher for {phone} (queue size: {msg_count or 1})")
+    return True
 
 
 def handle_combined_message(phone, text):
@@ -16192,15 +16224,9 @@ def webhook_handler():
                     add_to_merge_queue(phone, text)
                     
                     # Check if we should start a merge watcher thread
-                    ready, msg_count = check_merge_queue_ready(phone)
-                    
-                    if msg_count == 1:
-                        # First message for this phone, start a watcher thread
-                        logger.info(f"🆕 Starting merge watcher for {phone} (first message)")
-                        t = threading.Thread(target=combine_pending_messages, args=(phone,), daemon=True)
-                        t.start()
-                    else:
-                        # Additional message, watcher may be running in another worker
+                    _, msg_count = check_merge_queue_ready(phone)
+                    started = ensure_merge_watcher(phone, msg_count=msg_count)
+                    if not started:
                         logger.info(f"📝 Added message #{msg_count} to merge queue for {phone}")
         
         return jsonify({"status": "ok"}), 200
@@ -16618,15 +16644,9 @@ def green_api_webhook_handler():
         
         # Check if we should start a merge watcher thread
         # Only one worker will actually process - others will see empty queue
-        ready, msg_count = check_merge_queue_ready(phone)
-        
-        if msg_count == 1:
-            # First message for this phone, start a watcher thread
-            logger.info(f"🆕 Starting merge watcher for {phone} (first message)")
-            t = threading.Thread(target=combine_pending_messages, args=(phone,), daemon=True)
-            t.start()
-        else:
-            # Additional message, watcher is already running (maybe in another worker)
+        _, msg_count = check_merge_queue_ready(phone)
+        started = ensure_merge_watcher(phone, msg_count=msg_count)
+        if not started:
             logger.info(f"📝 Added message #{msg_count} to merge queue for {phone}")
         
         return jsonify({"status": "ok"}), 200
