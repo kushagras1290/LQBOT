@@ -6387,16 +6387,29 @@ def call_openai(user_text: str, context: list, scraped_data: dict = None, phone:
     return call_openai_with_websearch(user_text, context, scraped_data, phone, image_base64=image_base64)
 
 
+_history_cache = {}       # {phone: history_list}
+_history_cache_ts = {}    # {phone: timestamp}
+HISTORY_CACHE_TTL = 15    # seconds — covers the merge window + processing
+
+
 def load_history(phone):
     try:
         phone_normalized = str(phone).strip()
+        phone_clean = phone_normalized.lstrip('+')
+
+        # Return cached history if fresh (avoids duplicate Supabase roundtrips)
+        cached_ts = _history_cache_ts.get(phone_clean, 0)
+        if time.time() - cached_ts < HISTORY_CACHE_TTL and phone_clean in _history_cache:
+            cached = _history_cache[phone_clean]
+            logger.info(f"📚 Loaded {len(cached)} messages from cache for {phone_clean}")
+            return list(cached)  # return a copy so caller mutations don't corrupt cache
 
         if not supabase:
             logger.warning(f"load_history() skipped for {phone_normalized}: Supabase is not configured")
             return []
 
         variants = []
-        for candidate in (phone_normalized, phone_normalized.lstrip('+'), f"+{phone_normalized.lstrip('+')}"):
+        for candidate in (phone_normalized, phone_clean, f"+{phone_clean}"):
             if candidate and candidate not in variants:
                 variants.append(candidate)
 
@@ -6407,9 +6420,14 @@ def load_history(phone):
                 if isinstance(history, str):
                     history = json.loads(history)
                 logger.info(f"📚 Loaded {len(history)} messages from Supabase for {candidate}")
+                # Cache it
+                _history_cache[phone_clean] = list(history)
+                _history_cache_ts[phone_clean] = time.time()
                 return history
 
         logger.info(f"📝 No history found in Supabase for {phone_normalized}, starting fresh")
+        _history_cache[phone_clean] = []
+        _history_cache_ts[phone_clean] = time.time()
         return []
     except Exception as e:
         logger.error(f"load_history() error: {e}\n{traceback.format_exc()}")
@@ -6431,6 +6449,11 @@ def save_history(phone, history):
             "history": history
         }, on_conflict="phone").execute()
         logger.info(f"💾 Saved history to Supabase for {phone_normalized} ({len(history)} messages)")
+
+        # Update cache so next load_history doesn't hit Supabase again
+        phone_clean = phone_normalized.lstrip('+')
+        _history_cache[phone_clean] = list(history)
+        _history_cache_ts[phone_clean] = time.time()
     except Exception as e:
         logger.error(f"save_history() error: {e}\n{traceback.format_exc()}")
 
@@ -6697,7 +6720,7 @@ def schedule_followup_pings(phone):
 
 
 def combine_pending_messages_file(phone):
-    """File-based merge watcher that works across Gunicorn workers"""
+    """File-based merge watcher — 10s window for combining multi-message bursts."""
     try:
         logger.info(f"⏳ Merge watcher active for {phone}")
 
@@ -6706,16 +6729,14 @@ def combine_pending_messages_file(phone):
 
             ready, msg_count = check_merge_queue_ready(phone)
             if msg_count == 0:
-                # Queue was already processed by another worker
                 logger.info(f"📭 Merge queue empty for {phone}, another worker processed it")
                 break
 
             if ready:
-                # Time's up, get and process messages
                 texts, _ = get_and_clear_merge_queue(phone)
                 if texts:
                     combined = " ".join(texts).replace("\n", " ").strip()
-                    logger.info(f"🧩 Combined {len(texts)} messages for {phone}: {combined}")
+                    logger.info(f"🧩 Combined {len(texts)} msgs for {phone}: {combined[:120]}")
                     handle_combined_message(phone, combined)
                 break
     except Exception as e:

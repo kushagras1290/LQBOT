@@ -876,11 +876,16 @@ def green_api_webhook_handler():
         # ================================================================
         # STATIC GREETING - Send immediately on first ever message
         # ================================================================
-        # Check if this is the first message ever from this customer
-        # Load history quickly to check (before merge queue processing)
-        history = load_history(phone)
-        if len(history) == 0:
-            # First message ever from this customer
+        # Fast in-memory check before hitting Supabase — if we've seen
+        # this phone before (last_sent_time is set after every bot reply),
+        # skip the expensive load_history call entirely.
+        is_possibly_new = phone not in last_sent_time
+        if is_possibly_new:
+            history = load_history(phone)
+        else:
+            history = None  # Not needed — existing customer
+
+        if history is not None and len(history) == 0:
             logger.info(f"👋 FIRST MESSAGE EVER from {phone} - Sending greeting immediately")
             greeting = "Hello, I'm Ananya from GemPundit."
             send_whatsapp_text(phone, greeting)

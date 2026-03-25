@@ -26,7 +26,7 @@ user_country_codes = {}
 ping_scheduled = {}
 user_business_hours_notified = set()  # Track who has been notified about business hours
 disqualified_leads = {}  # Track disqualified leads for re-engagement
-combine_window = 3  # 3 seconds — fast response, still catches multi-message bursts
+combine_window = 10  # 10 seconds
 combine_max_msgs = 15
 ping_schedule = [3*60, 8*60, 15*60]  # Short-term: 3min, 8min, 15min
 reengagement_schedule = [2*3600, 6*3600, 12*3600, 24*3600, 48*3600]  # Long-term: 2h, 6h, 12h, 24h, 48h
@@ -266,6 +266,24 @@ def check_merge_queue_ready(phone):
     except Exception as e:
         logger.error(f"Error checking merge queue: {e}")
         return False, 0
+
+def _peek_merge_queue_time(phone):
+    """Read msg_count and last_time without clearing the queue."""
+    filepath = get_merge_file_path(phone)
+    try:
+        if not os.path.exists(filepath):
+            return 0, 0
+        with open(filepath, 'r') as f:
+            fcntl.flock(f.fileno(), fcntl.LOCK_SH)
+            try:
+                data = json.load(f)
+            except Exception:
+                data = {"messages": [], "last_time": 0}
+            fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+        return len(data.get("messages", [])), data.get("last_time", 0)
+    except Exception:
+        return 0, 0
+
 
 def process_orphaned_merge_queues():
     """Process any merge queue files left over from a previous server shutdown.
