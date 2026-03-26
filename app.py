@@ -6692,6 +6692,96 @@ def check_follow_ups():
         logger.error(f"Error in check_follow_ups: {e}")
 
 
+# ============================================================================
+# AUTO-CLOSE STALE LEADS (3 DAYS)
+# ============================================================================
+AUTO_CLOSE_DAYS = 3
+_NON_CLOSABLE_STATES = {"Closed", "Disqualified", "Disqualified - Manual"}
+
+
+def auto_close_stale_leads():
+    """Auto-close qualified leads that have been inactive for 3+ days."""
+    cutoff = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=AUTO_CLOSE_DAYS)
+    cutoff_iso = cutoff.isoformat()
+    closed_count = 0
+
+    if supabase:
+        try:
+            result = supabase.table("leads").select("*").eq("lead_type", "qualified").execute()
+            for row in (result.data or []):
+                ld = row.get("lead_data", {})
+                if isinstance(ld, str):
+                    ld = json.loads(ld)
+                qual = ld.get("Qualification Decision", "")
+                if any(state in qual for state in _NON_CLOSABLE_STATES):
+                    continue
+                ts = row.get("timestamp", "")
+                if ts and ts < cutoff_iso:
+                    ld = _apply_status_to_lead_data(ld, "Closed")
+                    ld["Auto Closed"] = True
+                    ld["Auto Close Reason"] = f"Lead inactive for {AUTO_CLOSE_DAYS}+ days"
+                    phone = row.get("phone", "")
+                    supabase.table("leads").update({"lead_data": ld}).eq("phone", phone).execute()
+                    closed_count += 1
+                    logger.info(
+                        f"🔒 Auto-closed lead {ld.get('Unique Ticket ID', 'unknown')} "
+                        f"(phone: {phone}) — inactive for {AUTO_CLOSE_DAYS}+ days"
+                    )
+        except Exception as e:
+            logger.error(f"Error in auto_close_stale_leads (Supabase): {e}\n{traceback.format_exc()}")
+    else:
+        if not os.path.exists(LEAD_LOG):
+            return
+        try:
+            with open(LEAD_LOG, "r", encoding="utf-8") as f:
+                all_leads = [json.loads(line) for line in f if line.strip()]
+
+            modified = False
+            for lead in all_leads:
+                ld = lead.get("lead_data", {})
+                qual = ld.get("Qualification Decision", "")
+                if any(state in qual for state in _NON_CLOSABLE_STATES):
+                    continue
+                ts = lead.get("timestamp", "")
+                if ts and ts < cutoff_iso:
+                    lead["lead_data"] = _apply_status_to_lead_data(ld, "Closed")
+                    lead["lead_data"]["Auto Closed"] = True
+                    lead["lead_data"]["Auto Close Reason"] = f"Lead inactive for {AUTO_CLOSE_DAYS}+ days"
+                    modified = True
+                    closed_count += 1
+                    logger.info(f"🔒 Auto-closed lead {ld.get('Unique Ticket ID', 'unknown')}")
+
+            if modified:
+                with open(LEAD_LOG, "w", encoding="utf-8") as f:
+                    for lead in all_leads:
+                        f.write(json.dumps(lead, ensure_ascii=False) + "\n")
+        except Exception as e:
+            logger.error(f"Error in auto_close_stale_leads (JSONL): {e}\n{traceback.format_exc()}")
+
+    if closed_count:
+        logger.info(f"🔒 Auto-close sweep complete: {closed_count} lead(s) closed")
+
+
+def _start_auto_close_thread():
+    """Background thread that runs auto-close every 6 hours."""
+    def _loop():
+        while True:
+            try:
+                time.sleep(6 * 3600)
+                logger.info("🔒 Running auto-close sweep for stale leads...")
+                auto_close_stale_leads()
+            except Exception as e:
+                logger.error(f"Error in auto-close thread: {e}")
+
+    t = threading.Thread(target=_loop, daemon=True)
+    t.start()
+    logger.info(f"✅ Auto-close thread started (checks every 6h, closes leads after {AUTO_CLOSE_DAYS} days)")
+
+
+# Start auto-close at module level so it runs under gunicorn workers too
+_start_auto_close_thread()
+
+
 def detect_conversation_stage(text: str, context: list) -> tuple:
     """Detect current conversation stage and gemstone for follow-up tracking"""
     try:
@@ -14693,17 +14783,12 @@ def handle_combined_message(phone, text):
                                 for u in extract_urls_from_conversation(context)
                             )
                             if _has_product_url:
-                                # Single-line order CTA for a specific product.
-                                _prod_url = next(
-                                    u for u in extract_urls_from_conversation(context)
-                                    if classify_gempundit_url(u) and
-                                    classify_gempundit_url(u)[0] == "product"
-                                )
-                                _prod_msg = f"You can place the order directly from here: {_prod_url}"
-                                cleaned_reply = _prod_msg
-                                bot_reply = _prod_msg
+                                # GPT already has the product URL in context and its
+                                # reply naturally references it. Do NOT override — just
+                                # log and let the qualified-lead flow handle the rest.
                                 logger.info(
-                                    f"🛒 Product order CTA sent to {phone} (₹{budget_inr:,.0f})"
+                                    f"🛒 Product URL in context for {phone} (₹{budget_inr:,.0f}) "
+                                    f"— letting GPT reply stand (no override)"
                                 )
                             else:
                                 # Category / no URL — build a filtered listing URL
@@ -17595,7 +17680,11 @@ def api_get_leads():
     if include_dq: leads.extend(parse_leads_jsonl(DISQUALIFIED_LEAD_LOG))
     
     formatted = [dashboard_format_lead(l, i) for i, l in enumerate(leads, 1)]
-    if state_filter: formatted = [l for l in formatted if l['state'] == state_filter]
+    if state_filter:
+        formatted = [l for l in formatted if l['state'] == state_filter]
+    else:
+        # "All Leads" view — exclude Closed leads (they have their own tab)
+        formatted = [l for l in formatted if l['state'] != 'Closed']
     if team_filter and team_filter != 'all-teams': formatted = [l for l in formatted if team_filter in l.get('team', '')]
     if search: formatted = [l for l in formatted if search in l['phone'].lower() or search in l['name'].lower() or search in l['lead_id'].lower() or search in l.get('gemstone', '').lower()]
     formatted.sort(key=lambda x: x.get('created_iso', ''), reverse=(sort_order == 'desc'))
@@ -17615,7 +17704,8 @@ def api_get_stats():
     state_counts["Disqualified"] = len(dq)
     today = datetime.date.today()
     today_count = sum(1 for l in leads if l.get("timestamp", "")[:10] == str(today))
-    return jsonify({"total_qualified": len(leads), "total_disqualified": len(dq), "today_leads": today_count, "by_state": state_counts})
+    closed_count = state_counts.get("Closed", 0)
+    return jsonify({"total_qualified": len(leads) - closed_count, "total_disqualified": len(dq), "today_leads": today_count, "by_state": state_counts})
 
 @app.route('/api/lead/raw/<phone>')
 def api_get_raw_lead(phone):
