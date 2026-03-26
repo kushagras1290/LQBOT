@@ -287,8 +287,17 @@ def format_classified_image(
 # ---------------------------------------------------------------------------
 
 def _is_gempundit(analysis_lower: str) -> bool:
-    """Return True if the analysis mentions GemPundit indicators."""
-    return any(indicator in analysis_lower for indicator in _GEMPUNDIT_INDICATORS)
+    """Return True if the analysis mentions GemPundit indicators.
+
+    Includes a compound check: "gemological report" + "certification" together
+    is a GemPundit-specific pattern (matches app4.py behaviour).
+    """
+    if any(indicator in analysis_lower for indicator in _GEMPUNDIT_INDICATORS):
+        return True
+    # Compound check — both must appear together
+    if "gemological report" in analysis_lower and "certification" in analysis_lower:
+        return True
+    return False
 
 
 def _extract_sku(analysis: str) -> Optional[str]:

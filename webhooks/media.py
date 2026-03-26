@@ -4,16 +4,15 @@ Handles images, audio, video, documents, and stickers.  Each function
 returns a text string ready for the GPT pipeline, or ``None`` when the
 media could not be processed.
 
-All heavy-lifting functions (``download_whatsapp_media``, ``analyze_image``,
-``transcribe_audio``, etc.) are injected via the ``BotServices`` protocol
-so this module stays decoupled from bot_core globals.
+All heavy-lifting functions are accessed directly from ``bot_core`` via
+module-level import — zero indirection, same speed as app4.py.
 """
 
 from __future__ import annotations
 
 import base64
 import logging
-from typing import Optional, Protocol
+from typing import Optional
 
 from webhooks.image_classifier import (
     ImageCategory,
@@ -27,28 +26,16 @@ logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
-# Service protocol — what bot_core must provide
+# Late-bound bot_core reference — set once at import time from routes/webhooks.py
+# Avoids circular imports while giving direct function access (no adapter).
 # ---------------------------------------------------------------------------
+_bot = None  # type: module  # set by init_bot_core()
 
-class BotServices(Protocol):
-    """Functions from bot_core that media processing needs.
 
-    Implemented as a protocol so this module never imports bot_core directly.
-    """
-
-    def download_whatsapp_media(self, media_id: Optional[str], download_url: Optional[str] = None) -> Optional[bytes]: ...
-    def analyze_image(self, image_bytes: bytes) -> Optional[str]: ...
-    def transcribe_audio(self, audio_bytes: bytes) -> Optional[str]: ...
-    def extract_first_video_frame(self, video_bytes: bytes) -> Optional[bytes]: ...
-    def analyze_document(self, doc_bytes: bytes, filename: str, mime_type: str) -> Optional[str]: ...
-    def extract_gemstone_type(self, analysis: str) -> Optional[str]: ...
-    def extract_intent_from_noisy_transcription(self, text: str) -> dict: ...
-    def save_image_to_disk(self, image_bytes: bytes, phone: str) -> str: ...
-    def detect_user_language(self, context) -> str: ...
-    def load_history(self, phone: str) -> list: ...
-    def save_history(self, phone: str, history: list) -> None: ...
-    def send_whatsapp_text(self, to: str, text: str) -> None: ...
-    def sanitize_website_prefill(self, text: str) -> str: ...
+def init_bot_core(bot_core_module):
+    """Called once at import time to wire up bot_core without circular imports."""
+    global _bot
+    _bot = bot_core_module
 
 
 # ---------------------------------------------------------------------------
@@ -67,9 +54,7 @@ class MediaResult:
         pending_image_data: Optional[dict] = None,
     ):
         self.text = text
-        # True when we sent a confirmation prompt and should NOT enqueue the message
         self.skip_dispatch = skip_dispatch
-        # Image data to store in pending_images: {"filename": ..., "base64": ...}
         self.pending_image_data = pending_image_data
 
 
@@ -79,16 +64,12 @@ class MediaResult:
 
 def extract_text_from_message(
     msg: IncomingMessage,
-    svc: BotServices,
     pending_confirmations: dict,
     pending_messages: dict,
     processed_media_ids: dict,
     pending_images: dict,
 ) -> MediaResult:
-    """Convert *any* incoming message into text for the GPT pipeline.
-
-    This is the single entry point — it delegates to type-specific handlers.
-    """
+    """Convert *any* incoming message into text for the GPT pipeline."""
     handlers = {
         MessageType.TEXT: _handle_text,
         MessageType.EXTENDED_TEXT: _handle_extended_text,
@@ -105,7 +86,6 @@ def extract_text_from_message(
     handler = handlers.get(msg.message_type, _handle_unknown)
     return handler(
         msg=msg,
-        svc=svc,
         pending_confirmations=pending_confirmations,
         pending_messages=pending_messages,
         processed_media_ids=processed_media_ids,
@@ -114,43 +94,37 @@ def extract_text_from_message(
 
 
 # ---------------------------------------------------------------------------
-# Type-specific handlers
+# Type-specific handlers — call bot_core directly via _bot
 # ---------------------------------------------------------------------------
 
-def _handle_text(msg, svc, pending_confirmations, pending_messages, **_kw) -> MediaResult:
-    text = svc.sanitize_website_prefill(msg.text or "")
-    if not text:
-        return MediaResult()
-
-    # Check for pending gemstone confirmation
-    if msg.phone in pending_confirmations:
-        return _resolve_pending_confirmation(
-            text, msg.phone, pending_confirmations,
-        )
-
-    return MediaResult(text=text)
-
-
-def _handle_extended_text(msg, svc, pending_confirmations, **_kw) -> MediaResult:
-    text = svc.sanitize_website_prefill(msg.text or "")
+def _handle_text(msg, pending_confirmations, pending_messages, **_kw) -> MediaResult:
+    text = _bot.sanitize_website_prefill(msg.text or "")
     if not text:
         return MediaResult()
 
     if msg.phone in pending_confirmations:
-        return _resolve_pending_confirmation(
-            text, msg.phone, pending_confirmations,
-        )
+        return _resolve_pending_confirmation(text, msg.phone, pending_confirmations)
 
     return MediaResult(text=text)
 
 
-def _handle_image(msg, svc, pending_confirmations, pending_messages, processed_media_ids, pending_images, **_kw) -> MediaResult:
+def _handle_extended_text(msg, pending_confirmations, **_kw) -> MediaResult:
+    text = _bot.sanitize_website_prefill(msg.text or "")
+    if not text:
+        return MediaResult()
+
+    if msg.phone in pending_confirmations:
+        return _resolve_pending_confirmation(text, msg.phone, pending_confirmations)
+
+    return MediaResult(text=text)
+
+
+def _handle_image(msg, pending_confirmations, pending_messages, processed_media_ids, pending_images, **_kw) -> MediaResult:
     phone = msg.phone
     media_key = msg.media_id or msg.message_id
     caption = msg.caption or ""
 
-    # Download the image bytes
-    image_bytes = _download_media(msg, svc)
+    image_bytes = _download_media(msg)
     if not image_bytes:
         return MediaResult(
             text="[Image received]\n\nI received your image but couldn't download it. "
@@ -167,14 +141,14 @@ def _handle_image(msg, svc, pending_confirmations, pending_messages, processed_m
     processed_media_ids[phone].add(media_key)
 
     # Save to disk + base64
-    image_filename = svc.save_image_to_disk(image_bytes, phone)
+    image_filename = _bot.save_image_to_disk(image_bytes, phone)
     image_base64 = base64.b64encode(image_bytes).decode("utf-8")
     image_data = {"filename": image_filename, "base64": image_base64}
     pending_images[phone] = image_data
     logger.info("Saved image for %s: %s", phone, image_filename)
 
     # Analyse
-    analysis = svc.analyze_image(image_bytes)
+    analysis = _bot.analyze_image(image_bytes)
     if not analysis or not analysis.strip():
         return MediaResult(
             text="[Image received]\n\nI received your image but couldn't analyze it. "
@@ -184,7 +158,7 @@ def _handle_image(msg, svc, pending_confirmations, pending_messages, processed_m
         )
 
     # Classify
-    classification = classify_image_analysis(analysis, svc.extract_gemstone_type)
+    classification = classify_image_analysis(analysis, _bot.extract_gemstone_type)
 
     # Gemstone → ask for confirmation (unless jewelry)
     if classification.category == ImageCategory.GEMSTONE and classification.gemstone_type:
@@ -193,7 +167,7 @@ def _handle_image(msg, svc, pending_confirmations, pending_messages, processed_m
             gemstone_type=classification.gemstone_type,
             analysis=analysis,
             caption=caption,
-            svc=svc,
+            source=msg.source,
             pending_confirmations=pending_confirmations,
             pending_messages=pending_messages,
             pending_image_data=image_data,
@@ -204,15 +178,15 @@ def _handle_image(msg, svc, pending_confirmations, pending_messages, processed_m
     return MediaResult(text=text, pending_image_data=image_data)
 
 
-def _handle_audio(msg, svc, pending_confirmations, **_kw) -> MediaResult:
-    audio_bytes = _download_media(msg, svc)
+def _handle_audio(msg, **_kw) -> MediaResult:
+    audio_bytes = _download_media(msg)
     if not audio_bytes:
         return MediaResult(
             text="[Voice note received]\n\nI heard your message but couldn't "
                  "transcribe it clearly. Could you please type a short message?"
         )
 
-    transcript = svc.transcribe_audio(audio_bytes)
+    transcript = _bot.transcribe_audio(audio_bytes)
     if not transcript:
         return MediaResult(
             text="[Voice note received]\n\nI heard your message but couldn't "
@@ -222,7 +196,7 @@ def _handle_audio(msg, svc, pending_confirmations, **_kw) -> MediaResult:
 
     # Green API: extract intent markers from noisy transcription
     if msg.source == WebhookSource.GREEN:
-        intent = svc.extract_intent_from_noisy_transcription(transcript)
+        intent = _bot.extract_intent_from_noisy_transcription(transcript)
         logger.info("Voice intent extracted: %s", intent)
         intent_markers = []
         if intent.get("gemstone"):
@@ -238,15 +212,15 @@ def _handle_audio(msg, svc, pending_confirmations, **_kw) -> MediaResult:
     return MediaResult(text=f"[Voice Message] {transcript}")
 
 
-def _handle_video(msg, svc, **_kw) -> MediaResult:
+def _handle_video(msg, **_kw) -> MediaResult:
     caption = msg.caption or ""
-    video_bytes = _download_media(msg, svc)
+    video_bytes = _download_media(msg)
 
     text = None
     if video_bytes:
-        frame = svc.extract_first_video_frame(video_bytes)
+        frame = _bot.extract_first_video_frame(video_bytes)
         if frame:
-            analysis = svc.analyze_image(frame)
+            analysis = _bot.analyze_image(frame)
             if analysis:
                 caption_suffix = f"\nUser Caption: {caption}" if caption else ""
                 text = f"[Video Frame Analysis]\n{analysis}{caption_suffix}"
@@ -267,14 +241,14 @@ def _handle_video(msg, svc, **_kw) -> MediaResult:
     return MediaResult(text=text)
 
 
-def _handle_document(msg, svc, processed_media_ids, **_kw) -> MediaResult:
+def _handle_document(msg, processed_media_ids, **_kw) -> MediaResult:
     phone = msg.phone
     media_key = msg.media_id or msg.message_id
     filename = msg.filename or "document"
     mime_type = msg.mime_type or ""
     caption = msg.caption or ""
 
-    doc_bytes = _download_media(msg, svc)
+    doc_bytes = _download_media(msg)
     if not doc_bytes:
         return MediaResult(
             text=f"[Document received: {filename}]\n\nI couldn't download the document. "
@@ -288,7 +262,7 @@ def _handle_document(msg, svc, processed_media_ids, **_kw) -> MediaResult:
         return MediaResult(text=f"[Document: {filename}] - Already received")
     processed_media_ids[phone].add(media_key)
 
-    analysis = svc.analyze_document(doc_bytes, filename, mime_type)
+    analysis = _bot.analyze_document(doc_bytes, filename, mime_type)
     if analysis:
         text = analysis + (f"\n\nUser Caption: {caption}" if caption else "")
     else:
@@ -299,11 +273,11 @@ def _handle_document(msg, svc, processed_media_ids, **_kw) -> MediaResult:
     return MediaResult(text=text)
 
 
-def _handle_sticker(msg, svc, **_kw) -> MediaResult:
-    sticker_bytes = _download_media(msg, svc)
+def _handle_sticker(msg, **_kw) -> MediaResult:
+    sticker_bytes = _download_media(msg)
     text = None
     if sticker_bytes:
-        analysis = svc.analyze_image(sticker_bytes)
+        analysis = _bot.analyze_image(sticker_bytes)
         if analysis:
             text = f"[Sticker Image Analysis]\n{analysis}"
     if not text:
@@ -324,7 +298,7 @@ def _handle_location(msg, **_kw) -> MediaResult:
 
 def _handle_reaction(msg, **_kw) -> MediaResult:
     logger.info("Reaction received from %s - ignoring", msg.phone)
-    return MediaResult()  # text=None → skip
+    return MediaResult()
 
 
 def _handle_unknown(msg, **_kw) -> MediaResult:
@@ -341,22 +315,16 @@ def _handle_unknown(msg, **_kw) -> MediaResult:
 # Internal helpers
 # ---------------------------------------------------------------------------
 
-def _download_media(msg: IncomingMessage, svc: BotServices) -> Optional[bytes]:
-    """Download media bytes using the appropriate method for the source."""
-    if msg.source == WebhookSource.META:
-        if msg.media_id:
-            return svc.download_whatsapp_media(msg.media_id)
-    elif msg.source == WebhookSource.GREEN:
-        if msg.download_url:
-            return svc.download_whatsapp_media(None, msg.download_url)
+def _download_media(msg: IncomingMessage) -> Optional[bytes]:
+    """Download media bytes — direct call to bot_core, zero indirection."""
+    if msg.source == WebhookSource.META and msg.media_id:
+        return _bot.download_whatsapp_media(msg.media_id)
+    if msg.source == WebhookSource.GREEN and msg.download_url:
+        return _bot.download_whatsapp_media(None, msg.download_url)
     return None
 
 
-def _resolve_pending_confirmation(
-    text: str,
-    phone: str,
-    pending_confirmations: dict,
-) -> MediaResult:
+def _resolve_pending_confirmation(text, phone, pending_confirmations) -> MediaResult:
     """Handle a text message when a gemstone confirmation is pending."""
     from webhooks.confirmation import resolve_confirmation
 
@@ -372,22 +340,21 @@ def _resolve_pending_confirmation(
 
 
 def _start_gemstone_confirmation(
-    phone: str,
-    gemstone_type: str,
-    analysis: str,
-    caption: str,
-    svc: BotServices,
-    pending_confirmations: dict,
-    pending_messages: dict,
-    pending_image_data: Optional[dict],
+    phone, gemstone_type, analysis, caption, source,
+    pending_confirmations, pending_messages, pending_image_data,
 ) -> MediaResult:
-    """Store pending confirmation and send the localised prompt to the user."""
+    """Store pending confirmation and send the localised prompt to the user.
 
-    pending_confirmations[phone] = {
-        "gemstone": gemstone_type,
-        "full_analysis": analysis,
-        "caption": caption,
-    }
+    app4.py behaviour:
+    - Meta: full i18n (10 languages) based on detect_user_language
+    - Green: English only (is_ongoing logic still applies)
+    """
+
+    # app4.py: Meta stores only gemstone + analysis; Green also stores caption
+    conf_data = {"gemstone": gemstone_type, "full_analysis": analysis}
+    if source == WebhookSource.GREEN:
+        conf_data["caption"] = caption
+    pending_confirmations[phone] = conf_data
 
     # Clear merge queue — user must reply to confirmation first
     if phone in pending_messages:
@@ -397,31 +364,34 @@ def _start_gemstone_confirmation(
         )
         pending_messages.pop(phone, None)
 
-    # Build localised confirmation prompt
-    history = svc.load_history(phone)
-    user_language = svc.detect_user_language(history)
+    # Build confirmation prompt
+    history = _bot.load_history(phone)
     is_ongoing = len(history) > 2
 
-    confirmation_msg = build_confirmation_message(gemstone_type, user_language, is_ongoing)
+    if source == WebhookSource.META:
+        user_language = _bot.detect_user_language(history)
+        confirmation_msg = build_confirmation_message(gemstone_type, user_language, is_ongoing)
+    else:
+        confirmation_msg = build_confirmation_message(gemstone_type, "en", is_ongoing)
 
     try:
-        svc.send_whatsapp_text(phone, confirmation_msg)
+        _bot.send_whatsapp_text(phone, confirmation_msg)
 
         # Persist to history so GPT knows we already greeted
-        caption_note = f"\n\nUser Caption: {caption}" if caption else ""
-        history.append({"role": "user", "content": f"[Image of {gemstone_type}]{caption_note}"})
+        # app4.py: Meta stores NO caption in history; Green includes caption
+        if source == WebhookSource.GREEN and caption:
+            user_content = f"[Image of {gemstone_type}]\n\nUser Caption: {caption}"
+        else:
+            user_content = f"[Image of {gemstone_type}]"
+        history.append({"role": "user", "content": user_content})
         history.append({"role": "assistant", "content": confirmation_msg})
-        svc.save_history(phone, history)
+        _bot.save_history(phone, history)
         logger.info("Added confirmation to conversation history for %s", phone)
 
-        return MediaResult(
-            skip_dispatch=True,
-            pending_image_data=pending_image_data,
-        )
+        return MediaResult(skip_dispatch=True, pending_image_data=pending_image_data)
 
     except Exception as send_err:
         logger.error("Failed to send gemstone confirmation to %s: %s", phone, send_err)
-        # Fallback: process the image through the normal flow
         del pending_confirmations[phone]
         return MediaResult(
             text=f"[Image Analysis]\n{analysis}" + (f"\n\nUser Caption: {caption}" if caption else ""),
