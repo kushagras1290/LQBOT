@@ -12,7 +12,7 @@ from threading import Timer
 from concurrent.futures import ThreadPoolExecutor
 import requests
 import pandas as pd
-from flask import Flask, request, jsonify, Response, redirect, send_file
+from flask import Flask, request, jsonify, Response, redirect, send_file, render_template_string
 from dotenv import load_dotenv
 import re
 from openai import OpenAI
@@ -17262,6 +17262,324 @@ def serve_image(filename):
     except Exception as e:
         logger.error(f"Error serving image {filename}: {e}")
         return "Error loading image", 500
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# IMAGES BROWSER PAGE
+# ═══════════════════════════════════════════════════════════════════════════
+
+IMAGES_PAGE_HTML = '''<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Images - GemPundit</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    </style>
+</head>
+<body class="bg-stone-100 text-stone-900">
+    <div class="mx-auto max-w-7xl px-4 py-8">
+        <div class="mb-6 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-stone-200">
+            <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                <div class="flex items-center gap-4">
+                    <div>
+                        <h1 class="text-3xl font-bold text-stone-900">Saved Images</h1>
+                        <p class="text-sm text-stone-600">Browse every image stored in the app image directory.</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <a href="/dashboard" class="rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">Dashboard</a>
+                    <a href="/leads-viewer" class="rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">Leads Viewer</a>
+                    <a href="/logs" class="rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">Logs</a>
+                    <a href="/image" class="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white">Images</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="mb-6 rounded-3xl bg-white p-6 shadow-sm ring-2 ring-stone-300">
+            <div class="mb-4">
+                <div class="text-xs font-semibold uppercase tracking-[0.2em] text-stone-500">Image Search</div>
+                <h2 class="mt-2 text-xl font-semibold text-stone-900">Find images by phone number</h2>
+                <p class="mt-1 text-sm text-stone-600">Search with a full number or just part of it.</p>
+            </div>
+            <form method="get" action="/image" class="flex flex-col gap-3 md:flex-row md:items-end">
+                <div class="flex-1">
+                    <label for="phoneSearch" class="block text-xs font-semibold uppercase tracking-wider text-stone-500">Search By Phone Number</label>
+                    <input
+                        id="phoneSearch"
+                        name="phone"
+                        type="text"
+                        value="{{ phone_query }}"
+                        placeholder="Enter full or partial number"
+                        class="mt-2 w-full rounded-xl border border-stone-300 px-4 py-3 text-sm text-stone-900 outline-none ring-0 transition focus:border-stone-500"
+                    >
+                </div>
+                <div class="flex gap-2">
+                    <button type="submit" class="rounded-xl bg-stone-900 px-5 py-3 text-sm font-medium text-white hover:bg-stone-800">Search</button>
+                    <a href="/image" class="rounded-xl border border-stone-300 bg-white px-5 py-3 text-sm font-medium text-stone-700 hover:bg-stone-50">Clear</a>
+                </div>
+            </form>
+        </div>
+
+        <div class="mb-6 grid gap-4 md:grid-cols-3">
+            <div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-stone-200">
+                <div class="text-xs font-semibold uppercase tracking-wider text-stone-500">Total Images</div>
+                <div class="mt-2 text-3xl font-bold text-stone-900">{{ image_count }}</div>
+            </div>
+            <div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-stone-200">
+                <div class="text-xs font-semibold uppercase tracking-wider text-stone-500">Storage Path</div>
+                <div class="mt-2 text-sm font-medium text-stone-800">{{ images_dir }}</div>
+            </div>
+            <div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-stone-200">
+                <div class="text-xs font-semibold uppercase tracking-wider text-stone-500">Preview</div>
+                <div class="mt-2 text-sm text-stone-700">Newest files are shown first. Click any tile to open the full image.</div>
+            </div>
+        </div>
+
+        {% if images %}
+        <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            {% for image in images %}
+            <a href="{{ image.url }}" target="_blank" rel="noreferrer" class="group overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-stone-200 transition hover:-translate-y-1 hover:shadow-lg">
+                <div class="aspect-[4/3] overflow-hidden bg-stone-200">
+                    <img src="{{ image.url }}" alt="{{ image.filename }}" class="h-full w-full object-cover transition duration-300 group-hover:scale-105">
+                </div>
+                <div class="space-y-2 p-5">
+                    <div class="truncate text-sm font-semibold text-stone-900">{{ image.filename }}</div>
+                    <div class="inline-flex rounded-full bg-stone-100 px-3 py-1 text-xs font-medium text-stone-700">
+                        Phone: {{ image.phone_display }}
+                    </div>
+                    <div class="flex items-center justify-between gap-3 text-xs text-stone-500">
+                        <span>{{ image.size }}</span>
+                        <span class="text-right">{{ image.modified_at }}</span>
+                    </div>
+                </div>
+            </a>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="rounded-3xl bg-white p-10 text-center shadow-sm ring-1 ring-stone-200">
+            <div class="text-lg font-semibold text-stone-900">No saved images found</div>
+            <p class="mt-2 text-sm text-stone-500">
+                {% if phone_query %}
+                No saved images matched phone number "{{ phone_query }}".
+                {% else %}
+                The image folder is currently empty.
+                {% endif %}
+            </p>
+        </div>
+        {% endif %}
+    </div>
+</body>
+</html>'''
+
+
+def _format_file_size(size_bytes):
+    """Human-readable file size."""
+    for unit in ("B", "KB", "MB", "GB"):
+        if size_bytes < 1024:
+            return f"{size_bytes:.1f} {unit}"
+        size_bytes /= 1024
+    return f"{size_bytes:.1f} TB"
+
+
+def _extract_phone_from_filename(filename):
+    """Extract phone number from image filename for display."""
+    match = re.search(r'(\d{10,15})', filename)
+    return match.group(1) if match else "Unknown"
+
+
+@app.route('/image')
+def serve_images_page():
+    """Browse saved customer images, optionally filtered by phone number."""
+    phone_query = request.args.get('phone', '').strip()
+    phone_search = phone_query.lstrip('+').replace(' ', '').replace('-', '')
+
+    image_extensions = {'.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp'}
+    all_images = []
+
+    if os.path.isdir(IMAGES_DIR):
+        for fname in os.listdir(IMAGES_DIR):
+            ext = os.path.splitext(fname)[1].lower()
+            if ext not in image_extensions:
+                continue
+            if phone_search and phone_search not in fname:
+                continue
+            fpath = os.path.join(IMAGES_DIR, fname)
+            stat = os.stat(fpath)
+            all_images.append({
+                "filename": fname,
+                "url": f"/images/{fname}",
+                "phone_display": _extract_phone_from_filename(fname),
+                "size": _format_file_size(stat.st_size),
+                "modified_at": datetime.datetime.fromtimestamp(stat.st_mtime).strftime("%Y-%m-%d %H:%M"),
+                "mtime": stat.st_mtime,
+            })
+
+    all_images.sort(key=lambda x: x["mtime"], reverse=True)
+
+    return render_template_string(
+        IMAGES_PAGE_HTML,
+        phone_query=phone_query,
+        image_count=len(all_images),
+        images_dir=IMAGES_DIR,
+        images=all_images,
+    )
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# APPLICATION LOGS PAGE
+# ═══════════════════════════════════════════════════════════════════════════
+
+LOGS_PAGE_HTML = '''<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Logs - GemPundit</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+        .log-preview { background: #0f172a; color: #e2e8f0; }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-900">
+    <div class="mx-auto max-w-7xl px-4 py-8">
+        <div class="mb-6 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+            <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                <div class="flex items-center gap-4">
+                    <div>
+                        <h1 class="text-3xl font-bold text-slate-900">Application Logs</h1>
+                        <p class="text-sm text-slate-600">Rendered on {{ generated_at }}. Showing the latest text previews from the app log directory.</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <a href="/dashboard" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Dashboard</a>
+                    <a href="/leads-viewer" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Leads Viewer</a>
+                    <a href="/image" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Images</a>
+                    <a href="/logs" class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white">Logs</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="mb-6 grid gap-4 md:grid-cols-3">
+            <div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+                <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Log Files</div>
+                <div class="mt-2 text-3xl font-bold text-slate-900">{{ log_count }}</div>
+            </div>
+            <div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+                <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Text Previews</div>
+                <div class="mt-2 text-3xl font-bold text-slate-900">{{ text_log_count }}</div>
+            </div>
+            <div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+                <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Saved Images</div>
+                <div class="mt-2 text-3xl font-bold text-slate-900">{{ image_count }}</div>
+            </div>
+        </div>
+
+        {% if log_sections %}
+        <div class="grid gap-5">
+            {% for section in log_sections %}
+            <section class="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-200">
+                <div class="flex flex-col gap-3 border-b border-slate-200 bg-slate-50 px-5 py-4 md:flex-row md:items-center md:justify-between">
+                    <div>
+                        <h2 class="text-lg font-semibold text-slate-900">{{ section.relative_path }}</h2>
+                        <p class="text-xs text-slate-500">Modified {{ section.modified_at }} - {{ section.size }}</p>
+                    </div>
+                    {% if section.is_text %}
+                    <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">Last {{ section.shown_lines }} of {{ section.total_lines }} lines</span>
+                    {% else %}
+                    <span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-800">Binary file preview skipped</span>
+                    {% endif %}
+                </div>
+                <div class="p-5">
+                    {% if section.is_text %}
+                        {% if section.preview %}
+                        <pre class="log-preview max-h-[32rem] overflow-auto rounded-2xl p-4 text-xs leading-6 whitespace-pre-wrap">{{ section.preview }}</pre>
+                        {% else %}
+                        <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-sm text-slate-500">File exists but is currently empty.</div>
+                        {% endif %}
+                    {% else %}
+                    <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-sm text-slate-500">This file is not rendered inline.</div>
+                    {% endif %}
+                </div>
+            </section>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="rounded-3xl bg-white p-8 text-center shadow-sm ring-1 ring-slate-200">
+            <p class="text-sm text-slate-500">No log files were found in the configured logs directory.</p>
+        </div>
+        {% endif %}
+    </div>
+</body>
+</html>'''
+
+LOGS_DIR = "logs"
+LOG_TAIL_LINES = 200
+TEXT_EXTENSIONS = {'.log', '.txt', '.jsonl', '.json', '.csv', '.md', '.yaml', '.yml'}
+IMAGE_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp'}
+
+
+@app.route('/logs')
+def serve_logs_page():
+    """Browse application log files with inline text previews."""
+    log_sections = []
+    text_log_count = 0
+    total_image_count = 0
+
+    if os.path.isdir(LOGS_DIR):
+        for root, _dirs, files in os.walk(LOGS_DIR):
+            for fname in sorted(files):
+                fpath = os.path.join(root, fname)
+                ext = os.path.splitext(fname)[1].lower()
+
+                if ext in IMAGE_EXTENSIONS:
+                    total_image_count += 1
+                    continue
+
+                stat = os.stat(fpath)
+                relative = os.path.relpath(fpath, LOGS_DIR)
+                is_text = ext in TEXT_EXTENSIONS
+
+                section = {
+                    "relative_path": relative,
+                    "modified_at": datetime.datetime.fromtimestamp(stat.st_mtime).strftime("%Y-%m-%d %H:%M"),
+                    "size": _format_file_size(stat.st_size),
+                    "is_text": is_text,
+                    "preview": "",
+                    "shown_lines": 0,
+                    "total_lines": 0,
+                    "mtime": stat.st_mtime,
+                }
+
+                if is_text:
+                    try:
+                        with open(fpath, "r", encoding="utf-8", errors="replace") as f:
+                            all_lines = f.readlines()
+                        section["total_lines"] = len(all_lines)
+                        tail = all_lines[-LOG_TAIL_LINES:]
+                        section["shown_lines"] = len(tail)
+                        section["preview"] = "".join(tail)
+                        text_log_count += 1
+                    except Exception:
+                        section["preview"] = "(unable to read file)"
+                        section["shown_lines"] = 0
+
+                log_sections.append(section)
+
+    log_sections.sort(key=lambda x: x["mtime"], reverse=True)
+
+    return render_template_string(
+        LOGS_PAGE_HTML,
+        generated_at=datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        log_count=len(log_sections),
+        text_log_count=text_log_count,
+        image_count=total_image_count,
+        log_sections=log_sections,
+    )
+
 
 @app.route('/api/leads')
 def api_get_leads():
