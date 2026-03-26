@@ -1,5 +1,8 @@
+import os
 import threading
 import time
+
+import requests as _requests
 
 from config import (
     BUSINESS_TIMEZONE,
@@ -19,6 +22,7 @@ import routes.webhooks  # noqa: F401
 from state.runtime import process_orphaned_merge_queues
 
 FOLLOW_UP_CHECK_INTERVAL_SECONDS = 3600
+KEEP_ALIVE_INTERVAL_SECONDS = 300  # 5 minutes — prevents Render free tier sleep
 
 
 def run_follow_up_loop():
@@ -30,6 +34,31 @@ def run_follow_up_loop():
             bot_core.check_follow_ups()
         except Exception as e:
             logger.error(f"Error in periodic follow-up checker: {e}")
+
+
+def _keep_alive_loop():
+    """Ping own /health endpoint every 5 minutes to prevent Render free tier sleep.
+
+    Render spins down free-tier web services after ~15 min of inactivity.
+    A sleeping service takes 30-90s to cold-start, which causes Green API
+    to see timeouts and apply delivery backoff — the root cause of
+    webhook latency.
+    """
+    render_url = os.getenv("RENDER_EXTERNAL_URL")
+    if not render_url:
+        logger.info("RENDER_EXTERNAL_URL not set — keep-alive disabled (not on Render or paid tier)")
+        return
+
+    health_url = f"{render_url}/health"
+    logger.info("Keep-alive started — pinging %s every %ds", health_url, KEEP_ALIVE_INTERVAL_SECONDS)
+
+    while True:
+        time.sleep(KEEP_ALIVE_INTERVAL_SECONDS)
+        try:
+            resp = _requests.get(health_url, timeout=10)
+            logger.debug("Keep-alive ping: %s", resp.status_code)
+        except Exception as exc:
+            logger.warning("Keep-alive ping failed: %s", exc)
 
 
 def log_startup_configuration():
@@ -53,10 +82,18 @@ def start_follow_up_thread():
     return follow_up_thread
 
 
+def start_keep_alive_thread():
+    """Start the keep-alive ping thread to prevent Render sleep."""
+    t = threading.Thread(target=_keep_alive_loop, daemon=True)
+    t.start()
+    return t
+
+
 def main():
     """Run the local Flask development server."""
     log_startup_configuration()
     start_follow_up_thread()
+    start_keep_alive_thread()
     app.run(host="0.0.0.0", port=PORT, debug=False)
 
 

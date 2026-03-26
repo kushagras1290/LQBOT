@@ -181,11 +181,15 @@ if gunicorn_logger.handlers:
     for handler in gunicorn_logger.handlers:
         handler.setFormatter(formatter)
 
-try:
-    _ip_response = requests.get("https://api.ipify.org?format=json", timeout=5)
-    logger.info(f"Service Public IP: {_ip_response.json().get('ip', 'Unknown')}")
-except Exception as _ip_err:
-    logger.warning(f"Could not determine public IP: {_ip_err}")
+def _log_public_ip():
+    """Log public IP in background — never block startup."""
+    try:
+        resp = requests.get("https://api.ipify.org?format=json", timeout=5)
+        logger.info(f"Service Public IP: {resp.json().get('ip', 'Unknown')}")
+    except Exception as err:
+        logger.warning(f"Could not determine public IP: {err}")
+
+threading.Thread(target=_log_public_ip, daemon=True).start()
 
 LEAD_LOG = "logs/leads.jsonl"
 DISQUALIFIED_LEAD_LOG = "logs/disqualified_leads.jsonl"
