@@ -1,14 +1,19 @@
-"""Flask webhook routes — thin layer, zero indirection.
+"""Flask webhook routes — instant 200 response, background processing.
 
-Wires bot_core and runtime state into the webhooks package ONCE at import
-time.  Each request just calls the processor and returns — same speed as
-the inline code in app4.py.
+Green API backs off and queues webhooks if the server is slow to return 200
+or returns 500.  This causes cascading delays where subsequent messages
+arrive minutes late.
+
+Solution: return 200 IMMEDIATELY, then process in a background thread.
+The ``IncomingMessage`` dataclass captures everything from the request
+payload, so the thread needs no Flask request context.
 """
 
 from __future__ import annotations
 
 import json
 import logging
+import threading
 import traceback
 
 from flask import jsonify, request
@@ -33,7 +38,6 @@ logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
 # One-time init — wire bot_core + state into the webhooks package.
-# All references are stable module-level dicts/sets; zero per-request alloc.
 # ---------------------------------------------------------------------------
 dispatcher.init(bot_core, {
     "processed_message_ids": processed_message_ids,
@@ -67,41 +71,70 @@ def webhook_verify():
 
 @app.route("/webhook", methods=["POST"])
 def webhook_handler():
-    """Meta WhatsApp Cloud API incoming messages."""
+    """Meta WhatsApp Cloud API — return 200 instantly, process in background."""
     try:
         data = request.get_json()
-        logger.info("Received webhook: %s", json.dumps(data, ensure_ascii=False)[:500])
+    except Exception:
+        return jsonify({"status": "bad request"}), 400
 
-        body, status = dispatcher.process_meta_webhook(data)
-        return jsonify(body), status
+    logger.info("Received webhook: %s", json.dumps(data, ensure_ascii=False)[:500])
 
-    except Exception as exc:
-        logger.error("webhook_handler() error: %s\n%s", exc, traceback.format_exc())
-        return jsonify({"status": "error"}), 500
+    # Return 200 immediately — process in background thread
+    threading.Thread(
+        target=_safe_process_meta,
+        args=(data,),
+        daemon=True,
+    ).start()
+
+    return jsonify({"status": "ok"}), 200
 
 
 @app.route("/webhook/green", methods=["POST"])
 def green_api_webhook_handler():
-    """Green API incoming messages."""
-    data = None
+    """Green API — return 200 instantly, process in background."""
     try:
         data = request.get_json()
-        logger.info("[GREEN] Received webhook: %s", json.dumps(data, ensure_ascii=False)[:500])
+    except Exception:
+        return jsonify({"status": "bad request"}), 400
 
-        body, status = dispatcher.process_green_webhook(data)
-        return jsonify(body), status
+    logger.info("[GREEN] Received webhook: %s", json.dumps(data, ensure_ascii=False)[:500])
 
+    # Return 200 immediately — process in background thread
+    threading.Thread(
+        target=_safe_process_green,
+        args=(data,),
+        daemon=True,
+    ).start()
+
+    return jsonify({"status": "ok"}), 200
+
+
+# ---------------------------------------------------------------------------
+# Background processors — run outside Flask request context
+# ---------------------------------------------------------------------------
+
+def _safe_process_meta(data: dict) -> None:
+    """Process Meta webhook in background.  Exceptions logged, never raised."""
+    try:
+        dispatcher.process_meta_webhook(data)
+    except Exception as exc:
+        logger.error("webhook_handler() error: %s\n%s", exc, traceback.format_exc())
+
+
+def _safe_process_green(data: dict) -> None:
+    """Process Green webhook in background.  Exceptions trigger recovery msg."""
+    try:
+        dispatcher.process_green_webhook(data)
     except Exception as exc:
         logger.error("[GREEN] webhook_handler() error: %s\n%s", exc, traceback.format_exc())
         _send_error_recovery(data)
-        return jsonify({"status": "error"}), 500
 
 
 def _send_error_recovery(data: dict | None) -> None:
     """Best-effort error recovery — notify the user on Green API failures."""
     try:
         if data is None:
-            data = request.get_json()
+            return
         sender_data = data.get("senderData", {})
         chat_id = sender_data.get("chatId", "")
         phone = chat_id.replace("@c.us", "").replace("@g.us", "")
