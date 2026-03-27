@@ -2564,6 +2564,42 @@ def get_silver_panchdhatu_price_range(jewelry_type):
     jewelry_type_lower = jewelry_type.lower()
     return SILVER_PANCHDHATU_PRICES.get(jewelry_type_lower, {"min": 1500, "max": 5000})
 
+
+def build_gold_rate_reply() -> str:
+    """Return the approved customer-facing reply for gold-rate questions."""
+    rate_lines = [
+        "Our current gold rates for gemstone jewelry are:",
+        f"14K Gold: ₹{GOLD_RATES_PER_10G['14K']:,} per 10g",
+        f"18K Gold: ₹{GOLD_RATES_PER_10G['18K']:,} per 10g",
+        f"22K Gold: ₹{GOLD_RATES_PER_10G['22K']:,} per 10g",
+        f"24K Gold: ₹{GOLD_RATES_PER_10G['24K']:,} per 10g",
+        "",
+        "Final making and other costing can only be shared by our sales agent.",
+        "",
+        "Which gemstone are you looking to set?",
+    ]
+    return "\n".join(rate_lines)
+
+
+def is_gold_rate_query(text: str) -> bool:
+    """Detect customer questions asking for gold rates."""
+    normalized_text = (text or "").lower()
+    has_gold_reference = bool(re.search(r"\bgold\b", normalized_text)) or bool(
+        re.search(r"\b(?:14k|18k|22k|24k)\b", normalized_text)
+    )
+    pricing_terms = (
+        "gold rate",
+        "gold rates",
+        "rate",
+        "price",
+        "pricing",
+        "cost",
+        "charges",
+        "how much",
+    )
+    return has_gold_reference and any(term in normalized_text for term in pricing_terms)
+
+
 # ============================================================================
 
 # --- Currency Conversion Rates (INR to other currencies) ---
@@ -2920,9 +2956,9 @@ def build_compact_jewelry_pricing_prompt() -> str:
 
 - The system may inject [JEWELRY_PRICING_INFO]. Treat it as the source of truth.
 - We sell gemstone jewelry only, not plain metal bullion.
-- Show only base rates or setting ranges and say exact pricing needs expert review.
-- Say that other charges may apply.
-- For jewelry pricing: show base rate/range, say it does not include other charges, ask which gemstone will be set, then ask tentative budget for the complete piece.
+- For gold-rate questions, share only the current gold rates.
+- Do not share making charges, other costing, or complete-piece pricing; those can only be shared by a sales agent.
+- For jewelry pricing: show only the approved base rate/range, then ask which gemstone will be set and continue qualification.
 """
 
 
@@ -4844,8 +4880,8 @@ Which gemstone are you interested in setting?"
 
 When customer asks about gold or platinum jewelry prices:
 1. Show the CURRENT RATES
-2. Explain these are BASE rates and don't include other charges
-3. Tell them expert can provide exact pricing
+2. Do NOT mention making charges, other costing, or total piece costing
+3. Clearly say final costing can only be shared by a sales agent
 4. ASK WHICH GEMSTONE they want to set
 5. Ask for TENTATIVE BUDGET (for complete piece: metal + gemstone)
 6. Assign to expert
@@ -4860,7 +4896,7 @@ Bot: "Our current gold pricing for gemstone jewelry:
 - 22K Gold: ₹1,33,529 per 10g
 - 24K Gold: ₹1,43,580 per 10g
 
-These are base gold rates and don't include other charges. Our expert can provide exact pricing based on your specific requirements.
+Final making and other costing can only be shared by our sales agent.
 
 Which gemstone are you looking to set in the ring?"
 
@@ -4868,7 +4904,7 @@ Which gemstone are you looking to set in the ring?"
 User: "Platinum ring price?"
 Bot: "Our current platinum rate for gemstone jewelry is ₹72,950 per 10g.
 
-This is the base platinum rate and doesn't include other charges. Our expert can provide exact pricing based on your requirements.
+Final making and other costing can only be shared by our sales agent.
 
 Which gemstone are you looking to set in the ring?"
 
@@ -4903,9 +4939,10 @@ Which gemstone would you like to set in it?"
 - We ONLY sell gemstone jewelry, NOT plain metal bullion
 - If customer asks for plain gold/silver/platinum, redirect to gemstone selection
 - NEVER calculate exact jewelry prices
-- ALWAYS show base rates/ranges ONLY
-- ALWAYS say: "doesn't include other charges"
-- ALWAYS say: "Our expert can provide exact pricing"
+- ALWAYS show only the approved base rates/ranges
+- For gold-rate questions, share only the current gold rates
+- NEVER share making charges, other costing, or total piece costing
+- ALWAYS say final costing can only be shared by our sales agent
 - ALWAYS ask which gemstone they want to set
 - Then ask for tentative budget
 - Then proceed to qualification and expert assignment
@@ -12268,10 +12305,11 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
         parts.append("")
         parts.append("RESPONSE INSTRUCTION:")
         parts.append("1. Recognize that user is browsing a general gemstone category (not a specific stone).")
-        parts.append("2. Ask: 'Is this for astrological purposes or for jewelry?'")
-        parts.append("3. DO NOT give price ranges unless customer explicitly asks 'how much?' or 'what's the price?'")
-        parts.append("4. After knowing use case, ask about carat weight or body weight (for astro).")
-        
+        parts.append("2. Do NOT ask which gemstone if it is already clear from the category.")
+        parts.append("3. Follow this flow order: carat weight → budget → use case ('Is this for astrological purposes or jewelry?') → name.")
+        parts.append("4. Ask only the next missing field in that order.")
+        parts.append("5. DO NOT give price ranges unless customer explicitly asks 'how much?' or 'what's the price?'")
+
         return "\n".join(parts)
     
     else:
@@ -12466,8 +12504,8 @@ def build_scraped_data_fallback_reply(scraped_data: dict) -> str:
         category_name = scraped_data.get("category_name") or "that category"
         gemstone = scraped_data.get("gemstone")
         if gemstone:
-            return f"I can see you're browsing the {category_name} category for {gemstone}.\n\nIs this for astrological purposes or jewelry?"
-        return f"I can see you're browsing the {category_name} category.\n\nIs this for astrological purposes or jewelry?"
+            return f"I can see you're browsing the {category_name} category for {gemstone}.\n\nWhat carat weight are you looking for?"
+        return f"I can see you're browsing the {category_name} category.\n\nWhat carat weight are you looking for?"
 
     return ""
 
@@ -12481,6 +12519,9 @@ def build_local_test_fallback_reply(
     """Deterministic plain-text fallback for local testing with dummy/missing OpenAI key."""
     lower_text = (user_text or "").strip().lower()
     context = context or []
+
+    if is_gold_rate_query(user_text):
+        return build_gold_rate_reply()
 
     def detect_purpose(text: str) -> str | None:
         text = (text or "").lower()
@@ -13284,7 +13325,8 @@ CATEGORY URL HANDLING:
 When you receive category page info:
 - Note the gemstone type they're browsing
 - DO NOT give price ranges unless customer explicitly asks "how much?" or "what's the price?"
-- Ask about their specific requirements (use case: astro/jewelry, then weight/budget if needed)
+- Follow this order: carat weight → budget → use case → name
+- Ask only the next missing field in that order
 - Don't ask which gemstone if it's clear from the category
 
 IMAGE ANALYSIS HANDLING:
