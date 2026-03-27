@@ -1238,7 +1238,7 @@ PRODUCT_PRICES = {
     },
     "GARNET": {
         "min_price_per_carat": 300,
-        "max_price_per_carat": "200000+"
+        "max_price_per_carat": "20000+"
     },
     "RED GARNET": {
         "min_price_per_carat": 500,
@@ -4494,12 +4494,13 @@ Website: GemPundit
 **MANDATORY FLOW FOR GEMPUNDIT PRODUCT PAGES:**
 
 When you see [Product Page Screenshot] with Website: GemPundit:
-- NEVER ask for budget (price shown = their budget)
 - Extract "Price:", convert to INR, use as budget in JSON
-- Greet → ask use case → get name → qualify
-- Include: "Budget": "₹[converted]", "Budget Source": "Product page price"
+- Acknowledge product → Ask "Are you looking to purchase this specific product?"
+- If YES → ask use case → name → qualify (price = budget, carat already known)
+- If NO → standard flow: carat → budget → use case → name → qualify
+- Include: "Budget": "₹[converted]", "Budget Source": "Product page price" (only if customer said YES)
 
-**EXAMPLE CONVERSATION:**
+**EXAMPLE CONVERSATION — Customer says YES:**
 Customer sends: [Screenshot of Yellow Sapphire 8.90ct for NZ$277.50]
 
 System provides you with:
@@ -4512,14 +4513,20 @@ Origin: Thailand
 Website: GemPundit
 
 ✅ CORRECT RESPONSE:
-"Is this for astrological purposes or jewelry?"
+"Yellow Sapphire 8.90 carats, origin Thailand. Total price NZ$277.50.
 
+Are you looking to purchase this specific product?"
+
+Customer: "Yes"
+Bot: "Is this for astrological purposes or jewelry?"
 Customer: "for astrological use"
+Bot: "May I have your name?"
+[Then qualify with Budget: ₹23,000 (converted from NZ$277.50)]
 
-✅ CORRECT NEXT RESPONSE:
-"May I have your name?"
-
-[Then after getting name, qualify with Budget: ₹23,000 (converted from NZ$277.50)]
+**EXAMPLE — Customer says NO:**
+Customer: "No, I want a bigger one"
+Bot: "Sure! What carat weight are you looking for?"
+→ continue standard flow: carat → budget → use case → name
 
 **HANDLING COMPETITOR PRODUCT PAGES:**
 If Website is NOT GemPundit (competitor):
@@ -4533,7 +4540,7 @@ If Website is NOT GemPundit (competitor):
 - Competitor product with price → We note the price for reference, but STILL ASK for budget (they're shopping around)
 
 CRITICAL RULE: If you see "Price: [amount]" in GemPundit product page data AND is_per_carat_price is FALSE, NEVER ask for budget — the price IS their budget.
-EXCEPTION: If is_per_carat_price is TRUE, the price is just the per-carat rate. You DO NOT know their total budget or carat weight. Ask: "What carat weight are you looking for?" then "What budget are you considering?"
+EXCEPTION: If is_per_carat_price is TRUE, the price is just the per-carat rate. You DO NOT know their total budget or carat weight. Follow standard flow: carat weight → budget → use case → name.
 
 
 RATTI = CARAT WEIGHT (NOT BODY WEIGHT)
@@ -12187,7 +12194,7 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
             parts.append("DO NOT use the word 'display' anywhere in your reply.")
             parts.append("DO NOT ask for budget — use the scraped price above as budget.")
             parts.append("DO NOT split into multiple messages. ONE reply only.")
-            parts.append("Once the customer gives carat weight, ask for their name, then qualify the lead.")
+            parts.append("After carat weight, follow standard flow: use case ('Is this for astrological purposes or jewelry?') → name → qualify.")
             parts.append("")
             parts.append("IN THE QUALIFICATION JSON, include:")
             parts.append('   "Sample Product": true')
@@ -12203,10 +12210,9 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
             parts.append("")
             parts.append("RESPONSE TO CUSTOMER:")
             parts.append("1. Acknowledge the product briefly (gemstone, weight, origin if known)")
-            parts.append("2. Tell them: this piece is priced on request")
-            parts.append("3. Ask directly: 'Would you like to speak with our executive for the pricing?'")
-            parts.append("4. If YES → ask for their name → note the product URL → qualify and route to executive")
-            parts.append("5. If NO → proceed with normal qualification flow: gemstone → carat → budget → name")
+            parts.append("2. Tell them: this piece is priced on request and our executive can help with pricing")
+            parts.append("3. Whether they say YES or NO to speaking with executive, ALWAYS follow standard flow: carat weight → budget → use case → name")
+            parts.append("4. Note the product URL in qualification JSON so the executive has context")
         elif data.get("price_extracted"):
             # We extracted and converted the price!
             parts.append("💰 PRICE INFORMATION:")
@@ -12226,30 +12232,29 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                 parts.append("- Carat weight AND budget are BOTH UNKNOWN — you MUST ask for both")
                 parts.append("- Even if a carat weight appears on the page, that is the product listing weight — ask what the customer actually wants")
                 parts.append("")
-                parts.append("RESPONSE TO CUSTOMER:")
+                parts.append("RESPONSE TO CUSTOMER (follow standard flow — carat → budget → use case → name):")
                 parts.append("1. Acknowledge the gemstone and origin briefly")
                 parts.append(f"2. Mention per-carat price: {currency_symbol}{price:,.2f} per carat ({currency})")
-                parts.append("3. Ask purpose: 'Is this for astrological purposes or jewelry?'")
-                parts.append("4. Then ask: 'What carat weight are you looking for?' — DO NOT skip this")
-                parts.append("5. Then ask: 'What budget are you considering?' — DO NOT skip this")
+                parts.append("3. Ask: 'What carat weight are you looking for?' — DO NOT skip this")
+                parts.append("4. Then ask: 'What budget range are you considering?' — DO NOT skip this")
+                parts.append("5. Then ask: 'Is this for astrological purposes or jewelry?'")
                 parts.append("6. Then ask for name")
             else:
                 parts.append("Note: This is the TOTAL PRICE for this specific product (is_per_carat_price: FALSE)")
-                parts.append("- Treat this price as the customer's budget — do NOT ask for budget again")
                 parts.append("")
                 parts.append("RESPONSE TO CUSTOMER:")
                 parts.append("1. Confirm the product details (gemstone, weight, origin)")
                 parts.append(f"2. Mention the total price: {currency_symbol}{price:,.2f} ({currency})")
-                parts.append("3. Ask: 'Is this for astrological purposes or jewelry?'")
-                parts.append("4. Then ask for name (budget already known from price)")
+                parts.append("3. Ask: 'Are you looking to purchase this specific product?'")
+                parts.append("4. If YES → price IS their budget, ask: 'Is this for astrological purposes or jewelry?' → then name → qualify")
+                parts.append("5. If NO → standard flow: 'What carat weight are you looking for?' → budget → use case → name")
         else:
             # Price not available - proceed without price
             parts.append("")
             parts.append("RESPONSE TO CUSTOMER:")
             parts.append("1. Confirm the product details (gemstone, weight, origin)")
-            parts.append("2. Ask: 'Is this for astrological purposes or jewelry?'")
-            parts.append("3. Continue qualification based on their use case")
-            parts.append("Note: Price information not available from URL - proceed with qualification")
+            parts.append("2. Follow standard flow: carat weight → budget → use case → name")
+            parts.append("Note: Price information not available from URL - ask for budget during qualification")
         
         return "\n".join(parts)
     
@@ -13056,39 +13061,50 @@ FORBIDDEN REPETITIONS:
 ❌ NEVER ask for phone number - system already has it
 ❌ If user said "no idea about PRICING" (not carat) → Give price range, don't ask body weight
 
-CRITICAL QUALIFICATION FLOW - READ CAREFULLY ⚠️
+CRITICAL QUALIFICATION FLOW FOR PRODUCT URLs - READ CAREFULLY ⚠️
 
-WHEN USER SENDS PRODUCT URL + SHOWS INTEREST:
-After user says "yes"/"proceed"/"I want this" to a product:
+WHEN USER SENDS PRODUCT URL:
+STEP 1: Acknowledge the product details, then ask: "Are you looking to purchase this specific product?"
 
-STEP 1: Ask PURPOSE (astrological or jewelry?) ← DO THIS FIRST!
-STEP 2: Ask for NAME
-STEP 3: Generate JSON (gemstone, carat, budget already from product URL)
+IF YES → FAST-TRACK FLOW (carat + budget already known from URL):
+STEP 2: Ask USE CASE — "Is this for astrological purposes or jewelry?"
+STEP 3: Ask for NAME
+STEP 4: Generate JSON (gemstone, carat, budget from product URL)
 
-DO NOT:
-❌ Ask for name BEFORE asking purpose
-❌ Ask "what carat weight?" - it's in the product URL
-❌ Ask "which gemstone?" - it's in the product URL
-❌ Ask "what's your budget?" - they saw the price
-❌ Ask about astrologer consultation - they already picked a specific product!
-❌ Ask "did you consult astrologer?" - irrelevant when they have product URL
-❌ Offer astro session - they know exactly what they want (the product they sent!)
+IF NO → STANDARD FLOW (they want something different):
+STEP 2: Ask "What carat weight are you looking for?"
+STEP 3: Ask budget range
+STEP 4: Ask use case — "Is this for astrological purposes or jewelry?"
+STEP 5: Ask for NAME
+STEP 6: Generate JSON
+(The gemstone is still known from the URL — only carat and budget need asking)
 
-EXAMPLE CORRECT FLOW:
-User: [sends product URL]
-You: "I can see you're viewing 6.56 carat Cat's Eye..."
-User: "yes, I want this"
-You: "Great!
+EXAMPLE — Customer says YES:
+User: [sends product URL for 6.56 carat Cat's Eye at ₹45,000]
+You: "GP157969 Cat's Eye 6.56 carat, total price ₹45,000.
 
-Is this for astrological purposes or jewelry?" ← FIRST
-User: "astrological"
-You: "Ok.
+Are you looking to purchase this specific product?"
+User: "Yes"
+You: "Is this for astrological purposes or jewelry?"
+User: "Astrological"
+You: "May I have your name?"
+User: "Sinku"
+You: [Generate JSON — Cat's Eye, 6.56 carats, ₹45,000, astrological, Sinku]
 
-May I have your name?" ← SECOND
-User: "Sinku, sinku@gmail.com"
-You: [Generate JSON
+EXAMPLE — Customer says NO:
+User: [sends product URL for 6.56 carat Cat's Eye at ₹45,000]
+You: "GP157969 Cat's Eye 6.56 carat, total price ₹45,000.
 
- - you know: Cat's Eye, 6.56 carats, price, purpose, name ]
+Are you looking to purchase this specific product?"
+User: "No, I want a different size"
+You: "Sure! What carat weight are you looking for?"
+User: "4 carat"
+You: "What budget range are you considering?"
+User: "30K"
+You: "Is this for astrological purposes or jewelry?"
+User: "Astrological"
+You: "May I have your name?"
+→ [Generate JSON — Cat's Eye, 4 carats, ₹30,000, astrological]
 
 🚫 NEVER ASK FOR PHONE NUMBER
 The system already knows the customer's phone number. When generating JSON:
@@ -13108,7 +13124,7 @@ Example:
 CORRECT BEHAVIOR:
 ✅ Build naturally on what they already told you
 ✅ Reference their answers: "Got it, so for astrological ruby..."
-✅ Move forward in the qualification: purpose → gemstone → weight → budget → name/location
+✅ Move forward in the qualification: gemstone → carat weight → budget → use case → name
 ✅ Each question should be NEW information, never repeated
 ✅ NEVER repeat information you already provided in previous messages
 
@@ -13128,21 +13144,19 @@ STEP 3: Calculate and tell them the carat, then continue to next question in flo
 ✅ CORRECT: Ask carat weight first, only ask body weight if they don't know
 
 PRODUCT URL SPECIAL FLOW:
-When user sends product URL + shows interest:
-1. Purpose - Ask "astrological purposes or jewelry?" (accepts all 4: astrological/jewelry/investment/collection)
-2. Name
-→ Generate JSON (gemstone, carat, budget already known from product)
+When user sends product URL:
+1. Acknowledge product → Ask "Are you looking to purchase this specific product?"
+2. If YES → Use case → Name → Generate JSON (carat + budget already known)
+3. If NO → Carat weight → Budget → Use case → Name → Generate JSON (standard flow, gemstone still known)
 
 DO NOT ask about astrologer consultation when customer sends product URL!
-- They already picked a specific product → They know what they want
-- Skip all astrologer questions and go straight to name → JSON
 - Even if they say "Astro" → Just note the purpose and qualify them
 
 KEEP CONVERSATION MOVING FORWARD:
-- If you described a product → ask purpose
-- If purpose given → ask for name
+- If you described a product → ask purchase confirmation
+- If confirmed YES → ask use case
+- If confirmed NO → ask carat weight (standard flow)
 - NEVER circle back to information already discussed
-- NEVER ask for info that was in the product URL they sent
 
 PRODUCT URL HANDLING - CRITICAL INSTRUCTIONS:
 When you receive product details from a URL scrape (user sent a product link):
@@ -13164,39 +13178,22 @@ If is_per_carat_price: FALSE (total price):
 If is_per_carat_price: TRUE (per-carat rate):
 - Price shown is a PER CARAT rate — carat weight AND budget are both UNKNOWN
 - Even if a carat weight appears on the page, that is the product listing weight — ask the customer what weight they actually want
-- QUALIFICATION ORDER: purpose → carat weight → budget → name (do NOT skip any of these)
-- YOUR RESPONSE: Acknowledge gemstone → mention per-carat price → ask purpose → ask carat weight → ask budget → ask name
+- QUALIFICATION ORDER: carat weight → budget → use case → name (standard flow, do NOT skip any)
+- YOUR RESPONSE: Acknowledge gemstone → mention per-carat price → ask carat weight → ask budget → ask use case → ask name
 - Do NOT use the scraped price as the customer's budget
 - Do NOT skip carat weight or budget under any circumstances
 
-AFTER USER CONFIRMS INTEREST (says "yes", "proceed", "I want this"):
-CRITICAL NEXT STEP: Ask about PURPOSE FIRST
-- "Great! Is this for astrological purposes or jewelry?"
-- DO NOT ask for name yet
-- PURPOSE comes FIRST
+AFTER USER SENDS A TOTAL PRICE PRODUCT URL:
+1. Acknowledge product → Ask "Are you looking to purchase this specific product?"
+2. If YES → Use case → Name (carat and budget already known)
+3. If NO → Standard flow: Carat → Budget → Use case → Name (gemstone still known)
 
-THEN collect: Name
+WHEN CUSTOMER SAYS YES (confirmed this specific product):
+You know: gemstone, carat, price. Only ask: use case → name.
+DO NOT re-ask carat, budget, or gemstone.
 
-REMEMBER PRODUCT DETAILS:
-Once user sends a product URL, you KNOW:
-- Gemstone type (e.g., "Cat's Eye")
-- Exact carat weight (e.g., "6.56 carats")
-- Price
-- Origin, treatment, shape
-
-DO NOT ASK AGAIN FOR:
-❌ "Which gemstone are you interested in?" - YOU ALREADY KNOW
-❌ "What carat weight do you need?" - IT'S ALREADY SPECIFIED IN THE PRODUCT
-❌ "What's your budget?" - THEY SAW THE PRICE
-
-ONLY ask for information you DON'T have:
-✅ Purpose (astrological/jewelry) - if not mentioned
-✅ Name - if not provided
-
-FORBIDDEN QUESTIONS FOR PRODUCT URLs:
-❌ NEVER ask "Which gemstone are you interested in?" - ALREADY KNOWN
-❌ NEVER ask "What carat weight do you need?" - ALREADY SPECIFIED  
-❌ NEVER ask "What's your budget?" - THEY SAW THE PRICE
+WHEN CUSTOMER SAYS NO (wants something different):
+You know: gemstone only. Ask: carat → budget → use case → name.
 ❌ NEVER ask "What origin do you prefer?" - ALREADY MENTIONED
 ❌ DO NOT repeat product details verbatim - summarize briefly
 
@@ -13213,52 +13210,42 @@ YOU ONLY NEED TO ASK:
 
 DO NOT ask about gemstone, carat, or budget - you already have this information!
 
-CORRECT EXAMPLE (Per Carat Pricing):
-User sends: https://gempundit.com/products/emerald-colombian-premium-plus (shows Rs.40,000 per carat, 1.5 carat)
-Bot: "I can see you're viewing a 1.5 carat Colombian Emerald (Premium Plus quality).
+CORRECT EXAMPLE — Customer says YES to specific product:
+User sends: https://gempundit.com/products/emerald-colombian-premium-plus (Rs.60,000 total)
+Bot: "I can see you're viewing a 1.5 carat Colombian Emerald. Total price ₹60,000.
 
-The price is Rs.40,000 per carat, so the total for this 1.5 carat stone is Rs.60,000 (approximately USD 720).
-
-Would you like to proceed with this gemstone, or see similar options?"
-
-User: "yes" or "proceed" or "I want this"
-Bot: "Ok
-
-Is this for astrological purposes or jewelry?"
-
-User: "astrological"
+Are you looking to purchase this specific product?"
+User: "Yes"
+Bot: "Is this for astrological purposes or jewelry?"
+User: "Astrological"
 Bot: "May I have your name?"
+User: "Rajesh"
+Bot: [Generate JSON — Emerald, 1.5 carats, ₹60,000, astrological, Rajesh]
 
-User: "Rajesh, rajesh@example.com "
-Bot: [Generate JSON with all details - gemstone, carat, price already known from URL]
+CORRECT EXAMPLE — Customer says NO, wants something different:
+User sends: https://gempundit.com/products/blue-sapphire-3-5-carat-gp12345 (₹1,25,000)
+Bot: "I can see you're viewing a 3.5 carat Blue Sapphire (Ceylon origin, unheated). Total price ₹1,25,000.
 
-CORRECT EXAMPLE (Total Pricing):
-User sends: https://gempundit.com/products/blue-sapphire-3-5-carat-gp12345
-Bot: "I can see you're viewing a 3.5 carat Blue Sapphire (Ceylon origin, unheated). Total Price: approximately USD 1,500.
-
-Would you like to proceed with this gemstone, or see similar options?"
-
-User: "yes"
-Bot: "Ok
-
-Is this for astrological purposes or jewelry?"
+Are you looking to purchase this specific product?"
+User: "No, I want a bigger one"
+Bot: "Sure! What carat weight are you looking for?"
+User: "5 carat"
+Bot: "What budget range are you considering?"
+User: "2 lakh"
+Bot: "Is this for astrological purposes or jewelry?"
+User: "Astrological"
+Bot: "May I have your name?"
+→ [Generate JSON — Blue Sapphire, 5 carats, ₹2,00,000, astrological]
 
 WRONG EXAMPLE (DON'T DO THIS):
-User: "yes" (after seeing product)
-Bot: "Ok
+User: [sends product URL]
+Bot: "Is this for astrological purposes or jewelry?" ❌ (Should ask purchase confirmation first!)
 
-Could you share your name?" ❌ (Should ask PURPOSE first!)
+User: [sends product URL]
+Bot: "May I have your name?" ❌ (Should ask purchase confirmation first, then use case!)
 
-User: "Rajesh, rajesh@example.com"
-Bot: "What carat weight are you looking for?" ❌ (Already in the product URL!)
-
-Bot: "Which gemstone are you interested in?" ❌ (Already in the product URL!)
-
-PROCEED TO QUALIFICATION:
-After confirming interest in the product:
-- Ask for: Name (if not already collected)
-- Generate JSON with product details pre-filled
-- Mark as qualified lead
+User: "yes" (after confirming purchase)
+Bot: "What carat weight are you looking for?" ❌ (Already in the product URL — they said YES to this specific product!)
 
 ⚠ DESCRIBE PRODUCT ONLY ONCE
 The above product description format should ONLY be used when:
@@ -16843,6 +16830,20 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                     <div className="flex justify-between py-1"><span>🔇 Muted</span><span className="font-semibold text-red-600">{stats.muted_count}</span></div>
                                 )}
                             </div>
+                        </div>
+
+                        {/* Tools */}
+                        <div className="border-t border-gray-100 px-3 py-3">
+                            <div className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-2">Tools</div>
+                            <a href="/logs" target="_blank" className="flex items-center gap-2 px-2 py-1.5 text-sm text-gray-600 hover:bg-gray-50 rounded transition">
+                                <span>📄</span><span>Logs</span>
+                            </a>
+                            <a href="/image" target="_blank" className="flex items-center gap-2 px-2 py-1.5 text-sm text-gray-600 hover:bg-gray-50 rounded transition">
+                                <span>🖼️</span><span>Images</span>
+                            </a>
+                            <a href="/leads-viewer" target="_blank" className="flex items-center gap-2 px-2 py-1.5 text-sm text-gray-600 hover:bg-gray-50 rounded transition">
+                                <span>📊</span><span>Leads Viewer</span>
+                            </a>
                         </div>
 
                         {/* Footer */}
