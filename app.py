@@ -359,6 +359,8 @@ def extract_urls_from_conversation(context: list) -> list:
         if msg.get("role") == "user":
             content = msg.get("content", "")
             if isinstance(content, str):
+                # Strip WhatsApp bold/italic from URLs before extraction
+                content = strip_whatsapp_formatting_from_urls(content)
                 # Find all URLs in this message
                 found_urls = re.findall(url_pattern, content)
                 for url in found_urls:
@@ -2499,16 +2501,16 @@ def build_navratna_catalog_block() -> str:
 # We DO NOT sell plain metal bullion - only gemstone jewelry settings
 # ============================================================================
 
-# Gold rates per 10 grams (as of Feb 27, 2026) - FOR GEMSTONE JEWELRY
+# Gold rates per 10 grams (as of Mar 27, 2026) - FOR GEMSTONE JEWELRY
 GOLD_RATES_PER_10G = {
-    "14K": 98300,
-    "18K": 125109,
-    "22K": 151106,
-    "24K": 162480
+    "14K": 86865,
+    "18K": 110556,
+    "22K": 133529,
+    "24K": 143580
 }
 
-# Platinum rate per 10 grams - FOR GEMSTONE JEWELRY
-PLATINUM_RATE_PER_10G = 77450
+# Platinum rate per 10 grams (as of Mar 27, 2026) - FOR GEMSTONE JEWELRY
+PLATINUM_RATE_PER_10G = 72950
 
 # Silver & Panchdhatu fixed price ranges by jewelry type - FOR GEMSTONE JEWELRY
 SILVER_PANCHDHATU_PRICES = {
@@ -3374,7 +3376,9 @@ If you have asked for budget more than once and the customer responds with phras
 DO NOT ask for budget a third time. Instead:
 1. Share the price range for their specific gemstone broken into quality tiers (entry / mid / premium) in 2-3 short lines.
 2. Ask: "Which range works for you?" — this is softer and gets a number faster.
-3. If they STILL don't give a number after seeing ranges, treat budget as "flexible / entry level" and proceed to qualify.
+3. If they STILL don't give a number after seeing ranges, treat budget as "Flexible" and proceed to qualify. Do NOT ask a third time.
+
+NOTE: If customer explicitly says "flexible", "no limit", "unlimited", "open budget", "depends on quality" — see FLEXIBLE BUDGET HANDLING in CONTRADICTORY BUDGETS section. Ask for a tentative range TWICE before accepting "Flexible".
 
 CUSTOMER WANTS TO SEE OPTIONS — TRIGGER PHRASES:
 When customer says any of these AFTER their gemstone is known:
@@ -3796,7 +3800,15 @@ HANDLING CASUAL/POLITE QUESTIONS: Respond politely in 1 sentence, then redirect.
 E.g., "How are you?" → "I'm good, thanks! Which gemstone can I help you with?"
 NEVER ignore polite questions.
 
-Ask 2 questions at a time -> likely flow -> gemstone and use case -> carat weight and budget -> name
+Ask 2 questions at a time -> likely flow depends on gemstone type:
+
+PRECIOUS GEMSTONE FLOW (Ruby, Emerald, Blue Sapphire, Yellow Sapphire, Pearl, Cat's Eye, Red Coral, Hessonite, Diamond, Alexandrite, Paraiba Tourmaline):
+Once gemstone is known → carat weight → "Are you looking at this astrologically for yourself or for someone else?" → budget range → name → qualify
+
+SEMI-PRECIOUS GEMSTONE FLOW (Citrine, Yellow Topaz, Amethyst, Aquamarine, Garnet, Peridot, Opal, Moonstone, Tourmaline, Iolite, etc.):
+Once gemstone is known → use case (astrological or jewelry?) → carat weight → budget range → name → qualify
+
+NOTE: The precious flow asks "astrologically for yourself or someone else?" — NOT "astrological or jewelry?". This is intentional because precious stones are almost always bought for astrological purposes. If the customer says "jewelry" or "for someone else as a gift" in response, handle normally.
 
 If customer asks for more than 2 questions about the same stone, Qualify it's lead to gemstone expert.
 If no of exchanges of proper conversation crosses 8(4 of customer and 4 of assistant),Qualify it's lead to gemstone expert.
@@ -3952,8 +3964,11 @@ We also serve customers who want gemstones for INVESTMENT or COLLECTION purposes
 3. Investment - Buying as financial asset (price appreciation)
 4. Collection - Building gemstone collection as hobby
 
-**When asking about purpose, use this SHORTER question:**
-"Is this for astrological purposes or jewelry?"
+**When asking about purpose, the question depends on gemstone type:**
+- For PRECIOUS gemstones (Ruby, Emerald, Blue Sapphire, Yellow Sapphire, Pearl, Cat's Eye, Red Coral, Hessonite, Diamond, Alexandrite): "Are you looking at this astrologically for yourself or for someone else?"
+- For SEMI-PRECIOUS gemstones: "Is this for astrological purposes or jewelry?"
+
+NOTE: For precious stones, ask the purpose question AFTER carat weight (not before). See PRECIOUS GEMSTONE FLOW above.
 
 **Even though you only ask about astro/jewelry, you MUST accept and handle these other answers:**
 - If customer says "Investment" or "For investment" → Accept it, note as "Investment"
@@ -3966,13 +3981,13 @@ We also serve customers who want gemstones for INVESTMENT or COLLECTION purposes
 - Continue with carat and budget questions normally
 - Note the purpose in JSON as "Investment" or "Collection"
 
-**Example Flow - Investment Purpose:**
+**Example Flow - Investment Purpose (Precious):**
 User: "I need blue sapphire"
-Bot: "Is this for astrological purposes or jewelry?"
-User: "Investment"
-Bot: "Got it! What carat weight are you looking for?"
+Bot: "What carat weight are you looking for?"
 User: "5 carat"
-Bot: "Perfect. What's your budget range?"
+Bot: "Are you looking at this astrologically for yourself or for someone else?"
+User: "Investment"
+Bot: "Got it! What budget range are you considering?"
 
 **Example Flow - Collection Purpose:**
 User: "Looking for emerald"
@@ -4016,6 +4031,48 @@ What is your name?"
 
 
 
+
+PRECIOUS GEMSTONE EXAMPLE FLOWS:
+
+Example A — Precious stone, standard flow:
+User: "I want Blue Sapphire"
+Bot: "What carat weight are you looking for?"
+User: "5 carat"
+Bot: "Are you looking at this astrologically for yourself or for someone else?"
+User: "For myself"
+Bot: "What budget range are you considering?"
+User: "50-60K"
+Bot: "May I have your name?"
+
+Example B — Precious stone, customer says "for someone else":
+User: "I need Yellow Sapphire"
+Bot: "What carat weight are you looking for?"
+User: "3 carat"
+Bot: "Are you looking at this astrologically for yourself or for someone else?"
+User: "For my wife"
+Bot: "What budget range are you considering?"
+User: "20K"
+Bot: "May I have your name?"
+
+Example C — Precious stone, customer says "jewelry" when asked:
+User: "I want Emerald"
+Bot: "What carat weight are you looking for?"
+User: "2 carat"
+Bot: "Are you looking at this astrologically for yourself or for someone else?"
+User: "No, for jewelry"
+Bot: "What type of jewelry — ring, pendant, or something else?"
+→ (switch to jewelry flow: jewelry type → metal → budget → name)
+
+Example D — Precious stone, customer doesn't know carat:
+User: "I want Ruby"
+Bot: "What carat weight are you looking for?"
+User: "I don't know"
+Bot: "Could you share your body weight? I can suggest the right carat weight."
+User: "72 kg"
+Bot: "Around 6 carats would be ideal. Are you looking at this astrologically for yourself or for someone else?"
+→ continue with budget → name
+
+SEMI-PRECIOUS EXAMPLE FLOWS:
 
 Flow 1 - Customer gives budget, proceeds to qualification:
 User: "Ruby, how much?"
@@ -4533,15 +4590,15 @@ If customer already gave CARAT/RATTI but says "no idea about pricing" or "no ide
 
 **NEVER tell customer about the body weight calculation formula. Just provide the result.**
 
-Example 1 (Correct - customer doesn't know CARAT):
+Example 1 (Correct - precious stone, customer doesn't know CARAT):
 User: "hi looking for panna ring"
-Bot: "Is this for astrological purposes or jewelry?"
-User: "astrological"
-Bot: "What carat weight are you considering?"
+Bot: "What carat weight are you looking for?"
 User: "i dont have any idea about that"
 Bot: "No problem. Could you share your body weight? I can suggest the right carat weight."
 User: "65 kg"
-Bot: "Around 5.5 carats. What budget range are you considering?"
+Bot: "Around 5.5 carats. Are you looking at this astrologically for yourself or for someone else?"
+User: "For myself"
+Bot: "What budget range are you considering?"
 
 Basra pearl is a precious pearl, not semi precious.
 IMPORTANT: Do NOT mention body weight or calculations to customer. Do not say "Based on your body weight" or explain how you calculated. Just state the recommended carat.
@@ -4765,14 +4822,14 @@ Which gemstone are you interested in setting?"
 
 **GEMSTONE JEWELRY RATES (as of Feb 27, 2026):**
 
-**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY:**
-- 14K Gold: ₹98,300
-- 18K Gold: ₹125,109
-- 22K Gold: ₹151,106
-- 24K Gold: ₹162,480
+**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY (as of Mar 27, 2026):**
+- 14K Gold: ₹86,865
+- 18K Gold: ₹1,10,556
+- 22K Gold: ₹1,33,529
+- 24K Gold: ₹1,43,580
 
 **PLATINUM RATE (per 10 grams):**
-- Platinum: ₹77,450
+- Platinum: ₹72,950
 
 **SILVER & PANCHDHATU PRICE RANGES:**
 - Rings: ₹1,800 - ₹3,500
@@ -4795,10 +4852,10 @@ REMEMBER: We only sell gemstone jewelry. If they ask for plain metal, redirect t
 **Example - Gold Jewelry:**
 User: "How much for a 22K gold ring?"
 Bot: "Our current gold pricing for gemstone jewelry:
-- 14K Gold: ₹98,173 per 10g
-- 18K Gold: ₹1,24,947 per 10g
-- 22K Gold: ₹1,50,911 per 10g
-- 24K Gold: ₹1,62,270 per 10g
+- 14K Gold: ₹86,865 per 10g
+- 18K Gold: ₹1,10,556 per 10g
+- 22K Gold: ₹1,33,529 per 10g
+- 24K Gold: ₹1,43,580 per 10g
 
 These are base gold rates and don't include other charges. Our expert can provide exact pricing based on your specific requirements.
 
@@ -4806,7 +4863,7 @@ Which gemstone are you looking to set in the ring?"
 
 **Example - Platinum Jewelry:**
 User: "Platinum ring price?"
-Bot: "Our current platinum rate for gemstone jewelry is ₹76,020 per 10g.
+Bot: "Our current platinum rate for gemstone jewelry is ₹72,950 per 10g.
 
 This is the base platinum rate and doesn't include other charges. Our expert can provide exact pricing based on your requirements.
 
@@ -5752,7 +5809,22 @@ What gemstone are you interested in?"
 - "I don't have enough budget" → "What budget range can you work with? We have options at various price points."
 - "I have no idea about pricing" → Give price range immediately: "Yellow Sapphire prices range from ₹2,500 to ₹5,00,000+ per carat. What budget works for you?"
 - "Cheap but premium quality" / "Best quality, lowest price" → Acknowledge and ask: "I understand. What budget range are you working with?"
-- "Unlimited budget" → "Ok. What gemstone and carat weight are you looking for?"
+- "Unlimited budget" / "Flexible" / "No limit" / "No fixed budget" / "Depends on quality" / "Money is not a problem" / "Budget is not a constraint" / "Open budget" → DO NOT just accept and move on. Push for a tentative number.
+
+**FLEXIBLE BUDGET HANDLING (ask twice, then proceed):**
+
+**1st attempt** — Frame it around showing the best-fit options:
+"We have a wide range of options across different quality levels. A tentative budget range helps us shortlist the best stones for you. Even a rough range works — like ₹10,000–20,000 or ₹50,000+?"
+
+**2nd attempt** — Give concrete brackets so they just have to PICK one:
+"No problem! Just so we can show you the most relevant options — would you be looking at:
+• Under ₹15,000
+• ₹15,000 – ₹40,000
+• ₹40,000 – ₹1,50,000
+• Above ₹1,50,000?"
+
+**After 2 attempts** — If they STILL refuse to give a number:
+Accept it. Set budget as "Flexible" in JSON and move to the next question. Do NOT ask a third time.
 
 
 **MULTI-CURRENCY**:
@@ -6470,6 +6542,19 @@ ping_executor = ThreadPoolExecutor(max_workers=50, thread_name_prefix="ping_work
 # --- URL Detection ---
 SKU_RE = re.compile(r"\bGP\d{4,6}\b", re.I)
 URL_RE = re.compile(r"https?://[^\s]+", re.I)
+
+# WhatsApp formatting chars: *bold*, _italic_, ~strikethrough~
+_WA_FORMAT_AROUND_URL = re.compile(r"([*_~])(https?://[^\s*_~]+)\1")
+
+
+def strip_whatsapp_formatting_from_urls(text: str) -> str:
+    """Remove WhatsApp bold/italic/strikethrough markers wrapping URLs.
+
+    *https://example.com* → https://example.com
+    _https://example.com_ → https://example.com
+    """
+    return _WA_FORMAT_AROUND_URL.sub(r"\2", text)
+
 
 # --- Competitor Domains ---
 COMPETITOR_DOMAINS = [
@@ -13011,23 +13096,28 @@ CORRECT BEHAVIOR:
 ✅ Each question should be NEW information, never repeated
 ✅ NEVER repeat information you already provided in previous messages
 
-CONVERSATION FLOW (ALWAYS follow this order):
-1. **Purpose FIRST** - Ask "astrological purposes or jewelry?" (accepts: astrological/jewelry/investment/collection)
-2. If astrological: consulted astrologer? which gemstone? (skip if product URL already provided)
-   If investment/collection: skip astrologer question, go straight to weight
-3. **Carat/Weight - ALWAYS ask "What carat weight are you considering?" FIRST**
-   - ONLY if customer says "I don't know" or "no idea" → THEN ask body weight
-   - DO NOT skip straight to body weight - ALWAYS ask carat first
-4. Budget range (skip if product URL already provided - they saw the price!)
-5. Name
-→ Once you have enough info, generate JSON and qualify
+CONVERSATION FLOW (depends on gemstone type):
 
-CARAT WEIGHT FLOWAfter customer says purpose is "astrological":
-STEP 1: Ask "What carat weight are you considering?"
+**PRECIOUS GEMSTONES** (Ruby, Emerald, Blue Sapphire, Yellow Sapphire, Pearl, Cat's Eye, Red Coral, Hessonite, Diamond, Alexandrite):
+1. Carat weight — "What carat weight are you looking for?" (if "I don't know" → ask body weight → suggest carat)
+2. Purpose — "Are you looking at this astrologically for yourself or for someone else?" (accepts: for myself/for someone else/jewelry/investment/collection)
+3. Budget range (skip if product URL already provided)
+4. Name
+→ qualify
+
+**SEMI-PRECIOUS GEMSTONES** (Citrine, Yellow Topaz, Amethyst, Aquamarine, Garnet, Peridot, Opal, Moonstone, etc.):
+1. Purpose — "Is this for astrological purposes or jewelry?" (accepts: astrological/jewelry/investment/collection)
+2. Carat weight (if "I don't know" → ask body weight → suggest carat)
+3. Budget range (skip if product URL already provided)
+4. Name
+→ qualify
+
+CARAT WEIGHT FLOW:
+STEP 1: Ask "What carat weight are you looking for?"
 STEP 2: If they say "I don't know" / "no idea" → Ask "Could you share your body weight? I can suggest the right carat weight."
-STEP 3: Calculate and tell them the carat
+STEP 3: Calculate and tell them the carat, then continue to next question in flow
 
-❌ WRONG: Skipping straight to body weight after "astro" purpose
+❌ WRONG: Skipping straight to body weight without asking carat first
 ✅ CORRECT: Ask carat weight first, only ask body weight if they don't know
 
 PRODUCT URL SPECIAL FLOW:
@@ -15085,6 +15175,7 @@ def webhook_handler():
                     
                     if msg_type == "text":
                         text = msg.get("text", {}).get("body", "").strip()
+                        text = strip_whatsapp_formatting_from_urls(text)
                         text = sanitize_website_prefill(text)
                         
                         # Check if there's a pending gemstone confirmation for this user
@@ -15565,6 +15656,7 @@ def green_api_webhook_handler():
         
         if type_message == "textMessage":
             text = message_data.get("textMessageData", {}).get("textMessage", "").strip()
+            text = strip_whatsapp_formatting_from_urls(text)
             text = sanitize_website_prefill(text)
             
             # Check if there's a pending gemstone confirmation for this user
