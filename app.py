@@ -6698,10 +6698,10 @@ def generate_ticket_id():
 conversation_state_db = {}  # {phone: {last_activity, stage, follow_up_scheduled, data}}
 
 FOLLOW_UP_STAGES = {
-    "viewed_product": {"wait_hours": 24, "message": "Hi, Ananya here from GemPundit. To help me shortlist the right {gemstone} options for you, may I know your preferred carat range?"},
-    "got_quote": {"wait_hours": 72, "message": "Even a tentative carat preference would be helpful, as I can narrow suitable {gemstone} options accordingly."},
-    "interested_but_busy": {"wait_hours": 168, "message": "Once I have your preferred carat range, I'll be able to guide you to the most relevant {gemstone} options."},
-    "asked_budget_no_answer": {"wait_hours": 48, "message": "To recommend the most suitable natural {gemstone} options for you, may I know the budget range you'd be comfortable with?"},
+    "viewed_product": {"wait_hours": 24, "ping_number": 1},
+    "got_quote": {"wait_hours": 72, "ping_number": 2},
+    "interested_but_busy": {"wait_hours": 168, "ping_number": 3},
+    "asked_budget_no_answer": {"wait_hours": 48, "ping_number": 1},
 }
 
 def track_conversation_state(phone: str, stage: str, data: dict = None):
@@ -6744,20 +6744,29 @@ def check_follow_ups():
             wait_seconds = follow_up_config["wait_hours"] * 3600
             
             if current_time - last_activity >= wait_seconds:
-                # Time to send follow-up
-                message_template = follow_up_config["message"]
-                gemstone = state.get("data", {}).get("gemstone", "gemstone")
-                
-                follow_up_message = message_template.format(gemstone=gemstone)
-                
+                # Time to send follow-up — generate personalised message using conversation context
+                ping_number = follow_up_config.get("ping_number", 1)
+                history = load_history(phone)
+
+                follow_up_message = None
+                if history:
+                    try:
+                        follow_up_message = generate_personalized_ping(phone, history, ping_number, is_reengagement=False)
+                    except Exception as ping_err:
+                        logger.error(f"GPT ping generation failed for {phone}: {ping_err}")
+
+                # Fallback if GPT fails
+                if not follow_up_message:
+                    gemstone = state.get("data", {}).get("gemstone", "gemstone")
+                    follow_up_message = f"Hi, Ananya here from GemPundit. To help me shortlist the right {gemstone} options for you, may I know your preferred carat range?"
+
                 logger.info(f"📅 FOLLOW-UP DUE for {phone}: Stage={stage}, Message={follow_up_message[:50]}...")
-                
+
                 # Send follow-up message
                 send_whatsapp_text(phone, follow_up_message)
 
                 # Save follow-up to conversation history so it's recorded in the database
                 try:
-                    history = load_history(phone)
                     history.append({"role": "assistant", "content": f"[Re-engagement Follow-up] {follow_up_message}"})
                     save_history(phone, history)
                     logger.info(f"💾 Re-engagement follow-up saved to conversation history for {phone}")
