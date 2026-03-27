@@ -2885,7 +2885,8 @@ def build_compact_budget_validation_prompt() -> str:
 - Convert foreign-currency budgets to INR internally using INR_TO_CURRENCY for calculations and JSON logging.
 - Keep customer-facing replies in the customer's currency when appropriate.
 - Store only INR values in the qualification JSON budget field.
-- When the customer mentions a budget, accept it and proceed unless it is clearly impossible after feasibility checks.
+- When the customer mentions a SPECIFIC budget number, accept it and proceed unless it is clearly impossible after feasibility checks.
+- When the customer says "flexible", "no limit", "unlimited", "open budget", or any vague non-numeric budget → DO NOT accept immediately. Follow the FLEXIBLE BUDGET HANDLING rules (ask for a tentative range twice before accepting).
 """
 
 
@@ -3526,8 +3527,9 @@ User: "15-20K"
 Bot: "May I have your name?"
 
 CRITICAL RULE - QUALIFICATION FLOW:
-When you have collected: gemstone + carat/ratti + budget → Proceed directly to name collection.
-For jewelry: gemstone + jewelry type + metal + carat weight + budget → Proceed directly to name collection.
+When you have collected: gemstone + carat/ratti + a SPECIFIC numeric budget → Proceed directly to name collection.
+For jewelry: gemstone + jewelry type + metal + carat weight + a SPECIFIC numeric budget → Proceed directly to name collection.
+NOTE: "Flexible", "no limit", "unlimited", "open budget" is NOT a specific budget. Follow FLEXIBLE BUDGET HANDLING rules first (ask twice for a range before accepting).
 
 LOW BUDGET FAST-TRACK (budget ≤ ₹5,000):
 Once you have gemstone + carat/ratti + budget and the budget is ₹5,000 or less:
@@ -3937,8 +3939,9 @@ If customer mentions budget in foreign currency (USD, GBP, EUR, AUD, etc.):
 - SGD: Amount ÷ 0.0164
 - NZD: Amount ÷ 0.0222
 
-When customer mentions their budget:
+When customer mentions a specific numeric budget:
 - Accept their budget and proceed to name collection
+- If budget is vague ("flexible", "no limit", "unlimited") → follow FLEXIBLE BUDGET HANDLING rules (ask twice for a range)
 - Response: "May I have your name?"
 
 CONSULTATION TRIGGERS - BE SPECIFIC:
