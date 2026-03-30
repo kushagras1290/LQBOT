@@ -986,33 +986,130 @@ PRODUCT_PRICES = {
         "notes": "High-end play-of-color higher"
     },
 
+    # Blue Sapphire family rounded from the latest sheet:
+    # nearest 1,000 below 100,000 INR and nearest 50,000 above 100,000 INR.
     "BLUE SAPPHIRE": {
         "min_price_per_carat": 3000,
-        "max_price_per_carat": "100000+",
-        "notes": "Kashmir/Burmese origins command premium"
+        "max_price_per_carat": "200000+",
+        "notes": "Standard Blue Sapphire inventory band; premium origins and variants command much higher prices."
     },
     "BLUE SAPPHIRE (NEELAM)": {
         "min_price_per_carat": 3000,
-        "max_price_per_carat": "100000+",
-        "notes": "Kashmir/Burmese origins command premium"
+        "max_price_per_carat": "200000+",
+        "notes": "Standard Blue Sapphire inventory band; premium origins and variants command much higher prices."
     },
     "PITMABARI NEELAM": {
         "min_price_per_carat": 3000,
-        "max_price_per_carat": "100000+",
-        "notes": "Same as Blue Sapphire"
+        "max_price_per_carat": "200000+",
+        "notes": "Same as Blue Sapphire."
     },
     "KASHMIR BLUE SAPPHIRE": {
         "min_price_per_carat": 500000,
         "max_price_per_carat": "1000000+"
     },
     "CORN FLOWER BLUE SAPPHIRE": {
-        "min_price_per_carat": 100000,
-        "max_price_per_carat": "500000+"
+        "min_price_per_carat": 150000,
+        "max_price_per_carat": "500000+",
+        "notes": "Cornflower Blue Sapphire premium band."
+    },
+    "CORNFLOWER BLUE SAPPHIRE": {
+        "min_price_per_carat": 150000,
+        "max_price_per_carat": "500000+",
+        "notes": "Cornflower Blue Sapphire premium band."
     },
     "CEYLON BLUE SAPPHIRE": {
         "min_price_per_carat": 5000,
-        "max_price_per_carat": "100000+",
+        "max_price_per_carat": "500000+",
         "notes": "Ceylon origin, premium quality. Starting range: 5,000-7,000 per carat"
+    },
+
+    # ── Blue Sapphire — Origin & Treatment Subcategories ─────────────────────
+    "BLUE SAPPHIRE - THAILAND (GLASS FILLED)": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "5000+",
+        "notes": "Glass-filled treatment. 75% of stock at or below ₹2,000/ct. Range: 500–5,000/ct"
+    },
+    "BLUE SAPPHIRE - MYANMAR": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "500000+",
+        "notes": "Burmese origin. 75% of stock at or below ₹6,000/ct. Range: 1,000–500000+/ct"
+    },
+    "BLUE SAPPHIRE - OTHERS": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "500000+",
+        "notes": "Mixed/unspecified origins. 75% of stock at or below ₹6,000/ct. Range: 1,000–500000+/ct"
+    },
+    "BLUE SAPPHIRE - MADAGASCAR": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "500000+",
+        "notes": "Madagascar origin. 75% of stock at or below ₹350,000/ct. Range: 1,000–500000+/ct"
+    },
+    "BLUE SAPPHIRE - ETHIOPIA": {
+        "min_price_per_carat": 7000,
+        "max_price_per_carat": "500000+",
+        "notes": "Ethiopian origin. 75% of stock at or below ₹500000+/ct. Range: 7,000–500000+/ct"
+    },
+    "BLUE SAPPHIRE - CAMBODIA": {
+        "min_price_per_carat": 175000,
+        "max_price_per_carat": "500000+",
+        "notes": "Cambodian origin. 75% of stock at or below ₹250,000/ct. Range: 173,000–243,000/ct"
+    },
+    "BLUE SAPPHIRE - THAILAND": {
+        "min_price_per_carat": 175000,
+        "max_price_per_carat": "500000+",
+        "notes": "Thai origin (unheated, non-glass-filled). 75% at or below ₹350,000/ct. Range: 173,000–401,000/ct"
+    },
+    "BLUE SAPPHIRE - AUSTRALIA": {
+        "min_price_per_carat": 500000,
+        "max_price_per_carat": "500000+",
+        "notes": "Australian origin. Premium tier."
+    },
+    "BLUE SAPPHIRE - SRI LANKA (BERYLLIUM-DIFFUSED)": {
+        "min_price_per_carat": 45000,
+        "max_price_per_carat": "55000+",
+        "notes": "Beryllium-diffused Ceylon. 75% at or below ₹53,000/ct. Range: 45,000–55,000/ct"
+    },
+
+    # ── Blue Sapphire (Heated) — Origin Subcategories ────────────────────────
+    "HEATED BLUE SAPPHIRE - SRI LANKA": {
+        "min_price_per_carat": 2000,
+        "max_price_per_carat": "500000+",
+        "notes": "Heated Ceylon. 75% of stock at or below ₹150,000/ct. Range: 2,000–500000+/ct"
+    },
+    "HEATED BLUE SAPPHIRE - OTHERS": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "500000+",
+        "notes": "Heated, mixed origins. 75% of stock at or below ₹28,000/ct. Range: 1,000–500000+/ct"
+    },
+    "HEATED BLUE SAPPHIRE - MYANMAR": {
+        "min_price_per_carat": 6000,
+        "max_price_per_carat": "17000+",
+        "notes": "Heated Burmese. 75% of stock at or below ₹15,000/ct. Range: 6,000–17,000/ct"
+    },
+    "HEATED BLUE SAPPHIRE - MADAGASCAR": {
+        "min_price_per_carat": 140000,
+        "max_price_per_carat": "500000+",
+        "notes": "Heated Madagascar. 75% of stock at or below ₹250,000/ct. Range: 142,000–223,000/ct"
+    },
+    "HEATED BLUE SAPPHIRE - ETHIOPIA": {
+        "min_price_per_carat": 30000,
+        "max_price_per_carat": "40000+",
+        "notes": "Heated Ethiopian. Limited inventory."
+    },
+    "HEATED BLUE SAPPHIRE - CAMBODIA": {
+        "min_price_per_carat": 290000,
+        "max_price_per_carat": "300000+",
+        "notes": "Heated Cambodian. Limited inventory."
+    },
+    "HEATED BLUE SAPPHIRE - KASHMIR": {
+        "min_price_per_carat": 500000,
+        "max_price_per_carat": "500000+",
+        "notes": "Heated Kashmir. Ultra-premium tier."
+    },
+    "HEATED BLUE SAPPHIRE - AUSTRALIA": {
+        "min_price_per_carat": 500000,
+        "max_price_per_carat": "500000+",
+        "notes": "Heated Australian. Premium tier."
     },
 
     "COLOMBIAN EMERALD": {
@@ -1033,6 +1130,48 @@ PRODUCT_PRICES = {
         "min_price_per_carat": 3000,
         "max_price_per_carat": "100000+",
         "notes": "Panjshir Emerald commands higher price"
+    },
+
+    # ── Emerald — Origin Subcategories ───────────────────────────────────────
+    "EMERALD - BRAZIL": {
+        "min_price_per_carat": 600,
+        "max_price_per_carat": "75000+",
+        "notes": "Brazilian origin. 75% of stock at or below ₹4,000/ct. Range: 600–75,000/ct"
+    },
+    "EMERALD - ZAMBIA": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "500000+",
+        "notes": "Zambian origin. 75% of stock at or below ₹42,000/ct. Range: 1,000–500000+/ct"
+    },
+    "EMERALD - COLOMBIA": {
+        "min_price_per_carat": 3000,
+        "max_price_per_carat": "500000+",
+        "notes": "Colombian origin. 75% of stock at or below ₹62,000/ct. Range: 3,000–500000+/ct"
+    },
+    "EMERALD - ETHIOPIA": {
+        "min_price_per_carat": 3000,
+        "max_price_per_carat": "500000+",
+        "notes": "Ethiopian origin. 75% of stock at or below ₹8,000/ct. Range: 3,000–500000+/ct"
+    },
+    "EMERALD - RUSSIA": {
+        "min_price_per_carat": 4000,
+        "max_price_per_carat": "500000+",
+        "notes": "Russian origin. 75% of stock at or below ₹39,000/ct. Range: 4,000–500000+/ct"
+    },
+    "EMERALD - AFGHANISTAN": {
+        "min_price_per_carat": 50000,
+        "max_price_per_carat": "500000+",
+        "notes": "Afghan/Panjshir origin. 75% of stock at or below ₹300,000/ct. Range: 22,000–500000+/ct"
+    },
+    "EMERALD - OTHERS": {
+        "min_price_per_carat": 3000,
+        "max_price_per_carat": "13000+",
+        "notes": "Mixed/unspecified origins. 75% of stock at or below ₹7,000/ct. Range: 3,000–13,000/ct"
+    },
+    "EMERALD - CARVING": {
+        "min_price_per_carat": 10000,
+        "max_price_per_carat": "500000+",
+        "notes": "Emerald carvings. 75% of stock at or below ₹350,000/ct. Range: 10,000–500000+/ct"
     },
 
     "CULTURED PEARLS": {
@@ -1116,6 +1255,58 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "15000+"
     },
 
+    # ── Red Coral — Origin & Shape Subcategories ─────────────────────────────
+    "RED CORAL - ITALY (CYLINDER)": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "4000+",
+        "notes": "Italian cylinder cut. 75% at or below Rs2,000/ct. Range: 1,000-4,000/ct"
+    },
+    "RED CORAL - ITALY (TRIANGULAR)": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "5000+",
+        "notes": "Italian triangular cut. 75% at or below Rs3,000/ct. Range: 1,000-5,000/ct"
+    },
+    "RED CORAL - ITALY (OVAL)": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "7000+",
+        "notes": "Italian oval cut. 75% at or below Rs5,000/ct. Range: 1,000-7,000/ct"
+    },
+    "RED CORAL - ITALY (CUSHION)": {
+        "min_price_per_carat": 5000,
+        "max_price_per_carat": "5000+",
+        "notes": "Italian cushion cut. Limited inventory."
+    },
+    "RED CORAL - ITALY (OTHERS)": {
+        "min_price_per_carat": 3000,
+        "max_price_per_carat": "5000+",
+        "notes": "Italian other shapes. 75% at or below Rs5,000/ct. Range: 3,000-5,000/ct"
+    },
+    "RED CORAL - CARVING": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "15000+",
+        "notes": "Coral carvings. 75% at or below Rs4,000/ct. Range: 1,000-16,000/ct"
+    },
+    "RED CORAL - JAPAN (CYLINDER)": {
+        "min_price_per_carat": 12000,
+        "max_price_per_carat": "12000+",
+        "notes": "Japanese cylinder cut. Limited inventory."
+    },
+    "RED CORAL - JAPAN (OTHERS)": {
+        "min_price_per_carat": 2000,
+        "max_price_per_carat": "25000+",
+        "notes": "Japanese other shapes. 75% at or below Rs6,000/ct. Range: 2,000-25,000/ct"
+    },
+    "RED CORAL - JAPAN (OVAL)": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "500000+",
+        "notes": "Japanese oval cut. 75% at or below Rs9,000/ct. Range: 1,000-500000+/ct"
+    },
+    "RED CORAL - JAPAN (ROUND)": {
+        "min_price_per_carat": 2000,
+        "max_price_per_carat": "49000+",
+        "notes": "Japanese round cut. 75% at or below Rs9,000/ct. Range: 2,000-49,000/ct"
+    },
+
     "RUBY": {
         "min_price_per_carat": 3000,
         "max_price_per_carat": "100000+"
@@ -1159,6 +1350,65 @@ PRODUCT_PRICES = {
         "min_price_per_carat": 5000,
         "max_price_per_carat": "100000+",
         "notes": "Ceylon origin, premium quality. Starting range: 5,000-7,000 per carat"
+    },
+
+    # ── Yellow Sapphire — Origin & Treatment Subcategories ───────────────────
+    "YELLOW SAPPHIRE - THAILAND (GLASS FILLING)": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "5000+",
+        "notes": "Glass-filled treatment. 75% of stock at or below ₹3,000/ct. Range: 500–5,000/ct"
+    },
+    "YELLOW SAPPHIRE - MYANMAR": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "8000+",
+        "notes": "Burmese origin. 75% of stock at or below ₹4,000/ct. Range: 1,000–8,000/ct"
+    },
+    "YELLOW SAPPHIRE - OTHERS": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "100000+",
+        "notes": "Mixed/unspecified origins. 75% of stock at or below ₹5,000/ct. Range: 1,000–111,000/ct"
+    },
+    "YELLOW SAPPHIRE - OTHERS (BERYLLIUM-DIFFUSED)": {
+        "min_price_per_carat": 7000,
+        "max_price_per_carat": "7000+",
+        "notes": "Beryllium-diffused, mixed origin. Limited inventory."
+    },
+    "YELLOW SAPPHIRE - THAILAND (BERYLLIUM-DIFFUSED)": {
+        "min_price_per_carat": 21000,
+        "max_price_per_carat": "85000+",
+        "notes": "Beryllium-diffused Thai. 75% at or below ₹78,000/ct. Range: 21,000–85,000/ct"
+    },
+    "YELLOW SAPPHIRE - SRI LANKA": {
+        "min_price_per_carat": 2000,
+        "max_price_per_carat": "500000+",
+        "notes": "Ceylon origin. 75% of stock at or below ₹100,000/ct. Range: 2,000–500000+/ct"
+    },
+    "YELLOW SAPPHIRE - MADAGASCAR": {
+        "min_price_per_carat": 90000,
+        "max_price_per_carat": "500000+",
+        "notes": "Madagascar origin. 75% of stock at or below ₹500000+/ct. Range: 92,000–500000+/ct"
+    },
+
+    # ── Yellow Sapphire (Heated) — Origin Subcategories ──────────────────────
+    "HEATED YELLOW SAPPHIRE - SRI LANKA": {
+        "min_price_per_carat": 7000,
+        "max_price_per_carat": "500000+",
+        "notes": "Heated Ceylon. 75% of stock at or below ₹52,000/ct. Range: 7,000–500000+/ct"
+    },
+    "HEATED YELLOW SAPPHIRE - OTHERS": {
+        "min_price_per_carat": 2000,
+        "max_price_per_carat": "500000+",
+        "notes": "Heated, mixed origins. 75% of stock at or below ₹29,000/ct. Range: 2,000–500000+/ct"
+    },
+    "HEATED YELLOW SAPPHIRE - MYANMAR": {
+        "min_price_per_carat": 5000,
+        "max_price_per_carat": "5000+",
+        "notes": "Heated Burmese. Limited inventory."
+    },
+    "HEATED YELLOW SAPPHIRE - MADAGASCAR": {
+        "min_price_per_carat": 10000,
+        "max_price_per_carat": "200000+",
+        "notes": "Heated Madagascar. Limited inventory."
     },
 
     "WHITE SAPPHIRE": {
@@ -1618,17 +1868,77 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "2000+"
     },
     "ROYAL BLUE SAPPHIRE": {
-        "min_price_per_carat": 100000,
+        "min_price_per_carat": 85000,
         "max_price_per_carat": "500000+",
-        "notes": "Premium Blue Sapphire variant"
+        "notes": "Royal Blue Sapphire premium band."
     },
+
+    # ── Royal Blue Sapphire — Origin Subcategories ───────────────────────────
+    "ROYAL BLUE SAPPHIRE - SRI LANKA": {
+        "min_price_per_carat": 200000,
+        "max_price_per_carat": "500000+",
+        "notes": "Royal Blue Ceylon. 75% at or below ₹500000+/ct. Range: 207,000–500000+/ct"
+    },
+    "ROYAL BLUE SAPPHIRE - MADAGASCAR": {
+        "min_price_per_carat": 300000,
+        "max_price_per_carat": "500000+",
+        "notes": "Royal Blue Madagascar. 75% at or below ₹500000+/ct. Range: 299,000–500000+/ct"
+    },
+    "ROYAL BLUE SAPPHIRE - MYANMAR": {
+        "min_price_per_carat": 80000,
+        "max_price_per_carat": "500000+",
+        "notes": "Royal Blue Burmese. 75% at or below ₹500000+/ct. Range: 83,000–500000+/ct"
+    },
+    "ROYAL BLUE SAPPHIRE - KASHMIR": {
+        "min_price_per_carat": 500000,
+        "max_price_per_carat": "500000+",
+        "notes": "Royal Blue Kashmir. Ultra-premium tier."
+    },
+    "HEATED ROYAL BLUE SAPPHIRE - SRI LANKA": {
+        "min_price_per_carat": 250000,
+        "max_price_per_carat": "500000+",
+        "notes": "Heated Royal Blue Ceylon. 75% at or below ₹500000+/ct. Range: 233,000–500000+/ct"
+    },
+    "HEATED ROYAL BLUE SAPPHIRE - MADAGASCAR": {
+        "min_price_per_carat": 120000,
+        "max_price_per_carat": "500000+",
+        "notes": "Heated Royal Blue Madagascar. 75% at or below ₹500000+/ct. Range: 123,000–500000+/ct"
+    },
+
+    # ── Cornflower Blue Sapphire — Origin Subcategories ──────────────────────
+    "CORNFLOWER BLUE SAPPHIRE - SRI LANKA": {
+        "min_price_per_carat": 175000,
+        "max_price_per_carat": "500000+",
+        "notes": "Cornflower Ceylon. 75% at or below ₹500000+/ct. Range: 175,000–500000+/ct"
+    },
+    "CORNFLOWER BLUE SAPPHIRE - MADAGASCAR": {
+        "min_price_per_carat": 500000,
+        "max_price_per_carat": "500000+",
+        "notes": "Cornflower Madagascar. Premium tier."
+    },
+    "CORNFLOWER BLUE SAPPHIRE - MYANMAR": {
+        "min_price_per_carat": 200000,
+        "max_price_per_carat": "500000+",
+        "notes": "Cornflower Burmese. 75% at or below ₹500000+/ct. Range: 235,000–500000+/ct"
+    },
+    "HEATED CORNFLOWER BLUE SAPPHIRE - SRI LANKA": {
+        "min_price_per_carat": 152000,
+        "max_price_per_carat": "500000+",
+        "notes": "Heated Cornflower Ceylon. 75% at or below ₹500000+/ct. Range: 152,000–500000+/ct"
+    },
+    "HEATED CORNFLOWER BLUE SAPPHIRE - MADAGASCAR": {
+        "min_price_per_carat": 218000,
+        "max_price_per_carat": "218000+",
+        "notes": "Heated Cornflower Madagascar. Limited inventory."
+    },
+
     "NO OIL EMERALD": {
         "min_price_per_carat": 100000,
         "max_price_per_carat": "500000+",
         "notes": "Untreated emerald - commands significant premium"
     },
     "PANJSHIR EMERALD": {
-        "min_price_per_carat": 25000,
+        "min_price_per_carat": 50000,
         "max_price_per_carat": "500000+",
         "notes": "Afghan origin, highly sought after"
     },
@@ -1661,6 +1971,148 @@ PRODUCT_PRICES = {
         "min_price_per_carat": 5000,
         "max_price_per_carat": "10000+"
     },
+    # ── Cats Eye — Type Subcategories ────────────────────────────────────────
+    "CATS EYE - ALEXANDRITE": {
+        "min_price_per_carat": 17000,
+        "max_price_per_carat": "150000+",
+        "notes": "Alexandrite cats eye. 75% at or below Rs64,000/ct. Range: 17,000-150,000/ct"
+    },
+    "CATS EYE - CHRYSOBERYL": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "500000+",
+        "notes": "Chrysoberyl cats eye. 75% at or below Rs23,000/ct. Range: 500-500000+/ct"
+    },
+    "CATS EYE - TOURMALINE": {
+        "min_price_per_carat": 17000,
+        "max_price_per_carat": "21000+",
+        "notes": "Tourmaline cats eye. 75% at or below Rs17,000/ct. Range: 17,000-21,000/ct"
+    },
+    "CATS EYE - AQUAMARINE": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "3000+",
+        "notes": "Aquamarine cats eye. 75% at or below Rs2,000/ct. Range: 1,000-3,000/ct"
+    },
+    "CATS EYE - BERYL": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "2000+",
+        "notes": "Beryl cats eye. 75% at or below Rs2,000/ct. Range: 1,000-2,000/ct"
+    },
+    "CATS EYE - OPAL": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "2000+",
+        "notes": "Opal cats eye. 75% at or below Rs1,000/ct. Range: 1,000-2,000/ct"
+    },
+    "CATS EYE - KUNZITE": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "1000+",
+        "notes": "Kunzite cats eye. Limited inventory."
+    },
+    "CATS EYE - APATITE": {
+        "min_price_per_carat": 250,
+        "max_price_per_carat": "1000+",
+        "notes": "Apatite cats eye. 75% at or below Rs500/ct. Range: 250-1,000/ct"
+    },
+    "CATS EYE - MOONSTONE": {
+        "min_price_per_carat": 250,
+        "max_price_per_carat": "1000+",
+        "notes": "Moonstone cats eye. 75% at or below Rs500/ct. Range: 250-1,000/ct"
+    },
+    "CATS EYE - QUARTZ": {
+        "min_price_per_carat": 250,
+        "max_price_per_carat": "500+",
+        "notes": "Quartz cats eye. Budget tier."
+    },
+    "COMPOSITE OPAL (DOUBLET)": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "11000+",
+        "notes": "Doublet opal. 75% at or below Rs6,000/ct. Range: 1,000-11,000/ct"
+    },
+    "STAR RUBY - ALL": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "500000+",
+        "notes": "Star Ruby all origins. 75% at or below Rs1,000/ct. Range: 500-500000+/ct"
+    },
+    "ZIRCON - WHITE": {
+        "min_price_per_carat": 2000,
+        "max_price_per_carat": "10000+",
+        "notes": "White Zircon. 75% at or below Rs5,000/ct. Range: 2,000-10,000/ct"
+    },
+    "WHITE TOPAZ - ALL": {
+        "min_price_per_carat": 250,
+        "max_price_per_carat": "2000+",
+        "notes": "White Topaz. 75% at or below Rs1,000/ct. Range: 250-2,000/ct"
+    },
+    # ── Hessonite — Origin Subcategories ─────────────────────────────────────
+    "HESSONITE - AFRICA": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "9000+",
+        "notes": "African origin. 75% at or below Rs2,000/ct. Range: 500-9,000/ct"
+    },
+    "HESSONITE - SRI LANKA": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "500000+",
+        "notes": "Ceylon origin. 75% at or below Rs4,000/ct. Range: 500-500000+/ct"
+    },
+    "HESSONITE (AFRICA) - YELLOW": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "1000+",
+        "notes": "African yellow hessonite. 75% at or below Rs1,000/ct. Range: 500-1,000/ct"
+    },
+    "HESSONITE (SRI LANKA) - YELLOW": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "7000+",
+        "notes": "Ceylon yellow hessonite. 75% at or below Rs2,000/ct. Range: 1,000-7,000/ct"
+    },
+
+    # ── White Sapphire — Origin & Treatment Subcategories ────────────────────
+    "WHITE SAPPHIRE - MYANMAR": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "7000+",
+        "notes": "Burmese origin. 75% at or below Rs4,000/ct. Range: 1,000-7,000/ct"
+    },
+    "WHITE SAPPHIRE - OTHERS": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "19000+",
+        "notes": "Mixed origins. 75% at or below Rs5,000/ct. Range: 1,000-19,000/ct"
+    },
+    "WHITE SAPPHIRE - OTHERS (GLASS FILLED)": {
+        "min_price_per_carat": 3000,
+        "max_price_per_carat": "4000+",
+        "notes": "Glass-filled, mixed origins. 75% at or below Rs3,000/ct. Range: 3,000-4,000/ct"
+    },
+    "WHITE SAPPHIRE - SRI LANKA": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "500000+",
+        "notes": "Ceylon origin. 75% at or below Rs30,000/ct. Range: 1,000-500000+/ct"
+    },
+    "WHITE SAPPHIRE - MADAGASCAR": {
+        "min_price_per_carat": 85000,
+        "max_price_per_carat": "100000+",
+        "notes": "Madagascar origin. 75% at or below Rs100,000/ct. Range: 85,000-100,000/ct"
+    },
+    "HEATED WHITE SAPPHIRE - OTHERS": {
+        "min_price_per_carat": 3000,
+        "max_price_per_carat": "21000+",
+        "notes": "Heated, mixed origins. 75% at or below Rs16,000/ct. Range: 3,000-21,000/ct"
+    },
+    "HEATED WHITE SAPPHIRE - SRI LANKA": {
+        "min_price_per_carat": 2000,
+        "max_price_per_carat": "500000+",
+        "notes": "Heated Ceylon. 75% at or below Rs42,000/ct. Range: 2,000-500000+/ct"
+    },
+    "STAR WHITE SAPPHIRE - SRI LANKA": {
+        "min_price_per_carat": 3000,
+        "max_price_per_carat": "14000+",
+        "notes": "Star White Ceylon. 75% at or below Rs6,000/ct. Range: 3,000-14,000/ct"
+    },
+    "STAR WHITE SAPPHIRE - MYANMAR": {
+        "min_price_per_carat": 8000,
+        "max_price_per_carat": "14000+",
+        "notes": "Star White Burmese. 75% at or below Rs13,000/ct. Range: 8,000-14,000/ct"
+    },
+
+
+
 
     # ── Garnets ────────────────────────────────────────────────────────────────
     "ALMANDINE GARNET": {
@@ -1704,9 +2156,9 @@ PRODUCT_PRICES = {
         "notes": "Burma origin, premium. Royal/Cornflower blue commands highest."
     },
     "COLOR CHANGE SAPPHIRE": {
-        "min_price_per_carat": 10000,
-        "max_price_per_carat": "500000+",
-        "notes": "Alexandrite-like colour shift blue to violet/purple."
+        "min_price_per_carat": 150000,
+        "max_price_per_carat": "300000+",
+        "notes": "Rounded from the Blue Sapphire color-change subset."
     },
     "GOLDEN SAPPHIRE": {
         "min_price_per_carat": 3000,
@@ -1756,6 +2208,24 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "100000+",
         "notes": "Asterism (6-ray star). Ceylon Blue Star commands premium."
     },
+    "STAR BLUE SAPPHIRE": {
+        "min_price_per_carat": 4000,
+        "max_price_per_carat": "69000+",
+        "notes": "Blue Sapphire star variant."
+    },
+
+    # ── Star Blue Sapphire — Origin Subcategories ────────────────────────────
+    "STAR BLUE SAPPHIRE - SRI LANKA": {
+        "min_price_per_carat": 4000,
+        "max_price_per_carat": "69000+",
+        "notes": "Star Blue Ceylon. 75% of stock at or below ₹11,000/ct. Range: 4,000–69,000/ct"
+    },
+    "STAR BLUE SAPPHIRE - MYANMAR": {
+        "min_price_per_carat": 5000,
+        "max_price_per_carat": "58000+",
+        "notes": "Star Blue Burmese. 75% of stock at or below ₹22,000/ct. Range: 5,000–58,000/ct"
+    },
+
     "TEAL SAPPHIRE": {
         "min_price_per_carat": 13000,
         "max_price_per_carat": "100000+",
