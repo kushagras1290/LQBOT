@@ -7008,6 +7008,362 @@ HISTORY_CSV = "logs/history.csv"
 if not os.path.exists(HISTORY_CSV):
     pd.DataFrame(columns=["phone", "last_message_time", "history"]).to_csv(HISTORY_CSV, index=False)
 
+
+def _utc_now() -> datetime.datetime:
+    return datetime.datetime.now(datetime.timezone.utc)
+
+
+def _utc_now_iso() -> str:
+    return _utc_now().isoformat()
+
+
+def _parse_timestamp(raw_value):
+    if raw_value in (None, ""):
+        return None
+
+    if isinstance(raw_value, datetime.datetime):
+        dt_obj = raw_value
+    elif isinstance(raw_value, (int, float)):
+        try:
+            dt_obj = datetime.datetime.fromtimestamp(float(raw_value), tz=datetime.timezone.utc)
+        except (TypeError, ValueError, OSError):
+            return None
+    else:
+        value = str(raw_value).strip()
+        if not value:
+            return None
+
+        if re.fullmatch(r"\d+(?:\.\d+)?", value):
+            try:
+                dt_obj = datetime.datetime.fromtimestamp(float(value), tz=datetime.timezone.utc)
+            except (TypeError, ValueError, OSError):
+                return None
+        else:
+            normalized = value.replace("Z", "+00:00") if value.endswith("Z") else value
+            try:
+                dt_obj = datetime.datetime.fromisoformat(normalized)
+            except ValueError:
+                for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"):
+                    try:
+                        dt_obj = datetime.datetime.strptime(normalized, fmt)
+                        break
+                    except ValueError:
+                        dt_obj = None
+                if dt_obj is None:
+                    return None
+
+    if dt_obj.tzinfo is None:
+        dt_obj = dt_obj.replace(tzinfo=datetime.timezone.utc)
+    return dt_obj.astimezone(datetime.timezone.utc)
+
+
+def _timestamp_to_iso(raw_value, fallback=None):
+    parsed = _parse_timestamp(raw_value)
+    if parsed is None and fallback is not None:
+        parsed = _parse_timestamp(fallback)
+    return parsed.isoformat() if parsed else None
+
+
+def _phone_lookup_variants(phone):
+    phone_value = str(phone or "").strip()
+    if not phone_value:
+        return []
+
+    phone_clean = phone_value.lstrip("+")
+    variants = []
+    for candidate in (phone_value, phone_clean, f"+{phone_clean}" if phone_clean else ""):
+        candidate = str(candidate or "").strip()
+        if candidate and candidate not in variants:
+            variants.append(candidate)
+    return variants
+
+
+def _build_history_entry(role, content, timestamp=None, **extra_fields):
+    entry = {
+        "role": role or "assistant",
+        "content": content if isinstance(content, str) else str(content or ""),
+        "timestamp": _timestamp_to_iso(timestamp, _utc_now()),
+    }
+    for key, value in extra_fields.items():
+        if value is not None:
+            entry[key] = value
+    return entry
+
+
+def _normalize_history_entries(history, default_end_timestamp=None):
+    if not isinstance(history, list) or not history:
+        return []
+
+    normalized_entries = []
+    parsed_timestamps = []
+
+    for raw_entry in history:
+        if isinstance(raw_entry, dict):
+            role = raw_entry.get("role") or "assistant"
+            content = raw_entry.get("content", "")
+            timestamp_value = (
+                raw_entry.get("timestamp")
+                or raw_entry.get("sent_at")
+                or raw_entry.get("created_at")
+            )
+            entry = {
+                key: value
+                for key, value in raw_entry.items()
+                if key not in {"sent_at", "created_at"}
+            }
+            entry["role"] = role
+            entry["content"] = content if isinstance(content, str) else str(content or "")
+        else:
+            timestamp_value = None
+            entry = {
+                "role": "assistant",
+                "content": str(raw_entry or ""),
+            }
+
+        entry.pop("timestamp", None)
+        normalized_entries.append(entry)
+        parsed_timestamps.append(_parse_timestamp(timestamp_value))
+
+    if not normalized_entries:
+        return []
+
+    default_end_dt = _parse_timestamp(default_end_timestamp) or _utc_now()
+    known_indices = [idx for idx, ts in enumerate(parsed_timestamps) if ts is not None]
+
+    if not known_indices:
+        start_dt = default_end_dt - datetime.timedelta(seconds=max(len(normalized_entries) - 1, 0))
+        parsed_timestamps = [
+            start_dt + datetime.timedelta(seconds=idx)
+            for idx in range(len(normalized_entries))
+        ]
+    else:
+        first_known_idx = known_indices[0]
+        first_known_dt = parsed_timestamps[first_known_idx]
+        for idx in range(first_known_idx - 1, -1, -1):
+            parsed_timestamps[idx] = first_known_dt - datetime.timedelta(seconds=(first_known_idx - idx))
+
+        for known_pos, start_idx in enumerate(known_indices[:-1]):
+            end_idx = known_indices[known_pos + 1]
+            start_dt = parsed_timestamps[start_idx]
+            end_dt = parsed_timestamps[end_idx]
+            gap_count = end_idx - start_idx - 1
+            if gap_count <= 0:
+                continue
+
+            total_seconds = max((end_dt - start_dt).total_seconds(), gap_count + 1)
+            step_seconds = total_seconds / (gap_count + 1)
+            for offset in range(1, gap_count + 1):
+                parsed_timestamps[start_idx + offset] = start_dt + datetime.timedelta(
+                    seconds=step_seconds * offset
+                )
+
+        last_known_idx = known_indices[-1]
+        last_known_dt = parsed_timestamps[last_known_idx]
+        trailing_count = len(normalized_entries) - last_known_idx - 1
+        if trailing_count > 0:
+            if default_end_dt > last_known_dt:
+                end_dt = default_end_dt
+            else:
+                end_dt = last_known_dt + datetime.timedelta(seconds=trailing_count)
+
+            total_seconds = max((end_dt - last_known_dt).total_seconds(), trailing_count)
+            step_seconds = total_seconds / trailing_count
+            for offset in range(1, trailing_count + 1):
+                parsed_timestamps[last_known_idx + offset] = last_known_dt + datetime.timedelta(
+                    seconds=step_seconds * offset
+                )
+
+    for entry, entry_timestamp in zip(normalized_entries, parsed_timestamps):
+        entry["timestamp"] = entry_timestamp.isoformat()
+
+    return normalized_entries
+
+
+def _history_last_timestamp(history, default_end_timestamp=None):
+    normalized_history = _normalize_history_entries(history, default_end_timestamp=default_end_timestamp)
+    if not normalized_history:
+        return None
+    return normalized_history[-1].get("timestamp")
+
+
+def _last_customer_history_timestamp(history, default_end_timestamp=None):
+    normalized_history = _normalize_history_entries(history, default_end_timestamp=default_end_timestamp)
+    for entry in reversed(normalized_history):
+        if entry.get("role") == "user":
+            return entry.get("timestamp")
+    return normalized_history[-1].get("timestamp") if normalized_history else None
+
+
+def _history_to_model_messages(history):
+    model_messages = []
+    for entry in _normalize_history_entries(history):
+        role = entry.get("role", "user")
+        content = entry.get("content", "")
+        image_data = entry.get("image_base64")
+        if image_data:
+            image_b64 = image_data.get("base64") if isinstance(image_data, dict) else image_data
+            if image_b64:
+                model_messages.append({
+                    "role": role,
+                    "content": [
+                        {"type": "text", "text": content},
+                        {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{image_b64}", "detail": "low"}}
+                    ]
+                })
+                continue
+        model_messages.append({"role": role, "content": content})
+    return model_messages
+
+
+def _load_history_record(phone):
+    variants = _phone_lookup_variants(phone)
+    if not variants:
+        return None
+
+    if supabase:
+        for variant in variants:
+            result = supabase.table("conversation_history").select("phone, last_message_time, history").eq("phone", variant).execute()
+            if result.data and len(result.data) > 0:
+                row = result.data[0]
+                history = row.get("history", [])
+                if isinstance(history, str):
+                    try:
+                        history = json.loads(history) if history else []
+                    except json.JSONDecodeError:
+                        history = []
+                return {
+                    "phone": row.get("phone", variant),
+                    "last_message_time": row.get("last_message_time", ""),
+                    "history": history if isinstance(history, list) else [],
+                }
+        return None
+
+    if not os.path.exists(HISTORY_CSV):
+        return None
+
+    df = pd.read_csv(HISTORY_CSV, dtype=str)
+    for variant in variants:
+        row = df[df["phone"] == variant]
+        if row.empty:
+            continue
+
+        record = row.iloc[0]
+        history_raw = record.get("history", "[]")
+        if pd.isna(history_raw) or not history_raw or history_raw == "[]":
+            history = []
+        else:
+            try:
+                history = json.loads(history_raw)
+            except json.JSONDecodeError:
+                history = []
+
+        return {
+            "phone": str(record.get("phone", variant)).strip(),
+            "last_message_time": record.get("last_message_time", ""),
+            "history": history if isinstance(history, list) else [],
+        }
+
+    return None
+
+
+def _lead_decision_value(lead_data) -> str:
+    if not isinstance(lead_data, dict):
+        return ""
+    return str(lead_data.get("Qualification Decision", "") or "").strip()
+
+
+def _lead_state_from_decision(qualification_decision: str) -> str:
+    qual = str(qualification_decision or "")
+    if "Closed" in qual:
+        return "Closed"
+    if "Disqualified" in qual:
+        return "Disqualified"
+    if "Astro Session" in qual:
+        return "Astro Session"
+    if "Manual Review" in qual or "Custom Design" in qual:
+        return "Manual Review"
+    if "Qualified" in qual:
+        return "Qualified"
+    return "Fresh"
+
+
+def _lead_record_state(lead_record) -> str:
+    lead_data = lead_record.get("lead_data", {}) if isinstance(lead_record, dict) else {}
+    return _lead_state_from_decision(_lead_decision_value(lead_data))
+
+
+def _lead_record_is_closed(lead_record) -> bool:
+    return _lead_record_state(lead_record) == "Closed"
+
+
+def _lead_record_sort_timestamp(lead_record):
+    lead_data = lead_record.get("lead_data", {}) if isinstance(lead_record, dict) else {}
+    return (
+        _parse_timestamp(lead_data.get("Status Updated At"))
+        or _parse_timestamp(lead_data.get("Closed At"))
+        or _parse_timestamp(lead_data.get("Timestamp"))
+        or _parse_timestamp(lead_record.get("timestamp") if isinstance(lead_record, dict) else None)
+        or datetime.datetime.min.replace(tzinfo=datetime.timezone.utc)
+    )
+
+
+def _normalize_supabase_lead_row(row):
+    lead_data = row.get("lead_data", {}) if isinstance(row, dict) else {}
+    if isinstance(lead_data, str):
+        try:
+            lead_data = json.loads(lead_data)
+        except json.JSONDecodeError:
+            lead_data = {}
+
+    normalized_row = dict(row or {})
+    normalized_row["lead_data"] = lead_data if isinstance(lead_data, dict) else {}
+    return normalized_row
+
+
+def _lead_phone_matches(lead_record, phone_value) -> bool:
+    phone_clean = str(phone_value or "").strip().lstrip("+")
+    lead_phone = str(
+        lead_record.get("phone", lead_record.get("lead_data", {}).get("Customer Phone", ""))
+    ).strip().lstrip("+")
+    return bool(phone_clean and lead_phone == phone_clean)
+
+
+def _get_supabase_leads_for_phone(phone_value):
+    if not supabase:
+        return []
+
+    rows_by_id = {}
+    try:
+        for phone_variant in _phone_lookup_variants(phone_value):
+            result = supabase.table("leads").select("*").eq("phone", phone_variant).execute()
+            for row in (result.data or []):
+                normalized_row = _normalize_supabase_lead_row(row)
+                row_key = normalized_row.get("id") or f"{normalized_row.get('phone', '')}:{normalized_row.get('timestamp', '')}"
+                rows_by_id[row_key] = normalized_row
+    except Exception as e:
+        logger.error(f"Error loading Supabase leads for {phone_value}: {e}")
+        return []
+
+    rows = list(rows_by_id.values())
+    rows.sort(key=_lead_record_sort_timestamp, reverse=True)
+    return rows
+
+
+def _get_latest_persisted_lead_for_phone(phone_value):
+    if supabase:
+        rows = _get_supabase_leads_for_phone(phone_value)
+    else:
+        phone_clean = str(phone_value or "").strip().lstrip("+")
+        rows = [
+            lead_record
+            for lead_record in (parse_leads_jsonl(LEAD_LOG) + parse_leads_jsonl(DISQUALIFIED_LEAD_LOG))
+            if _lead_phone_matches(lead_record, phone_clean)
+        ]
+        rows.sort(key=_lead_record_sort_timestamp, reverse=True)
+
+    return rows[0] if rows else None
+
+
 # --- Runtime state ---
 pending_messages = {}
 last_msg_time = {}
@@ -7070,7 +7426,7 @@ def _is_muted(phone_clean: str) -> bool:
 
 def _write_mute_flag(phone_clean: str, muted_at: str, reason: str) -> None:
     try:
-        with open(_mute_flag_path(phone_clean), "w") as fh:
+        with open(_mute_flag_path(phone_clean), "w", encoding="utf-8") as fh:
             fh.write(f"{muted_at}\n{reason}")
     except Exception as e:
         logger.error(f"Error writing mute flag for {phone_clean}: {e}")
@@ -7084,6 +7440,46 @@ def _delete_mute_flag(phone_clean: str) -> None:
     except Exception as e:
         logger.error(f"Error deleting mute flag for {phone_clean}: {e}")
 
+
+def _read_mute_flag(phone_clean: str):
+    flag_path = _mute_flag_path(phone_clean)
+    if not os.path.exists(flag_path):
+        return None
+
+    try:
+        with open(flag_path, "r", encoding="utf-8") as fh:
+            lines = fh.read().splitlines()
+    except Exception as e:
+        logger.error(f"Error reading mute flag for {phone_clean}: {e}")
+        return muted_chats.get(phone_clean)
+
+    muted_at = lines[0].strip() if lines else ""
+    reason = "\n".join(lines[1:]).strip() if len(lines) > 1 else "Manual takeover from dashboard"
+    return {
+        "muted_at": muted_at or _utc_now_iso(),
+        "reason": reason or "Manual takeover from dashboard",
+    }
+
+
+def _get_mute_state(phone_clean: str):
+    details = _read_mute_flag(phone_clean)
+    return bool(details), details
+
+
+def _load_all_muted_chat_details():
+    muted = {}
+    if not os.path.isdir(MUTE_DIR):
+        return muted
+
+    for filename in os.listdir(MUTE_DIR):
+        if not filename.endswith(".muted"):
+            continue
+        phone_clean = filename[:-6]
+        details = _read_mute_flag(phone_clean)
+        if details:
+            muted[phone_clean] = details
+    return muted
+
 try:
     import fcntl
 except ImportError:
@@ -7092,6 +7488,7 @@ except ImportError:
         LOCK_EX = 0
         LOCK_UN = 0
         LOCK_SH = 0
+        LOCK_NB = 0
 
         @staticmethod
         def flock(_fd, _op):
@@ -7105,7 +7502,7 @@ def get_merge_file_path(phone):
     return os.path.join(MERGE_QUEUE_DIR, f"{phone}.json")
 
 
-def add_to_merge_queue(phone, text):
+def add_to_merge_queue(phone, text, message_timestamp=None):
     """Add a message to the file-based merge queue (process-safe)"""
     filepath = get_merge_file_path(phone)
     try:
@@ -7118,7 +7515,10 @@ def add_to_merge_queue(phone, text):
             except:
                 data = {"messages": [], "last_time": 0}
             
-            data["messages"].append(text)
+            data["messages"].append({
+                "content": text,
+                "timestamp": _timestamp_to_iso(message_timestamp, _utc_now()),
+            })
             data["last_time"] = time.time()
             
             f.seek(0)
@@ -7530,14 +7930,96 @@ def check_follow_ups():
 # AUTO-CLOSE STALE LEADS (3 DAYS)
 # ============================================================================
 AUTO_CLOSE_DAYS = 3
+AUTO_CLOSE_LOCK_FILE = "logs/auto_close.lock"
 _NON_CLOSABLE_STATES = {"Closed", "Disqualified", "Disqualified - Manual"}
+
+
+def _load_last_customer_activity_map():
+    activity_by_phone = {}
+
+    if supabase:
+        try:
+            result = supabase.table("conversation_history").select("phone, last_message_time, history").execute()
+            for row in (result.data or []):
+                phone_clean = str(row.get("phone", "")).strip().lstrip("+")
+                if not phone_clean:
+                    continue
+
+                history = row.get("history", [])
+                if isinstance(history, str):
+                    try:
+                        history = json.loads(history) if history else []
+                    except json.JSONDecodeError:
+                        history = []
+
+                last_customer_ts = _last_customer_history_timestamp(
+                    history,
+                    default_end_timestamp=row.get("last_message_time", ""),
+                )
+                activity_at = _parse_timestamp(last_customer_ts or row.get("last_message_time", ""))
+                if activity_at and (
+                    phone_clean not in activity_by_phone or activity_at > activity_by_phone[phone_clean]
+                ):
+                    activity_by_phone[phone_clean] = activity_at
+        except Exception as e:
+            logger.error(f"Error loading customer activity map from Supabase: {e}\n{traceback.format_exc()}")
+        return activity_by_phone
+
+    if not os.path.exists(HISTORY_CSV):
+        return activity_by_phone
+
+    try:
+        df = pd.read_csv(HISTORY_CSV, dtype=str)
+        for _, row in df.iterrows():
+            phone_clean = str(row.get("phone", "")).strip().lstrip("+")
+            if not phone_clean:
+                continue
+
+            history_raw = row.get("history", "[]")
+            if pd.isna(history_raw) or not history_raw or history_raw == "[]":
+                history = []
+            else:
+                try:
+                    history = json.loads(history_raw)
+                except json.JSONDecodeError:
+                    history = []
+
+            last_customer_ts = _last_customer_history_timestamp(
+                history,
+                default_end_timestamp=row.get("last_message_time", ""),
+            )
+            activity_at = _parse_timestamp(last_customer_ts or row.get("last_message_time", ""))
+            if activity_at and (
+                phone_clean not in activity_by_phone or activity_at > activity_by_phone[phone_clean]
+            ):
+                activity_by_phone[phone_clean] = activity_at
+    except Exception as e:
+        logger.error(f"Error loading customer activity map from CSV: {e}\n{traceback.format_exc()}")
+
+    return activity_by_phone
+
+
+def _resolve_lead_last_activity(lead_record, customer_activity_map):
+    lead_data = lead_record.get("lead_data", {})
+    phone_clean = str(
+        lead_record.get("phone", lead_data.get("Customer Phone", ""))
+    ).strip().lstrip("+")
+
+    candidates = [
+        customer_activity_map.get(phone_clean),
+        _parse_timestamp(lead_data.get("Status Updated At")),
+        _parse_timestamp(lead_data.get("Timestamp")),
+        _parse_timestamp(lead_record.get("timestamp")),
+    ]
+    valid_candidates = [candidate for candidate in candidates if candidate]
+    return max(valid_candidates) if valid_candidates else None
 
 
 def auto_close_stale_leads():
     """Auto-close qualified leads that have been inactive for 3+ days."""
-    cutoff = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=AUTO_CLOSE_DAYS)
-    cutoff_iso = cutoff.isoformat()
+    cutoff = _utc_now() - datetime.timedelta(days=AUTO_CLOSE_DAYS)
     closed_count = 0
+    customer_activity_map = _load_last_customer_activity_map()
 
     if supabase:
         try:
@@ -7549,23 +8031,25 @@ def auto_close_stale_leads():
                 qual = ld.get("Qualification Decision", "")
                 if any(state in qual for state in _NON_CLOSABLE_STATES):
                     continue
-                ts = row.get("timestamp", "")
-                if ts and ts < cutoff_iso:
-                    ld = _apply_status_to_lead_data(ld, "Closed")
-                    ld["Auto Closed"] = True
-                    ld["Auto Close Reason"] = f"Lead inactive for {AUTO_CLOSE_DAYS}+ days"
-                    phone = row.get("phone", "")
-                    supabase.table("leads").update({"lead_data": ld}).eq("phone", phone).execute()
-                    closed_count += 1
-                    logger.info(
-                        f"🔒 Auto-closed lead {ld.get('Unique Ticket ID', 'unknown')} "
-                        f"(phone: {phone}) — inactive for {AUTO_CLOSE_DAYS}+ days"
-                    )
+                last_activity = _resolve_lead_last_activity(row, customer_activity_map)
+                if not last_activity or last_activity >= cutoff:
+                    continue
+
+                ld = _apply_status_to_lead_data(ld, "Closed")
+                ld["Auto Closed"] = True
+                ld["Auto Close Reason"] = f"No customer activity for {AUTO_CLOSE_DAYS}+ days"
+                phone = row.get("phone", "")
+                supabase.table("leads").update({"lead_data": ld}).eq("id", row["id"]).execute()
+                closed_count += 1
+                logger.info(
+                    f"🔒 Auto-closed lead {ld.get('Unique Ticket ID', 'unknown')} "
+                    f"(phone: {phone}) after customer inactivity since {last_activity.isoformat()}"
+                )
         except Exception as e:
             logger.error(f"Error in auto_close_stale_leads (Supabase): {e}\n{traceback.format_exc()}")
     else:
         if not os.path.exists(LEAD_LOG):
-            return
+            return 0
         try:
             with open(LEAD_LOG, "r", encoding="utf-8") as f:
                 all_leads = [json.loads(line) for line in f if line.strip()]
@@ -7576,14 +8060,19 @@ def auto_close_stale_leads():
                 qual = ld.get("Qualification Decision", "")
                 if any(state in qual for state in _NON_CLOSABLE_STATES):
                     continue
-                ts = lead.get("timestamp", "")
-                if ts and ts < cutoff_iso:
-                    lead["lead_data"] = _apply_status_to_lead_data(ld, "Closed")
-                    lead["lead_data"]["Auto Closed"] = True
-                    lead["lead_data"]["Auto Close Reason"] = f"Lead inactive for {AUTO_CLOSE_DAYS}+ days"
-                    modified = True
-                    closed_count += 1
-                    logger.info(f"🔒 Auto-closed lead {ld.get('Unique Ticket ID', 'unknown')}")
+                last_activity = _resolve_lead_last_activity(lead, customer_activity_map)
+                if not last_activity or last_activity >= cutoff:
+                    continue
+
+                lead["lead_data"] = _apply_status_to_lead_data(ld, "Closed")
+                lead["lead_data"]["Auto Closed"] = True
+                lead["lead_data"]["Auto Close Reason"] = f"No customer activity for {AUTO_CLOSE_DAYS}+ days"
+                modified = True
+                closed_count += 1
+                logger.info(
+                    f"🔒 Auto-closed lead {ld.get('Unique Ticket ID', 'unknown')} "
+                    f"after customer inactivity since {last_activity.isoformat()}"
+                )
 
             if modified:
                 with open(LEAD_LOG, "w", encoding="utf-8") as f:
@@ -7594,6 +8083,29 @@ def auto_close_stale_leads():
 
     if closed_count:
         logger.info(f"🔒 Auto-close sweep complete: {closed_count} lead(s) closed")
+    return closed_count
+
+
+def _run_auto_close_sweep():
+    try:
+        with open(AUTO_CLOSE_LOCK_FILE, "a+", encoding="utf-8") as lock_file:
+            try:
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | getattr(fcntl, "LOCK_NB", 0))
+            except BlockingIOError:
+                logger.info("⏭ Auto-close sweep already running in another worker - skipping this cycle")
+                return 0
+
+            try:
+                logger.info("🔒 Running auto-close sweep for stale leads...")
+                return auto_close_stale_leads()
+            finally:
+                try:
+                    fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+                except Exception:
+                    pass
+    except Exception as e:
+        logger.error(f"Error acquiring auto-close lock: {e}\n{traceback.format_exc()}")
+        return auto_close_stale_leads()
 
 
 def _start_auto_close_thread():
@@ -7601,15 +8113,14 @@ def _start_auto_close_thread():
     def _loop():
         while True:
             try:
-                time.sleep(6 * 3600)
-                logger.info("🔒 Running auto-close sweep for stale leads...")
-                auto_close_stale_leads()
+                _run_auto_close_sweep()
             except Exception as e:
                 logger.error(f"Error in auto-close thread: {e}")
+            time.sleep(6 * 3600)
 
     t = threading.Thread(target=_loop, daemon=True)
     t.start()
-    logger.info(f"✅ Auto-close thread started (checks every 6h, closes leads after {AUTO_CLOSE_DAYS} days)")
+    logger.info(f"✅ Auto-close thread started (runs immediately, then checks every 6h, closes leads after {AUTO_CLOSE_DAYS} days)")
 
 
 # Start auto-close at module level so it runs under gunicorn workers too
@@ -11432,7 +11943,7 @@ def extract_json_blocks(text):
 
 
 def log_lead(phone, data):
-    """Save/update structured lead info (QUALIFIED leads only) - single lead per customer"""
+    """Save/update structured lead info for the current active lead."""
     phone_normalized = str(phone).strip()
     now = datetime.datetime.now(datetime.timezone.utc).isoformat()
     test_chat_state = getattr(_test_chat_local, "state", None)
@@ -11448,19 +11959,15 @@ def log_lead(phone, data):
 
     if supabase:
         try:
-            # Check if lead already exists for this phone
-            existing = supabase.table("leads").select("id, lead_data").eq("phone", phone_normalized).execute()
-            if existing.data and len(existing.data) > 0:
-                # Merge new data into existing lead_data (new fields overwrite old)
-                merged_data = existing.data[0].get("lead_data", {})
-                if isinstance(merged_data, str):
-                    merged_data = json.loads(merged_data)
+            existing_row = _get_latest_persisted_lead_for_phone(phone_normalized)
+            if existing_row and not _lead_record_is_closed(existing_row):
+                merged_data = existing_row.get("lead_data", {})
                 merged_data.update(data)
                 supabase.table("leads").update({
                     "lead_data": merged_data,
                     "lead_type": "qualified",
                     "timestamp": now
-                }).eq("phone", phone_normalized).execute()
+                }).eq("id", existing_row["id"]).execute()
                 logger.info(f"🧾 Lead UPDATED in Supabase for {phone}: {json.dumps(data, ensure_ascii=False)}")
             else:
                 supabase.table("leads").insert({
@@ -11469,7 +11976,10 @@ def log_lead(phone, data):
                     "lead_data": data,
                     "lead_type": "qualified"
                 }).execute()
-                logger.info(f"🧾 Lead CREATED in Supabase for {phone}: {json.dumps(data, ensure_ascii=False)}")
+                if existing_row and _lead_record_is_closed(existing_row):
+                    logger.info(f"🧾 Lead CREATED in Supabase for {phone} after closed lead completion")
+                else:
+                    logger.info(f"🧾 Lead CREATED in Supabase for {phone}: {json.dumps(data, ensure_ascii=False)}")
         except Exception as e:
             logger.error(f"Supabase log_lead error: {e}\n{traceback.format_exc()}")
             # Fallback to file
@@ -11488,7 +11998,7 @@ def log_lead(phone, data):
 
 
 def log_disqualified_lead(phone, data):
-    """Save/update disqualified lead info - single lead per customer"""
+    """Save/update disqualified lead info for the current active lead."""
     phone_normalized = str(phone).strip()
     now = datetime.datetime.now(datetime.timezone.utc).isoformat()
     test_chat_state = getattr(_test_chat_local, "state", None)
@@ -11504,17 +12014,15 @@ def log_disqualified_lead(phone, data):
 
     if supabase:
         try:
-            existing = supabase.table("leads").select("id, lead_data").eq("phone", phone_normalized).execute()
-            if existing.data and len(existing.data) > 0:
-                merged_data = existing.data[0].get("lead_data", {})
-                if isinstance(merged_data, str):
-                    merged_data = json.loads(merged_data)
+            existing_row = _get_latest_persisted_lead_for_phone(phone_normalized)
+            if existing_row and not _lead_record_is_closed(existing_row):
+                merged_data = existing_row.get("lead_data", {})
                 merged_data.update(data)
                 supabase.table("leads").update({
                     "lead_data": merged_data,
                     "lead_type": "disqualified",
                     "timestamp": now
-                }).eq("phone", phone_normalized).execute()
+                }).eq("id", existing_row["id"]).execute()
                 logger.info(f"🚫 Disqualified lead UPDATED in Supabase for {phone}")
             else:
                 supabase.table("leads").insert({
@@ -11523,7 +12031,10 @@ def log_disqualified_lead(phone, data):
                     "lead_data": data,
                     "lead_type": "disqualified"
                 }).execute()
-                logger.info(f"🚫 Disqualified lead CREATED in Supabase for {phone}")
+                if existing_row and _lead_record_is_closed(existing_row):
+                    logger.info(f"🚫 Disqualified lead CREATED in Supabase for {phone} after closed lead completion")
+                else:
+                    logger.info(f"🚫 Disqualified lead CREATED in Supabase for {phone}")
         except Exception as e:
             logger.error(f"Supabase log_disqualified_lead error: {e}\n{traceback.format_exc()}")
             entry = {"timestamp": now, "phone": phone, "lead_data": data}
@@ -13715,22 +14226,9 @@ DO NOT say "unavailable" if IST time is within 9 AM - 9 PM, regardless of custom
 - When QUALIFYING lead (FINAL MESSAGE): {'Say: "Our expert will call you shortly." or "Our executive will call you at [scheduled time]." — NO TICKET, NO TICKET ID!' if hours_status['is_within_business_hours'] else f'Say: "Our expert will contact you at the start of business hours. Ticket: [ID]"'}
 """
         
-        # Convert any historical messages that contain image_base64 to GPT vision format
-        vision_context = []
-        for msg in context:
-            if msg.get("image_base64"):
-                img_data = msg["image_base64"]
-                b64 = img_data.get("base64") if isinstance(img_data, dict) else img_data
-                if b64:
-                    vision_context.append({
-                        "role": msg["role"],
-                        "content": [
-                            {"type": "text", "text": msg.get("content", "")},
-                            {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}", "detail": "low"}}
-                        ]
-                    })
-                    continue
-            vision_context.append(msg)
+        # Normalize stored history before sending it to OpenAI. The history store
+        # includes dashboard metadata like timestamps that the API should not see.
+        vision_context = _history_to_model_messages(context)
 
         # Build current user message — include image inline if available
         if image_base64:
@@ -14501,30 +14999,17 @@ def call_openai(user_text: str, context: list, scraped_data: dict = None, phone:
 def load_history(phone):
     try:
         phone_normalized = str(phone).strip()
+        record = _load_history_record(phone_normalized)
+        if not record:
+            logger.info(f"📝 No history found in Supabase for {phone_normalized}, starting fresh")
+            return []
 
-        if supabase:
-            result = supabase.table("conversation_history").select("history").eq("phone", phone_normalized).execute()
-            if result.data and len(result.data) > 0:
-                history = result.data[0].get("history", [])
-                if isinstance(history, str):
-                    history = json.loads(history)
-                logger.info(f"📚 Loaded {len(history)} messages from Supabase for {phone_normalized}")
-                return history
-            else:
-                logger.info(f"📝 No history found in Supabase for {phone_normalized}, starting fresh")
-                return []
-        else:
-            # Fallback to CSV if Supabase not configured
-            if not os.path.exists(HISTORY_CSV):
-                return []
-            df = pd.read_csv(HISTORY_CSV, dtype=str)
-            row = df[df["phone"] == phone_normalized]
-            if row.empty:
-                return []
-            history_str = row.iloc[0]["history"]
-            if pd.isna(history_str) or not history_str or history_str == "[]":
-                return []
-            return json.loads(history_str)
+        history = _normalize_history_entries(
+            record.get("history", []),
+            default_end_timestamp=record.get("last_message_time", ""),
+        )
+        logger.info(f"📚 Loaded {len(history)} messages from history store for {phone_normalized}")
+        return history
     except Exception as e:
         logger.error(f"load_history() error: {e}\n{traceback.format_exc()}")
         return []
@@ -14533,32 +15018,55 @@ def load_history(phone):
 def save_history(phone, history):
     try:
         phone_normalized = str(phone).strip()
-        now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        normalized_history = _normalize_history_entries(history)
+        last_message_time = _history_last_timestamp(normalized_history) or _utc_now_iso()
 
         if supabase:
             supabase.table("conversation_history").upsert({
                 "phone": phone_normalized,
-                "last_message_time": now,
-                "history": history
+                "last_message_time": last_message_time,
+                "history": normalized_history
             }, on_conflict="phone").execute()
-            logger.info(f"💾 Saved history to Supabase for {phone_normalized} ({len(history)} messages)")
+            logger.info(f"💾 Saved history to Supabase for {phone_normalized} ({len(normalized_history)} messages)")
         else:
             # Fallback to CSV if Supabase not configured
             if not os.path.exists(HISTORY_CSV):
                 pd.DataFrame(columns=["phone", "last_message_time", "history"]).to_csv(HISTORY_CSV, index=False)
             df = pd.read_csv(HISTORY_CSV, dtype=str)
-            history_json = json.dumps(history, ensure_ascii=False)
+            history_json = json.dumps(normalized_history, ensure_ascii=False)
             if phone_normalized in df["phone"].values:
-                df.loc[df["phone"] == phone_normalized, "last_message_time"] = now
+                df.loc[df["phone"] == phone_normalized, "last_message_time"] = last_message_time
                 df.loc[df["phone"] == phone_normalized, "history"] = history_json
             else:
-                new_row = pd.DataFrame([[phone_normalized, now, history_json]],
+                new_row = pd.DataFrame([[phone_normalized, last_message_time, history_json]],
                                       columns=["phone", "last_message_time", "history"])
                 df = pd.concat([df, new_row], ignore_index=True)
             df.to_csv(HISTORY_CSV, index=False, encoding='utf-8')
-            logger.info(f"💾 Saved history to CSV for {phone_normalized} ({len(history)} messages)")
+            logger.info(f"💾 Saved history to CSV for {phone_normalized} ({len(normalized_history)} messages)")
     except Exception as e:
         logger.error(f"save_history() error: {e}\n{traceback.format_exc()}")
+
+
+def _format_dashboard_chat_messages(history, default_end_timestamp=None):
+    formatted_messages = []
+    for msg in _normalize_history_entries(history, default_end_timestamp=default_end_timestamp):
+        role = msg.get("role", "user")
+        content = msg.get("content", "")
+        msg_type = "image" if content.startswith("[Image") else "document" if content.startswith("[Document") else "text"
+        if msg.get("image_base64") and msg_type == "text":
+            msg_type = "image"
+
+        formatted_msg = {
+            "role": role,
+            "content": content,
+            "type": msg_type,
+            "is_customer": role == "user",
+            "timestamp": msg.get("timestamp"),
+        }
+        if "image_base64" in msg:
+            formatted_msg["image_base64"] = msg["image_base64"]
+        formatted_messages.append(formatted_msg)
+    return formatted_messages
 
 
 def cancel_ping_cycle(phone):
@@ -14652,13 +15160,10 @@ def schedule_reengagement_pings(phone):
 
 
 def is_lead_already_processed(phone):
-    """Check if a lead exists in Supabase (persistent check across restarts)"""
-    if not supabase:
-        return False
+    """Check whether the latest persisted lead is still active."""
     try:
-        phone_normalized = str(phone).strip()
-        result = supabase.table("leads").select("id, lead_type").eq("phone", phone_normalized).execute()
-        if result.data and len(result.data) > 0:
+        latest_lead = _get_latest_persisted_lead_for_phone(phone)
+        if latest_lead and not _lead_record_is_closed(latest_lead):
             return True
     except Exception as e:
         logger.error(f"Error checking lead status in Supabase: {e}")
@@ -14837,11 +15342,27 @@ def combine_pending_messages_file(phone):
         
         if ready:
             # Time's up, get and process messages
-            texts, _ = get_and_clear_merge_queue(phone)
-            if texts:
-                combined = " ".join(texts).replace("\n", " ").strip()
-                logger.info(f"🧩 Combined {len(texts)} messages for {phone}: {combined}")
-                handle_combined_message(phone, combined)
+            queued_messages, _ = get_and_clear_merge_queue(phone)
+            if queued_messages:
+                normalized_queue = []
+                for queued_entry in queued_messages:
+                    if isinstance(queued_entry, dict):
+                        normalized_queue.append({
+                            "content": str(queued_entry.get("content", "")).strip(),
+                            "timestamp": _timestamp_to_iso(queued_entry.get("timestamp"), _utc_now()),
+                        })
+                    else:
+                        normalized_queue.append({
+                            "content": str(queued_entry or "").strip(),
+                            "timestamp": _utc_now_iso(),
+                        })
+
+                texts = [entry["content"] for entry in normalized_queue if entry["content"]]
+                if texts:
+                    combined = " ".join(texts).replace("\n", " ").strip()
+                    combined_timestamp = normalized_queue[-1].get("timestamp")
+                    logger.info(f"🧩 Combined {len(texts)} messages for {phone}: {combined}")
+                    handle_combined_message(phone, combined, customer_message_timestamp=combined_timestamp)
             break
 
 
@@ -14850,7 +15371,7 @@ def combine_pending_messages(phone):
     combine_pending_messages_file(phone)
 
 
-def handle_combined_message(phone, text):
+def handle_combined_message(phone, text, customer_message_timestamp=None):
     if text.strip().lower() == "sinku94":
         logger.info(f"🧹🧹🧹 NUCLEAR RESET initiated for {phone} - deleting ALL data everywhere")
 
@@ -14976,155 +15497,159 @@ def handle_combined_message(phone, text):
 
     # FAST in-memory check FIRST (catches same-worker repeat messages immediately)
     if phone in qualified_leads:
+        latest_persisted_lead = _get_latest_persisted_lead_for_phone(phone)
+        if latest_persisted_lead and _lead_record_is_closed(latest_persisted_lead):
+            logger.info(f"🔄 Clearing stale in-memory qualified state for closed lead {phone}")
+            qualified_leads.discard(phone)
+            disqualified_leads.pop(phone, None)
+
         # Quick exception check for critical cases only (new product URL or gemstone change)
         text_lower = text.lower()
         has_url = "http" in text or "gempundit.com" in text_lower or "www." in text_lower
-        if has_url:
+        if phone not in qualified_leads:
+            pass
+        elif has_url:
             logger.info(f"✅ Qualified lead {phone} sent new URL - allowing response (in-memory fast check)")
         else:
             logger.info(f"🚫 Lead {phone} already in qualified_leads (in-memory) - blocking response")
             return
 
-    # Check if lead is already processed in Supabase (persistent across restarts/workers)
-    # This catches cases where the in-memory set doesn't have the phone (different worker or restart)
-    if supabase:
-        try:
-            phone_normalized = str(phone).strip()
-            result = supabase.table("leads").select("lead_data, lead_type").eq("phone", phone_normalized).execute()
-            if result.data and len(result.data) > 0:
-                lead_data = result.data[0].get("lead_data", {})
-                if isinstance(lead_data, str):
-                    lead_data = json.loads(lead_data)
-                qualification_decision = lead_data.get("Qualification Decision", "")
+    # Check the latest persisted lead (works across restarts/workers).
+    try:
+        latest_persisted_lead = _get_latest_persisted_lead_for_phone(phone)
+        if latest_persisted_lead:
+            lead_data = latest_persisted_lead.get("lead_data", {})
+            qualification_decision = lead_data.get("Qualification Decision", "")
 
-                # If lead is CLOSED - treat as NEW lead (reset everything)
-                if "Closed" in qualification_decision:
-                    logger.info(f"🔄 Lead {phone} was CLOSED - treating as NEW lead")
-                    qualified_leads.discard(phone)
-                    # Continue processing as new lead
+            # If lead is CLOSED - treat as NEW lead (reset everything)
+            if _lead_record_is_closed(latest_persisted_lead):
+                logger.info(f"🔄 Lead {phone} was CLOSED - treating as NEW lead")
+                qualified_leads.discard(phone)
+                disqualified_leads.pop(phone, None)
+                # Continue processing as new lead
 
-                # Stop responding if lead has ANY qualification decision (Qualified, Support Ticket, Astro Session, Budget Escalation, Disqualified)
-                # Only exceptions: Manual Review (needs human follow-up) and Closed (treated as new lead above)
-                elif qualification_decision and "Manual Review" not in qualification_decision:
-                    # Check for EXCEPTIONS - allow response even if qualified
-                    text_lower = text.lower()
+            # Stop responding if lead has ANY qualification decision (Qualified, Support Ticket, Astro Session, Budget Escalation, Disqualified)
+            # Only exceptions: Manual Review (needs human follow-up) and Closed (treated as new lead above)
+            elif qualification_decision and "Manual Review" not in qualification_decision:
+                # Check for EXCEPTIONS - allow response even if qualified
+                text_lower = text.lower()
 
-                    # Exception 1: New product URL (customer changed product)
-                    has_url = "http" in text or "gempundit.com" in text_lower or "www." in text_lower
+                # Exception 1: New product URL (customer changed product)
+                has_url = "http" in text or "gempundit.com" in text_lower or "www." in text_lower
 
-                    # Exception 2: Customer providing missing email/name
-                    has_email = "@" in text and "." in text
-                    has_name_signal = any(sig in text_lower for sig in ["my name is", "i am", "this is"])
+                # Exception 2: Customer providing missing email/name
+                has_email = "@" in text and "." in text
+                has_name_signal = any(sig in text_lower for sig in ["my name is", "i am", "this is"])
 
-                    # Exception 3: Customer correcting bot's mistake (keep these specific - no broad words like "want"/"need")
-                    correction_signals = ["no", "wrong", "not", "actually", "i said", "correction", "mistake",
-                                          "changed my mind", "change my mind", "instead", "switch",
-                                          "nahi", "nhi", "galat"]
-                    is_correction = any(sig in text_lower for sig in correction_signals)
+                # Exception 3: Customer correcting bot's mistake (keep these specific - no broad words like "want"/"need")
+                correction_signals = ["no", "wrong", "not", "actually", "i said", "correction", "mistake",
+                                      "changed my mind", "change my mind", "instead", "switch",
+                                      "nahi", "nhi", "galat"]
+                is_correction = any(sig in text_lower for sig in correction_signals)
 
-                    # Exception 3b: Current message mentions a DIFFERENT gemstone (direct check on current text)
-                    current_msg_gemstone_change = False
-                    gemstone_check_keywords = {
-                        "blue sapphire": ["blue sapphire", "neelam"],
-                        "yellow sapphire": ["yellow sapphire", "pukhraj"],
-                        "ruby": ["ruby", "manik"],
-                        "emerald": ["emerald", "panna"],
-                        "pearl": ["pearl", "moti"],
-                        "red coral": ["red coral", "coral", "moonga"],
-                        "hessonite": ["hessonite", "gomed"],
-                        "cat's eye": ["cat's eye", "cats eye", "lehsunia"],
-                        "yellow topaz": ["yellow topaz"],
-                        "diamond": ["diamond"],
-                        "amethyst": ["amethyst"],
-                        "citrine": ["citrine"],
-                        "moonstone": ["moonstone"],
-                        "garnet": ["garnet"],
-                        "aquamarine": ["aquamarine", "beruj"],
-                        "green aquamarine": ["green aquamarine"],
-                        "tourmaline": ["tourmaline"],
-                        "peridot": ["peridot"],
-                        "opal": ["opal"],
-                        "alexandrite": ["alexandrite"],
-                        "white sapphire": ["white sapphire"],
-                        "white zircon": ["white zircon"],
-                        "blue topaz": ["blue topaz"],
-                        "iolite": ["iolite"],
-                        "turquoise": ["turquoise", "firoza", "feroza"],
-                        "iranian turquoise": ["iranian turquoise", "iranian feroza"],
-                        "tibetan turquoise": ["tibetan turquoise"],
-                        "usa turquoise": ["usa turquoise"],
-                        "swiss blue topaz": ["swiss blue topaz"],
-                        "sky blue topaz": ["sky blue topaz"],
-                        "london blue topaz": ["london blue topaz"],
-                        "white coral": ["white coral"],
-                        "tanzanite": ["tanzanite"],
-                        "moldavite": ["moldavite"],
-                        "sunstone": ["sunstone"],
-                        "oregon sunstone": ["oregon sunstone"],
-                        "green oregon sunstone": ["green oregon sunstone"],
-                        "red garnet": ["red garnet"],
-                        "pyrope garnet": ["pyrope garnet"],
-                        "purple garnet": ["purple garnet"],
-                        "yellow garnet": ["yellow garnet"],
-                        "star garnet": ["star garnet"],
-                        "brown garnet": ["brown garnet"],
-                        "color change garnet": ["color change garnet"],
-                        "green garnet": ["green garnet"],
-                        "malaya garnet": ["malaya garnet"],
-                        "demantoid garnet": ["demantoid garnet"],
-                        "green spessartite": ["green spessartite"],
-                        "paraiba tourmaline": ["paraiba tourmaline", "paraiba"],
-                        "black tourmaline": ["black tourmaline"],
-                        "pink tourmaline": ["pink tourmaline"],
-                        "blue tourmaline": ["blue tourmaline"],
-                        "red tourmaline": ["red tourmaline"],
-                        "watermelon tourmaline": ["watermelon tourmaline"],
-                        "bi color tourmaline": ["bi color tourmaline", "bicolor tourmaline"],
-                        "yellow tourmaline": ["yellow tourmaline"],
-                        "brown tourmaline": ["brown tourmaline"],
-                        "orange tourmaline": ["orange tourmaline"],
-                        "deep green tourmaline": ["deep green tourmaline"],
-                        "tourmaline cats eye": ["tourmaline cats eye", "tourmaline cat's eye"],
-                        "black opal": ["black opal"],
-                        "fire opal": ["fire opal"],
-                        "blue opal": ["blue opal"],
-                        "boulder opal": ["boulder opal"],
-                        "brown opal": ["brown opal"],
-                        "doublet opal": ["doublet opal"],
-                        "jelly pink opal": ["jelly pink opal"],
-                        "opal matrix": ["opal matrix"],
-                        "opal with fire": ["opal with fire"],
-                        "pink opal": ["pink opal"],
-                        "white opal": ["white opal"],
-                        "yellow opal": ["yellow opal"],
-                        "orange opal": ["orange opal"],
-                        "peridot": ["peridot"],
-                    }
-                    qualified_gem = lead_data.get("Gemstone", "").lower()
-                    for gem_name, gem_kws in gemstone_check_keywords.items():
-                        if any(kw in text_lower for kw in gem_kws):
-                            if qualified_gem and gem_name.lower() != qualified_gem.lower():
-                                current_msg_gemstone_change = True
-                                logger.info(f"🔄 Current message mentions different gemstone: {gem_name} vs qualified {qualified_gem}")
-                                break
+                # Exception 3b: Current message mentions a DIFFERENT gemstone (direct check on current text)
+                current_msg_gemstone_change = False
+                gemstone_check_keywords = {
+                    "blue sapphire": ["blue sapphire", "neelam"],
+                    "yellow sapphire": ["yellow sapphire", "pukhraj"],
+                    "ruby": ["ruby", "manik"],
+                    "emerald": ["emerald", "panna"],
+                    "pearl": ["pearl", "moti"],
+                    "red coral": ["red coral", "coral", "moonga"],
+                    "hessonite": ["hessonite", "gomed"],
+                    "cat's eye": ["cat's eye", "cats eye", "lehsunia"],
+                    "yellow topaz": ["yellow topaz"],
+                    "diamond": ["diamond"],
+                    "amethyst": ["amethyst"],
+                    "citrine": ["citrine"],
+                    "moonstone": ["moonstone"],
+                    "garnet": ["garnet"],
+                    "aquamarine": ["aquamarine", "beruj"],
+                    "green aquamarine": ["green aquamarine"],
+                    "tourmaline": ["tourmaline"],
+                    "peridot": ["peridot"],
+                    "opal": ["opal"],
+                    "alexandrite": ["alexandrite"],
+                    "white sapphire": ["white sapphire"],
+                    "white zircon": ["white zircon"],
+                    "blue topaz": ["blue topaz"],
+                    "iolite": ["iolite"],
+                    "turquoise": ["turquoise", "firoza", "feroza"],
+                    "iranian turquoise": ["iranian turquoise", "iranian feroza"],
+                    "tibetan turquoise": ["tibetan turquoise"],
+                    "usa turquoise": ["usa turquoise"],
+                    "swiss blue topaz": ["swiss blue topaz"],
+                    "sky blue topaz": ["sky blue topaz"],
+                    "london blue topaz": ["london blue topaz"],
+                    "white coral": ["white coral"],
+                    "tanzanite": ["tanzanite"],
+                    "moldavite": ["moldavite"],
+                    "sunstone": ["sunstone"],
+                    "oregon sunstone": ["oregon sunstone"],
+                    "green oregon sunstone": ["green oregon sunstone"],
+                    "red garnet": ["red garnet"],
+                    "pyrope garnet": ["pyrope garnet"],
+                    "purple garnet": ["purple garnet"],
+                    "yellow garnet": ["yellow garnet"],
+                    "star garnet": ["star garnet"],
+                    "brown garnet": ["brown garnet"],
+                    "color change garnet": ["color change garnet"],
+                    "green garnet": ["green garnet"],
+                    "malaya garnet": ["malaya garnet"],
+                    "demantoid garnet": ["demantoid garnet"],
+                    "green spessartite": ["green spessartite"],
+                    "paraiba tourmaline": ["paraiba tourmaline", "paraiba"],
+                    "black tourmaline": ["black tourmaline"],
+                    "pink tourmaline": ["pink tourmaline"],
+                    "blue tourmaline": ["blue tourmaline"],
+                    "red tourmaline": ["red tourmaline"],
+                    "watermelon tourmaline": ["watermelon tourmaline"],
+                    "bi color tourmaline": ["bi color tourmaline", "bicolor tourmaline"],
+                    "yellow tourmaline": ["yellow tourmaline"],
+                    "brown tourmaline": ["brown tourmaline"],
+                    "orange tourmaline": ["orange tourmaline"],
+                    "deep green tourmaline": ["deep green tourmaline"],
+                    "tourmaline cats eye": ["tourmaline cats eye", "tourmaline cat's eye"],
+                    "black opal": ["black opal"],
+                    "fire opal": ["fire opal"],
+                    "blue opal": ["blue opal"],
+                    "boulder opal": ["boulder opal"],
+                    "brown opal": ["brown opal"],
+                    "doublet opal": ["doublet opal"],
+                    "jelly pink opal": ["jelly pink opal"],
+                    "opal matrix": ["opal matrix"],
+                    "opal with fire": ["opal with fire"],
+                    "pink opal": ["pink opal"],
+                    "white opal": ["white opal"],
+                    "yellow opal": ["yellow opal"],
+                    "orange opal": ["orange opal"],
+                    "peridot": ["peridot"],
+                }
+                qualified_gem = lead_data.get("Gemstone", "").lower()
+                for gem_name, gem_kws in gemstone_check_keywords.items():
+                    if any(kw in text_lower for kw in gem_kws):
+                        if qualified_gem and gem_name.lower() != qualified_gem.lower():
+                            current_msg_gemstone_change = True
+                            logger.info(f"🔄 Current message mentions different gemstone: {gem_name} vs qualified {qualified_gem}")
+                            break
 
-                    # Exception 4: Customer asking about missing info (didn't provide before)
-                    missing_email_in_lead = not lead_data.get("Customer Email") or lead_data.get("Customer Email") == "Not provided"
+                # Exception 4: Customer asking about missing info (didn't provide before)
+                missing_email_in_lead = not lead_data.get("Customer Email") or lead_data.get("Customer Email") == "Not provided"
 
-                    # Exception 5: Recent gemstone change OR product URL (within last 3 customer messages) - allow re-qualification
-                    # When customer changes gemstone/product after qualification, allow bot to generate updated JSON with new gemstone
-                    recent_gemstone_change = False
-                    recent_url_shared = False
-                    try:
-                        history = load_history(phone)
-                        # Get the qualified gemstone from lead data
-                        qualified_gemstone = lead_data.get("Gemstone", "").lower()
+                # Exception 5: Recent gemstone change OR product URL (within last 3 customer messages) - allow re-qualification
+                # When customer changes gemstone/product after qualification, allow bot to generate updated JSON with new gemstone
+                recent_gemstone_change = False
+                recent_url_shared = False
+                try:
+                    history = load_history(phone)
+                    # Get the qualified gemstone from lead data
+                    qualified_gemstone = lead_data.get("Gemstone", "").lower()
 
-                        # Check last 6 messages (3 customer + 3 bot) for gemstone change OR URL indicators
-                        recent_messages = history[-6:] if len(history) > 6 else history
+                    # Check last 6 messages (3 customer + 3 bot) for gemstone change OR URL indicators
+                    recent_messages = history[-6:] if len(history) > 6 else history
 
-                        # Define all gemstones to check
-                        gemstone_keywords = {
+                    # Define all gemstones to check
+                    gemstone_keywords = {
                             "blue sapphire": ["blue sapphire", "neelam"],
                             "yellow sapphire": ["yellow sapphire", "pukhraj"],
                             "ruby": ["ruby", "manik"],
@@ -15214,62 +15739,62 @@ def handle_combined_message(phone, text):
                             "orange opal": ["orange opal"],
                         }
 
-                        for msg in recent_messages:
-                            if msg.get("role") == "user":
-                                msg_content = msg.get("content", "")
-                                msg_content_lower = msg_content.lower()
+                    for msg in recent_messages:
+                        if msg.get("role") == "user":
+                            msg_content = msg.get("content", "")
+                            msg_content_lower = msg_content.lower()
 
-                                # Check for product URLs in recent messages
-                                if "http" in msg_content or "gempundit.com" in msg_content_lower or "www." in msg_content_lower:
-                                    recent_url_shared = True
-                                    logger.info(f"🔗 Detected product URL in recent conversation for {phone}")
+                            # Check for product URLs in recent messages
+                            if "http" in msg_content or "gempundit.com" in msg_content_lower or "www." in msg_content_lower:
+                                recent_url_shared = True
+                                logger.info(f"🔗 Detected product URL in recent conversation for {phone}")
 
-                                # Method 1: Correction signals + DIFFERENT gemstone mention
-                                has_correction = any(sig in msg_content_lower for sig in ["actually", "wrong", "i said", "correction", "mistake", "instead", "change to", "sorry"])
+                            # Method 1: Correction signals + DIFFERENT gemstone mention
+                            has_correction = any(sig in msg_content_lower for sig in ["actually", "wrong", "i said", "correction", "mistake", "instead", "change to", "sorry"])
 
-                                # Check if message mentions a DIFFERENT gemstone than the qualified one
-                                correction_mentions_different_gemstone = False
-                                mentioned_different_gemstone = False
-                                for gemstone_name, keywords in gemstone_keywords.items():
-                                    if any(kw in msg_content_lower for kw in keywords):
-                                        # Customer mentioned this gemstone
-                                        if qualified_gemstone and gemstone_name.lower() != qualified_gemstone:
-                                            # It's a DIFFERENT gemstone than what they were qualified for
-                                            correction_mentions_different_gemstone = True
-                                            # Method 2: Also check if they're asking about it with intent (even without correction words)
-                                            if any(intent in msg_content_lower for intent in ["i want", "looking for", "need", "get me", "how much", "price"]):
-                                                mentioned_different_gemstone = True
-                                                logger.info(f"🔄 Detected different gemstone mention: {gemstone_name} vs qualified {qualified_gemstone}")
-                                            break
+                            # Check if message mentions a DIFFERENT gemstone than the qualified one
+                            correction_mentions_different_gemstone = False
+                            mentioned_different_gemstone = False
+                            for gemstone_name, keywords in gemstone_keywords.items():
+                                if any(kw in msg_content_lower for kw in keywords):
+                                    # Customer mentioned this gemstone
+                                    if qualified_gemstone and gemstone_name.lower() != qualified_gemstone:
+                                        # It's a DIFFERENT gemstone than what they were qualified for
+                                        correction_mentions_different_gemstone = True
+                                        # Method 2: Also check if they're asking about it with intent (even without correction words)
+                                        if any(intent in msg_content_lower for intent in ["i want", "looking for", "need", "get me", "how much", "price"]):
+                                            mentioned_different_gemstone = True
+                                            logger.info(f"🔄 Detected different gemstone mention: {gemstone_name} vs qualified {qualified_gemstone}")
+                                        break
 
-                                if (has_correction and correction_mentions_different_gemstone) or mentioned_different_gemstone:
-                                    recent_gemstone_change = True
-                                    logger.info(f"🔄 Detected recent gemstone change in conversation for {phone}")
-                                    break
-                    except Exception as e:
-                        logger.error(f"Error checking recent gemstone change: {e}")
+                            if (has_correction and correction_mentions_different_gemstone) or mentioned_different_gemstone:
+                                recent_gemstone_change = True
+                                logger.info(f"🔄 Detected recent gemstone change in conversation for {phone}")
+                                break
+                except Exception as e:
+                    logger.error(f"Error checking recent gemstone change: {e}")
 
-                    if has_url:
-                        logger.info(f"✅ Qualified lead {phone} sent new URL - allowing response to update product")
-                    elif recent_url_shared:
-                        logger.info(f"✅ Qualified lead {phone} shared URL in recent conversation - allowing re-qualification")
-                    elif has_email and missing_email_in_lead:
-                        logger.info(f"✅ Qualified lead {phone} provided missing email - allowing response to update")
-                    elif has_name_signal or is_correction:
-                        logger.info(f"✅ Qualified lead {phone} sent correction/name - allowing response to update")
-                    elif current_msg_gemstone_change:
-                        logger.info(f"✅ Qualified lead {phone} current message mentions different gemstone - allowing re-qualification")
-                    elif recent_gemstone_change:
-                        logger.info(f"✅ Qualified lead {phone} recently changed gemstone - allowing re-qualification")
-                    else:
-                        # No exceptions - stop responding
-                        logger.info(f"🚫 Lead {phone} already processed - ignoring new messages (decision: {qualification_decision})")
-                        qualified_leads.add(phone)  # Mark in-memory
-                        return
+                if has_url:
+                    logger.info(f"✅ Qualified lead {phone} sent new URL - allowing response to update product")
+                elif recent_url_shared:
+                    logger.info(f"✅ Qualified lead {phone} shared URL in recent conversation - allowing re-qualification")
+                elif has_email and missing_email_in_lead:
+                    logger.info(f"✅ Qualified lead {phone} provided missing email - allowing response to update")
+                elif has_name_signal or is_correction:
+                    logger.info(f"✅ Qualified lead {phone} sent correction/name - allowing response to update")
+                elif current_msg_gemstone_change:
+                    logger.info(f"✅ Qualified lead {phone} current message mentions different gemstone - allowing re-qualification")
+                elif recent_gemstone_change:
+                    logger.info(f"✅ Qualified lead {phone} recently changed gemstone - allowing re-qualification")
                 else:
-                    logger.info(f"✅ Lead {phone} is {qualification_decision} - allowing responses (customer might change mind)")
-        except Exception as e:
-            logger.error(f"Error checking lead qualification status: {e}")
+                    # No exceptions - stop responding
+                    logger.info(f"🚫 Lead {phone} already processed - ignoring new messages (decision: {qualification_decision})")
+                    qualified_leads.add(phone)  # Mark in-memory
+                    return
+            else:
+                logger.info(f"✅ Lead {phone} is {qualification_decision} - allowing responses (customer might change mind)")
+    except Exception as e:
+        logger.error(f"Error checking lead qualification status: {e}")
 
     context = load_history(phone)
     # Check if first message (context will have greeting if we just sent it in webhook)
@@ -15988,7 +16513,7 @@ def handle_combined_message(phone, text):
                 cancel_ping_cycle(phone)
     
     # Prepare user message - include image if available
-    user_message = {"role": "user", "content": text}
+    user_message = _build_history_entry("user", text, timestamp=customer_message_timestamp)
     if phone in pending_images:
         user_message["image_base64"] = pending_images[phone]
         logger.info(f"📸 Added image to history for {phone}")
@@ -15996,7 +16521,7 @@ def handle_combined_message(phone, text):
         del pending_images[phone]
     
     context.append(user_message)
-    context.append({"role": "assistant", "content": bot_reply})
+    context.append(_build_history_entry("assistant", bot_reply))
     save_history(phone, context)
     
     # EMERGENCY SAFETY CHECK: Remove any remaining JSON-like content before sending to customer
@@ -16640,7 +17165,7 @@ def webhook_handler():
                         continue
 
                     if text.strip().lower() == "sinku94":
-                        handle_combined_message(phone, text)
+                        handle_combined_message(phone, text, customer_message_timestamp=timestamp)
                         continue
 
                     logger.info(f"📩 {phone}: {text[:100]}")
@@ -16658,7 +17183,7 @@ def webhook_handler():
                     # FILE-BASED MERGE QUEUE (works across Gunicorn workers)
                     # ================================================================
                     # Add message to file-based queue
-                    add_to_merge_queue(phone, text)
+                    add_to_merge_queue(phone, text, message_timestamp=timestamp)
                     
                     # Check if we should start a merge watcher thread
                     ready, msg_count = check_merge_queue_ready(phone)
@@ -17057,7 +17582,7 @@ def green_api_webhook_handler():
             return jsonify({"status": "no text"}), 200
         
         if text.strip().lower() == "sinku94":
-            handle_combined_message(phone, text)
+            handle_combined_message(phone, text, customer_message_timestamp=timestamp)
             return jsonify({"status": "ok"}), 200
         
         logger.info(f"📩 [GREEN] {phone}: {text[:100]}")
@@ -17083,7 +17608,7 @@ def green_api_webhook_handler():
         # FILE-BASED MERGE QUEUE (works across Gunicorn workers)
         # ================================================================
         # Add message to file-based queue
-        add_to_merge_queue(phone, text)
+        add_to_merge_queue(phone, text, message_timestamp=timestamp)
         
         # Check if we should start a merge watcher thread
         # Only one worker will actually process - others will see empty queue
@@ -17174,7 +17699,7 @@ def test_chat():
         with test_chat_context(persist_leads=persist_leads, persist_pings=persist_pings) as test_state:
             if message.lower() != "sinku94":
                 ensure_static_greeting_for_test_chat(phone)
-            handle_combined_message(phone, message)
+            handle_combined_message(phone, message, customer_message_timestamp=_utc_now_iso())
 
         history = load_history(phone) if include_history else []
         assistant_reply = "\n\n".join(test_state["outbound_messages"]).strip()
@@ -17268,6 +17793,34 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
             );
         };
 
+        const LEAD_STATUS_OPTIONS = ['Fresh', 'Qualified', 'Astro Session', 'Manual Review', 'Proposal Pending', 'Open', 'Checkout Fresh', 'Closed', 'Disqualified'];
+
+        const getLeadStatusSelectClasses = (status, disabled) => `px-2 py-1.5 text-xs rounded font-medium border cursor-pointer ${disabled ? 'opacity-50' : ''} ${
+            status === 'Qualified' ? 'bg-green-100 text-green-700 border-green-200' :
+            status === 'Disqualified' ? 'bg-red-100 text-red-700 border-red-200' :
+            status === 'Astro Session' ? 'bg-purple-100 text-purple-700 border-purple-200' :
+            status === 'Manual Review' ? 'bg-yellow-100 text-yellow-700 border-yellow-200' :
+            status === 'Fresh' ? 'bg-blue-100 text-blue-700 border-blue-200' :
+            status === 'Closed' ? 'bg-gray-700 text-white border-gray-800' :
+            'bg-gray-100 text-gray-700 border-gray-200'
+        }`;
+
+        const formatMessageTimestamp = (isoString) => {
+            if (!isoString) return '';
+            try {
+                const timestamp = new Date(isoString);
+                if (Number.isNaN(timestamp.getTime())) return '';
+
+                const now = new Date();
+                const isSameDay = timestamp.toDateString() === now.toDateString();
+                return isSameDay
+                    ? timestamp.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+                    : timestamp.toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+            } catch {
+                return '';
+            }
+        };
+
         // Chat View Component
         const ChatView = ({ leadId, lead, onClose }) => {
             const [messages, setMessages] = useState([]);
@@ -17281,8 +17834,6 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
 
             const phone = (lead?.phone || '').replace(/[^0-9]/g, '');
             
-            const LEAD_STATUSES = ['Fresh', 'Qualified', 'Astro Session', 'Manual Review', 'Proposal Pending', 'Open', 'Checkout Fresh', 'Closed', 'Disqualified'];
-
             const fetchChat = useCallback(async () => {
                 try {
                     const res = await fetch(`/api/chat/by-lead/${leadId}`);
@@ -17349,8 +17900,18 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ phone, message: newMessage })
                     });
-                    if (res.ok) {
-                        setMessages(prev => [...prev, { role: 'assistant', content: `[DASHBOARD] ${newMessage}`, is_customer: false }]);
+                    const data = await res.json();
+                    if (res.ok && data.success) {
+                        const optimisticEntry = data.history_entry || {
+                            role: 'assistant',
+                            content: `[DASHBOARD] ${newMessage}`,
+                            timestamp: new Date().toISOString(),
+                        };
+                        setMessages(prev => [...prev, {
+                            ...optimisticEntry,
+                            type: optimisticEntry.type || 'text',
+                            is_customer: false,
+                        }]);
                         setNewMessage('');
                     }
                 } catch (e) { console.error(e); }
@@ -17377,17 +17938,9 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                     value={currentStatus}
                                     onChange={(e) => updateStatus(e.target.value)}
                                     disabled={statusUpdating}
-                                    className={`px-2 py-1.5 text-xs rounded font-medium border cursor-pointer ${statusUpdating ? 'opacity-50' : ''} ${
-                                        currentStatus === 'Qualified' ? 'bg-green-100 text-green-700 border-green-200' :
-                                        currentStatus === 'Disqualified' ? 'bg-red-100 text-red-700 border-red-200' :
-                                        currentStatus === 'Astro Session' ? 'bg-purple-100 text-purple-700 border-purple-200' :
-                                        currentStatus === 'Manual Review' ? 'bg-yellow-100 text-yellow-700 border-yellow-200' :
-                                        currentStatus === 'Fresh' ? 'bg-blue-100 text-blue-700 border-blue-200' :
-                                        currentStatus === 'Closed' ? 'bg-gray-700 text-white border-gray-800' :
-                                        'bg-gray-100 text-gray-700 border-gray-200'
-                                    }`}
+                                    className={getLeadStatusSelectClasses(currentStatus, statusUpdating)}
                                 >
-                                    {LEAD_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+                                    {LEAD_STATUS_OPTIONS.map(s => <option key={s} value={s}>{s}</option>)}
                                 </select>
                                 <button onClick={toggleMute}
                                     className={`px-3 py-1.5 text-xs rounded font-medium ${isMuted ? 'bg-red-500 hover:bg-red-600 text-white' : 'bg-yellow-500 hover:bg-yellow-600 text-white'}`}>
@@ -17431,6 +17984,11 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                         <div key={i} className={`flex ${msg.is_customer ? 'justify-start' : 'justify-end'}`}>
                                             <div className={`max-w-[80%] px-3 py-2 ${msg.is_customer ? 'chat-bubble-customer' : 'chat-bubble-agent'}`}>
                                                 <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
+                                                {formatMessageTimestamp(msg.timestamp) && (
+                                                    <div className="mt-1 text-[10px] text-gray-500">
+                                                        {formatMessageTimestamp(msg.timestamp)}
+                                                    </div>
+                                                )}
                                             </div>
                                         </div>
                                     ))}
@@ -17470,6 +18028,11 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
             const [isMuted, setIsMuted] = useState(false);
             const [newMessage, setNewMessage] = useState('');
             const [sending, setSending] = useState(false);
+            const [hasLead, setHasLead] = useState(false);
+            const [isProvisionalLead, setIsProvisionalLead] = useState(false);
+            const [leadId, setLeadId] = useState(null);
+            const [currentStatus, setCurrentStatus] = useState('Fresh');
+            const [statusUpdating, setStatusUpdating] = useState(false);
             const chatRef = useRef(null);
 
             const phoneClean = (phone || '').replace(/[^0-9]/g, '');
@@ -17480,6 +18043,10 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                     const data = await res.json();
                     setMessages(data.messages || []);
                     setIsMuted(data.is_muted || false);
+                    setHasLead(Boolean(data.has_lead && data.lead_id));
+                    setIsProvisionalLead(Boolean(data.is_provisional_lead));
+                    setLeadId(data.lead_id || null);
+                    setCurrentStatus(data.lead_status || 'Fresh');
                 } catch (e) { console.error(e); }
                 setLoading(false);
             }, [phoneClean]);
@@ -17504,6 +18071,28 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                 } catch (e) { console.error(e); }
             };
 
+            const updateStatus = async (newStatus) => {
+                if (!hasLead || !leadId || newStatus === currentStatus || statusUpdating) return;
+                setStatusUpdating(true);
+                try {
+                    const res = await fetch('/api/lead/update-status', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ lead_id: leadId, status: newStatus })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.success) {
+                        setCurrentStatus(newStatus);
+                    } else {
+                        alert(data.error || 'Failed to update status');
+                    }
+                } catch (e) {
+                    console.error(e);
+                    alert('Failed to update status');
+                }
+                setStatusUpdating(false);
+            };
+
             const sendMessage = async () => {
                 if (!newMessage.trim() || sending) return;
                 setSending(true);
@@ -17513,8 +18102,18 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ phone: phoneClean, message: newMessage })
                     });
-                    if (res.ok) {
-                        setMessages(prev => [...prev, { role: 'assistant', content: `[DASHBOARD] ${newMessage}`, is_customer: false }]);
+                    const data = await res.json();
+                    if (res.ok && data.success) {
+                        const optimisticEntry = data.history_entry || {
+                            role: 'assistant',
+                            content: `[DASHBOARD] ${newMessage}`,
+                            timestamp: new Date().toISOString(),
+                        };
+                        setMessages(prev => [...prev, {
+                            ...optimisticEntry,
+                            type: optimisticEntry.type || 'text',
+                            is_customer: false,
+                        }]);
                         setNewMessage('');
                     }
                 } catch (e) { console.error(e); }
@@ -17536,6 +18135,22 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                 </div>
                             </div>
                             <div className="flex items-center gap-2">
+                                {hasLead ? (
+                                    <select
+                                        value={currentStatus}
+                                        onChange={(e) => updateStatus(e.target.value)}
+                                        disabled={statusUpdating}
+                                        className={getLeadStatusSelectClasses(currentStatus, statusUpdating)}
+                                    >
+                                        {LEAD_STATUS_OPTIONS.map(s => <option key={s} value={s}>{s}</option>)}
+                                    </select>
+                                ) : isProvisionalLead ? (
+                                    <StateBadge state="Fresh" small />
+                                ) : (
+                                    <span className="px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-500 border border-gray-200">
+                                        No Lead Linked
+                                    </span>
+                                )}
                                 <span className={`px-2 py-0.5 rounded text-xs font-medium ${isMuted ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`}>
                                     {isMuted ? '🔇 MUTED' : '🤖 BOT ACTIVE'}
                                 </span>
@@ -17560,6 +18175,21 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                             </div>
                         )}
 
+                        {hasLead && leadId && (
+                            <div className="px-4 py-2 bg-blue-50 border-b text-xs flex gap-4 flex-wrap">
+                                <span className="font-mono text-blue-600 font-semibold">{leadId}</span>
+                                <span>Lead Status: {currentStatus}</span>
+                            </div>
+                        )}
+
+                        {!hasLead && isProvisionalLead && (
+                            <div className="px-4 py-2 bg-blue-50 border-b text-xs flex gap-4 flex-wrap">
+                                <span className="font-semibold text-blue-700">Fresh Lead</span>
+                                <span>Lead Status: Fresh</span>
+                                <span>Pending qualification JSON</span>
+                            </div>
+                        )}
+
                         {/* Messages */}
                         <div ref={chatRef} className="flex-1 overflow-y-auto p-4 bg-gray-50">
                             {loading ? (
@@ -17572,6 +18202,11 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                         <div key={i} className={`flex ${msg.is_customer ? 'justify-start' : 'justify-end'}`}>
                                             <div className={`max-w-[80%] px-3 py-2 ${msg.is_customer ? 'chat-bubble-customer' : 'chat-bubble-agent'}`}>
                                                 <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
+                                                {formatMessageTimestamp(msg.timestamp) && (
+                                                    <div className="mt-1 text-[10px] text-gray-500">
+                                                        {formatMessageTimestamp(msg.timestamp)}
+                                                    </div>
+                                                )}
                                             </div>
                                         </div>
                                     ))}
@@ -17769,6 +18404,8 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                             <td className="px-4 py-2.5">
                                                 {chat.has_lead ? (
                                                     <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-xs rounded">✓ Lead</span>
+                                                ) : chat.is_provisional_lead ? (
+                                                    <StateBadge state="Fresh" small />
                                                 ) : (
                                                     <span className="px-2 py-0.5 bg-gray-100 text-gray-500 text-xs rounded">No Lead</span>
                                                 )}
@@ -18083,13 +18720,43 @@ DASHBOARD_STATE_COLORS = {
 }
 
 def dashboard_determine_state(lead_data):
-    qual = lead_data.get("lead_data", {}).get("Qualification Decision", "")
-    if "Closed" in qual: return "Closed"
-    if "Disqualified" in qual: return "Disqualified"
-    elif "Astro Session" in qual: return "Astro Session"
-    elif "Manual Review" in qual or "Custom Design" in qual: return "Manual Review"
-    elif "Qualified" in qual: return "Qualified"
-    return "Fresh"
+    return _lead_record_state(lead_data)
+
+
+def dashboard_find_lead_for_phone(
+    phone_value,
+    qualified_leads=None,
+    disqualified_leads=None,
+):
+    """Return lead metadata for a dashboard phone lookup."""
+    phone_clean = str(phone_value or "").strip().lstrip("+")
+    if not phone_clean:
+        return {"has_lead": False, "lead_id": None, "lead_status": None}
+
+    qualified_leads = qualified_leads if qualified_leads is not None else parse_leads_jsonl(LEAD_LOG)
+    disqualified_leads = (
+        disqualified_leads if disqualified_leads is not None else parse_leads_jsonl(DISQUALIFIED_LEAD_LOG)
+    )
+
+    matching_records = [
+        lead_record
+        for lead_record in (qualified_leads + disqualified_leads)
+        if _lead_phone_matches(lead_record, phone_clean)
+    ]
+    if matching_records:
+        matching_records.sort(key=_lead_record_sort_timestamp, reverse=True)
+        latest_record = matching_records[0]
+        latest_state = dashboard_determine_state(latest_record)
+        if latest_state == "Closed":
+            return {"has_lead": False, "lead_id": None, "lead_status": None}
+
+        return {
+            "has_lead": True,
+            "lead_id": latest_record.get("lead_data", {}).get("Unique Ticket ID", ""),
+            "lead_status": latest_state,
+        }
+
+    return {"has_lead": False, "lead_id": None, "lead_status": None}
 
 def dashboard_format_lead(lead_record, index):
     ld = lead_record.get("lead_data", {})
@@ -18131,14 +18798,14 @@ def parse_leads_jsonl(filepath):
             result = supabase.table("leads").select("*").eq("lead_type", lead_type).order("timestamp", desc=True).execute()
             records = []
             for row in (result.data or []):
-                lead_data = row.get("lead_data", {})
-                if isinstance(lead_data, str):
-                    lead_data = json.loads(lead_data)
+                normalized_row = _normalize_supabase_lead_row(row)
                 records.append({
-                    "timestamp": row.get("timestamp", ""),
-                    "phone": row.get("phone", ""),
-                    "lead_data": lead_data
+                    "id": normalized_row.get("id"),
+                    "timestamp": normalized_row.get("timestamp", ""),
+                    "phone": normalized_row.get("phone", ""),
+                    "lead_data": normalized_row.get("lead_data", {})
                 })
+            records.sort(key=_lead_record_sort_timestamp, reverse=True)
             return records
         except Exception as e:
             logger.error(f"Supabase parse_leads error: {e}")
@@ -18151,6 +18818,7 @@ def parse_leads_jsonl(filepath):
             if not line: continue
             try: records.append(json.loads(line))
             except: pass
+    records.sort(key=_lead_record_sort_timestamp, reverse=True)
     return records
 
 # ============================================================================
@@ -18936,46 +19604,12 @@ def api_get_chat_by_lead(lead_id):
 
     try:
         phone_clean = str(phone).strip()
-        messages = []
-
-        if supabase:
-            # Try Supabase first
-            variants = [phone_clean, f"+{phone_clean}", phone_clean.lstrip('+')]
-            for v in variants:
-                result = supabase.table("conversation_history").select("history").eq("phone", v).execute()
-                if result.data and len(result.data) > 0:
-                    hist = result.data[0].get("history", [])
-                    if isinstance(hist, str):
-                        hist = json.loads(hist)
-                    messages = hist
-                    break
-        else:
-            # Fallback to CSV
-            if not os.path.exists(HISTORY_CSV): return jsonify({"messages": [], "phone": phone_clean, "lead": lead_info})
-            df = pd.read_csv(HISTORY_CSV, dtype=str)
-            variants = [phone_clean, f"+{phone_clean}", phone_clean.lstrip('+')]
-            row = None
-            for v in variants:
-                m = df[df["phone"] == v]
-                if not m.empty: row = m.iloc[0]; break
-            if row is not None:
-                hist = row["history"]
-                if not pd.isna(hist) and hist and hist != "[]":
-                    messages = json.loads(hist)
-
-        formatted = []
-        for msg in messages:
-            role, content = msg.get("role", "user"), msg.get("content", "")
-            msg_type = "image" if content.startswith("[Image") else "document" if content.startswith("[Document") else "text"
-            formatted_msg = {
-                "role": role,
-                "content": content,
-                "type": msg_type,
-                "is_customer": role == "user"
-            }
-            if "image_base64" in msg:
-                formatted_msg["image_base64"] = msg["image_base64"]
-            formatted.append(formatted_msg)
+        history_record = _load_history_record(phone_clean)
+        messages = history_record.get("history", []) if history_record else []
+        formatted = _format_dashboard_chat_messages(
+            messages,
+            default_end_timestamp=history_record.get("last_message_time", "") if history_record else "",
+        )
         return jsonify({"messages": formatted, "phone": phone_clean, "lead": lead_info, "total_messages": len(formatted)})
     except Exception as e:
         return jsonify({"error": str(e), "messages": [], "lead": lead_info}), 500
@@ -19028,8 +19662,8 @@ def api_unmute_chat(phone):
 def api_mute_status(phone):
     """Get mute status for a chat"""
     phone_clean = phone.strip().lstrip('+')
-    is_muted = phone_clean in muted_chats
-    return jsonify({"phone": phone_clean, "muted": is_muted, "details": muted_chats.get(phone_clean)})
+    is_muted, mute_details = _get_mute_state(phone_clean)
+    return jsonify({"phone": phone_clean, "muted": is_muted, "details": mute_details})
 
 # ============================================================================
 # LEAD STATUS MANAGEMENT API
@@ -19245,11 +19879,17 @@ def api_send_message():
         
         # Add to conversation history as assistant message
         history = load_history(phone)
-        history.append({"role": "assistant", "content": f"[DASHBOARD] {message}"})
+        dashboard_entry = _build_history_entry("assistant", f"[DASHBOARD] {message}")
+        history.append(dashboard_entry)
         save_history(phone, history)
         
         logger.info(f"📤 Dashboard sent message to {phone}: {message[:50]}...")
-        return jsonify({"success": True, "phone": phone, "message": message})
+        return jsonify({
+            "success": True,
+            "phone": phone,
+            "message": message,
+            "history_entry": dashboard_entry,
+        })
     except Exception as e:
         logger.error(f"❌ Dashboard send error: {e}")
         return jsonify({"error": str(e)}), 500
@@ -19257,7 +19897,8 @@ def api_send_message():
 @app.route('/api/muted-chats')
 def api_get_muted_chats():
     """Get all currently muted chats"""
-    return jsonify({"muted_chats": muted_chats, "count": len(muted_chats)})
+    muted = _load_all_muted_chat_details()
+    return jsonify({"muted_chats": muted, "count": len(muted)})
 
 @app.route('/api/live-chats')
 def api_get_live_chats():
@@ -19326,28 +19967,17 @@ def api_get_live_chats():
                 if last_customer_msg and last_bot_msg:
                     break
 
-            is_muted = phone_clean in muted_chats
+            is_muted, mute_details = _get_mute_state(phone_clean)
 
-            has_lead = False
-            lead_id = None
-            lead_status = None
-
-            for l in all_qualified:
-                lead_phone = str(l.get("phone", l.get("lead_data", {}).get("Customer Phone", ""))).strip().lstrip('+')
-                if lead_phone == phone_clean:
-                    has_lead = True
-                    lead_id = l.get("lead_data", {}).get("Unique Ticket ID", "")
-                    lead_status = dashboard_determine_state(l)
-                    break
-
-            if not has_lead:
-                for l in all_disqualified:
-                    lead_phone = str(l.get("phone", l.get("lead_data", {}).get("Customer Phone", ""))).strip().lstrip('+')
-                    if lead_phone == phone_clean:
-                        has_lead = True
-                        lead_id = l.get("lead_data", {}).get("Unique Ticket ID", "")
-                        lead_status = "Disqualified"
-                        break
+            lead_lookup = dashboard_find_lead_for_phone(
+                phone_clean,
+                qualified_leads=all_qualified,
+                disqualified_leads=all_disqualified,
+            )
+            has_lead = lead_lookup["has_lead"]
+            lead_id = lead_lookup["lead_id"]
+            is_provisional_lead = bool(msg_count > 0 and not has_lead)
+            lead_status = lead_lookup["lead_status"] or ("Fresh" if is_provisional_lead else None)
 
             chat_data = {
                 "phone": phone,
@@ -19357,10 +19987,11 @@ def api_get_live_chats():
                 "last_customer_msg": last_customer_msg,
                 "last_bot_msg": last_bot_msg,
                 "is_muted": is_muted,
-                "mute_details": muted_chats.get(phone_clean),
+                "mute_details": mute_details,
                 "has_lead": has_lead,
                 "lead_id": lead_id,
                 "lead_status": lead_status,
+                "is_provisional_lead": is_provisional_lead,
             }
 
             if muted_only and not is_muted:
@@ -19403,56 +20034,28 @@ def api_get_chat_by_phone(phone):
     """Get chat history directly by phone number (for live chats without lead)"""
     try:
         phone_clean = phone.strip().lstrip('+')
-        messages = []
+        history_record = _load_history_record(phone_clean)
+        messages = history_record.get("history", []) if history_record else []
+        formatted = _format_dashboard_chat_messages(
+            messages,
+            default_end_timestamp=history_record.get("last_message_time", "") if history_record else "",
+        )
 
-        if supabase:
-            variants = [phone_clean, f"+{phone_clean}", phone_clean.lstrip('+')]
-            for v in variants:
-                result = supabase.table("conversation_history").select("history").eq("phone", v).execute()
-                if result.data and len(result.data) > 0:
-                    hist = result.data[0].get("history", [])
-                    if isinstance(hist, str):
-                        hist = json.loads(hist)
-                    messages = hist
-                    break
-        else:
-            if not os.path.exists(HISTORY_CSV):
-                return jsonify({"messages": [], "phone": phone_clean})
-            df = pd.read_csv(HISTORY_CSV, dtype=str)
-            variants = [phone_clean, f"+{phone_clean}", phone_clean.lstrip('+')]
-            row = None
-            for v in variants:
-                m = df[df["phone"] == v]
-                if not m.empty:
-                    row = m.iloc[0]
-                    break
-            if row is not None:
-                hist = row["history"]
-                if not pd.isna(hist) and hist and hist != "[]":
-                    messages = json.loads(hist)
-
-        formatted = []
-        for msg in messages:
-            role, content = msg.get("role", "user"), msg.get("content", "")
-            msg_type = "image" if content.startswith("[Image") else "document" if content.startswith("[Document") else "text"
-            formatted_msg = {
-                "role": role,
-                "content": content,
-                "type": msg_type,
-                "is_customer": role == "user"
-            }
-            if "image_base64" in msg:
-                formatted_msg["image_base64"] = msg["image_base64"]
-            formatted.append(formatted_msg)
-
-        is_muted = phone_clean in muted_chats
+        is_muted, mute_details = _get_mute_state(phone_clean)
+        lead_lookup = dashboard_find_lead_for_phone(phone_clean)
+        is_provisional_lead = bool(formatted and not lead_lookup["has_lead"])
+        lead_status = lead_lookup["lead_status"] or ("Fresh" if is_provisional_lead else None)
 
         return jsonify({
             "messages": formatted,
             "phone": phone_clean,
             "total_messages": len(formatted),
             "is_muted": is_muted,
-            "mute_details": muted_chats.get(phone_clean)
+            "mute_details": mute_details,
+            "has_lead": lead_lookup["has_lead"],
+            "lead_id": lead_lookup["lead_id"],
+            "lead_status": lead_status,
+            "is_provisional_lead": is_provisional_lead,
         })
     except Exception as e:
         return jsonify({"error": str(e), "messages": []}), 500
