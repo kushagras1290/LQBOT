@@ -7298,13 +7298,16 @@ def _lead_record_is_closed(lead_record) -> bool:
 
 def _lead_record_sort_timestamp(lead_record):
     lead_data = lead_record.get("lead_data", {}) if isinstance(lead_record, dict) else {}
-    return (
-        _parse_timestamp(lead_data.get("Status Updated At"))
-        or _parse_timestamp(lead_data.get("Closed At"))
-        or _parse_timestamp(lead_data.get("Timestamp"))
-        or _parse_timestamp(lead_record.get("timestamp") if isinstance(lead_record, dict) else None)
-        or datetime.datetime.min.replace(tzinfo=datetime.timezone.utc)
-    )
+    candidate_timestamps = [
+        _parse_timestamp(lead_data.get("Status Updated At")),
+        _parse_timestamp(lead_data.get("Closed At")),
+        _parse_timestamp(lead_data.get("Timestamp")),
+        _parse_timestamp(lead_record.get("timestamp") if isinstance(lead_record, dict) else None),
+    ]
+    parsed_candidates = [ts for ts in candidate_timestamps if ts is not None]
+    if not parsed_candidates:
+        return datetime.datetime.min.replace(tzinfo=datetime.timezone.utc)
+    return max(parsed_candidates)
 
 
 def _normalize_supabase_lead_row(row):
@@ -19709,6 +19712,7 @@ def update_lead_in_jsonl(filepath, lead_id, new_status):
     """Update a lead's status. Uses Supabase if available, else JSONL file."""
     if supabase:
         try:
+            now = _utc_now_iso()
             # Find lead by ticket ID in Supabase
             all_leads = supabase.table("leads").select("*").execute()
             for row in (all_leads.data or []):
@@ -19721,9 +19725,10 @@ def update_lead_in_jsonl(filepath, lead_id, new_status):
                     new_type = "disqualified" if "Disqualified" in ld.get("Qualification Decision", "") else "qualified"
                     supabase.table("leads").update({
                         "lead_data": ld,
-                        "lead_type": new_type
+                        "lead_type": new_type,
+                        "timestamp": now,
                     }).eq("id", row["id"]).execute()
-                    return True, {"timestamp": row["timestamp"], "phone": row["phone"], "lead_data": ld}
+                    return True, {"timestamp": now, "phone": row["phone"], "lead_data": ld}
             return False, None
         except Exception as e:
             logger.error(f"Supabase update_lead error: {e}")
@@ -19734,6 +19739,7 @@ def update_lead_in_jsonl(filepath, lead_id, new_status):
         return False, None
     records = []
     found_record = None
+    now = _utc_now_iso()
     with open(filepath, 'r', encoding='utf-8') as f:
         for idx, line in enumerate(f):
             line = line.strip()
@@ -19744,6 +19750,7 @@ def update_lead_in_jsonl(filepath, lead_id, new_status):
                 formatted_id = ticket_id if ticket_id else f"CHQ-{idx+1:06d}"
                 if formatted_id == lead_id:
                     record["lead_data"] = _apply_status_to_lead_data(record["lead_data"], new_status)
+                    record["timestamp"] = now
                     found_record = record
                 records.append(record)
             except json.JSONDecodeError:
@@ -19767,6 +19774,7 @@ def move_lead_between_files(source_file, dest_file, lead_id, new_status):
         return False, None
     records = []
     found_record = None
+    now = _utc_now_iso()
     with open(source_file, 'r', encoding='utf-8') as f:
         for idx, line in enumerate(f):
             line = line.strip()
@@ -19777,6 +19785,7 @@ def move_lead_between_files(source_file, dest_file, lead_id, new_status):
                 formatted_id = ticket_id if ticket_id else f"CHQ-{idx+1:06d}"
                 if formatted_id == lead_id:
                     record["lead_data"] = _apply_status_to_lead_data(record["lead_data"], new_status)
+                    record["timestamp"] = now
                     found_record = record
                 else:
                     records.append(record)
