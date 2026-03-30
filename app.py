@@ -12166,302 +12166,400 @@ def detect_user_language(context):
 
 
 def generate_personalized_ping(phone, context, ping_number, is_reengagement=False):
-    """Generate HYPER-PERSONALIZED ping using GPT with full conversation context"""
-    
-    # Extract gemstone interest for fallback messages (defined outside try so it's always available)
+    """Generate context-aware ping using GPT with structured conversation extraction."""
+
+    # --- Pre-extract structured context from full conversation history ---
     gemstone_interest = "gemstones"
-    if context and len(context) > 0:
-        for msg in context[-10:]:
-            if msg.get("role") == "user":
-                content = msg.get("content", "").lower()
-                for gem in ["ruby", "sapphire", "emerald", "diamond", "pearl", "blue sapphire", "yellow sapphire", "cat's eye", "hessonite", "coral", "opal"]:
-                    if gem in content:
+    customer_name = None
+    carat_value = None
+    budget_value = None
+    purpose = None          # "astrological" | "jewelry" | None
+    last_agent_message = ""
+    last_customer_message = ""
+    product_shared = False
+    product_name_mentioned = None
+
+    # Ordered longest-first so "blue sapphire" matches before plain "sapphire"
+    gem_keywords = [
+        "blue sapphire", "yellow sapphire", "cat's eye", "cat eye", "hessonite",
+        "ruby", "emerald", "diamond", "pearl", "red coral", "coral", "opal",
+        "alexandrite", "turquoise", "amethyst", "citrine", "aquamarine", "iolite",
+        "moonstone", "garnet", "spinel", "tanzanite",
+    ]
+
+    if context:
+        for msg in context:
+            role = msg.get("role", "")
+            raw = msg.get("content", "") or ""
+            lower = raw.lower()
+
+            if role == "user":
+                last_customer_message = raw[:250]
+
+                for gem in gem_keywords:
+                    if gem in lower:
                         gemstone_interest = gem.title()
                         break
-    
+
+                m = re.search(r"(\d+(?:\.\d+)?)\s*(?:carat|ct\.?|ratti)", lower)
+                if m:
+                    carat_value = m.group(1)
+
+                m = re.search(
+                    r"(?:₹|rs\.?\s*|inr\s*)(\d[\d,]*(?:\.\d+)?(?:\s*(?:k|l|lac|lakh|lakhs))?)",
+                    lower,
+                )
+                if m:
+                    budget_value = "₹" + m.group(1)
+
+                astro_terms = [
+                    "astro", "planet", "rashi", "horoscope", "zodiac",
+                    "birth chart", "nakshatra", "graha",
+                ]
+                jewel_terms = [
+                    "jewelry", "jewellery", "ring", "pendant",
+                    "bracelet", "earring", "necklace", "setting",
+                ]
+                if any(w in lower for w in astro_terms):
+                    purpose = "astrological"
+                elif any(w in lower for w in jewel_terms):
+                    purpose = "jewelry"
+
+                nm = re.search(
+                    r"(?:my name is|i am|i'm|call me|this is)\s+([A-Z][a-z]{1,20})",
+                    raw,
+                )
+                if nm:
+                    candidate = nm.group(1)
+                    if candidate.lower() not in {
+                        "interested", "looking", "from", "here", "good", "fine"
+                    }:
+                        customer_name = candidate
+
+                if "gempundit.com/products/" in lower:
+                    product_shared = True
+
+            elif role == "assistant":
+                last_agent_message = raw[:250]
+                pn = re.search(r"Product Name:\s*(.+)", raw)
+                if pn:
+                    product_name_mentioned = pn.group(1).strip()[:60]
+
+    # --- Determine what's still missing ---
+    missing_fields = []
+    if not carat_value:
+        missing_fields.append("carat weight")
+    if not budget_value:
+        missing_fields.append("budget range")
+    if not purpose:
+        missing_fields.append("purpose (astrological or jewelry)")
+    if not customer_name:
+        missing_fields.append("name")
+
+    next_missing = missing_fields[0] if missing_fields else None
+
+    known_parts = []
+    if gemstone_interest != "gemstones":
+        known_parts.append("Gemstone: " + gemstone_interest)
+    if carat_value:
+        known_parts.append("Carat: " + carat_value)
+    if budget_value:
+        known_parts.append("Budget: " + budget_value)
+    if purpose:
+        known_parts.append("Purpose: " + purpose)
+    if customer_name:
+        known_parts.append("Name: " + customer_name)
+    if product_shared:
+        suffix = (" (" + product_name_mentioned + ")") if product_name_mentioned else ""
+        known_parts.append("Shared product URL" + suffix)
+
+    known_facts_str = " | ".join(known_parts) if known_parts else "Nothing confirmed yet"
+
     try:
-        country_info = user_country_codes.get(phone, {})
-        
-        # Build conversation summary for GPT
+        # Build conversation transcript — last 8 messages, smart truncation
         conversation_text = ""
-        if context and len(context) > 0:
-            # Pass last 10 messages for context (enough to understand the conversation)
-            recent_context = context[-10:]
-            for msg in recent_context:
-                role = "Customer" if msg["role"] == "user" else "You"
-                content = msg["content"]
-                # Skip very long messages (like image analysis) - just note them
-                if len(content) > 300:
-                    content = content[:200] + "... [truncated]"
-                conversation_text += f"{role}: {content}\n"
-        
+        if context:
+            for msg in context[-8:]:
+                speaker = "Customer" if msg["role"] == "user" else "Ananya"
+                body = msg.get("content") or ""
+                if len(body) > 250:
+                    body = body[:220] + "…"
+                conversation_text += speaker + ": " + body + "\n"
         if not conversation_text:
-            conversation_text = "No conversation history available."
-        
-        # Detect user's language from conversation
+            conversation_text = "No conversation yet."
+
         user_language = detect_user_language(context)
-        language_instruction = ""
-        
-        if user_language == "ru":
-            language_instruction = "\n\n🌐 LANGUAGE: Respond in RUSSIAN (русский язык)"
-        elif user_language == "ar":
-            language_instruction = "\n\n🌐 LANGUAGE: Respond in ARABIC (العربية)"
-        elif user_language == "zh":
-            language_instruction = "\n\n🌐 LANGUAGE: Respond in CHINESE (中文)"
-        elif user_language == "hinglish":
-            language_instruction = "\n\n🌐 LANGUAGE: Respond in HINGLISH (casual mix of Hindi and English in Roman script, e.g., 'Haan, 5 ratti Yellow Sapphire ki price 15000 se 50000 tak hai')"
-        elif user_language == "hi":
-            language_instruction = "\n\n🌐 LANGUAGE: Respond in HINDI using Devanagari script (हिंदी)"
-        elif user_language == "es":
-            language_instruction = "\n\n🌐 LANGUAGE: Respond in SPANISH (español)"
-        elif user_language == "fr":
-            language_instruction = "\n\n🌐 LANGUAGE: Respond in FRENCH (français)"
-        elif user_language == "pt":
-            language_instruction = "\n\n🌐 LANGUAGE: Respond in PORTUGUESE (português)"
-        elif user_language == "de":
-            language_instruction = "\n\n🌐 LANGUAGE: Respond in GERMAN (Deutsch)"
-        elif user_language == "it":
-            language_instruction = "\n\n🌐 LANGUAGE: Respond in ITALIAN (italiano)"
-        else:
-            language_instruction = "\n\n🌐 LANGUAGE: Respond in ENGLISH (match the customer's language from conversation)"
-        
-        logger.info(f"🌐 Detected language for {phone}: {user_language}")
-        
+        lang_map = {
+            "ru": "RUSSIAN",
+            "ar": "ARABIC",
+            "zh": "CHINESE (中文)",
+            "hinglish": "HINGLISH (casual Hindi-English mix, Roman script)",
+            "hi": "HINDI (Devanagari script)",
+            "es": "SPANISH",
+            "fr": "FRENCH",
+            "pt": "PORTUGUESE",
+            "de": "GERMAN",
+            "it": "ITALIAN",
+        }
+        lang_label = lang_map.get(user_language, "ENGLISH")
+        language_instruction = "\nLANGUAGE: Write in " + lang_label + "."
+
+        logger.info("🌐 Ping language for %s: %s", phone, user_language)
+
+        next_missing_label = next_missing or (
+            "all fields collected — ask when is a good time for the expert call"
+        )
+        gem_ctx = ("(" + gemstone_interest + ")") if gemstone_interest != "gemstones" else "(gemstone unknown)"
+        name_ctx = customer_name or "unknown"
+
         if is_reengagement:
-            # Long-term re-engagement (days later)
-            strategies = {
-                1: "Reference their specific gemstone interest and ask for the next missing qualification field",
-                2: "Reassure that even a tentative preference helps narrow down suitable options",
-                3: "Gently remind that once you have the missing info, you can guide them to the most relevant options",
-                4: "Mention new arrivals or quality options that match their interest — ask for missing field",
-                5: "Soft reconnect — reference what was discussed, offer to help shortlist when they're ready"
+            tone_by_ping = {
+                1: "Warm and specific — pick up the thread directly from the last exchange.",
+                2: "Understanding — they may still be thinking; one gentle question, low pressure.",
+                3: "Helpful nudge — even a rough preference lets you shortlist options for them.",
+                4: "Light touch — no expectation, just signal you're available when they're ready.",
+                5: "Soft close — offer to resume exactly where they left off, no need to start over.",
             }
+            tone = tone_by_ping.get(ping_number, tone_by_ping[5])
 
-            prompt = f"""You are Ananya, a gemstone sales assistant at GemPundit. Generate a SHORT, personalised re-engagement message (max 35 words).
-
-📜 PREVIOUS CONVERSATION:
-{conversation_text}
-
-📍 Customer Info: {country_info.get('country', 'Unknown')}
-
-🎯 Strategy for Re-engagement #{ping_number}: {strategies.get(ping_number, strategies[5])}
-
-STYLE (follow these examples exactly):
-- "Hi [Name], Ananya here from GemPundit. To help me shortlist the right [gemstone] options for you, may I know your preferred carat range?"
-- "Even a tentative budget range would help me guide you better, since we have natural [gemstone] options across different tiers."
-- "Once I have your preferred carat range, I'll be able to guide you to the most relevant [gemstone] options for [purpose]."
-
-RULES:
-1. Use the customer's NAME if known
-2. Mention their specific GEMSTONE interest
-3. Mention their PURPOSE (astrological/jewelry) if known
-4. Ask for the NEXT MISSING field from qualification (carat, budget, or use case)
-5. Sound like a helpful consultant, NOT a chatbot — warm but professional
-6. NO generic "checking in" or "just following up" — always reference their gemstone
-7. Max 35 words, no emojis
-8. Message only (no quotes, no "Message:")
-{language_instruction}
-
-Generate the follow-up message:"""
+            prompt = (
+                "You are Ananya, a gemstone consultant at GemPundit. "
+                "Write a SHORT re-engagement WhatsApp message (max 40 words).\n\n"
+                "CONVERSATION (most recent at bottom):\n" + conversation_text + "\n"
+                "WHAT WE KNOW: " + known_facts_str + "\n"
+                "LAST THING ANANYA ASKED: " + (last_agent_message[:180] or "N/A") + "\n"
+                "CUSTOMER'S LAST REPLY: " + (last_customer_message[:180] or "N/A") + "\n"
+                "NEXT MISSING INFO: " + next_missing_label + "\n\n"
+                "TONE #" + str(ping_number) + ": " + tone + "\n\n"
+                "RULES:\n"
+                "- Natural continuation of THIS conversation — not a fresh start\n"
+                "- Reference the specific gemstone " + gem_ctx + " and what was last discussed\n"
+                "- Use customer name (" + name_ctx + ") if known; omit if not — never sounds forced\n"
+                "- Ask for the next missing piece (" + next_missing_label + ") without pressure\n"
+                "- Sounds like a real person, not a sales script\n"
+                "- Never opens with 'Hi Ananya here from GemPundit'\n"
+                "- No emojis, no fake scarcity, no 'Don't miss out', plain text, max 40 words\n"
+                + language_instruction + "\n\nMessage:"
+            )
 
         else:
-            # Short-term follow-ups (minutes later)
-            ping_strategies = {
-                1: "Ask for the next missing qualification field (carat range, budget, or use case) — frame it as helping shortlist the right options for them",
-                2: "Reassure that even a tentative preference helps narrow down suitable options accordingly",
-                3: "Gently remind that once you have the missing info, you can guide them to the most relevant options"
+            approach_by_ping = {
+                1: "Direct continuation — pick up right where the conversation ended. Ask the one missing piece.",
+                2: "Softer tone — acknowledge they may be thinking it over; one easy question.",
+                3: "Non-intrusive — brief, no pressure. Signal you're still here and ready to help.",
             }
+            approach = approach_by_ping.get(ping_number, approach_by_ping[3])
 
-            prompt = f"""You are Ananya, a gemstone sales assistant at GemPundit. Generate a SHORT, personalised follow-up message (max 30 words).
+            prompt = (
+                "You are Ananya, a gemstone consultant at GemPundit. "
+                "Write a SHORT follow-up WhatsApp message (max 35 words).\n\n"
+                "CONVERSATION (most recent at bottom):\n" + conversation_text + "\n"
+                "WHAT WE KNOW: " + known_facts_str + "\n"
+                "LAST THING ANANYA ASKED: " + (last_agent_message[:180] or "N/A") + "\n"
+                "CUSTOMER'S LAST REPLY: " + (last_customer_message[:180] or "N/A") + "\n"
+                "NEXT MISSING INFO: " + next_missing_label + "\n\n"
+                "APPROACH #" + str(ping_number) + ": " + approach + "\n\n"
+                "RULES:\n"
+                "- Directly continues THIS conversation — no re-introduction\n"
+                "- Mentions the specific gemstone " + gem_ctx + "\n"
+                "- Asks naturally for " + next_missing_label + "\n"
+                "- Uses name (" + name_ctx + ") only if already known in the chat\n"
+                "- Sounds like a real consultant, not a script\n"
+                "- Never opens with 'Just checking in', 'Quick heads up', or 'Hi Ananya here'\n"
+                "- No emojis, no fake urgency, plain text, max 35 words\n"
+                + language_instruction + "\n\nMessage:"
+            )
 
-📜 PREVIOUS CONVERSATION:
-{conversation_text}
-
-📍 Customer Info: {country_info.get('country', 'Unknown')}
-
-🎯 Strategy for Ping #{ping_number}: {ping_strategies.get(ping_number, ping_strategies[3])}
-
-STYLE (follow these examples exactly):
-- Ping 1: "Hi, Ananya here from GemPundit. To help me shortlist the right [gemstone] options for [purpose], may I know your preferred carat range?"
-- Ping 2: "Even a tentative [missing field] preference would be helpful, as I can narrow suitable [gemstone] options accordingly."
-- Ping 3: "Once I have your preferred [missing field], I'll be able to guide you to the most relevant [gemstone] options for [purpose]."
-
-RULES:
-1. Use the customer's NAME if known
-2. Mention their specific GEMSTONE interest
-3. Mention their PURPOSE (astrological/jewelry) if known
-4. Ask for the NEXT MISSING field from qualification (carat, budget, or use case)
-5. Sound like a helpful consultant, NOT a chatbot
-6. Max 30 words, no emojis
-7. Message only (no quotes, no "Message:")
-{language_instruction}
-
-Generate the follow-up message:"""
-        
         response = client.chat.completions.create(
             model="gpt-4o-mini",
-            messages=[{"role": "user", "content": prompt}],
-            temperature=0.8  # Slight creativity for varied messages
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        "You are Ananya, a warm professional gemstone consultant at GemPundit. "
+                        "Write concise WhatsApp follow-up messages. "
+                        "No bullet points. No emojis. No fake scarcity. Plain conversational text only."
+                    ),
+                },
+                {"role": "user", "content": prompt},
+            ],
+            temperature=0.85,
         )
-        
-        # Parse response
+
         output_text = response.choices[0].message.content if response.choices else ""
-        
         message = output_text.strip() if output_text else None
+
         if message:
-            # Clean up any accidental prefixes
-            prefixes_to_remove = ["Message:", "Follow-up:", "Ping:", "Response:"]
-            for prefix in prefixes_to_remove:
+            for prefix in ["Message:", "Follow-up:", "Ping:", "Response:", "Ananya:"]:
                 if message.lower().startswith(prefix.lower()):
                     message = message[len(prefix):].strip()
-            
-            # Remove quotes if GPT wrapped the message
-            if (message.startswith('"') and message.endswith('"')) or (message.startswith("'") and message.endswith("'")):
+            if (message.startswith('"') and message.endswith('"')) or (
+                message.startswith("'") and message.endswith("'")
+            ):
                 message = message[1:-1]
-            
-            logger.info(f"✨ GPT generated {'re-engagement' if is_reengagement else 'follow-up'} ping #{ping_number}: {message[:50]}...")
+            logger.info(
+                "✨ GPT %s ping #%d for %s: %s…",
+                "re-engagement" if is_reengagement else "follow-up",
+                ping_number, phone, message[:60],
+            )
             return message
         else:
             raise Exception("Empty response from GPT")
-        
+
     except Exception as e:
-        logger.error(f"generate_personalized_ping() error: {e}")
-        
-        # Detect language for fallback messages
+        logger.error("generate_personalized_ping() error: %s", e)
+
         user_language = detect_user_language(context)
-        
-        # Fallback messages
+
+        # Context-aware fallbacks — no emojis, no fake scarcity, references real gemstone
+        gem = gemstone_interest if gemstone_interest != "gemstones" else "the gemstone"
+        name_prefix = (customer_name + ", ") if customer_name else ""
+        name_part = (", " + customer_name) if customer_name else ""
+
+        if next_missing == "carat weight":
+            ask_for = "what carat weight you're looking for in " + gem
+        elif next_missing == "budget range":
+            ask_for = "what budget range you have in mind for " + gem
+        elif next_missing == "purpose (astrological or jewelry)":
+            ask_for = "whether the " + gem + " is for astrological use or jewelry"
+        elif next_missing == "name":
+            ask_for = "your name so I can personalise this for you"
+        else:
+            ask_for = "when would be a good time to connect about " + gem
+
         if is_reengagement:
             if user_language == "ru":
                 fallbacks = [
-                    f"🌟 Только что получили сертифицированный {gemstone_interest}! Редкое качество. Хотите посмотреть?",
-                    f"💎 {gemstone_interest} - сертификат GIA, пожизненная гарантия. Всё ещё интересно?",
-                    f"✨ БЕСПЛАТНАЯ консультация эксперта по {gemstone_interest} на этой неделе!",
-                    f"⭐ Ограниченное количество {gemstone_interest}. Другие спрашивают. Не упустите!",
-                    f"💫 Ваш {gemstone_interest} ждёт. Здесь когда будете готовы!"
+                    name_prefix + "добрый день! Ещё думаете над " + gem + "? Когда будете готовы — напишите.",
+                    "Всё ещё интересует " + gem + "? Готова помочь, как только удобно.",
+                    "Нет спешки — когда захотите вернуться к " + gem + ", продолжим с того места.",
+                    "Просто хотела напомнить — по " + gem + " помогу в любое удобное время.",
+                    "Когда будете готовы обсудить " + gem + ", я здесь. Без давления.",
                 ]
             elif user_language == "hinglish":
                 fallbacks = [
-                    f"🌟 Abhi certified {gemstone_interest} mila! Rare quality. Dekhna chahenge?",
-                    f"💎 {gemstone_interest} - GIA certified, lifetime guarantee. Abhi bhi interest hai?",
-                    f"✨ {gemstone_interest} ke liye is week free expert consultation!",
-                    f"⭐ Limited {gemstone_interest} pieces. Others pucho rahe hain. Mat chukiye!",
-                    f"💫 Aapka {gemstone_interest} wait kar raha hai. Jab ready ho!"
+                    name_prefix + "namaste! " + gem + " ke baare mein abhi bhi soch rahe hain? Jab ready ho, bataiye.",
+                    "Abhi bhi " + gem + " mein interest hai? Jab bhi time mile, baat kar sakte hain.",
+                    "Koi jaldi nahi — " + gem + " ke liye jab bhi ready hon, wahan se shuru karenge.",
+                    "Bas yaad dilana tha — " + gem + " ke liye help karne mein khushi hogi.",
+                    gem + " ka sawaal abhi bhi open hai? Main yahan hoon.",
                 ]
             elif user_language == "hi":
                 fallbacks = [
-                    f"🌟 अभी-अभी प्रमाणित {gemstone_interest} मिला! दुर्लभ गुणवत्ता। देखना चाहेंगे?",
-                    f"💎 {gemstone_interest} - GIA प्रमाणित, आजीवन गारंटी। अभी भी रुचि है?",
-                    f"✨ {gemstone_interest} के लिए इस सप्ताह मुफ्त विशेषज्ञ परामर्श!",
-                    f"⭐ सीमित {gemstone_interest} टुकड़े। अन्य पूछ रहे हैं। मत चूकिए!",
-                    f"💫 आपका {gemstone_interest} इंतज़ार कर रहा है। जब तैयार हों!"
+                    name_prefix + "नमस्ते! " + gem + " के बारे में अभी भी सोच रहे हैं? जब तैयार हों, बताएं।",
+                    "अभी भी " + gem + " में रुचि है? जब भी सुविधा हो, बात कर सकते हैं।",
+                    "कोई जल्दी नहीं — " + gem + " के लिए जब तैयार हों, वहीं से शुरू करेंगे।",
+                    "बस याद दिलाना था — " + gem + " के बारे में मदद करने में खुशी होगी।",
+                    gem + " का सवाल अभी भी खुला है? मैं यहाँ हूँ।",
                 ]
             elif user_language == "es":
                 fallbacks = [
-                    f"🌟 Acabo de recibir {gemstone_interest} certificado. Calidad rara. ¿Quiere verlo?",
-                    f"💎 {gemstone_interest} - certificado GIA, garantía de por vida. ¿Todavía interesado?",
-                    f"✨ Consulta GRATUITA con experto en {gemstone_interest} esta semana.",
-                    f"⭐ Piezas limitadas de {gemstone_interest}. Otros están preguntando. No lo pierda.",
-                    f"💫 Su {gemstone_interest} espera. Aquí cuando esté listo."
+                    name_prefix + "buenos días. ¿Sigue pensando en " + gem + "? Aquí cuando esté listo.",
+                    "¿Todavía interesado en " + gem + "? Podemos continuar cuando le convenga.",
+                    "Sin prisa — cuando quiera retomar " + gem + ", seguimos donde lo dejamos.",
+                    "Solo quería recordarle que estoy disponible para " + gem + " cuando lo necesite.",
+                    "El tema de " + gem + " sigue abierto. Aquí cuando esté listo.",
                 ]
             elif user_language == "fr":
                 fallbacks = [
-                    f"🌟 Je viens de recevoir {gemstone_interest} certifié. Qualité rare. Voulez-vous voir?",
-                    f"💎 {gemstone_interest} - certifié GIA, garantie à vie. Toujours intéressé?",
-                    f"✨ Consultation GRATUITE avec expert en {gemstone_interest} cette semaine.",
-                    f"⭐ Pièces limitées de {gemstone_interest}. D'autres demandent. Ne manquez pas.",
-                    f"💫 Votre {gemstone_interest} attend. Ici quand vous êtes prêt."
+                    name_prefix + "bonjour. Vous pensez toujours à " + gem + "? Je suis là quand vous voulez.",
+                    "Toujours intéressé par " + gem + "? On reprend quand vous êtes prêt.",
+                    "Pas de pression — pour " + gem + ", on repart d'où on s'était arrêtés.",
+                    "Je voulais juste rappeler que je suis disponible pour " + gem + " quand vous voulez.",
+                    "La question " + gem + " reste ouverte. Ici quand vous êtes prêt.",
                 ]
             elif user_language == "pt":
                 fallbacks = [
-                    f"🌟 Acabei de receber {gemstone_interest} certificado. Qualidade rara. Quer ver?",
-                    f"💎 {gemstone_interest} - certificado GIA, garantia vitalícia. Ainda interessado?",
-                    f"✨ Consulta GRATUITA com especialista em {gemstone_interest} esta semana.",
-                    f"⭐ Peças limitadas de {gemstone_interest}. Outros estão perguntando. Não perca.",
-                    f"💫 Seu {gemstone_interest} aguarda. Aqui quando estiver pronto."
+                    name_prefix + "bom dia. Ainda pensando no " + gem + "? Estou aqui quando quiser.",
+                    "Ainda interessado em " + gem + "? Podemos continuar quando for conveniente.",
+                    "Sem pressa — para " + gem + ", retomamos de onde paramos.",
+                    "Só queria lembrar que estou disponível para " + gem + " quando precisar.",
+                    "A questão de " + gem + " continua em aberto. Aqui quando estiver pronto.",
                 ]
             elif user_language == "de":
                 fallbacks = [
-                    f"🌟 Gerade zertifizierten {gemstone_interest} erhalten. Seltene Qualität. Möchten Sie sehen?",
-                    f"💎 {gemstone_interest} - GIA zertifiziert, lebenslange Garantie. Noch interessiert?",
-                    f"✨ KOSTENLOSE Expertenberatung für {gemstone_interest} diese Woche.",
-                    f"⭐ Begrenzte {gemstone_interest} Stücke. Andere fragen. Nicht verpassen.",
-                    f"💫 Ihr {gemstone_interest} wartet. Hier, wenn Sie bereit sind."
+                    name_prefix + "guten Tag. Denken Sie noch über " + gem + " nach? Ich bin da, wenn Sie bereit sind.",
+                    "Noch interessiert an " + gem + "? Wir machen weiter, wenn es Ihnen passt.",
+                    "Kein Druck — für " + gem + " machen wir dort weiter, wo wir aufgehört haben.",
+                    "Wollte nur daran erinnern, dass ich für " + gem + " verfügbar bin.",
+                    "Das Thema " + gem + " ist noch offen. Hier, wenn Sie bereit sind.",
                 ]
             elif user_language == "it":
                 fallbacks = [
-                    f"🌟 Appena ricevuto {gemstone_interest} certificato. Qualità rara. Vuole vedere?",
-                    f"💎 {gemstone_interest} - certificato GIA, garanzia a vita. Ancora interessato?",
-                    f"✨ Consulenza GRATUITA con esperto di {gemstone_interest} questa settimana.",
-                    f"⭐ Pezzi limitati di {gemstone_interest}. Altri stanno chiedendo. Non perdere.",
-                    f"💫 Il tuo {gemstone_interest} aspetta. Qui quando sei pronto."
+                    name_prefix + "buongiorno. Sta ancora pensando a " + gem + "? Sono qui quando è pronto.",
+                    "Ancora interessato a " + gem + "? Possiamo riprendere quando le fa comodo.",
+                    "Nessuna fretta — per " + gem + ", riprendiamo da dove ci siamo fermati.",
+                    "Volevo solo ricordare che sono disponibile per " + gem + " quando vuole.",
+                    "La questione " + gem + " è ancora aperta. Qui quando è pronto.",
                 ]
-            else:  # English fallback
+            else:  # English
                 fallbacks = [
-                    f"🌟 Just got certified {gemstone_interest}! Rare quality. Want to see?",
-                    f"💎 {gemstone_interest} - GIA certified, lifetime guarantee. Still interested?",
-                    f"✨ FREE expert consultation for {gemstone_interest} this week!",
-                    f"⭐ Limited {gemstone_interest} pieces. Others asking. Don't miss out!",
-                    f"💫 Your {gemstone_interest} awaits. Here when ready!"
+                    name_prefix + "just checking — still thinking about " + gem + "? Happy to help whenever you're ready.",
+                    "Still interested in " + gem + "? We can pick up where we left off whenever it suits you.",
+                    "No rush at all — whenever you're ready to revisit " + gem + ", I'm here.",
+                    "Wanted to let you know I'm available for " + gem + " questions whenever you'd like.",
+                    "The " + gem + " conversation is still open whenever you'd like to continue.",
                 ]
-            return fallbacks[min(ping_number-1, 4)]
+            return fallbacks[min(ping_number - 1, 4)]
+
         else:
-            # Varied fallback messages if GPT fails
+            # Short-term fallbacks — specific to the missing qualification field
             if user_language == "ru":
                 fallbacks = {
-                    1: f"Привет! Вы получили моё сообщение о {gemstone_interest}? Дайте знать, если нужна помощь!",
-                    2: f"Всё ещё ищете {gemstone_interest}? Могу показать сертифицированные варианты с гарантиями.",
-                    3: f"Быстрое обновление - {gemstone_interest} в высоком спросе. Хотите, чтобы я зарезервировал для вас?"
+                    1: "Добрый день" + name_part + "! Подскажите, " + ask_for + "?",
+                    2: "Понимаю, что вы ещё думаете. Даже примерное представление о " + ask_for + " поможет подобрать " + gem + ".",
+                    3: "Как будете готовы — просто напишите. Продолжим с " + gem + ".",
                 }
             elif user_language == "hinglish":
                 fallbacks = {
-                    1: f"Namaste! Kya aapko {gemstone_interest} ke baare mein mera message mila? Agar help chahiye toh bataiye!",
-                    2: f"Abhi bhi {gemstone_interest} ki talaash mein hain? Main guarantee ke saath certified options dikha sakta hoon.",
-                    3: f"Quick update - {gemstone_interest} ki high demand hai. Kya aap chahte hain main aapke liye ek reserve kar doon?"
+                    1: "Namaste" + name_part + "! Bata sakte hain " + ask_for + "?",
+                    2: "Soch rahe hain shayad — rough idea bhi theek hai. " + gem + " options narrow karne mein madad hogi.",
+                    3: "Jab bhi ready hon — bas reply karo. " + gem + " ke liye yahan hoon.",
                 }
             elif user_language == "hi":
                 fallbacks = {
-                    1: f"नमस्ते! क्या आपको {gemstone_interest} के बारे में मेरा संदेश मिला? यदि आपको सहायता चाहिए तो मुझे बताएं!",
-                    2: f"अभी भी {gemstone_interest} की तलाश में हैं? मैं गारंटी के साथ प्रमाणित विकल्प दिखा सकता हूँ।",
-                    3: f"त्वरित अपडेट - {gemstone_interest} की उच्च मांग है। क्या आप चाहते हैं कि मैं आपके लिए एक रिज़र्व कर दूं?"
+                    1: "नमस्ते" + name_part + "! बता सकते हैं " + ask_for + "?",
+                    2: "सोच रहे हैं शायद — अनुमानित जानकारी भी काफी है। " + gem + " के विकल्प सीमित करने में मदद होगी।",
+                    3: "जब तैयार हों — बस लिखें। " + gem + " के लिए यहाँ हूँ।",
                 }
             elif user_language == "es":
                 fallbacks = {
-                    1: f"Hola. ¿Recibió mi mensaje sobre {gemstone_interest}? Avíseme si necesita ayuda.",
-                    2: f"¿Todavía busca {gemstone_interest}? Puedo mostrarle opciones certificadas con garantías.",
-                    3: f"Aviso rápido - {gemstone_interest} tiene alta demanda. ¿Quiere que reserve uno para usted?"
+                    1: "Hola" + name_part + ". ¿Podría decirme " + ask_for + "?",
+                    2: "Entiendo que está pensando. Incluso una idea de " + ask_for + " me ayudaría con " + gem + ".",
+                    3: "Cuando esté listo, escríbame. Continuamos con " + gem + ".",
                 }
             elif user_language == "fr":
                 fallbacks = {
-                    1: f"Bonjour. Avez-vous reçu mon message sur {gemstone_interest}? Dites-moi si vous avez besoin d'aide.",
-                    2: f"Vous cherchez toujours {gemstone_interest}? Je peux vous montrer des options certifiées avec garanties.",
-                    3: f"Mise à jour rapide - {gemstone_interest} est très demandé. Voulez-vous que j'en réserve un pour vous?"
+                    1: "Bonjour" + name_part + ". Pourriez-vous me dire " + ask_for + "?",
+                    2: "Je comprends que vous réfléchissez. Même une idée de " + ask_for + " m'aiderait pour " + gem + ".",
+                    3: "Quand vous êtes prêt, écrivez-moi. On continue avec " + gem + ".",
                 }
             elif user_language == "pt":
                 fallbacks = {
-                    1: f"Olá. Recebeu minha mensagem sobre {gemstone_interest}? Me avise se precisar de ajuda.",
-                    2: f"Ainda procurando {gemstone_interest}? Posso mostrar opções certificadas com garantias.",
-                    3: f"Atualização rápida - {gemstone_interest} está em alta demanda. Quer que eu reserve um para você?"
+                    1: "Olá" + name_part + ". Poderia me dizer " + ask_for + "?",
+                    2: "Entendo que está pensando. Mesmo uma ideia de " + ask_for + " me ajudaria com " + gem + ".",
+                    3: "Quando estiver pronto, me escreva. Continuamos com " + gem + ".",
                 }
             elif user_language == "de":
                 fallbacks = {
-                    1: f"Hallo. Haben Sie meine Nachricht über {gemstone_interest} erhalten? Lassen Sie mich wissen, wenn Sie Hilfe brauchen.",
-                    2: f"Suchen Sie noch {gemstone_interest}? Ich kann Ihnen zertifizierte Optionen mit Garantien zeigen.",
-                    3: f"Kurzes Update - {gemstone_interest} ist sehr gefragt. Soll ich einen für Sie reservieren?"
+                    1: "Hallo" + name_part + ". Könnten Sie mir mitteilen: " + ask_for + "?",
+                    2: "Ich verstehe, dass Sie nachdenken. Auch eine Idee von " + ask_for + " würde mir bei " + gem + " helfen.",
+                    3: "Wenn Sie bereit sind, schreiben Sie mir. Wir machen mit " + gem + " weiter.",
                 }
             elif user_language == "it":
                 fallbacks = {
-                    1: f"Ciao. Ha ricevuto il mio messaggio su {gemstone_interest}? Mi faccia sapere se ha bisogno di aiuto.",
-                    2: f"Cerca ancora {gemstone_interest}? Posso mostrarle opzioni certificate con garanzie.",
-                    3: f"Aggiornamento rapido - {gemstone_interest} è molto richiesto. Vuole che ne riservi uno per lei?"
+                    1: "Salve" + name_part + ". Potrebbe dirmi " + ask_for + "?",
+                    2: "Capisco che sta pensando. Anche un'idea di " + ask_for + " mi aiuterebbe con " + gem + ".",
+                    3: "Quando sarà pronto, mi scriva. Continuiamo con " + gem + ".",
                 }
-            else:  # English fallback
+            else:  # English
                 fallbacks = {
-                    1: f"Hey! Did you get my message about {gemstone_interest}? Let me know if you need any help!",
-                    2: f"Still looking for {gemstone_interest}? I can show you certified options with guarantees.",
-                    3: f"Quick heads up - {gemstone_interest} in high demand. Want me to reserve one for you?"
+                    1: "Hi" + name_part + "! Could you let me know " + ask_for + "?",
+                    2: "No worries if you're still deciding. Even a rough idea of " + ask_for + " would help me shortlist the right " + gem + ".",
+                    3: "Whenever you're ready, just reply and we'll continue with " + gem + ".",
                 }
             return fallbacks.get(ping_number, fallbacks[3])
+
 
 
 def extract_urls_and_skus(text: str):
@@ -13605,7 +13703,16 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
             else:
                 parts.append("2. Tell them this piece is priced on request and our executive can help with pricing")
                 parts.append("3. Ask directly if they would like to speak with our executive for the pricing")
-            parts.append("4. Whether they say YES or NO to speaking with executive, ALWAYS continue qualification in this exact order: carat weight → budget → use case → name")
+            if product_family == "pair":
+                parts.append("4. Whether YES or NO to executive, continue qualification: carat weight → budget → loose pair or earrings → name")
+                parts.append("   PAIR RULE: Do NOT ask 'Is this for astrological purposes or jewelry?' — ask 'Would you like it as a loose gemstone pair or as earrings?' instead (Earrings is the ONLY jewelry option)")
+                parts.append('   - If earrings: set "Purpose": "Jewelry", "Jewelry Type": "Earrings", "Metal Preference": "Not specified"')
+                parts.append('   - If loose pair: set "Purpose": "Not specified", "Jewelry Type": "N/A", "Metal Preference": "N/A"')
+            elif skip_use_case_question:
+                parts.append("4. Whether YES or NO to executive, continue qualification: carat weight → budget → name (do NOT ask use case)")
+                parts.append("   LOOSE-ONLY RULE: Do NOT ask 'Is this for astrological purposes or jewelry?' — set Purpose to Not specified, Jewelry Type to N/A, Metal Preference to N/A")
+            else:
+                parts.append("4. Whether they say YES or NO to speaking with executive, ALWAYS continue qualification in this exact order: carat weight → budget → use case → name")
             parts.append("5. Do NOT stop after executive consent alone. The full qualification flow is still required.")
             parts.append("6. Note the product URL in qualification JSON so the executive has context")
         elif data.get("price_extracted"):
@@ -13627,70 +13734,74 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                 parts.append("- Carat weight AND budget are BOTH UNKNOWN — you MUST ask for both")
                 parts.append("- Even if a carat weight appears on the page, that is the product listing weight — ask what the customer actually wants")
                 parts.append("")
-                parts.append("RESPONSE TO CUSTOMER (follow standard flow — carat → budget → use case → name):")
-                parts.append("1. Acknowledge the gemstone and origin briefly")
-                parts.append(f"2. Mention per-carat price: {currency_symbol}{price:,.2f} per carat ({currency})")
-                parts.append("3. Ask: 'What carat weight are you looking for?' — DO NOT skip this")
-                parts.append("4. Then ask: 'What budget range are you considering?' — DO NOT skip this")
-                parts.append("5. Then ask: 'Is this for astrological purposes or jewelry?'")
-                parts.append("6. Then ask for name")
                 if product_family == "pair":
-                    parts.append("PAIR PRODUCT OVERRIDE:")
-                    parts.append("- These instructions override the generic product flow for this product family")
-                    parts.append("- Do NOT ask generic 'astrological or jewelry?' for gemstone pair products")
-                    parts.append("- The only jewelry option is Earrings")
-                    parts.append("- After budget, ask: 'Would you like a loose gemstone pair or earrings?'")
-                    parts.append('- If they choose earrings, set "Purpose": "Jewelry", "Jewelry Type": "Earrings", and "Metal Preference": "Not specified"')
-                    parts.append('- If they choose a loose pair, set "Purpose": "Not specified", "Jewelry Type": "N/A", and "Metal Preference": "N/A" unless customer explicitly states otherwise')
-                    parts.append("- Ask for name after that")
+                    parts.append("RESPONSE TO CUSTOMER (pair product — carat → budget → loose pair or earrings → name):")
+                    parts.append("1. Acknowledge the gemstone and origin briefly")
+                    parts.append(f"2. Mention per-carat price: {currency_symbol}{price:,.2f} per carat ({currency})")
+                    parts.append("3. Ask: 'What carat weight are you looking for?' — DO NOT skip this")
+                    parts.append("4. Then ask: 'What budget range are you considering?' — DO NOT skip this")
+                    parts.append("5. Ask: 'Would you like a loose gemstone pair or as earrings?' — Earrings is the ONLY jewelry option; do NOT ask 'astrological or jewelry?'")
+                    parts.append('   - If earrings: set "Purpose": "Jewelry", "Jewelry Type": "Earrings", "Metal Preference": "Not specified"')
+                    parts.append('   - If loose pair: set "Purpose": "Not specified", "Jewelry Type": "N/A", "Metal Preference": "N/A"')
+                    parts.append("6. Ask for name")
                 elif skip_use_case_question:
-                    parts.append("LOOSE-ONLY PRODUCT OVERRIDE:")
-                    parts.append("- Do NOT ask: 'Is this for astrological purposes or jewelry?'")
-                    parts.append('- Ask for name after budget and set "Purpose": "Not specified", "Jewelry Type": "N/A", and "Metal Preference": "N/A" unless customer explicitly states otherwise')
+                    parts.append("RESPONSE TO CUSTOMER (loose-only product — carat → budget → name — NO use case question):")
+                    parts.append("1. Acknowledge the gemstone and origin briefly")
+                    parts.append(f"2. Mention per-carat price: {currency_symbol}{price:,.2f} per carat ({currency})")
+                    parts.append("3. Ask: 'What carat weight are you looking for?' — DO NOT skip this")
+                    parts.append("4. Then ask: 'What budget range are you considering?' — DO NOT skip this")
+                    parts.append("5. Ask for name — do NOT ask 'Is this for astrological purposes or jewelry?'")
+                    parts.append('   Set "Purpose": "Not specified", "Jewelry Type": "N/A", "Metal Preference": "N/A"')
+                else:
+                    parts.append("RESPONSE TO CUSTOMER (follow standard flow — carat → budget → use case → name):")
+                    parts.append("1. Acknowledge the gemstone and origin briefly")
+                    parts.append(f"2. Mention per-carat price: {currency_symbol}{price:,.2f} per carat ({currency})")
+                    parts.append("3. Ask: 'What carat weight are you looking for?' — DO NOT skip this")
+                    parts.append("4. Then ask: 'What budget range are you considering?' — DO NOT skip this")
+                    parts.append("5. Then ask: 'Is this for astrological purposes or jewelry?'")
+                    parts.append("6. Then ask for name")
             else:
                 parts.append("Note: This is the TOTAL PRICE for this specific product (is_per_carat_price: FALSE)")
                 parts.append("")
                 parts.append("RESPONSE TO CUSTOMER:")
                 parts.append("1. Confirm the product details (gemstone, weight, origin)")
                 parts.append(f"2. Mention the total price: {currency_symbol}{price:,.2f} ({currency})")
+                parts.append("3. Ask: 'Are you looking to purchase this specific product?'")
                 if product_family == "pair":
-                    parts.append("PAIR PRODUCT OVERRIDE:")
-                    parts.append("- Do NOT ask generic 'astrological or jewelry?' for gemstone pair products")
-                    parts.append("- The only jewelry option is Earrings")
-                    parts.append("3. Ask: 'Are you looking to purchase this specific product?'")
-                    parts.append("- If YES, ask: 'Would you like it as a loose gemstone pair or as earrings?'")
-                    parts.append('- If they choose earrings, set "Purpose": "Jewelry", "Jewelry Type": "Earrings", and "Metal Preference": "Not specified"')
-                    parts.append('- If they choose a loose pair, set "Purpose": "Not specified", "Jewelry Type": "N/A", and "Metal Preference": "N/A" unless customer explicitly states otherwise')
-                    parts.append("- Ask for name after that")
-                    parts.append("- If NO, follow pair flow: carat weight -> budget -> loose gemstone pair or earrings -> name")
+                    parts.append("4. If YES: ask 'Would you like it as a loose gemstone pair or as earrings?' — Earrings is the ONLY jewelry option; do NOT ask 'astrological or jewelry?'")
+                    parts.append('   - If earrings: set "Purpose": "Jewelry", "Jewelry Type": "Earrings", "Metal Preference": "Not specified"; then ask for name')
+                    parts.append('   - If loose pair: set "Purpose": "Not specified", "Jewelry Type": "N/A", "Metal Preference": "N/A"; then ask for name')
+                    parts.append("   If NO: follow pair flow — carat weight → budget → loose pair or earrings → name")
                 elif skip_use_case_question:
-                    parts.append("LOOSE-ONLY PRODUCT OVERRIDE:")
-                    parts.append("- These instructions override the generic product flow for this product family")
-                    parts.append("- Do NOT ask: 'Is this for astrological purposes or jewelry?' for layouts, sets, or carved products")
-                    parts.append("3. Ask: 'Are you looking to purchase this specific product?'")
-                    parts.append('- If YES, ask for name directly and set "Purpose": "Not specified", "Jewelry Type": "N/A", and "Metal Preference": "N/A" unless customer explicitly states otherwise')
-                    parts.append("- If NO, follow loose-only flow: carat weight -> budget -> name")
+                    parts.append("4. If YES: ask for name directly — do NOT ask 'Is this for astrological purposes or jewelry?'")
+                    parts.append('   Set "Purpose": "Not specified", "Jewelry Type": "N/A", "Metal Preference": "N/A"')
+                    parts.append("   If NO: follow loose-only flow — carat weight → budget → name (skip use case)")
                 else:
-                    parts.append("3. Ask: 'Are you looking to purchase this specific product?'")
-                    parts.append("4. If YES -> price IS their budget, ask: 'Is this for astrological purposes or jewelry?' -> then name -> qualify")
-                    parts.append("5. If NO -> standard flow: 'What carat weight are you looking for?' -> budget -> use case -> name")
+                    parts.append("4. If YES: price IS their budget — ask 'Is this for astrological purposes or jewelry?' → then name → qualify")
+                    parts.append("5. If NO: standard flow — carat weight → budget → use case → name")
         else:
             # Price not available - proceed without price
             parts.append("")
-            parts.append("RESPONSE TO CUSTOMER:")
-            parts.append("1. Confirm the product details (gemstone, weight, origin)")
             if product_family == "pair":
-                parts.append("PAIR PRODUCT OVERRIDE:")
-                parts.append("- These instructions override the generic product flow for this product family")
-                parts.append("- Do NOT ask generic 'astrological or jewelry?' because the only jewelry option is Earrings")
-                parts.append("- Follow pair flow instead: carat weight -> budget -> loose gemstone pair or earrings -> name")
+                parts.append("RESPONSE TO CUSTOMER (pair product — carat → budget → loose pair or earrings → name):")
+                parts.append("1. Confirm the product details (gemstone, weight, origin)")
+                parts.append("2. Ask: 'What carat weight are you looking for?'")
+                parts.append("3. Ask: 'What budget range are you considering?'")
+                parts.append("4. Ask: 'Would you like a loose gemstone pair or as earrings?' — Earrings is the ONLY jewelry option; do NOT ask 'astrological or jewelry?'")
+                parts.append('   - If earrings: set "Purpose": "Jewelry", "Jewelry Type": "Earrings", "Metal Preference": "Not specified"')
+                parts.append('   - If loose pair: set "Purpose": "Not specified", "Jewelry Type": "N/A", "Metal Preference": "N/A"')
+                parts.append("5. Ask for name")
             elif skip_use_case_question:
-                parts.append("LOOSE-ONLY PRODUCT OVERRIDE:")
-                parts.append("- These instructions override the generic product flow for this product family")
-                parts.append("- Do NOT ask generic 'astrological or jewelry?' for layouts, sets, or carved gemstone products")
-                parts.append("- Follow loose-only flow instead: carat weight -> budget -> name")
+                parts.append("RESPONSE TO CUSTOMER (loose-only product — carat → budget → name — NO use case question):")
+                parts.append("1. Confirm the product details (gemstone, weight, origin)")
+                parts.append("2. Ask: 'What carat weight are you looking for?'")
+                parts.append("3. Ask: 'What budget range are you considering?'")
+                parts.append("4. Ask for name — do NOT ask 'Is this for astrological purposes or jewelry?'")
+                parts.append('   Set "Purpose": "Not specified", "Jewelry Type": "N/A", "Metal Preference": "N/A"')
             else:
-                parts.append("2. Follow standard flow: carat weight -> budget -> use case -> name")
+                parts.append("RESPONSE TO CUSTOMER:")
+                parts.append("1. Confirm the product details (gemstone, weight, origin)")
+                parts.append("2. Follow standard flow: carat weight → budget → use case → name")
             parts.append("Note: Price information not available from URL - ask for budget during qualification")
         
         return "\n".join(parts)
