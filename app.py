@@ -2262,6 +2262,154 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "3000+",
         "notes": "Lead-glass filled treatment. Low quality, not suitable for astro use."
     },
+    # ── Ruby — Origin & Treatment Subcategories ──────────────────────────────
+    "RUBY - THAILAND (GLASS FILLING)": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "500000+",
+        "notes": "Glass-filled treatment. 75% at or below Rs4,000/ct. Range: 500-500000+/ct"
+    },
+    "RUBY - EAST AFRICA": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "500000+",
+        "notes": "East African origin. 75% at or below Rs3,000/ct. Range: 1,000-500000+/ct"
+    },
+    "RUBY - INDIA": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "500000+",
+        "notes": "Indian origin. 75% at or below Rs5,000/ct. Range: 500-500000+/ct"
+    },
+    "RUBY - AFRICA": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "500000+",
+        "notes": "African origin. 75% at or below Rs10,000/ct. Range: 1,000-500000+/ct"
+    },
+    "RUBY - SRI LANKA": {
+        "min_price_per_carat": 16000,
+        "max_price_per_carat": "40000+",
+        "notes": "Ceylon Ruby. 75% at or below Rs34,000/ct. Range: 16,000-40,000/ct"
+    },
+    "RUBY - OTHERS": {
+        "min_price_per_carat": 7000,
+        "max_price_per_carat": "500000+",
+        "notes": "Mixed origins. 75% at or below Rs46,000/ct. Range: 7,000-500000+/ct"
+    },
+    "RUBY - MADAGASCAR": {
+        "min_price_per_carat": 12000,
+        "max_price_per_carat": "500000+",
+        "notes": "Madagascar origin. 75% at or below Rs250,000/ct. Range: 12,000-500000+/ct"
+    },
+    "RUBY - MYANMAR": {
+        "min_price_per_carat": 4000,
+        "max_price_per_carat": "500000+",
+        "notes": "Burmese origin. 75% at or below Rs350,000/ct. Range: 4,000-500000+/ct"
+    },
+    "RUBY - MYANMAR (GLASS FILLED)": {
+        "min_price_per_carat": 12000,
+        "max_price_per_carat": "12000+",
+        "notes": "Glass-filled Burmese. Limited inventory."
+    },
+    "RUBY - TAJIKISTAN": {
+        "min_price_per_carat": 85000,
+        "max_price_per_carat": "500000+",
+        "notes": "Tajik origin. 75% at or below Rs400,000/ct. Range: 85,000-500000+/ct"
+    },
+    "RUBY - KASHMIR": {
+        "min_price_per_carat": 250000,
+        "max_price_per_carat": "500000+",
+        "notes": "Kashmir Ruby. Ultra-premium. Range: 250,000-500000+/ct"
+    },
+    "RUBY - MOZAMBIQUE": {
+        "min_price_per_carat": 7000,
+        "max_price_per_carat": "500000+",
+        "notes": "Mozambique origin. 75% at or below Rs500000+/ct. Range: 7,000-500000+/ct"
+    },
+    "RUBY - TANZANIA": {
+        "min_price_per_carat": 86000,
+        "max_price_per_carat": "500000+",
+        "notes": "Tanzania origin. Range: 86,000-500000+/ct"
+    },
+    "RUBY - EAST AFRICA (BERYLLIUM-DIFFUSED)": {
+        "min_price_per_carat": 200000,
+        "max_price_per_carat": "200000+",
+        "notes": "Beryllium-diffused East African. Limited inventory."
+    },
+    # ── Ruby (Heated) — Origin Subcategories ─────────────────────────────────
+    "HEATED RUBY - TANZANIA": {
+        "min_price_per_carat": 8000,
+        "max_price_per_carat": "85000+",
+        "notes": "Heated Tanzania. 75% at or below Rs22,000/ct. Range: 8,000-85,000/ct"
+    },
+    "HEATED RUBY - EAST AFRICA": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "50000+",
+        "notes": "Heated East African. 75% at or below Rs23,000/ct. Range: 1,000-50,000/ct"
+    },
+    "HEATED RUBY - OTHERS": {
+        "min_price_per_carat": 13000,
+        "max_price_per_carat": "250000+",
+        "notes": "Heated, mixed origins. 75% at or below Rs47,000/ct. Range: 13,000-250,000/ct"
+    },
+    "HEATED RUBY - MADAGASCAR": {
+        "min_price_per_carat": 50000,
+        "max_price_per_carat": "100000+",
+        "notes": "Heated Madagascar. 75% at or below Rs99,000/ct. Range: 50,000-100,000/ct"
+    },
+    "HEATED RUBY - MYANMAR": {
+        "min_price_per_carat": 2000,
+        "max_price_per_carat": "500000+",
+        "notes": "Heated Burmese. 75% at or below Rs100,000/ct. Range: 2,000-500000+/ct"
+    },
+    "HEATED RUBY - AFRICA": {
+        "min_price_per_carat": 21000,
+        "max_price_per_carat": "150000+",
+        "notes": "Heated African. 75% at or below Rs150,000/ct. Range: 21,000-150,000/ct"
+    },
+    "HEATED RUBY - MOZAMBIQUE": {
+        "min_price_per_carat": 5000,
+        "max_price_per_carat": "500000+",
+        "notes": "Heated Mozambique. 75% at or below Rs250,000/ct. Range: 5,000-500000+/ct"
+    },
+    # ── Pigeon Blood Ruby — Origin Subcategories ─────────────────────────────
+    "PIGEON BLOOD RUBY - AFRICA": {
+        "min_price_per_carat": 200000,
+        "max_price_per_carat": "500000+",
+        "notes": "Pigeon Blood African. Range: 200,000-500000+/ct"
+    },
+    "PIGEON BLOOD RUBY - MOZAMBIQUE": {
+        "min_price_per_carat": 250000,
+        "max_price_per_carat": "500000+",
+        "notes": "Pigeon Blood Mozambique. Range: 250,000-500000+/ct"
+    },
+    "PIGEON BLOOD RUBY - MYANMAR BURMA": {
+        "min_price_per_carat": 400000,
+        "max_price_per_carat": "500000+",
+        "notes": "Pigeon Blood Burmese. Range: 400,000-500000+/ct"
+    },
+    "PIGEON BLOOD RUBY - MADAGASCAR": {
+        "min_price_per_carat": 500000,
+        "max_price_per_carat": "500000+",
+        "notes": "Pigeon Blood Madagascar. Premium tier."
+    },
+    "HEATED PIGEON BLOOD RUBY - AFRICA": {
+        "min_price_per_carat": 150000,
+        "max_price_per_carat": "200000+",
+        "notes": "Heated Pigeon Blood African. Range: 150,000-200,000/ct"
+    },
+    "HEATED PIGEON BLOOD RUBY - MOZAMBIQUE": {
+        "min_price_per_carat": 450000,
+        "max_price_per_carat": "500000+",
+        "notes": "Heated Pigeon Blood Mozambique. Range: 450,000-500000+/ct"
+    },
+    "HEATED PIGEON BLOOD RUBY - MYANMAR BURMA": {
+        "min_price_per_carat": 300000,
+        "max_price_per_carat": "500000+",
+        "notes": "Heated Pigeon Blood Burmese. Range: 300,000-500000+/ct"
+    },
+    "HEATED PIGEON BLOOD RUBY - MADAGASCAR": {
+        "min_price_per_carat": 500000,
+        "max_price_per_carat": "500000+",
+        "notes": "Heated Pigeon Blood Madagascar. Premium tier."
+    },
 
     # ── Emeralds ───────────────────────────────────────────────────────────────
     "BRAZILIAN EMERALD": {
@@ -5778,7 +5926,10 @@ Once you have collected all required information for an astro session (name, DOB
 
 ⚠️ JSON TIMING RULE — CRITICAL:
 - NEVER generate JSON in the same message where you ask "What is your name?"
-- Generate JSON ONLY after the customer has replied with their name in the conversation.
+- NEVER generate JSON in the same message where you ask "Would you like it as a loose gemstone pair or as earrings?" — wait for the customer's answer first.
+- NEVER generate JSON in the same message as ANY unanswered qualification question (earrings/loose, use case, name, carat, budget).
+- Generate JSON ONLY after the customer has explicitly replied with their name IN THIS CONVERSATION — do NOT use a name found in earlier conversation history without re-confirming it in the current qualification flow.
+- The correct sequence for PAIR products is: ask earrings/loose → wait for answer → ask name → wait for answer → THEN generate JSON.
 
 **JSON FORMATTING RULES FOR ASTRO SESSION**
 IMPORTANT- The JSON is 100% INVISIBLE to the customer - it's extracted by the system automatically
@@ -13735,7 +13886,7 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                 parts.append("- Even if a carat weight appears on the page, that is the product listing weight — ask what the customer actually wants")
                 parts.append("")
                 if product_family == "pair":
-                    parts.append("RESPONSE TO CUSTOMER (pair product — carat → budget → loose pair or earrings → name):")
+                    parts.append("RESPONSE TO CUSTOMER (pair product — carat → budget → loose pair or earrings → name → qualify):")
                     parts.append("1. Acknowledge the gemstone and origin briefly")
                     parts.append(f"2. Mention per-carat price: {currency_symbol}{price:,.2f} per carat ({currency})")
                     parts.append("3. Ask: 'What carat weight are you looking for?' — DO NOT skip this")
@@ -13743,7 +13894,10 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                     parts.append("5. Ask: 'Would you like a loose gemstone pair or as earrings?' — Earrings is the ONLY jewelry option; do NOT ask 'astrological or jewelry?'")
                     parts.append('   - If earrings: set "Purpose": "Jewelry", "Jewelry Type": "Earrings", "Metal Preference": "Not specified"')
                     parts.append('   - If loose pair: set "Purpose": "Not specified", "Jewelry Type": "N/A", "Metal Preference": "N/A"')
-                    parts.append("6. Ask for name")
+                    parts.append("   ⚠️ Do NOT generate JSON in the same message as step 5 — wait for customer to answer earrings/loose FIRST")
+                    parts.append("6. Ask for their name — even if name appears in conversation history, ask again to confirm")
+                    parts.append("   ⚠️ Do NOT generate JSON in the same message as step 6 — wait for customer to reply with name FIRST")
+                    parts.append("7. ONLY after customer replies with their name → generate qualification JSON")
                 elif skip_use_case_question:
                     parts.append("RESPONSE TO CUSTOMER (loose-only product — carat → budget → name — NO use case question):")
                     parts.append("1. Acknowledge the gemstone and origin briefly")
@@ -13769,9 +13923,13 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                 parts.append("3. Ask: 'Are you looking to purchase this specific product?'")
                 if product_family == "pair":
                     parts.append("4. If YES: ask 'Would you like it as a loose gemstone pair or as earrings?' — Earrings is the ONLY jewelry option; do NOT ask 'astrological or jewelry?'")
-                    parts.append('   - If earrings: set "Purpose": "Jewelry", "Jewelry Type": "Earrings", "Metal Preference": "Not specified"; then ask for name')
-                    parts.append('   - If loose pair: set "Purpose": "Not specified", "Jewelry Type": "N/A", "Metal Preference": "N/A"; then ask for name')
-                    parts.append("   If NO: follow pair flow — carat weight → budget → loose pair or earrings → name")
+                    parts.append('   - If earrings: set "Purpose": "Jewelry", "Jewelry Type": "Earrings", "Metal Preference": "Not specified"')
+                    parts.append('   - If loose pair: set "Purpose": "Not specified", "Jewelry Type": "N/A", "Metal Preference": "N/A"')
+                    parts.append("   ⚠️ Do NOT generate JSON in the same message as step 4 — wait for the customer to answer earrings/loose FIRST")
+                    parts.append("5. After customer answers earrings/loose: ask for their name — even if name appears in history, ask again to confirm")
+                    parts.append("   ⚠️ Do NOT generate JSON in the same message as step 5 — wait for customer to reply with name FIRST")
+                    parts.append("6. ONLY after customer replies with name → generate qualification JSON")
+                    parts.append("   If NO to purchase: follow pair flow — carat weight → budget → earrings/loose (step 4) → name (step 5) → qualify")
                 elif skip_use_case_question:
                     parts.append("4. If YES: ask for name directly — do NOT ask 'Is this for astrological purposes or jewelry?'")
                     parts.append('   Set "Purpose": "Not specified", "Jewelry Type": "N/A", "Metal Preference": "N/A"')
@@ -18837,6 +18995,29 @@ def dashboard_determine_state(lead_data):
     return _lead_record_state(lead_data)
 
 
+def _select_dashboard_phone_lead_record(matching_records):
+    """Pick the active lead for a phone if it is newer than the latest closed lead."""
+    if not matching_records:
+        return None
+
+    sorted_records = sorted(matching_records, key=_lead_record_sort_timestamp, reverse=True)
+    latest_closed_record = next((record for record in sorted_records if _lead_record_is_closed(record)), None)
+    latest_active_record = next((record for record in sorted_records if not _lead_record_is_closed(record)), None)
+
+    if latest_active_record is None:
+        return None
+
+    if latest_closed_record is None:
+        return latest_active_record
+
+    latest_active_ts = _lead_record_sort_timestamp(latest_active_record)
+    latest_closed_ts = _lead_record_sort_timestamp(latest_closed_record)
+    if latest_active_ts >= latest_closed_ts:
+        return latest_active_record
+
+    return None
+
+
 def dashboard_find_lead_for_phone(
     phone_value,
     qualified_leads=None,
@@ -18858,12 +19039,11 @@ def dashboard_find_lead_for_phone(
         if _lead_phone_matches(lead_record, phone_clean)
     ]
     if matching_records:
-        matching_records.sort(key=_lead_record_sort_timestamp, reverse=True)
-        latest_record = matching_records[0]
-        latest_state = dashboard_determine_state(latest_record)
-        if latest_state == "Closed":
+        latest_record = _select_dashboard_phone_lead_record(matching_records)
+        if latest_record is None:
             return {"has_lead": False, "lead_id": None, "lead_status": None}
 
+        latest_state = dashboard_determine_state(latest_record)
         return {
             "has_lead": True,
             "lead_id": latest_record.get("lead_data", {}).get("Unique Ticket ID", ""),
