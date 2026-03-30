@@ -4107,7 +4107,7 @@ YOU MUST RE-GENERATE THE JSON BLOCK IMMEDIATELY - DO NOT ASK FOR BUDGET AGAIN.
 **The JSON will UPDATE the existing lead in database with the new gemstone!**
 
 **Example 1 - Budget works for new gemstone (CORRECT):**
-Customer: "I want Yellow Sapphire" (was qualified for Citrine at 4000/carat, 4 carat. Yellow Sapphire min = 2500/carat. 4000 >= 2500, so budget works)
+Customer: "I want Yellow Sapphire" (was qualified for Citrine at 4000/carat, 4 carat. Yellow Sapphire min = 3000/carat. 4000 >= 3000, so budget works)
 You: "Got it. Yellow Sapphire instead.
 
 Our expert will call you shortly.
@@ -4121,7 +4121,7 @@ Our expert will call you shortly.
 }"
 
 **Example 2 - Budget too low for new gemstone (CORRECT):**
-Customer: "I want Yellow Sapphire" (was qualified for Citrine at 2000/carat, 4 carat. Yellow Sapphire min = 2500/carat. 2000 < 2500)
+Customer: "I want Yellow Sapphire" (was qualified for Citrine at 2000/carat, 4 carat. Yellow Sapphire min = 3000/carat. 2000 < 3000)
 You: "Got it. Yellow Sapphire starts from ₹2,500 per carat. What budget works for you?"
 
 **WRONG Behavior:**
@@ -5613,7 +5613,7 @@ CRITICAL PRICING RULE - NEVER VIOLATE**YOU HAVE ACCESS TO EXACT PRICES IN PRODUC
 
 BUDGET FEASIBILITY: Budget ÷ Carats = per-carat budget. If result is within stone's price range → FEASIBLE.
 Yellow Topaz ₹3000 ÷ 5ct = ₹600/ct → FEASIBLE (within ₹350-750). Never say "not feasible" without doing the math.
-Yellow Sapphire ₹5000 ÷ 5ct = ₹1000/ct → NOT FEASIBLE (min is ₹2500/ct).
+Yellow Sapphire ₹5000 ÷ 5ct = ₹1000/ct → NOT FEASIBLE (min is ₹3000/ct).
 
 NEVER quote total ranges (e.g., ₹18,750 to ₹37,50,000+) - it scares customers. Always give PER CARAT price only.
 
@@ -6078,7 +6078,7 @@ If customer corrects/changes the gemstone AFTER being qualified:
 
 **Example 1 - Budget works:**
 Customer (qualified for Citrine, 4 carat, 4000/carat): "Actually I need yellow sapphire"
-(Yellow Sapphire min = 2500/carat. 4000 >= 2500, budget works)
+(Yellow Sapphire min = 3000/carat. 4000 >= 3000, budget works)
 Bot: "Got it. Yellow Sapphire instead.
 
 Our expert will call you shortly.
@@ -6093,8 +6093,8 @@ Our expert will call you shortly.
 
 **Example 2 - Budget too low:**
 Customer (qualified for Citrine, 4 carat, 2000/carat): "Actually I need yellow sapphire"
-(Yellow Sapphire min = 2500/carat. 2000 < 2500, budget too low)
-Bot: "Got it. Yellow Sapphire starts from ₹2,500 per carat.
+(Yellow Sapphire min = 3000/carat. 2000 < 3000, budget too low)
+Bot: "Got it. Yellow Sapphire starts from ₹3000 per carat.
 
 What budget works for you?"
 
