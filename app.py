@@ -2841,7 +2841,7 @@ PRODUCT_PRICES = {
     },
     "JASPER": {
         "min_price_per_carat": 100,
-        "max_price_per_carat": "1000+",
+        "max_price_per_carat": "300+",
         "notes": "Opaque chalcedony. Decorative use."
     },
     "LARIMAR": {
@@ -3217,6 +3217,141 @@ def get_currency_symbol(currency_code):
         "EGP": "E£", "NGN": "₦", "KES": "KSh", "GHS": "₵"
     }
     return symbols.get(currency_code, currency_code)
+
+
+def format_money(amount, currency_code: str) -> str:
+    """Format a numeric amount with the appropriate currency symbol."""
+    symbol = get_currency_symbol(currency_code)
+    if currency_code == "INR":
+        return f"{symbol}{amount:,.0f}"
+    return f"{symbol}{amount:,.2f}"
+
+
+def detect_special_product_pricing(
+    text: str = "",
+    scraped_data: dict | None = None,
+) -> dict | None:
+    """Return exact product pricing config when a known special product is detected."""
+    haystacks = []
+    if text:
+        haystacks.append(text.upper())
+
+    if scraped_data:
+        for field_name in ("name", "sku", "gemstone"):
+            field_value = scraped_data.get(field_name)
+            if field_value:
+                haystacks.append(str(field_value).upper())
+
+    if not haystacks:
+        return None
+
+    for product in SPECIAL_PRODUCT_PRICING.values():
+        if any(alias in haystack for haystack in haystacks for alias in product["aliases"]):
+            return product
+
+    return None
+
+
+def build_special_product_pricing_block(product: dict, currency_code: str = "INR") -> str:
+    """Build an authoritative pricing block for an exact product."""
+    lines = [
+        "[PRODUCT PRICING INFO]",
+        f"Specific Product: {product['name']}",
+        f"SKU: {product['sku']}",
+        "Pricing Type: Tiered per-carat pricing for this exact product",
+        f"Starting Price (INR): {format_money(product['starting_price_inr'], 'INR')} per carat",
+    ]
+
+    if currency_code != "INR":
+        converted_start = convert_inr_to_currency(product["starting_price_inr"], currency_code)
+        lines.append(
+            f"Starting Price ({currency_code}): {format_money(converted_start, currency_code)} per carat"
+        )
+
+    lines.append("Exact Website Pricing (INR):")
+    for tier in product["pricing_tiers_inr"]:
+        if tier["call_for_price"]:
+            lines.append(f"- {tier['label']}: Call for Price")
+        else:
+            lines.append(
+                f"- {tier['label']}: {format_money(tier['price_inr'], 'INR')} per carat"
+            )
+
+    if currency_code != "INR":
+        lines.append(f"Converted Pricing ({currency_code}):")
+        for tier in product["pricing_tiers_inr"]:
+            if tier["call_for_price"]:
+                lines.append(f"- {tier['label']}: Call for Price")
+            else:
+                converted_tier_price = convert_inr_to_currency(tier["price_inr"], currency_code)
+                lines.append(
+                    f"- {tier['label']}: {format_money(converted_tier_price, currency_code)} per carat"
+                )
+
+    lines.extend(
+        [
+            "Instruction:",
+            "- Use this exact table instead of generic Red Coral pricing.",
+            "- This is per-carat pricing, NOT a total product price and NOT the customer's budget.",
+            "- Ask carat weight first, then budget, then use case, then name.",
+            "- If customer wants 15+ carat for this product, say pricing is on request and ask if they want to speak with our executive.",
+        ]
+    )
+
+    if product.get("notes"):
+        lines.append(f"Note: {product['notes']}")
+
+    return "\n".join(lines)
+
+
+def classify_special_product_family(product_name: str = "", extra_text: str = "") -> dict:
+    """Classify product families that need custom qualification behavior."""
+    combined_text = f"{product_name} {extra_text}".lower()
+    normalized = re.sub(r"\s+", " ", combined_text).strip()
+
+    if re.search(r"\bpair\b", normalized):
+        return {
+            "product_family": "pair",
+            "product_family_label": "gemstone pair",
+            "skip_use_case_question": True,
+            "available_product_forms": ["Loose Gemstone Pair", "Earrings"],
+            "allowed_jewelry_types": ["Earrings"],
+            "specific_product_followup_question": "Would you like it as a loose gemstone pair or as earrings?",
+        }
+
+    if re.search(r"\blayouts?\b", normalized):
+        return {
+            "product_family": "layout",
+            "product_family_label": "layout",
+            "skip_use_case_question": True,
+            "available_product_forms": ["Loose Gemstones Only"],
+            "allowed_jewelry_types": [],
+            "specific_product_followup_question": "May I have your name?",
+        }
+
+    if re.search(r"\bset\b", normalized):
+        return {
+            "product_family": "set",
+            "product_family_label": "set",
+            "skip_use_case_question": True,
+            "available_product_forms": ["Loose Gemstones Only"],
+            "allowed_jewelry_types": [],
+            "specific_product_followup_question": "May I have your name?",
+        }
+
+    if re.search(r"\bcarv(?:ed|ing)\b", normalized) or any(
+        keyword in normalized for keyword in ["ganesha", "buddha"]
+    ):
+        return {
+            "product_family": "carved",
+            "product_family_label": "carved gemstone",
+            "skip_use_case_question": True,
+            "available_product_forms": ["Loose Gemstone Only"],
+            "allowed_jewelry_types": [],
+            "specific_product_followup_question": "May I have your name?",
+        }
+
+    return {}
 
 
 def get_product_price_info(gemstone_name, currency_code="INR"):
@@ -3872,8 +4007,11 @@ Is this for astrological purposes or for jewelry?"
 - Maximum 2-3 sentences, then break with "\n\n"
 
 PRODUCT PAGE PRICE RULE (see full details in PRODUCT PAGE SCREENSHOTS section below)
-If conversation contains [Product Page Screenshot] with "Price:", NEVER ask for budget.
+If conversation contains [Product Page Screenshot] with "Price:" AND is_per_carat_price is FALSE, NEVER ask for budget.
+If the screenshot contains "Pricing Table", "Starting Price", or is_per_carat_price is TRUE, then it is per-carat/slab pricing and you MUST ask: carat weight â†’ budget â†’ use case â†’ name.
 Ask use case → name. Price shown = customer's budget. Convert to INR for JSON "Budget" field.
+If Product Name contains "Pair", skip generic use case and ask whether they want a loose gemstone pair or earrings.
+If Product Name contains "Layout", "Set", or "Carving/Carved", skip the generic use-case question for that product.
 
 BUDGET LOOP PREVENTION — CRITICAL:
 If you have asked for budget more than once and the customer responds with phrases like:
@@ -4997,16 +5135,44 @@ Currency: NZD
 Origin: Thailand
 Website: GemPundit
 
+Or for a tiered per-carat page:
+[Product Page Screenshot]
+Product Name: Red Coral Ganesha - Premium
+SKU: GEM-RCOR-FANCY-PREM
+Gemstone: Red Coral
+Starting Price: Rs.2,400 per carat
+Currency: INR
+Pricing Table:
+- 5-8 Carat: Rs.2,400 per carat
+- 9-15 Carat: Rs.3,000 per carat
+- 15+ Carat: Call for Price
+Website: GemPundit
+Price Type: Tiered per-carat pricing
+is_per_carat_price: TRUE
+
 **MANDATORY FLOW FOR GEMPUNDIT PRODUCT PAGES:**
 
 When you see [Product Page Screenshot] with Website: GemPundit:
-- Extract "Price:", convert to INR, use as budget in JSON
+- If is_per_carat_price is FALSE: extract "Price:", convert to INR, use as budget in JSON
+- If is_per_carat_price is TRUE OR a Pricing Table is present: this is browsing data, not the customer's budget
+- For tiered/per-carat pages: mention the relevant per-carat rate or table briefly, then ask carat â†’ budget â†’ use case â†’ name
+- If a tier says "Call for Price" (for example 15+ Carat), tell them that tier is priced on request
 - Acknowledge product → Ask "Are you looking to purchase this specific product?"
 - If YES → ask use case → name → qualify (price = budget, carat already known)
 - If NO → standard flow: carat → budget → use case → name → qualify
 - Include: "Budget": "₹[converted]", "Budget Source": "Product page price" (only if customer said YES)
 
 **EXAMPLE CONVERSATION — Customer says YES:**
+SPECIAL PRODUCT PAGE TYPES:
+- If Product Name includes "Pair": do NOT ask generic "astrological or jewelry?" for that specific product
+- Pair products have only one jewelry option: Earrings
+- For pair products, ask: "Would you like it as a loose gemstone pair or as earrings?"
+- If they choose earrings, set "Purpose": "Jewelry", "Jewelry Type": "Earrings", and "Metal Preference": "Not specified"
+- If they choose loose pair, set "Jewelry Type": "N/A" and "Metal Preference": "N/A"
+- If Product Name includes "Layout", "Set", or "Carving/Carved": no ready jewelry option is available for that product
+- For layouts, sets, and carved gemstone products, skip the generic use-case question entirely
+- If they want that specific layout/set/carved product, ask for name directly and set "Jewelry Type": "N/A" and "Metal Preference": "N/A"
+
 Customer sends: [Screenshot of Yellow Sapphire 8.90ct for NZ$277.50]
 
 System provides you with:
@@ -5033,6 +5199,26 @@ Bot: "May I have your name?"
 Customer: "No, I want a bigger one"
 Bot: "Sure! What carat weight are you looking for?"
 → continue standard flow: carat → budget → use case → name
+
+**EXAMPLE â€” Tiered per-carat page (Red Coral Ganesha - Premium):**
+System provides you with:
+[Product Page Screenshot]
+Product Name: Red Coral Ganesha - Premium
+SKU: GEM-RCOR-FANCY-PREM
+Gemstone: Red Coral
+Starting Price: Rs.2,400 per carat
+Pricing Table:
+- 5-8 Carat: Rs.2,400 per carat
+- 9-15 Carat: Rs.3,000 per carat
+- 15+ Carat: Call for Price
+Website: GemPundit
+Price Type: Tiered per-carat pricing
+is_per_carat_price: TRUE
+
+âœ… CORRECT RESPONSE:
+"I can see you're viewing the Red Coral Ganesha - Premium. The pricing is Rs.2,400 per carat for 5-8 carat and Rs.3,000 per carat for 9-15 carat.
+
+What carat weight are you looking for?"
 
 **HANDLING COMPETITOR PRODUCT PAGES:**
 If Website is NOT GemPundit (competitor):
@@ -5610,6 +5796,8 @@ IMPORTANT- The JSON is 100% INVISIBLE to the customer - it's extracted by the sy
 - ANY phrase that introduces the JSON
 
 PRODUCT PAGE PRICE IN JSON (see conversion rates in FOREIGN CURRENCY BUDGET HANDLING above)
+Only total-price screenshots (is_per_carat_price: FALSE) should be copied into the JSON Budget field.
+If the screenshot is per-carat/tiered (is_per_carat_price: TRUE or Pricing Table present), do NOT copy the shown rate into Budget unless the customer explicitly confirms a total budget.
 When lead has [Product Page Screenshot] price: convert to INR → put in "Budget" field. Never leave as "Not provided".
 Example: NZ$277.50 ÷ 0.0222 = ₹12,500 → "Budget": "12500"
 
@@ -7194,6 +7382,47 @@ CARVED_STONE_CONFIG = {
         "Other deity carvings", "Animal carvings", "Custom carvings"
     ],
     "alternative_message": "We only offer Ganesha carvings in Red Coral. For other gemstones or carvings, we can provide you with a loose certified gemstone, and you can get it carved from a local craftsman of your choice."
+}
+
+SPECIAL_PRODUCT_PRICING = {
+    "GEM-RCOR-FANCY-PREM": {
+        "name": "Red Coral Ganesha - Premium",
+        "sku": "GEM-RCOR-FANCY-PREM",
+        "aliases": [
+            "RED CORAL GANESHA - PREMIUM",
+            "RED CORAL GANESHA PREMIUM",
+            "GEM-RCOR-FANCY-PREM",
+        ],
+        "price_type": "tiered_per_carat",
+        "starting_price_inr": 2400,
+        "pricing_tiers_inr": [
+            {
+                "label": "5-8 Carat",
+                "min_carat": 5,
+                "max_carat": 8,
+                "price_inr": 2400,
+                "call_for_price": False,
+            },
+            {
+                "label": "9-15 Carat",
+                "min_carat": 9,
+                "max_carat": 15,
+                "price_inr": 3000,
+                "call_for_price": False,
+            },
+            {
+                "label": "15+ Carat",
+                "min_carat": 15,
+                "max_carat": None,
+                "price_inr": None,
+                "call_for_price": True,
+            },
+        ],
+        "notes": (
+            "This is a product-specific pricing table for the premium Red Coral Ganesha "
+            "carving. Use this exact table instead of generic Red Coral pricing."
+        ),
+    }
 }
 
 
@@ -9745,12 +9974,25 @@ B) A raw gemstone photo without text
 
 **IF THIS IS A PRODUCT PAGE SCREENSHOT** (has text, prices, website UI):
 Extract ALL visible information:
+- Product Name
+- SKU (if visible)
 - Gemstone Type (Ruby, Sapphire, etc.)
 - Carat Weight (look for text like "8.90 cts" or "8.90 carats")
 - Price (ANY price visible - look for currency symbols: $, ₹, £, €, NZ$, AUD, etc.)
 - Currency (USD, INR, NZD, AUD, GBP, EUR, etc.)
 - Origin (if mentioned)
 - Website/Brand (GemPundit, competitor, etc.)
+- Product Family if visible from the name: Pair, Layout, Set, Carved, or Single
+- Available Product Forms if visible: Loose Gemstone, Earrings, etc.
+- Price Type: total price OR per-carat price OR tiered per-carat pricing
+- Pricing Table if visible (for example 5-8 carat, 9-15 carat, 15+ carat)
+- is_per_carat_price: TRUE if page shows "per carat" or slab pricing; otherwise FALSE
+
+**VERY IMPORTANT FOR TIERED PRICING TABLES:**
+- If the page shows multiple slabs/tiers, extract EVERY visible tier exactly.
+- Keep "Call for Price" exactly if one tier says that.
+- DO NOT collapse a pricing table into one total price.
+- Treat "As Low As ..." plus a pricing table as per-carat pricing, not as a total product price.
 
 **FORMAT YOUR RESPONSE LIKE THIS FOR PRODUCT PAGES:**
 ```
@@ -9761,6 +10003,26 @@ Price: NZ$277.50
 Currency: NZD
 Origin: Thailand
 Website: GemPundit
+Price Type: Total price
+is_per_carat_price: FALSE
+```
+
+If the page has tiered/slab pricing, format it like this:
+```
+[PRODUCT_PAGE_SCREENSHOT]
+Product Name: Red Coral Ganesha - Premium
+SKU: GEM-RCOR-FANCY-PREM
+Gemstone: Red Coral
+Carving Type: Ganesha
+Starting Price: Rs.2,400 per carat
+Currency: INR
+Pricing Table:
+- 5-8 Carat: Rs.2,400 per carat
+- 9-15 Carat: Rs.3,000 per carat
+- 15+ Carat: Call for Price
+Website: GemPundit
+Price Type: Tiered per-carat pricing
+is_per_carat_price: TRUE
 ```
 
 **IF THIS IS A RAW GEMSTONE PHOTO** (no text, just the stone):
@@ -9774,9 +10036,11 @@ Describe the gemstone:
 - Look VERY carefully for ANY price information in the image
 - Prices are often on the RIGHT SIDE of product pages
 - Check all corners, headers, product details sections, price labels
+- Check for pricing tables with multiple columns or slabs
 - Currency symbols are often next to prices (₹, $, £, €, NZ$, AU$, AUD, CAD, SGD)
 - Look for patterns like: "NZ$277.50", "₹25,000", "$199.99", "AUD 450"
 - Scan ALL text visible in the image - prices might be in unexpected places
+- Also look for slab-pricing markers such as "As Low As", "per carat", "5-8 Carat", "9-15 Carat", "15+ Carat", and "Call for Price"
 - Carat weight is usually near the gemstone name or in specifications
 - If you see ANY number with a currency symbol, include it as Price
 - Common price locations: top right, below product image, in details table
@@ -10759,6 +11023,10 @@ If you see ANY of these phrases in the image, mark as [CALL_FOR_PRICE]:
 - No price displayed but text asking to contact for pricing
 - "Price on Request" or "POA" (Price on Application)
 
+**EXCEPTION FOR MIXED PRICING TABLES:**
+- If the page also shows numeric prices or tiered slab pricing, DO NOT mark the whole page as [CALL_FOR_PRICE]
+- Example: if 5-8 Carat and 9-15 Carat have numeric prices but 15+ Carat says "Call for Price", treat it as a normal product page with tiered pricing
+
 **FORMAT FOR CALL FOR PRICE PRODUCTS:**
 ```
 [CALL_FOR_PRICE]
@@ -10855,8 +11123,16 @@ For *Product Screenshots* (from any website):
   * **IF YOU SEE THE COLORFUL BUTTERFLY LOGO = GEMPUNDIT, NOT COMPETITOR!**
 - **IF ANY GemPundit indicator found**: Output "Website: GemPundit" and DO NOT use [COMPETITOR_PRODUCT] tag
 - **CRITICAL FOR GEMPUNDIT**: You MUST extract and include the price! Look for NZ$, AUD$, or any price shown. Output as "Price: [amount]"
+- If the page shows a pricing table/slabs, extract EVERY visible tier exactly and output:
+  * "Pricing Table:"
+  * one bullet per visible tier
+  * "Price Type: Tiered per-carat pricing"
+  * "is_per_carat_price: TRUE"
+- If the page says "per carat" or shows an "As Low As" rate, treat it as per-carat pricing, not a total product price
+- If the product name indicates Pair, Layout, Set, or Carving, extract that as "Product Family: [value]"
+- If selectable options are visible, extract them as "Available Product Forms: [value]"
 - **IF competitor site (BlueStone, CaratLane, Amazon, 9gem, Navratan, etc.)**: Mark as [COMPETITOR_PRODUCT] and extract price as "Competitor Price: [amount]"
-- Extract: gemstone type, weight (carats), color, cut specifications
+- Extract: product name, SKU, gemstone type, weight (carats), color, cut specifications
 - **ALWAYS output "Website: [name]"** to identify the source
 
 For *Competitor Product Images*:
@@ -10877,7 +11153,8 @@ For *Certificates*:
 *IMPORTANT INSTRUCTIONS:*
 - Be honest if you cannot identify something clearly
 - For product screenshots: extract gemstone details (type, weight, color, cut)
-- **FOR GEMPUNDIT**: Include "Price: [amount]" - this IS the customer's budget
+- **FOR GEMPUNDIT**: Include "Price: [amount]" for total-price pages, OR include "Starting Price" plus "Pricing Table" for tiered pages
+- If a GemPundit screenshot says "per carat" or includes a pricing table, output "is_per_carat_price: TRUE" and do NOT treat it as the customer's budget
 - **FOR COMPETITORS**: Include "Competitor Price: [amount]" - for reference, we still ask customer for budget
 - ALWAYS flag competitor product screenshots with [COMPETITOR_PRODUCT]
 - ALWAYS flag CAD/technical drawings with [CUSTOM_DESIGN_REQUEST]
@@ -10888,7 +11165,8 @@ For *Certificates*:
 **DETECTING CAD/CUSTOM DESIGNS**: If you see grid lines, measurement annotations (numbers with units like mm, ct), wireframe outlines, coordinate axes, technical diagrams, or 3D CAD renderings = CUSTOM DESIGN REQUEST
 
 **IF YOU SEE A PRICE IN THE IMAGE**: 
-- **FOR GEMPUNDIT PRODUCTS**: EXTRACT the price! Include "Price: [amount]" in your response. This IS their budget.
+- **FOR GEMPUNDIT PRODUCTS**: EXTRACT the price! For total-price pages use "Price: [amount]". For per-carat/slab pages use "Starting Price: [amount]" plus the full pricing table.
+- For GemPundit per-carat/slab pages, include "Price Type: Tiered per-carat pricing" (or "Per-carat pricing") and "is_per_carat_price: TRUE".
 - **FOR COMPETITOR PRODUCTS**: EXTRACT the price! Include "Competitor Price: [amount]" in your response. We'll still ask customer for their budget.
 
 **MANDATORY OUTPUT FORMAT FOR PRODUCT SCREENSHOTS**:
@@ -10911,11 +11189,34 @@ If you cannot identify the website → Output "Website: Unknown"
 ```
 [Product Page Screenshot]
 Website: GemPundit
+- Product Name: [if visible]
+- SKU: [if visible]
+- Product Family: [Pair / Layout / Set / Carved / Single]
+- Available Product Forms: [if visible]
 - Gemstone Type: [type]
 - Weight: [X] Carats
 - Color: [color]
 - Price: [NZ$XXX.XX or AUD$XXX.XX] ← MUST INCLUDE THIS!
 - Origin: [if visible]
+- Price Type: [Total price OR Per-carat pricing OR Tiered per-carat pricing]
+- is_per_carat_price: [TRUE/FALSE]
+```
+
+If the page shows slab pricing, use this richer format:
+```
+[Product Page Screenshot]
+Website: GemPundit
+- Product Name: Red Coral Ganesha - Premium
+- SKU: GEM-RCOR-FANCY-PREM
+- Gemstone Type: Red Coral
+- Carving Type: Ganesha
+- Starting Price: Rs.2,400 per carat
+- Pricing Table:
+  - 5-8 Carat: Rs.2,400 per carat
+  - 9-15 Carat: Rs.3,000 per carat
+  - 15+ Carat: Call for Price
+- Price Type: Tiered per-carat pricing
+- is_per_carat_price: TRUE
 ```
 
 **CRITICAL TAGGING RULES**
@@ -11778,6 +12079,13 @@ def parse_product(html: str, url: str, phone: str = None) -> dict:
 
     # Detect sample/display products — identified by "AAA Quality" in the product name
     # These are not for sale; we need to redirect the customer to a real product
+    product_family_info = classify_special_product_family(out.get("name", ""), url)
+    if product_family_info:
+        out.update(product_family_info)
+        logger.info(
+            f"Product family detected: {out['product_family']} for {out.get('name', url)}"
+        )
+
     if out.get("name") and re.search(r'\bAAA\s+Qual', out["name"], re.I):
         out["is_sample_product"] = True
         logger.info(f"🧪 Sample product detected: {out['name']}")
@@ -12655,6 +12963,8 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
 
     
     if data.get("type") == "product":
+        product_family = data.get("product_family")
+        skip_use_case_question = data.get("skip_use_case_question", False)
         parts = ["[PRODUCT DETAILS FROM URL - USER IS VIEWING THIS SPECIFIC PRODUCT]"]
         parts.append("IMPORTANT: Customer is looking at THIS EXACT product. Confirm the details.")
         parts.append("")
@@ -12677,6 +12987,18 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
             parts.append(f"Treatment: {data['treatment']}")
         if data.get("certification"):
             parts.append(f"Certification / Lab Report: {data['certification']}")
+        if data.get("product_family"):
+            parts.append(f"Product Family: {data['product_family'].title()}")
+        if data.get("available_product_forms"):
+            parts.append(
+                "Available Product Forms: " + ", ".join(data["available_product_forms"])
+            )
+        if data.get("allowed_jewelry_types"):
+            parts.append(
+                "Available Jewelry Type(s): " + ", ".join(data["allowed_jewelry_types"])
+            )
+        if data.get("skip_use_case_question"):
+            parts.append("Skip Generic Use-Case Question: TRUE")
 
         parts.append("")
 
@@ -12746,21 +13068,63 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                 parts.append("4. Then ask: 'What budget range are you considering?' — DO NOT skip this")
                 parts.append("5. Then ask: 'Is this for astrological purposes or jewelry?'")
                 parts.append("6. Then ask for name")
+                if product_family == "pair":
+                    parts.append("PAIR PRODUCT OVERRIDE:")
+                    parts.append("- These instructions override the generic product flow for this product family")
+                    parts.append("- Do NOT ask generic 'astrological or jewelry?' for gemstone pair products")
+                    parts.append("- The only jewelry option is Earrings")
+                    parts.append("- After budget, ask: 'Would you like a loose gemstone pair or earrings?'")
+                    parts.append('- If they choose earrings, set "Purpose": "Jewelry", "Jewelry Type": "Earrings", and "Metal Preference": "Not specified"')
+                    parts.append('- If they choose a loose pair, set "Purpose": "Not specified", "Jewelry Type": "N/A", and "Metal Preference": "N/A" unless customer explicitly states otherwise')
+                    parts.append("- Ask for name after that")
+                elif skip_use_case_question:
+                    parts.append("LOOSE-ONLY PRODUCT OVERRIDE:")
+                    parts.append("- Do NOT ask: 'Is this for astrological purposes or jewelry?'")
+                    parts.append('- Ask for name after budget and set "Purpose": "Not specified", "Jewelry Type": "N/A", and "Metal Preference": "N/A" unless customer explicitly states otherwise')
             else:
                 parts.append("Note: This is the TOTAL PRICE for this specific product (is_per_carat_price: FALSE)")
                 parts.append("")
                 parts.append("RESPONSE TO CUSTOMER:")
                 parts.append("1. Confirm the product details (gemstone, weight, origin)")
                 parts.append(f"2. Mention the total price: {currency_symbol}{price:,.2f} ({currency})")
-                parts.append("3. Ask: 'Are you looking to purchase this specific product?'")
-                parts.append("4. If YES → price IS their budget, ask: 'Is this for astrological purposes or jewelry?' → then name → qualify")
-                parts.append("5. If NO → standard flow: 'What carat weight are you looking for?' → budget → use case → name")
+                if product_family == "pair":
+                    parts.append("PAIR PRODUCT OVERRIDE:")
+                    parts.append("- Do NOT ask generic 'astrological or jewelry?' for gemstone pair products")
+                    parts.append("- The only jewelry option is Earrings")
+                    parts.append("3. Ask: 'Are you looking to purchase this specific product?'")
+                    parts.append("- If YES, ask: 'Would you like it as a loose gemstone pair or as earrings?'")
+                    parts.append('- If they choose earrings, set "Purpose": "Jewelry", "Jewelry Type": "Earrings", and "Metal Preference": "Not specified"')
+                    parts.append('- If they choose a loose pair, set "Purpose": "Not specified", "Jewelry Type": "N/A", and "Metal Preference": "N/A" unless customer explicitly states otherwise')
+                    parts.append("- Ask for name after that")
+                    parts.append("- If NO, follow pair flow: carat weight -> budget -> loose gemstone pair or earrings -> name")
+                elif skip_use_case_question:
+                    parts.append("LOOSE-ONLY PRODUCT OVERRIDE:")
+                    parts.append("- These instructions override the generic product flow for this product family")
+                    parts.append("- Do NOT ask: 'Is this for astrological purposes or jewelry?' for layouts, sets, or carved products")
+                    parts.append("3. Ask: 'Are you looking to purchase this specific product?'")
+                    parts.append('- If YES, ask for name directly and set "Purpose": "Not specified", "Jewelry Type": "N/A", and "Metal Preference": "N/A" unless customer explicitly states otherwise')
+                    parts.append("- If NO, follow loose-only flow: carat weight -> budget -> name")
+                else:
+                    parts.append("3. Ask: 'Are you looking to purchase this specific product?'")
+                    parts.append("4. If YES -> price IS their budget, ask: 'Is this for astrological purposes or jewelry?' -> then name -> qualify")
+                    parts.append("5. If NO -> standard flow: 'What carat weight are you looking for?' -> budget -> use case -> name")
         else:
             # Price not available - proceed without price
             parts.append("")
             parts.append("RESPONSE TO CUSTOMER:")
             parts.append("1. Confirm the product details (gemstone, weight, origin)")
-            parts.append("2. Follow standard flow: carat weight → budget → use case → name")
+            if product_family == "pair":
+                parts.append("PAIR PRODUCT OVERRIDE:")
+                parts.append("- These instructions override the generic product flow for this product family")
+                parts.append("- Do NOT ask generic 'astrological or jewelry?' because the only jewelry option is Earrings")
+                parts.append("- Follow pair flow instead: carat weight -> budget -> loose gemstone pair or earrings -> name")
+            elif skip_use_case_question:
+                parts.append("LOOSE-ONLY PRODUCT OVERRIDE:")
+                parts.append("- These instructions override the generic product flow for this product family")
+                parts.append("- Do NOT ask generic 'astrological or jewelry?' for layouts, sets, or carved gemstone products")
+                parts.append("- Follow loose-only flow instead: carat weight -> budget -> name")
+            else:
+                parts.append("2. Follow standard flow: carat weight -> budget -> use case -> name")
             parts.append("Note: Price information not available from URL - ask for budget during qualification")
         
         return "\n".join(parts)
@@ -12798,6 +13162,8 @@ def apply_product_page_safety_filter(output_text: str, messages: list, phone: st
         is_competitor_product = False
         gemstone_from_page = None
         carat_from_page = None
+        product_name_from_page = None
+        product_page_text = None
         
         logger.info(f"🔍 Safety filter checking {len(messages)} messages for phone {phone}")
         
@@ -12845,11 +13211,14 @@ def apply_product_page_safety_filter(output_text: str, messages: list, phone: st
                 
                 if (is_gempundit_page or has_gempundit_indicators) and has_gemstone_details:
                     has_gempundit_product = True
+                    product_page_text = content
                     # Try to extract gemstone name - strip markdown first
                     for line in content.split("\n"):
                         line_clean = line.replace("**", "")  # Remove markdown bold
                         if "Gemstone Type:" in line_clean or line_clean.strip().startswith("Gemstone:"):
                             gemstone_from_page = line_clean.split(":")[-1].strip()
+                        if "Product Name:" in line_clean:
+                            product_name_from_page = line_clean.split(":", 1)[-1].strip()
                         if "Weight:" in line_clean or "carat" in line.lower():
                             if "carat" in line.lower():
                                 carat_from_page = line.replace("**", "").strip()
@@ -12896,6 +13265,21 @@ def apply_product_page_safety_filter(output_text: str, messages: list, phone: st
             logger.warning(f"BLOCKED: GPT asked for budget despite GemPundit product page!")
             logger.warning(f"Original output: {output_text}")
             logger.warning(f"Detected GemPundit product: {gemstone_from_page}, {carat_from_page}")
+
+            family_info = classify_special_product_family(
+                product_name_from_page or gemstone_from_page or "",
+                " ".join(
+                    filter(
+                        None,
+                        [
+                            product_page_text,
+                            product_name_from_page,
+                            gemstone_from_page,
+                            carat_from_page,
+                        ],
+                    )
+                ),
+            )
             
             # Replace with correct response
             if gemstone_from_page:
@@ -12905,8 +13289,20 @@ def apply_product_page_safety_filter(output_text: str, messages: list, phone: st
                     gemstone_text = "gemstone"
             else:
                 gemstone_text = "gemstone"
-                
-            replacement = f"I can see you're interested in this beautiful {gemstone_text}.\n\nIs this for astrological purposes or jewelry?"
+
+            if family_info.get("product_family") == "pair":
+                replacement = (
+                    f"I can see you're interested in this beautiful {gemstone_text} pair.\n\n"
+                    "Would you like it as a loose gemstone pair or as earrings?"
+                )
+            elif family_info.get("skip_use_case_question"):
+                label = family_info.get("product_family_label", "product")
+                replacement = (
+                    f"I can see you're interested in this {label}.\n\n"
+                    "Are you looking to purchase this specific product?"
+                )
+            else:
+                replacement = f"I can see you're interested in this beautiful {gemstone_text}.\n\nIs this for astrological purposes or jewelry?"
             
             logger.warning(f"Replaced with: {replacement}")
             return replacement
@@ -12935,6 +13331,8 @@ def build_scraped_data_fallback_reply(scraped_data: dict) -> str:
         carat = scraped_data.get("carat")
         unit = scraped_data.get("unit", "carat")
         origin = scraped_data.get("origin")
+        product_family = scraped_data.get("product_family")
+        skip_use_case_question = scraped_data.get("skip_use_case_question", False)
 
         details = []
         if gemstone:
@@ -12967,6 +13365,12 @@ def build_scraped_data_fallback_reply(scraped_data: dict) -> str:
                     price_line = f"Price shown: {price} ({currency})."
         else:
             price_line = "Price is not visible from this page."
+
+        if product_family == "pair":
+            return f"{intro}\n\n{price_line}\n\nWould you like it as a loose gemstone pair or as earrings?"
+
+        if skip_use_case_question:
+            return f"{intro}\n\n{price_line}\n\nAre you looking to purchase this specific product?"
 
         return f"{intro}\n\n{price_line}\n\nIs this for astrological purposes or jewelry?"
 
@@ -13124,8 +13528,19 @@ def call_openai_with_websearch(user_text: str, context: list, scraped_data: dict
             return {"output_text": local_reply}
 
         enhanced_user_text = user_text
+        special_product = detect_special_product_pricing(original_user_text, scraped_data)
 
-        if gemstone_mentioned:
+        if special_product:
+            special_pricing_block = build_special_product_pricing_block(
+                special_product,
+                currency_code,
+            )
+            enhanced_user_text = f"{user_text}\n\n{special_pricing_block}"
+            logger.info(
+                f"Injected exact pricing info for {special_product['sku']} in {currency_code}"
+            )
+
+        if not special_product and gemstone_mentioned:
             price_info = get_product_price_info(gemstone_mentioned, currency_code)
             if price_info:
                 formatted_price = format_price_range(price_info, include_origin_notes=is_origin_query)
@@ -13309,9 +13724,13 @@ IMPORTANT: After generating this JSON:
 9. ✅ ABSURD BUDGET: If customer confirmed absurd budget (e.g., ₹500 for Paraiba), did I EDUCATE them about realistic prices + ask what they can afford BEFORE disqualifying? (MANDATORY!)
 
 **PRODUCT PAGE PRICE EXTRACTION - SELF-CHECK**
+Only total-price screenshots (is_per_carat_price: FALSE) should flow into JSON Budget.
+If is_per_carat_price is TRUE or a Pricing Table is present, the shown rate is browsing data, not the customer's Budget.
 Before finalizing qualification JSON, ask yourself:
 - Is there [Product Page Screenshot] with "Price:" in conversation history?
+- Is it a total-price screenshot or a per-carat/tiered screenshot?
 - If YES: Did I put that price (converted to INR) in the "Budget" field?
+- If it is per-carat/tiered: Did I avoid copying the shown rate into Budget?
 - If you left Budget as "Not provided" when price exists → YOU FAILED
 
 ⚠ DISQUALIFICATION DETECTION:
@@ -15784,7 +16203,27 @@ def webhook_handler():
                                         
                                         # FALLBACK: Check for call for price text patterns even without tag
                                         analysis_lower = analysis.lower()
-                                        if not is_call_for_price and any([
+                                        has_tiered_pricing = any([
+                                            "pricing table" in analysis_lower,
+                                            "starting price:" in analysis_lower,
+                                            "is_per_carat_price: true" in analysis_lower,
+                                            "5-8 carat" in analysis_lower,
+                                            "9-15 carat" in analysis_lower,
+                                            "15+ carat" in analysis_lower,
+                                        ])
+                                        has_numeric_price = bool(
+                                            re.search(r"(rs\\.?|₹|\\$|nz\\$|aud\\$)\\s*\\d", analysis_lower)
+                                        )
+
+                                        has_numeric_price = bool(
+                                            re.search(r"(?:rs\.?|[â‚¹$]|nz\$|aud\$)\s*\d", analysis_lower)
+                                        )
+
+                                        has_numeric_price = bool(
+                                            re.search(r"(?:rs\.?|inr|nz\$|aud\$|\$)\s*\d", analysis_lower)
+                                        )
+
+                                        if not is_call_for_price and not (has_tiered_pricing and has_numeric_price) and any([
                                             "exclusive and rare category" in analysis_lower,
                                             "starts from usd 30,000" in analysis_lower,
                                             "starts from usd 30000" in analysis_lower,
