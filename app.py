@@ -3313,7 +3313,7 @@ def classify_special_product_family(product_name: str = "", extra_text: str = ""
         return {
             "product_family": "pair",
             "product_family_label": "gemstone pair",
-            "skip_use_case_question": True,
+            "skip_use_case_question": False,
             "available_product_forms": ["Loose Gemstone Pair", "Earrings"],
             "allowed_jewelry_types": ["Earrings"],
             "specific_product_followup_question": "Would you like it as a loose gemstone pair or as earrings?",
