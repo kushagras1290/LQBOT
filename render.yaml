@@ -6,7 +6,7 @@ services:
     startCommand: gunicorn greet:app --bind 0.0.0.0:$PORT --workers 2 --timeout 120
     envVars:
       - key: PYTHON_VERSION
-        value: 3.11.6
+        value: 3.13.6
       - key: GREEN_API_ID_INSTANCE
         sync: false
       - key: GREEN_API_TOKEN_INSTANCE

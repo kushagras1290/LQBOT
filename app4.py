@@ -12,7 +12,7 @@ from threading import Timer
 from concurrent.futures import ThreadPoolExecutor
 import requests
 import pandas as pd
-from flask import Flask, request, jsonify, Response, redirect, send_file
+from flask import Flask, request, jsonify, Response, redirect, send_file, render_template_string
 from dotenv import load_dotenv
 import re
 from openai import OpenAI
@@ -82,9 +82,9 @@ else:
 
 # === GOOGLE SHEETS CONFIG ===
 # Render (cloud): set GOOGLE_CREDENTIAL_JSON_CONTENT = full JSON string of service account
-# Local / VPS:    set GOOGLE_CREDENTIALS_JSON = /path/to/service_account.json
+# Local / VPS:    set GOOGLE_CREDENTIAL_JSON = /path/to/service_account.json
 GOOGLE_SHEET_ID = os.getenv("GOOGLE_SHEET_ID", "")
-GOOGLE_CREDENTIALS_JSON = os.getenv("GOOGLE_CREDENTIALS_JSON", "")                  # file path (local)
+GOOGLE_CREDENTIAL_JSON = os.getenv("GOOGLE_CREDENTIAL_JSON", "")                  # file path (local)
 GOOGLE_CREDENTIAL_JSON_CONTENT = os.getenv("GOOGLE_CREDENTIAL_JSON_CONTENT", "")  # raw JSON (Render)
 _gsheet_client = None
 _gsheet_doc = None
@@ -94,7 +94,7 @@ def _init_gsheet():
 
     Credential resolution order:
       1. GOOGLE_CREDENTIAL_JSON_CONTENT  — raw JSON string (Render env var)
-      2. GOOGLE_CREDENTIALS_JSON          — file path (local / VPS)
+      2. GOOGLE_CREDENTIAL_JSON          — file path (local / VPS)
     """
     global _gsheet_client, _gsheet_doc
     if not _GSPREAD_AVAILABLE:
@@ -114,11 +114,11 @@ def _init_gsheet():
             # Render: credentials stored as raw JSON string env var
             info = json.loads(GOOGLE_CREDENTIAL_JSON_CONTENT)
             creds = GServiceCredentials.from_service_account_info(info, scopes=scopes)
-        elif GOOGLE_CREDENTIALS_JSON and os.path.exists(GOOGLE_CREDENTIALS_JSON):
+        elif GOOGLE_CREDENTIAL_JSON and os.path.exists(GOOGLE_CREDENTIAL_JSON):
             # Local / VPS: credentials stored as a file
-            creds = GServiceCredentials.from_service_account_file(GOOGLE_CREDENTIALS_JSON, scopes=scopes)
+            creds = GServiceCredentials.from_service_account_file(GOOGLE_CREDENTIAL_JSON, scopes=scopes)
         else:
-            logging.warning("Google Sheets: no credentials found — set GOOGLE_CREDENTIAL_JSON_CONTENT (Render) or GOOGLE_CREDENTIALS_JSON (local)")
+            logging.warning("Google Sheets: no credentials found — set GOOGLE_CREDENTIAL_JSON_CONTENT (Render) or GOOGLE_CREDENTIAL_JSON (local)")
             return None
 
         _gsheet_client = gspread.authorize(creds)
@@ -359,6 +359,8 @@ def extract_urls_from_conversation(context: list) -> list:
         if msg.get("role") == "user":
             content = msg.get("content", "")
             if isinstance(content, str):
+                # Strip WhatsApp bold/italic from URLs before extraction
+                content = strip_whatsapp_formatting_from_urls(content)
                 # Find all URLs in this message
                 found_urls = re.findall(url_pattern, content)
                 for url in found_urls:
@@ -984,33 +986,130 @@ PRODUCT_PRICES = {
         "notes": "High-end play-of-color higher"
     },
 
+    # Blue Sapphire family rounded from the latest sheet:
+    # nearest 1,000 below 100,000 INR and nearest 50,000 above 100,000 INR.
     "BLUE SAPPHIRE": {
         "min_price_per_carat": 3000,
-        "max_price_per_carat": "100000+",
-        "notes": "Kashmir/Burmese origins command premium"
+        "max_price_per_carat": "200000+",
+        "notes": "Standard Blue Sapphire inventory band; premium origins and variants command much higher prices."
     },
     "BLUE SAPPHIRE (NEELAM)": {
         "min_price_per_carat": 3000,
-        "max_price_per_carat": "100000+",
-        "notes": "Kashmir/Burmese origins command premium"
+        "max_price_per_carat": "200000+",
+        "notes": "Standard Blue Sapphire inventory band; premium origins and variants command much higher prices."
     },
     "PITMABARI NEELAM": {
         "min_price_per_carat": 3000,
-        "max_price_per_carat": "100000+",
-        "notes": "Same as Blue Sapphire"
+        "max_price_per_carat": "200000+",
+        "notes": "Same as Blue Sapphire."
     },
     "KASHMIR BLUE SAPPHIRE": {
         "min_price_per_carat": 500000,
         "max_price_per_carat": "1000000+"
     },
     "CORN FLOWER BLUE SAPPHIRE": {
-        "min_price_per_carat": 100000,
-        "max_price_per_carat": "500000+"
+        "min_price_per_carat": 150000,
+        "max_price_per_carat": "500000+",
+        "notes": "Cornflower Blue Sapphire premium band."
+    },
+    "CORNFLOWER BLUE SAPPHIRE": {
+        "min_price_per_carat": 150000,
+        "max_price_per_carat": "500000+",
+        "notes": "Cornflower Blue Sapphire premium band."
     },
     "CEYLON BLUE SAPPHIRE": {
         "min_price_per_carat": 5000,
-        "max_price_per_carat": "100000+",
+        "max_price_per_carat": "500000+",
         "notes": "Ceylon origin, premium quality. Starting range: 5,000-7,000 per carat"
+    },
+
+    # ── Blue Sapphire — Origin & Treatment Subcategories ─────────────────────
+    "BLUE SAPPHIRE - THAILAND (GLASS FILLED)": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "5000+",
+        "notes": "Glass-filled treatment. 75% of stock at or below ₹2,000/ct. Range: 500–5,000/ct"
+    },
+    "BLUE SAPPHIRE - MYANMAR": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "500000+",
+        "notes": "Burmese origin. 75% of stock at or below ₹6,000/ct. Range: 1,000–500000+/ct"
+    },
+    "BLUE SAPPHIRE - OTHERS": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "500000+",
+        "notes": "Mixed/unspecified origins. 75% of stock at or below ₹6,000/ct. Range: 1,000–500000+/ct"
+    },
+    "BLUE SAPPHIRE - MADAGASCAR": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "500000+",
+        "notes": "Madagascar origin. 75% of stock at or below ₹350,000/ct. Range: 1,000–500000+/ct"
+    },
+    "BLUE SAPPHIRE - ETHIOPIA": {
+        "min_price_per_carat": 7000,
+        "max_price_per_carat": "500000+",
+        "notes": "Ethiopian origin. 75% of stock at or below ₹500000+/ct. Range: 7,000–500000+/ct"
+    },
+    "BLUE SAPPHIRE - CAMBODIA": {
+        "min_price_per_carat": 175000,
+        "max_price_per_carat": "500000+",
+        "notes": "Cambodian origin. 75% of stock at or below ₹250,000/ct. Range: 173,000–243,000/ct"
+    },
+    "BLUE SAPPHIRE - THAILAND": {
+        "min_price_per_carat": 175000,
+        "max_price_per_carat": "500000+",
+        "notes": "Thai origin (unheated, non-glass-filled). 75% at or below ₹350,000/ct. Range: 173,000–401,000/ct"
+    },
+    "BLUE SAPPHIRE - AUSTRALIA": {
+        "min_price_per_carat": 500000,
+        "max_price_per_carat": "500000+",
+        "notes": "Australian origin. Premium tier."
+    },
+    "BLUE SAPPHIRE - SRI LANKA (BERYLLIUM-DIFFUSED)": {
+        "min_price_per_carat": 45000,
+        "max_price_per_carat": "55000+",
+        "notes": "Beryllium-diffused Ceylon. 75% at or below ₹53,000/ct. Range: 45,000–55,000/ct"
+    },
+
+    # ── Blue Sapphire (Heated) — Origin Subcategories ────────────────────────
+    "HEATED BLUE SAPPHIRE - SRI LANKA": {
+        "min_price_per_carat": 2000,
+        "max_price_per_carat": "500000+",
+        "notes": "Heated Ceylon. 75% of stock at or below ₹150,000/ct. Range: 2,000–500000+/ct"
+    },
+    "HEATED BLUE SAPPHIRE - OTHERS": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "500000+",
+        "notes": "Heated, mixed origins. 75% of stock at or below ₹28,000/ct. Range: 1,000–500000+/ct"
+    },
+    "HEATED BLUE SAPPHIRE - MYANMAR": {
+        "min_price_per_carat": 6000,
+        "max_price_per_carat": "17000+",
+        "notes": "Heated Burmese. 75% of stock at or below ₹15,000/ct. Range: 6,000–17,000/ct"
+    },
+    "HEATED BLUE SAPPHIRE - MADAGASCAR": {
+        "min_price_per_carat": 140000,
+        "max_price_per_carat": "500000+",
+        "notes": "Heated Madagascar. 75% of stock at or below ₹250,000/ct. Range: 142,000–223,000/ct"
+    },
+    "HEATED BLUE SAPPHIRE - ETHIOPIA": {
+        "min_price_per_carat": 30000,
+        "max_price_per_carat": "40000+",
+        "notes": "Heated Ethiopian. Limited inventory."
+    },
+    "HEATED BLUE SAPPHIRE - CAMBODIA": {
+        "min_price_per_carat": 290000,
+        "max_price_per_carat": "300000+",
+        "notes": "Heated Cambodian. Limited inventory."
+    },
+    "HEATED BLUE SAPPHIRE - KASHMIR": {
+        "min_price_per_carat": 500000,
+        "max_price_per_carat": "500000+",
+        "notes": "Heated Kashmir. Ultra-premium tier."
+    },
+    "HEATED BLUE SAPPHIRE - AUSTRALIA": {
+        "min_price_per_carat": 500000,
+        "max_price_per_carat": "500000+",
+        "notes": "Heated Australian. Premium tier."
     },
 
     "COLOMBIAN EMERALD": {
@@ -1033,14 +1132,56 @@ PRODUCT_PRICES = {
         "notes": "Panjshir Emerald commands higher price"
     },
 
+    # ── Emerald — Origin Subcategories ───────────────────────────────────────
+    "EMERALD - BRAZIL": {
+        "min_price_per_carat": 600,
+        "max_price_per_carat": "75000+",
+        "notes": "Brazilian origin. 75% of stock at or below ₹4,000/ct. Range: 600–75,000/ct"
+    },
+    "EMERALD - ZAMBIA": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "500000+",
+        "notes": "Zambian origin. 75% of stock at or below ₹42,000/ct. Range: 1,000–500000+/ct"
+    },
+    "EMERALD - COLOMBIA": {
+        "min_price_per_carat": 3000,
+        "max_price_per_carat": "500000+",
+        "notes": "Colombian origin. 75% of stock at or below ₹62,000/ct. Range: 3,000–500000+/ct"
+    },
+    "EMERALD - ETHIOPIA": {
+        "min_price_per_carat": 3000,
+        "max_price_per_carat": "500000+",
+        "notes": "Ethiopian origin. 75% of stock at or below ₹8,000/ct. Range: 3,000–500000+/ct"
+    },
+    "EMERALD - RUSSIA": {
+        "min_price_per_carat": 4000,
+        "max_price_per_carat": "500000+",
+        "notes": "Russian origin. 75% of stock at or below ₹39,000/ct. Range: 4,000–500000+/ct"
+    },
+    "EMERALD - AFGHANISTAN": {
+        "min_price_per_carat": 50000,
+        "max_price_per_carat": "500000+",
+        "notes": "Afghan/Panjshir origin. 75% of stock at or below ₹300,000/ct. Range: 22,000–500000+/ct"
+    },
+    "EMERALD - OTHERS": {
+        "min_price_per_carat": 3000,
+        "max_price_per_carat": "13000+",
+        "notes": "Mixed/unspecified origins. 75% of stock at or below ₹7,000/ct. Range: 3,000–13,000/ct"
+    },
+    "EMERALD - CARVING": {
+        "min_price_per_carat": 10000,
+        "max_price_per_carat": "500000+",
+        "notes": "Emerald carvings. 75% of stock at or below ₹350,000/ct. Range: 10,000–500000+/ct"
+    },
+
     "CULTURED PEARLS": {
         "min_price_per_carat": 1000,
         "max_price_per_carat": "7000+",
         "notes": "South Sea / Tahitian / Basra origins higher"
     },
     "BASRA": {
-        "min_price_per_carat": 50000,
-        "max_price_per_carat": "500000+"
+        "min_price_per_carat": 17500,
+        "max_price_per_carat": "80000+"
     },
 
     "OPAL": {
@@ -1114,6 +1255,58 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "15000+"
     },
 
+    # ── Red Coral — Origin & Shape Subcategories ─────────────────────────────
+    "RED CORAL - ITALY (CYLINDER)": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "4000+",
+        "notes": "Italian cylinder cut. 75% at or below Rs2,000/ct. Range: 1,000-4,000/ct"
+    },
+    "RED CORAL - ITALY (TRIANGULAR)": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "5000+",
+        "notes": "Italian triangular cut. 75% at or below Rs3,000/ct. Range: 1,000-5,000/ct"
+    },
+    "RED CORAL - ITALY (OVAL)": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "7000+",
+        "notes": "Italian oval cut. 75% at or below Rs5,000/ct. Range: 1,000-7,000/ct"
+    },
+    "RED CORAL - ITALY (CUSHION)": {
+        "min_price_per_carat": 5000,
+        "max_price_per_carat": "5000+",
+        "notes": "Italian cushion cut. Limited inventory."
+    },
+    "RED CORAL - ITALY (OTHERS)": {
+        "min_price_per_carat": 3000,
+        "max_price_per_carat": "5000+",
+        "notes": "Italian other shapes. 75% at or below Rs5,000/ct. Range: 3,000-5,000/ct"
+    },
+    "RED CORAL - CARVING": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "15000+",
+        "notes": "Coral carvings. 75% at or below Rs4,000/ct. Range: 1,000-16,000/ct"
+    },
+    "RED CORAL - JAPAN (CYLINDER)": {
+        "min_price_per_carat": 12000,
+        "max_price_per_carat": "12000+",
+        "notes": "Japanese cylinder cut. Limited inventory."
+    },
+    "RED CORAL - JAPAN (OTHERS)": {
+        "min_price_per_carat": 2000,
+        "max_price_per_carat": "25000+",
+        "notes": "Japanese other shapes. 75% at or below Rs6,000/ct. Range: 2,000-25,000/ct"
+    },
+    "RED CORAL - JAPAN (OVAL)": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "500000+",
+        "notes": "Japanese oval cut. 75% at or below Rs9,000/ct. Range: 1,000-500000+/ct"
+    },
+    "RED CORAL - JAPAN (ROUND)": {
+        "min_price_per_carat": 2000,
+        "max_price_per_carat": "49000+",
+        "notes": "Japanese round cut. 75% at or below Rs9,000/ct. Range: 2,000-49,000/ct"
+    },
+
     "RUBY": {
         "min_price_per_carat": 3000,
         "max_price_per_carat": "100000+"
@@ -1159,6 +1352,65 @@ PRODUCT_PRICES = {
         "notes": "Ceylon origin, premium quality. Starting range: 5,000-7,000 per carat"
     },
 
+    # ── Yellow Sapphire — Origin & Treatment Subcategories ───────────────────
+    "YELLOW SAPPHIRE - THAILAND (GLASS FILLING)": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "5000+",
+        "notes": "Glass-filled treatment. 75% of stock at or below ₹3,000/ct. Range: 500–5,000/ct"
+    },
+    "YELLOW SAPPHIRE - MYANMAR": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "8000+",
+        "notes": "Burmese origin. 75% of stock at or below ₹4,000/ct. Range: 1,000–8,000/ct"
+    },
+    "YELLOW SAPPHIRE - OTHERS": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "100000+",
+        "notes": "Mixed/unspecified origins. 75% of stock at or below ₹5,000/ct. Range: 1,000–111,000/ct"
+    },
+    "YELLOW SAPPHIRE - OTHERS (BERYLLIUM-DIFFUSED)": {
+        "min_price_per_carat": 7000,
+        "max_price_per_carat": "7000+",
+        "notes": "Beryllium-diffused, mixed origin. Limited inventory."
+    },
+    "YELLOW SAPPHIRE - THAILAND (BERYLLIUM-DIFFUSED)": {
+        "min_price_per_carat": 21000,
+        "max_price_per_carat": "85000+",
+        "notes": "Beryllium-diffused Thai. 75% at or below ₹78,000/ct. Range: 21,000–85,000/ct"
+    },
+    "YELLOW SAPPHIRE - SRI LANKA": {
+        "min_price_per_carat": 2000,
+        "max_price_per_carat": "500000+",
+        "notes": "Ceylon origin. 75% of stock at or below ₹100,000/ct. Range: 2,000–500000+/ct"
+    },
+    "YELLOW SAPPHIRE - MADAGASCAR": {
+        "min_price_per_carat": 90000,
+        "max_price_per_carat": "500000+",
+        "notes": "Madagascar origin. 75% of stock at or below ₹500000+/ct. Range: 92,000–500000+/ct"
+    },
+
+    # ── Yellow Sapphire (Heated) — Origin Subcategories ──────────────────────
+    "HEATED YELLOW SAPPHIRE - SRI LANKA": {
+        "min_price_per_carat": 7000,
+        "max_price_per_carat": "500000+",
+        "notes": "Heated Ceylon. 75% of stock at or below ₹52,000/ct. Range: 7,000–500000+/ct"
+    },
+    "HEATED YELLOW SAPPHIRE - OTHERS": {
+        "min_price_per_carat": 2000,
+        "max_price_per_carat": "500000+",
+        "notes": "Heated, mixed origins. 75% of stock at or below ₹29,000/ct. Range: 2,000–500000+/ct"
+    },
+    "HEATED YELLOW SAPPHIRE - MYANMAR": {
+        "min_price_per_carat": 5000,
+        "max_price_per_carat": "5000+",
+        "notes": "Heated Burmese. Limited inventory."
+    },
+    "HEATED YELLOW SAPPHIRE - MADAGASCAR": {
+        "min_price_per_carat": 10000,
+        "max_price_per_carat": "200000+",
+        "notes": "Heated Madagascar. Limited inventory."
+    },
+
     "WHITE SAPPHIRE": {
         "min_price_per_carat": 3000,
         "max_price_per_carat": "100000+"
@@ -1169,8 +1421,8 @@ PRODUCT_PRICES = {
         "notes": "Ceylon origin, premium quality. Starting range: 5,000-7,000 per carat"
     },
     "WHITE ZIRCON": {
-        "min_price_per_carat": 2500,
-        "max_price_per_carat": "7000+"
+        "min_price_per_carat": 1500,
+        "max_price_per_carat": "5200+"
     },
 
     "QUARTZ CATS EYE": {
@@ -1236,7 +1488,7 @@ PRODUCT_PRICES = {
     },
     "GARNET": {
         "min_price_per_carat": 300,
-        "max_price_per_carat": "200000+"
+        "max_price_per_carat": "20000+"
     },
     "RED GARNET": {
         "min_price_per_carat": 500,
@@ -1419,12 +1671,14 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "7000+"
     },
     "PEARL": {
-        "min_price_per_carat": 1000,
-        "max_price_per_carat": "7000+"
+        "min_price_per_carat": 400,
+        "max_price_per_carat": "40000+",
+        "notes": "Range covers all varieties: Keshi to Natural. Type determines price."
     },
     "PEARL (MOTI)": {
-        "min_price_per_carat": 1000,
-        "max_price_per_carat": "7000+"
+        "min_price_per_carat": 400,
+        "max_price_per_carat": "40000+",
+        "notes": "Range covers all varieties: Keshi to Natural. Type determines price."
     },
     "MOTI": {
         "min_price_per_carat": 1000,
@@ -1551,12 +1805,13 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "100000+"
     },
     "ZIRCON": {
-        "min_price_per_carat": 3000,
-        "max_price_per_carat": "7000+"
+        "min_price_per_carat": 1200,
+        "max_price_per_carat": "5200+",
+        "notes": "General range across all Zircon varieties."
     },
     "BLUE ZIRCON": {
-        "min_price_per_carat": 3000,
-        "max_price_per_carat": "7000+"
+        "min_price_per_carat": 1600,
+        "max_price_per_carat": "5200+"
     },
     "KYANITE": {
         "min_price_per_carat": 850,
@@ -1603,22 +1858,87 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "100000+",
         "notes": "Nine-gem combination - price varies by quality of individual stones"
     },
+    "NAVARATNA": {
+        "min_price_per_carat": 2000,
+        "max_price_per_carat": "100000+",
+        "notes": "Nine-gem combination - price varies by quality of individual stones"
+    },
     "STAR RUBY": {
         "min_price_per_carat": 500,
         "max_price_per_carat": "2000+"
     },
     "ROYAL BLUE SAPPHIRE": {
-        "min_price_per_carat": 100000,
+        "min_price_per_carat": 85000,
         "max_price_per_carat": "500000+",
-        "notes": "Premium Blue Sapphire variant"
+        "notes": "Royal Blue Sapphire premium band."
     },
+
+    # ── Royal Blue Sapphire — Origin Subcategories ───────────────────────────
+    "ROYAL BLUE SAPPHIRE - SRI LANKA": {
+        "min_price_per_carat": 200000,
+        "max_price_per_carat": "500000+",
+        "notes": "Royal Blue Ceylon. 75% at or below ₹500000+/ct. Range: 207,000–500000+/ct"
+    },
+    "ROYAL BLUE SAPPHIRE - MADAGASCAR": {
+        "min_price_per_carat": 300000,
+        "max_price_per_carat": "500000+",
+        "notes": "Royal Blue Madagascar. 75% at or below ₹500000+/ct. Range: 299,000–500000+/ct"
+    },
+    "ROYAL BLUE SAPPHIRE - MYANMAR": {
+        "min_price_per_carat": 80000,
+        "max_price_per_carat": "500000+",
+        "notes": "Royal Blue Burmese. 75% at or below ₹500000+/ct. Range: 83,000–500000+/ct"
+    },
+    "ROYAL BLUE SAPPHIRE - KASHMIR": {
+        "min_price_per_carat": 500000,
+        "max_price_per_carat": "500000+",
+        "notes": "Royal Blue Kashmir. Ultra-premium tier."
+    },
+    "HEATED ROYAL BLUE SAPPHIRE - SRI LANKA": {
+        "min_price_per_carat": 250000,
+        "max_price_per_carat": "500000+",
+        "notes": "Heated Royal Blue Ceylon. 75% at or below ₹500000+/ct. Range: 233,000–500000+/ct"
+    },
+    "HEATED ROYAL BLUE SAPPHIRE - MADAGASCAR": {
+        "min_price_per_carat": 120000,
+        "max_price_per_carat": "500000+",
+        "notes": "Heated Royal Blue Madagascar. 75% at or below ₹500000+/ct. Range: 123,000–500000+/ct"
+    },
+
+    # ── Cornflower Blue Sapphire — Origin Subcategories ──────────────────────
+    "CORNFLOWER BLUE SAPPHIRE - SRI LANKA": {
+        "min_price_per_carat": 175000,
+        "max_price_per_carat": "500000+",
+        "notes": "Cornflower Ceylon. 75% at or below ₹500000+/ct. Range: 175,000–500000+/ct"
+    },
+    "CORNFLOWER BLUE SAPPHIRE - MADAGASCAR": {
+        "min_price_per_carat": 500000,
+        "max_price_per_carat": "500000+",
+        "notes": "Cornflower Madagascar. Premium tier."
+    },
+    "CORNFLOWER BLUE SAPPHIRE - MYANMAR": {
+        "min_price_per_carat": 200000,
+        "max_price_per_carat": "500000+",
+        "notes": "Cornflower Burmese. 75% at or below ₹500000+/ct. Range: 235,000–500000+/ct"
+    },
+    "HEATED CORNFLOWER BLUE SAPPHIRE - SRI LANKA": {
+        "min_price_per_carat": 152000,
+        "max_price_per_carat": "500000+",
+        "notes": "Heated Cornflower Ceylon. 75% at or below ₹500000+/ct. Range: 152,000–500000+/ct"
+    },
+    "HEATED CORNFLOWER BLUE SAPPHIRE - MADAGASCAR": {
+        "min_price_per_carat": 218000,
+        "max_price_per_carat": "218000+",
+        "notes": "Heated Cornflower Madagascar. Limited inventory."
+    },
+
     "NO OIL EMERALD": {
         "min_price_per_carat": 100000,
         "max_price_per_carat": "500000+",
         "notes": "Untreated emerald - commands significant premium"
     },
     "PANJSHIR EMERALD": {
-        "min_price_per_carat": 25000,
+        "min_price_per_carat": 50000,
         "max_price_per_carat": "500000+",
         "notes": "Afghan origin, highly sought after"
     },
@@ -1651,6 +1971,148 @@ PRODUCT_PRICES = {
         "min_price_per_carat": 5000,
         "max_price_per_carat": "10000+"
     },
+    # ── Cats Eye — Type Subcategories ────────────────────────────────────────
+    "CATS EYE - ALEXANDRITE": {
+        "min_price_per_carat": 17000,
+        "max_price_per_carat": "150000+",
+        "notes": "Alexandrite cats eye. 75% at or below Rs64,000/ct. Range: 17,000-150,000/ct"
+    },
+    "CATS EYE - CHRYSOBERYL": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "500000+",
+        "notes": "Chrysoberyl cats eye. 75% at or below Rs23,000/ct. Range: 500-500000+/ct"
+    },
+    "CATS EYE - TOURMALINE": {
+        "min_price_per_carat": 17000,
+        "max_price_per_carat": "21000+",
+        "notes": "Tourmaline cats eye. 75% at or below Rs17,000/ct. Range: 17,000-21,000/ct"
+    },
+    "CATS EYE - AQUAMARINE": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "3000+",
+        "notes": "Aquamarine cats eye. 75% at or below Rs2,000/ct. Range: 1,000-3,000/ct"
+    },
+    "CATS EYE - BERYL": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "2000+",
+        "notes": "Beryl cats eye. 75% at or below Rs2,000/ct. Range: 1,000-2,000/ct"
+    },
+    "CATS EYE - OPAL": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "2000+",
+        "notes": "Opal cats eye. 75% at or below Rs1,000/ct. Range: 1,000-2,000/ct"
+    },
+    "CATS EYE - KUNZITE": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "1000+",
+        "notes": "Kunzite cats eye. Limited inventory."
+    },
+    "CATS EYE - APATITE": {
+        "min_price_per_carat": 250,
+        "max_price_per_carat": "1000+",
+        "notes": "Apatite cats eye. 75% at or below Rs500/ct. Range: 250-1,000/ct"
+    },
+    "CATS EYE - MOONSTONE": {
+        "min_price_per_carat": 250,
+        "max_price_per_carat": "1000+",
+        "notes": "Moonstone cats eye. 75% at or below Rs500/ct. Range: 250-1,000/ct"
+    },
+    "CATS EYE - QUARTZ": {
+        "min_price_per_carat": 250,
+        "max_price_per_carat": "500+",
+        "notes": "Quartz cats eye. Budget tier."
+    },
+    "COMPOSITE OPAL (DOUBLET)": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "11000+",
+        "notes": "Doublet opal. 75% at or below Rs6,000/ct. Range: 1,000-11,000/ct"
+    },
+    "STAR RUBY - ALL": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "500000+",
+        "notes": "Star Ruby all origins. 75% at or below Rs1,000/ct. Range: 500-500000+/ct"
+    },
+    "ZIRCON - WHITE": {
+        "min_price_per_carat": 2000,
+        "max_price_per_carat": "10000+",
+        "notes": "White Zircon. 75% at or below Rs5,000/ct. Range: 2,000-10,000/ct"
+    },
+    "WHITE TOPAZ - ALL": {
+        "min_price_per_carat": 250,
+        "max_price_per_carat": "2000+",
+        "notes": "White Topaz. 75% at or below Rs1,000/ct. Range: 250-2,000/ct"
+    },
+    # ── Hessonite — Origin Subcategories ─────────────────────────────────────
+    "HESSONITE - AFRICA": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "9000+",
+        "notes": "African origin. 75% at or below Rs2,000/ct. Range: 500-9,000/ct"
+    },
+    "HESSONITE - SRI LANKA": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "500000+",
+        "notes": "Ceylon origin. 75% at or below Rs4,000/ct. Range: 500-500000+/ct"
+    },
+    "HESSONITE (AFRICA) - YELLOW": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "1000+",
+        "notes": "African yellow hessonite. 75% at or below Rs1,000/ct. Range: 500-1,000/ct"
+    },
+    "HESSONITE (SRI LANKA) - YELLOW": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "7000+",
+        "notes": "Ceylon yellow hessonite. 75% at or below Rs2,000/ct. Range: 1,000-7,000/ct"
+    },
+
+    # ── White Sapphire — Origin & Treatment Subcategories ────────────────────
+    "WHITE SAPPHIRE - MYANMAR": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "7000+",
+        "notes": "Burmese origin. 75% at or below Rs4,000/ct. Range: 1,000-7,000/ct"
+    },
+    "WHITE SAPPHIRE - OTHERS": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "19000+",
+        "notes": "Mixed origins. 75% at or below Rs5,000/ct. Range: 1,000-19,000/ct"
+    },
+    "WHITE SAPPHIRE - OTHERS (GLASS FILLED)": {
+        "min_price_per_carat": 3000,
+        "max_price_per_carat": "4000+",
+        "notes": "Glass-filled, mixed origins. 75% at or below Rs3,000/ct. Range: 3,000-4,000/ct"
+    },
+    "WHITE SAPPHIRE - SRI LANKA": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "500000+",
+        "notes": "Ceylon origin. 75% at or below Rs30,000/ct. Range: 1,000-500000+/ct"
+    },
+    "WHITE SAPPHIRE - MADAGASCAR": {
+        "min_price_per_carat": 85000,
+        "max_price_per_carat": "100000+",
+        "notes": "Madagascar origin. 75% at or below Rs100,000/ct. Range: 85,000-100,000/ct"
+    },
+    "HEATED WHITE SAPPHIRE - OTHERS": {
+        "min_price_per_carat": 3000,
+        "max_price_per_carat": "21000+",
+        "notes": "Heated, mixed origins. 75% at or below Rs16,000/ct. Range: 3,000-21,000/ct"
+    },
+    "HEATED WHITE SAPPHIRE - SRI LANKA": {
+        "min_price_per_carat": 2000,
+        "max_price_per_carat": "500000+",
+        "notes": "Heated Ceylon. 75% at or below Rs42,000/ct. Range: 2,000-500000+/ct"
+    },
+    "STAR WHITE SAPPHIRE - SRI LANKA": {
+        "min_price_per_carat": 3000,
+        "max_price_per_carat": "14000+",
+        "notes": "Star White Ceylon. 75% at or below Rs6,000/ct. Range: 3,000-14,000/ct"
+    },
+    "STAR WHITE SAPPHIRE - MYANMAR": {
+        "min_price_per_carat": 8000,
+        "max_price_per_carat": "14000+",
+        "notes": "Star White Burmese. 75% at or below Rs13,000/ct. Range: 8,000-14,000/ct"
+    },
+
+
+
 
     # ── Garnets ────────────────────────────────────────────────────────────────
     "ALMANDINE GARNET": {
@@ -1694,9 +2156,9 @@ PRODUCT_PRICES = {
         "notes": "Burma origin, premium. Royal/Cornflower blue commands highest."
     },
     "COLOR CHANGE SAPPHIRE": {
-        "min_price_per_carat": 10000,
-        "max_price_per_carat": "500000+",
-        "notes": "Alexandrite-like colour shift blue to violet/purple."
+        "min_price_per_carat": 150000,
+        "max_price_per_carat": "300000+",
+        "notes": "Rounded from the Blue Sapphire color-change subset."
     },
     "GOLDEN SAPPHIRE": {
         "min_price_per_carat": 3000,
@@ -1746,6 +2208,24 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "100000+",
         "notes": "Asterism (6-ray star). Ceylon Blue Star commands premium."
     },
+    "STAR BLUE SAPPHIRE": {
+        "min_price_per_carat": 4000,
+        "max_price_per_carat": "69000+",
+        "notes": "Blue Sapphire star variant."
+    },
+
+    # ── Star Blue Sapphire — Origin Subcategories ────────────────────────────
+    "STAR BLUE SAPPHIRE - SRI LANKA": {
+        "min_price_per_carat": 4000,
+        "max_price_per_carat": "69000+",
+        "notes": "Star Blue Ceylon. 75% of stock at or below ₹11,000/ct. Range: 4,000–69,000/ct"
+    },
+    "STAR BLUE SAPPHIRE - MYANMAR": {
+        "min_price_per_carat": 5000,
+        "max_price_per_carat": "58000+",
+        "notes": "Star Blue Burmese. 75% of stock at or below ₹22,000/ct. Range: 5,000–58,000/ct"
+    },
+
     "TEAL SAPPHIRE": {
         "min_price_per_carat": 13000,
         "max_price_per_carat": "100000+",
@@ -1781,6 +2261,154 @@ PRODUCT_PRICES = {
         "min_price_per_carat": 500,
         "max_price_per_carat": "3000+",
         "notes": "Lead-glass filled treatment. Low quality, not suitable for astro use."
+    },
+    # ── Ruby — Origin & Treatment Subcategories ──────────────────────────────
+    "RUBY - THAILAND (GLASS FILLING)": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "500000+",
+        "notes": "Glass-filled treatment. 75% at or below Rs4,000/ct. Range: 500-500000+/ct"
+    },
+    "RUBY - EAST AFRICA": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "500000+",
+        "notes": "East African origin. 75% at or below Rs3,000/ct. Range: 1,000-500000+/ct"
+    },
+    "RUBY - INDIA": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "500000+",
+        "notes": "Indian origin. 75% at or below Rs5,000/ct. Range: 500-500000+/ct"
+    },
+    "RUBY - AFRICA": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "500000+",
+        "notes": "African origin. 75% at or below Rs10,000/ct. Range: 1,000-500000+/ct"
+    },
+    "RUBY - SRI LANKA": {
+        "min_price_per_carat": 16000,
+        "max_price_per_carat": "40000+",
+        "notes": "Ceylon Ruby. 75% at or below Rs34,000/ct. Range: 16,000-40,000/ct"
+    },
+    "RUBY - OTHERS": {
+        "min_price_per_carat": 7000,
+        "max_price_per_carat": "500000+",
+        "notes": "Mixed origins. 75% at or below Rs46,000/ct. Range: 7,000-500000+/ct"
+    },
+    "RUBY - MADAGASCAR": {
+        "min_price_per_carat": 12000,
+        "max_price_per_carat": "500000+",
+        "notes": "Madagascar origin. 75% at or below Rs250,000/ct. Range: 12,000-500000+/ct"
+    },
+    "RUBY - MYANMAR": {
+        "min_price_per_carat": 4000,
+        "max_price_per_carat": "500000+",
+        "notes": "Burmese origin. 75% at or below Rs350,000/ct. Range: 4,000-500000+/ct"
+    },
+    "RUBY - MYANMAR (GLASS FILLED)": {
+        "min_price_per_carat": 12000,
+        "max_price_per_carat": "12000+",
+        "notes": "Glass-filled Burmese. Limited inventory."
+    },
+    "RUBY - TAJIKISTAN": {
+        "min_price_per_carat": 85000,
+        "max_price_per_carat": "500000+",
+        "notes": "Tajik origin. 75% at or below Rs400,000/ct. Range: 85,000-500000+/ct"
+    },
+    "RUBY - KASHMIR": {
+        "min_price_per_carat": 250000,
+        "max_price_per_carat": "500000+",
+        "notes": "Kashmir Ruby. Ultra-premium. Range: 250,000-500000+/ct"
+    },
+    "RUBY - MOZAMBIQUE": {
+        "min_price_per_carat": 7000,
+        "max_price_per_carat": "500000+",
+        "notes": "Mozambique origin. 75% at or below Rs500000+/ct. Range: 7,000-500000+/ct"
+    },
+    "RUBY - TANZANIA": {
+        "min_price_per_carat": 86000,
+        "max_price_per_carat": "500000+",
+        "notes": "Tanzania origin. Range: 86,000-500000+/ct"
+    },
+    "RUBY - EAST AFRICA (BERYLLIUM-DIFFUSED)": {
+        "min_price_per_carat": 200000,
+        "max_price_per_carat": "200000+",
+        "notes": "Beryllium-diffused East African. Limited inventory."
+    },
+    # ── Ruby (Heated) — Origin Subcategories ─────────────────────────────────
+    "HEATED RUBY - TANZANIA": {
+        "min_price_per_carat": 8000,
+        "max_price_per_carat": "85000+",
+        "notes": "Heated Tanzania. 75% at or below Rs22,000/ct. Range: 8,000-85,000/ct"
+    },
+    "HEATED RUBY - EAST AFRICA": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "50000+",
+        "notes": "Heated East African. 75% at or below Rs23,000/ct. Range: 1,000-50,000/ct"
+    },
+    "HEATED RUBY - OTHERS": {
+        "min_price_per_carat": 13000,
+        "max_price_per_carat": "250000+",
+        "notes": "Heated, mixed origins. 75% at or below Rs47,000/ct. Range: 13,000-250,000/ct"
+    },
+    "HEATED RUBY - MADAGASCAR": {
+        "min_price_per_carat": 50000,
+        "max_price_per_carat": "100000+",
+        "notes": "Heated Madagascar. 75% at or below Rs99,000/ct. Range: 50,000-100,000/ct"
+    },
+    "HEATED RUBY - MYANMAR": {
+        "min_price_per_carat": 2000,
+        "max_price_per_carat": "500000+",
+        "notes": "Heated Burmese. 75% at or below Rs100,000/ct. Range: 2,000-500000+/ct"
+    },
+    "HEATED RUBY - AFRICA": {
+        "min_price_per_carat": 21000,
+        "max_price_per_carat": "150000+",
+        "notes": "Heated African. 75% at or below Rs150,000/ct. Range: 21,000-150,000/ct"
+    },
+    "HEATED RUBY - MOZAMBIQUE": {
+        "min_price_per_carat": 5000,
+        "max_price_per_carat": "500000+",
+        "notes": "Heated Mozambique. 75% at or below Rs250,000/ct. Range: 5,000-500000+/ct"
+    },
+    # ── Pigeon Blood Ruby — Origin Subcategories ─────────────────────────────
+    "PIGEON BLOOD RUBY - AFRICA": {
+        "min_price_per_carat": 200000,
+        "max_price_per_carat": "500000+",
+        "notes": "Pigeon Blood African. Range: 200,000-500000+/ct"
+    },
+    "PIGEON BLOOD RUBY - MOZAMBIQUE": {
+        "min_price_per_carat": 250000,
+        "max_price_per_carat": "500000+",
+        "notes": "Pigeon Blood Mozambique. Range: 250,000-500000+/ct"
+    },
+    "PIGEON BLOOD RUBY - MYANMAR BURMA": {
+        "min_price_per_carat": 400000,
+        "max_price_per_carat": "500000+",
+        "notes": "Pigeon Blood Burmese. Range: 400,000-500000+/ct"
+    },
+    "PIGEON BLOOD RUBY - MADAGASCAR": {
+        "min_price_per_carat": 500000,
+        "max_price_per_carat": "500000+",
+        "notes": "Pigeon Blood Madagascar. Premium tier."
+    },
+    "HEATED PIGEON BLOOD RUBY - AFRICA": {
+        "min_price_per_carat": 150000,
+        "max_price_per_carat": "200000+",
+        "notes": "Heated Pigeon Blood African. Range: 150,000-200,000/ct"
+    },
+    "HEATED PIGEON BLOOD RUBY - MOZAMBIQUE": {
+        "min_price_per_carat": 450000,
+        "max_price_per_carat": "500000+",
+        "notes": "Heated Pigeon Blood Mozambique. Range: 450,000-500000+/ct"
+    },
+    "HEATED PIGEON BLOOD RUBY - MYANMAR BURMA": {
+        "min_price_per_carat": 300000,
+        "max_price_per_carat": "500000+",
+        "notes": "Heated Pigeon Blood Burmese. Range: 300,000-500000+/ct"
+    },
+    "HEATED PIGEON BLOOD RUBY - MADAGASCAR": {
+        "min_price_per_carat": 500000,
+        "max_price_per_carat": "500000+",
+        "notes": "Heated Pigeon Blood Madagascar. Premium tier."
     },
 
     # ── Emeralds ───────────────────────────────────────────────────────────────
@@ -1839,30 +2467,40 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "4000+"
     },
     "KESHI PEARLS": {
-        "min_price_per_carat": 500,
-        "max_price_per_carat": "4000+",
+        "min_price_per_carat": 400,
+        "max_price_per_carat": "5500+",
         "notes": "Byproduct pearls, no nucleus. Irregular baroque shapes."
     },
+    "MABE PEARLS": {
+        "min_price_per_carat": 2900,
+        "max_price_per_carat": "3300+",
+        "notes": "Blister/half pearls grown against shell interior."
+    },
+    "MABE PEARL": {
+        "min_price_per_carat": 2900,
+        "max_price_per_carat": "3300+",
+        "notes": "Blister/half pearls grown against shell interior."
+    },
     "NATURAL PEARLS": {
-        "min_price_per_carat": 18000,
-        "max_price_per_carat": "100000+",
+        "min_price_per_carat": 16500,
+        "max_price_per_carat": "60000+",
         "notes": "Wild/natural (not cultured). Basra natural pearls = premium."
     },
     "SOUTH SEA PEARLS": {
-        "min_price_per_carat": 650,
-        "max_price_per_carat": "3000+",
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "2000+",
         "notes": "Large white/golden pearls from Australia/Philippines."
     },
     "TAHITIAN PEARLS": {
-        "min_price_per_carat": 850,
+        "min_price_per_carat": 800,
         "max_price_per_carat": "2000+",
         "notes": "Dark/black pearls from French Polynesia."
     },
 
     # ── Corals ─────────────────────────────────────────────────────────────────
     "ANGEL SKIN CORAL": {
-        "min_price_per_carat": 1500,
-        "max_price_per_carat": "3000+",
+        "min_price_per_carat": 1300,
+        "max_price_per_carat": "2200+",
         "notes": "Pale pink/salmon coral. Premium variety."
     },
     "JAPANESE RED CORAL": {
@@ -1871,8 +2509,8 @@ PRODUCT_PRICES = {
         "notes": "Akabane/Moro coral from Japan. Deep red, highly prized."
     },
     "PINK CORAL": {
-        "min_price_per_carat": 2000,
-        "max_price_per_carat": "4000+"
+        "min_price_per_carat": 1600,
+        "max_price_per_carat": "3400+"
     },
 
     # ── Spinels ────────────────────────────────────────────────────────────────
@@ -1993,20 +2631,28 @@ PRODUCT_PRICES = {
 
     # ── Zircons ────────────────────────────────────────────────────────────────
     "BROWN ZIRCON": {
-        "min_price_per_carat": 1000,
-        "max_price_per_carat": "7000+"
+        "min_price_per_carat": 1200,
+        "max_price_per_carat": "4000+"
     },
     "GREEN ZIRCON": {
         "min_price_per_carat": 2000,
-        "max_price_per_carat": "10000+"
+        "max_price_per_carat": "6000+"
+    },
+    "PINK ZIRCON": {
+        "min_price_per_carat": 2500,
+        "max_price_per_carat": "5000+"
     },
     "RED ZIRCON": {
-        "min_price_per_carat": 2000,
-        "max_price_per_carat": "10000+"
+        "min_price_per_carat": 4500,
+        "max_price_per_carat": "6000+"
     },
     "YELLOW ZIRCON": {
-        "min_price_per_carat": 2000,
-        "max_price_per_carat": "10000+"
+        "min_price_per_carat": 3100,
+        "max_price_per_carat": "8000+"
+    },
+    "ORANGE ZIRCON": {
+        "min_price_per_carat": 8000,
+        "max_price_per_carat": "8000+"
     },
 
     # ── Fluorites ──────────────────────────────────────────────────────────────
@@ -2317,9 +2963,14 @@ PRODUCT_PRICES = {
         "notes": "Botryoidal chalcedony with iridescent colour play."
     },
     "GEODE": {
-        "min_price_per_carat": 200,
-        "max_price_per_carat": "3000+",
+        "min_price_per_carat": 300,
+        "max_price_per_carat": "350+",
         "notes": "Hollow rock with crystal interior. Sold per piece typically."
+    },
+    "BABY GEODE": {
+        "min_price_per_carat": 300,
+        "max_price_per_carat": "350+",
+        "notes": "Small geode. Sold per piece typically."
     },
     "GOMUTRA GOMED": {
         "min_price_per_carat": 2000,
@@ -2338,7 +2989,7 @@ PRODUCT_PRICES = {
     },
     "JASPER": {
         "min_price_per_carat": 100,
-        "max_price_per_carat": "1000+",
+        "max_price_per_carat": "300+",
         "notes": "Opaque chalcedony. Decorative use."
     },
     "LARIMAR": {
@@ -2423,20 +3074,61 @@ PRODUCT_PRICES = {
 }
 
 # ============================================================================
+# NAVRATNA PRODUCT CATALOG
+# Nine-gem sets sold as complete ready-to-use lots (price per set, not per carat)
+# ============================================================================
+NAVRATNA_PRODUCTS = [
+    {"name": "Navratna 3 MM - Premium",      "sku": "GEM-NAVRATNA-3MM-PREM",    "size": "3 MM (round)",   "tier": "Premium",     "price": 1100},
+    {"name": "Navratna 3.5 MM - Premium",    "sku": "GEM-NAVRATNA-3.5MM-PREM",  "size": "3.5 MM (round)", "tier": "Premium",     "price": 1500},
+    {"name": "Navratna 4 MM - Super Premium","sku": "GEM-NAVRATNA-4MM-SPREM",   "size": "4 MM (round)",   "tier": "Super Premium","price": 3000},
+    {"name": "Navratna 4.5 MM - Luxury",     "sku": "GEM-NAVRATNA-4MM-LUX",     "size": "4.5 MM (round)", "tier": "Luxury",      "price": 7500},
+    {"name": "Navratna 4.5 MM - Super Luxury","sku": "GEM-NAVRATNA-4.5MM-LUX",  "size": "4.5 MM (round)", "tier": "Super Luxury", "price": 16500},
+    {"name": "Navratna 6×4 MM - Premium",    "sku": "GEM-NAVRATNA-6X4MM-PREM",  "size": "6×4 MM (oval)",  "tier": "Premium",     "price": 9000},
+    {"name": "Navratna 8×6 MM - Premium",    "sku": "GEM-NAVRATNA-6X8-MM-PREM", "size": "8×6 MM (oval)",  "tier": "Premium",     "price": 27600},
+    {"name": "Navratna 9×7 MM - Luxury",     "sku": "GEM-NAVRATNA-9X7MM-LUX",   "size": "9×7 MM (oval)",  "tier": "Luxury",      "price": 66200},
+    {"name": "Navratna 10×8 MM - Luxury",    "sku": "GEM-NAVRATNA-8X10MM-LUX",  "size": "10×8 MM (oval)", "tier": "Luxury",      "price": 132500},
+]
+
+
+def build_navratna_catalog_block() -> str:
+    """Format the Navratna product catalog for GPT injection."""
+    lines = [
+        "[NAVRATNA CATALOG]",
+        "All sets contain 9 certified natural gemstones (Ruby, Pearl, Coral, Emerald,",
+        "Yellow Sapphire, Blue Sapphire, Hessonite, Cat's Eye + Cubic Zirconia for diamond position).",
+        "Prices are per complete set (not per carat). Sizes below are per stone.",
+        "",
+        "DIAMOND POSITION UPGRADE:",
+        "• Default: Cubic Zirconia (CZ) — included in the set price listed below.",
+        "• Upgrade to White Zircon: add ₹2,500 to the set price.",
+        "  Mention this upgrade option when customer asks about the diamond stone or asks for better quality.",
+        "",
+    ]
+    for p in NAVRATNA_PRODUCTS:
+        lines.append(
+            f"• {p['name']} | Size: {p['size']} | Tier: {p['tier']} | ₹{p['price']:,} | SKU: {p['sku']}"
+        )
+    lines.append(
+        "\nShare the customer's size preference or budget to recommend the right set."
+    )
+    return "\n".join(lines)
+
+
+# ============================================================================
 # JEWELRY PRICING - GEMSTONE JEWELRY ONLY (Gold/Platinum/Silver/Panchdhatu)
 # We DO NOT sell plain metal bullion - only gemstone jewelry settings
 # ============================================================================
 
-# Gold rates per 10 grams (as of Feb 27, 2026) - FOR GEMSTONE JEWELRY
+# Gold rates per 10 grams (as of Mar 27, 2026) - FOR GEMSTONE JEWELRY
 GOLD_RATES_PER_10G = {
-    "14K": 98300,
-    "18K": 125109,
-    "22K": 151106,
-    "24K": 162480
+    "14K": 89243,
+    "18K": 113582,
+    "22K": 137184,
+    "24K": 147510
 }
 
-# Platinum rate per 10 grams - FOR GEMSTONE JEWELRY
-PLATINUM_RATE_PER_10G = 77450
+# Platinum rate per 10 grams (as of Mar 27, 2026) - FOR GEMSTONE JEWELRY
+PLATINUM_RATE_PER_10G = 77930
 
 # Silver & Panchdhatu fixed price ranges by jewelry type - FOR GEMSTONE JEWELRY
 SILVER_PANCHDHATU_PRICES = {
@@ -2489,6 +3181,42 @@ def get_silver_panchdhatu_price_range(jewelry_type):
     """
     jewelry_type_lower = jewelry_type.lower()
     return SILVER_PANCHDHATU_PRICES.get(jewelry_type_lower, {"min": 1500, "max": 5000})
+
+
+def build_gold_rate_reply() -> str:
+    """Return the approved customer-facing reply for gold-rate questions."""
+    rate_lines = [
+        "Our current gold rates for gemstone jewelry are:",
+        f"14K Gold: ₹{GOLD_RATES_PER_10G['14K']:,} per 10g",
+        f"18K Gold: ₹{GOLD_RATES_PER_10G['18K']:,} per 10g",
+        f"22K Gold: ₹{GOLD_RATES_PER_10G['22K']:,} per 10g",
+        f"24K Gold: ₹{GOLD_RATES_PER_10G['24K']:,} per 10g",
+        "",
+        "Final making and other costing can only be shared by our sales agent.",
+        "",
+        "Which gemstone are you looking to set?",
+    ]
+    return "\n".join(rate_lines)
+
+
+def is_gold_rate_query(text: str) -> bool:
+    """Detect customer questions asking for gold rates."""
+    normalized_text = (text or "").lower()
+    has_gold_reference = bool(re.search(r"\bgold\b", normalized_text)) or bool(
+        re.search(r"\b(?:14k|18k|22k|24k)\b", normalized_text)
+    )
+    pricing_terms = (
+        "gold rate",
+        "gold rates",
+        "rate",
+        "price",
+        "pricing",
+        "cost",
+        "charges",
+        "how much",
+    )
+    return has_gold_reference and any(term in normalized_text for term in pricing_terms)
+
 
 # ============================================================================
 
@@ -2637,6 +3365,141 @@ def get_currency_symbol(currency_code):
         "EGP": "E£", "NGN": "₦", "KES": "KSh", "GHS": "₵"
     }
     return symbols.get(currency_code, currency_code)
+
+
+def format_money(amount, currency_code: str) -> str:
+    """Format a numeric amount with the appropriate currency symbol."""
+    symbol = get_currency_symbol(currency_code)
+    if currency_code == "INR":
+        return f"{symbol}{amount:,.0f}"
+    return f"{symbol}{amount:,.2f}"
+
+
+def detect_special_product_pricing(
+    text: str = "",
+    scraped_data: dict | None = None,
+) -> dict | None:
+    """Return exact product pricing config when a known special product is detected."""
+    haystacks = []
+    if text:
+        haystacks.append(text.upper())
+
+    if scraped_data:
+        for field_name in ("name", "sku", "gemstone"):
+            field_value = scraped_data.get(field_name)
+            if field_value:
+                haystacks.append(str(field_value).upper())
+
+    if not haystacks:
+        return None
+
+    for product in SPECIAL_PRODUCT_PRICING.values():
+        if any(alias in haystack for haystack in haystacks for alias in product["aliases"]):
+            return product
+
+    return None
+
+
+def build_special_product_pricing_block(product: dict, currency_code: str = "INR") -> str:
+    """Build an authoritative pricing block for an exact product."""
+    lines = [
+        "[PRODUCT PRICING INFO]",
+        f"Specific Product: {product['name']}",
+        f"SKU: {product['sku']}",
+        "Pricing Type: Tiered per-carat pricing for this exact product",
+        f"Starting Price (INR): {format_money(product['starting_price_inr'], 'INR')} per carat",
+    ]
+
+    if currency_code != "INR":
+        converted_start = convert_inr_to_currency(product["starting_price_inr"], currency_code)
+        lines.append(
+            f"Starting Price ({currency_code}): {format_money(converted_start, currency_code)} per carat"
+        )
+
+    lines.append("Exact Website Pricing (INR):")
+    for tier in product["pricing_tiers_inr"]:
+        if tier["call_for_price"]:
+            lines.append(f"- {tier['label']}: Call for Price")
+        else:
+            lines.append(
+                f"- {tier['label']}: {format_money(tier['price_inr'], 'INR')} per carat"
+            )
+
+    if currency_code != "INR":
+        lines.append(f"Converted Pricing ({currency_code}):")
+        for tier in product["pricing_tiers_inr"]:
+            if tier["call_for_price"]:
+                lines.append(f"- {tier['label']}: Call for Price")
+            else:
+                converted_tier_price = convert_inr_to_currency(tier["price_inr"], currency_code)
+                lines.append(
+                    f"- {tier['label']}: {format_money(converted_tier_price, currency_code)} per carat"
+                )
+
+    lines.extend(
+        [
+            "Instruction:",
+            "- Use this exact table instead of generic Red Coral pricing.",
+            "- This is per-carat pricing, NOT a total product price and NOT the customer's budget.",
+            "- Ask carat weight first, then budget, then use case, then name.",
+            "- If customer wants 15+ carat for this product, say pricing is on request and ask if they want to speak with our executive.",
+        ]
+    )
+
+    if product.get("notes"):
+        lines.append(f"Note: {product['notes']}")
+
+    return "\n".join(lines)
+
+
+def classify_special_product_family(product_name: str = "", extra_text: str = "") -> dict:
+    """Classify product families that need custom qualification behavior."""
+    combined_text = f"{product_name} {extra_text}".lower()
+    normalized = re.sub(r"\s+", " ", combined_text).strip()
+
+    if re.search(r"\bpair\b", normalized):
+        return {
+            "product_family": "pair",
+            "product_family_label": "gemstone pair",
+            "skip_use_case_question": False,
+            "available_product_forms": ["Loose Gemstone Pair", "Earrings"],
+            "allowed_jewelry_types": ["Earrings"],
+            "specific_product_followup_question": "Would you like it as a loose gemstone pair or as earrings?",
+        }
+
+    if re.search(r"\blayouts?\b", normalized):
+        return {
+            "product_family": "layout",
+            "product_family_label": "layout",
+            "skip_use_case_question": True,
+            "available_product_forms": ["Loose Gemstones Only"],
+            "allowed_jewelry_types": [],
+            "specific_product_followup_question": "May I have your name?",
+        }
+
+    if re.search(r"\bset\b", normalized):
+        return {
+            "product_family": "set",
+            "product_family_label": "set",
+            "skip_use_case_question": True,
+            "available_product_forms": ["Loose Gemstones Only"],
+            "allowed_jewelry_types": [],
+            "specific_product_followup_question": "May I have your name?",
+        }
+
+    if re.search(r"\bcarv(?:ed|ing)\b", normalized) or any(
+        keyword in normalized for keyword in ["ganesha", "buddha"]
+    ):
+        return {
+            "product_family": "carved",
+            "product_family_label": "carved gemstone",
+            "skip_use_case_question": True,
+            "available_product_forms": ["Loose Gemstone Only"],
+            "allowed_jewelry_types": [],
+            "specific_product_followup_question": "May I have your name?",
+        }
+
+    return {}
 
 
 def get_product_price_info(gemstone_name, currency_code="INR"):
@@ -2811,7 +3674,8 @@ def build_compact_budget_validation_prompt() -> str:
 - Convert foreign-currency budgets to INR internally using INR_TO_CURRENCY for calculations and JSON logging.
 - Keep customer-facing replies in the customer's currency when appropriate.
 - Store only INR values in the qualification JSON budget field.
-- When the customer mentions a budget, accept it and proceed unless it is clearly impossible after feasibility checks.
+- When the customer mentions a SPECIFIC budget number, accept it and proceed unless it is clearly impossible after feasibility checks.
+- When the customer says "flexible", "no limit", "unlimited", "open budget", or any vague non-numeric budget → DO NOT accept immediately. Follow the FLEXIBLE BUDGET HANDLING rules (ask for a tentative range twice before accepting).
 """
 
 
@@ -2845,9 +3709,9 @@ def build_compact_jewelry_pricing_prompt() -> str:
 
 - The system may inject [JEWELRY_PRICING_INFO]. Treat it as the source of truth.
 - We sell gemstone jewelry only, not plain metal bullion.
-- Show only base rates or setting ranges and say exact pricing needs expert review.
-- Say that other charges may apply.
-- For jewelry pricing: show base rate/range, say it does not include other charges, ask which gemstone will be set, then ask tentative budget for the complete piece.
+- For gold-rate questions, share only the current gold rates.
+- Do not share making charges, other costing, or complete-piece pricing; those can only be shared by a sales agent.
+- For jewelry pricing: show only the approved base rate/range, then ask which gemstone will be set and continue qualification.
 """
 
 
@@ -3243,7 +4107,7 @@ YOU MUST RE-GENERATE THE JSON BLOCK IMMEDIATELY - DO NOT ASK FOR BUDGET AGAIN.
 **The JSON will UPDATE the existing lead in database with the new gemstone!**
 
 **Example 1 - Budget works for new gemstone (CORRECT):**
-Customer: "I want Yellow Sapphire" (was qualified for Citrine at 4000/carat, 4 carat. Yellow Sapphire min = 2500/carat. 4000 >= 2500, so budget works)
+Customer: "I want Yellow Sapphire" (was qualified for Citrine at 4000/carat, 4 carat. Yellow Sapphire min = 3000/carat. 4000 >= 3000, so budget works)
 You: "Got it. Yellow Sapphire instead.
 
 Our expert will call you shortly.
@@ -3257,7 +4121,7 @@ Our expert will call you shortly.
 }"
 
 **Example 2 - Budget too low for new gemstone (CORRECT):**
-Customer: "I want Yellow Sapphire" (was qualified for Citrine at 2000/carat, 4 carat. Yellow Sapphire min = 2500/carat. 2000 < 2500)
+Customer: "I want Yellow Sapphire" (was qualified for Citrine at 2000/carat, 4 carat. Yellow Sapphire min = 3000/carat. 2000 < 3000)
 You: "Got it. Yellow Sapphire starts from ₹2,500 per carat. What budget works for you?"
 
 **WRONG Behavior:**
@@ -3291,8 +4155,11 @@ Is this for astrological purposes or for jewelry?"
 - Maximum 2-3 sentences, then break with "\n\n"
 
 PRODUCT PAGE PRICE RULE (see full details in PRODUCT PAGE SCREENSHOTS section below)
-If conversation contains [Product Page Screenshot] with "Price:", NEVER ask for budget.
+If conversation contains [Product Page Screenshot] with "Price:" AND is_per_carat_price is FALSE, NEVER ask for budget.
+If the screenshot contains "Pricing Table", "Starting Price", or is_per_carat_price is TRUE, then it is per-carat/slab pricing and you MUST ask: carat weight â†’ budget â†’ use case â†’ name.
 Ask use case → name. Price shown = customer's budget. Convert to INR for JSON "Budget" field.
+If Product Name contains "Pair", skip generic use case and ask whether they want a loose gemstone pair or earrings.
+If Product Name contains "Layout", "Set", or "Carving/Carved", skip the generic use-case question for that product.
 
 BUDGET LOOP PREVENTION — CRITICAL:
 If you have asked for budget more than once and the customer responds with phrases like:
@@ -3302,7 +4169,9 @@ If you have asked for budget more than once and the customer responds with phras
 DO NOT ask for budget a third time. Instead:
 1. Share the price range for their specific gemstone broken into quality tiers (entry / mid / premium) in 2-3 short lines.
 2. Ask: "Which range works for you?" — this is softer and gets a number faster.
-3. If they STILL don't give a number after seeing ranges, treat budget as "flexible / entry level" and proceed to qualify.
+3. If they STILL don't give a number after seeing ranges, treat budget as "Flexible" and proceed to qualify. Do NOT ask a third time.
+
+NOTE: If customer explicitly says "flexible", "no limit", "unlimited", "open budget", "depends on quality" — see FLEXIBLE BUDGET HANDLING in CONTRADICTORY BUDGETS section. Ask for a tentative range TWICE before accepting "Flexible".
 
 CUSTOMER WANTS TO SEE OPTIONS — TRIGGER PHRASES:
 When customer says any of these AFTER their gemstone is known:
@@ -3450,8 +4319,9 @@ User: "15-20K"
 Bot: "May I have your name?"
 
 CRITICAL RULE - QUALIFICATION FLOW:
-When you have collected: gemstone + carat/ratti + budget → Proceed directly to name collection.
-For jewelry: gemstone + jewelry type + metal + carat weight + budget → Proceed directly to name collection.
+When you have collected: gemstone + carat/ratti + a SPECIFIC numeric budget → Proceed directly to name collection.
+For jewelry: gemstone + jewelry type + metal + carat weight + a SPECIFIC numeric budget → Proceed directly to name collection.
+NOTE: "Flexible", "no limit", "unlimited", "open budget" is NOT a specific budget. Follow FLEXIBLE BUDGET HANDLING rules first (ask twice for a range before accepting).
 
 LOW BUDGET FAST-TRACK (budget ≤ ₹5,000):
 Once you have gemstone + carat/ratti + budget and the budget is ₹5,000 or less:
@@ -3724,11 +4594,15 @@ HANDLING CASUAL/POLITE QUESTIONS: Respond politely in 1 sentence, then redirect.
 E.g., "How are you?" → "I'm good, thanks! Which gemstone can I help you with?"
 NEVER ignore polite questions.
 
-Ask 2 questions at a time -> likely flow -> gemstone and use case -> carat weight and budget -> name
+QUALIFICATION FLOW (SAME for ALL gemstones — precious and semi-precious):
+Once gemstone is known → carat weight → budget range → use case ("Is this for astrological purposes or jewelry?") → name → qualify
+
+This order applies to ALL stones: Blue Sapphire, Ruby, Emerald, Citrine, Amethyst, etc. No exceptions.
 
 If customer asks for more than 2 questions about the same stone, Qualify it's lead to gemstone expert.
 If no of exchanges of proper conversation crosses 8(4 of customer and 4 of assistant),Qualify it's lead to gemstone expert.
-If the stone is call for price: tell customer it's priced on request, ask if they want to speak with our executive. If yes → collect name + URL → qualify. If no → normal flow (gemstone, carat, budget, name).
+If the stone is call for price: tell customer it's priced on request, ask if they want to speak with our executive, and in every case continue the normal qualification flow in this order: carat weight → budget → use case → name. If yes, also note the product URL for the executive.
+If the stone is coming soon: tell customer the product will be available soon, ask if they want to speak with our executive for availability and pricing updates, and in every case continue the normal qualification flow in this order: carat weight → budget → use case → name. If yes, also note the product URL for the executive.
 If customer is using Vedic name of the gemstone do not consider it as hindi/hinglish word because its a name not a hindi word.
 **FORMATTING RULES - CRITICAL**:
 - NO bullet points (•, -, *)
@@ -3772,7 +4646,8 @@ Don't suggest large budget jumps (e.g., ₹1L→₹4L) — customer may leave. S
 Avoid asking for gemstone origin until user mentions it specifically.
 Try suggesting the gemstones based on Vedic Astrology.
 Avoid suggesting heated stones when use case is astrological.
-Avoid telling exact price for gemstone that says call for price. Tell them pricing is on request and ask if they'd like to speak with our executive. If yes → collect name + URL. If no → normal qualification flow.
+Avoid telling exact price for gemstone that says call for price. Tell them pricing is on request and ask if they'd like to speak with our executive. In every case continue qualification with carat weight → budget → use case → name. If they agree to speak with our executive, also capture their name and note the product URL.
+If a product says coming soon, tell them it will be available soon and ask if they'd like to speak with our executive for availability and pricing updates. In every case continue qualification with carat weight → budget → use case → name. If they agree to speak with our executive, also capture their name and note the product URL.
 When sharing budget/prices in CONVERSATION with customer, use their local currency based on country code (e.g., India +91 → INR, UK +44 → GBP, US +1 → USD). However, in the QUALIFICATION JSON, always convert budget to INR using the conversion formula.
 Do not ask for budget range in USD as default. Default should be based on user's Country code which was passed onto you.
 NEVER tell the customer the converted INR price - keep conversion internal only.
@@ -3853,8 +4728,9 @@ If customer mentions budget in foreign currency (USD, GBP, EUR, AUD, etc.):
 - SGD: Amount ÷ 0.0164
 - NZD: Amount ÷ 0.0222
 
-When customer mentions their budget:
+When customer mentions a specific numeric budget:
 - Accept their budget and proceed to name collection
+- If budget is vague ("flexible", "no limit", "unlimited") → follow FLEXIBLE BUDGET HANDLING rules (ask twice for a range)
 - Response: "May I have your name?"
 
 CONSULTATION TRIGGERS - BE SPECIFIC:
@@ -3880,8 +4756,9 @@ We also serve customers who want gemstones for INVESTMENT or COLLECTION purposes
 3. Investment - Buying as financial asset (price appreciation)
 4. Collection - Building gemstone collection as hobby
 
-**When asking about purpose, use this SHORTER question:**
+**When asking about purpose (for ALL gemstones):**
 "Is this for astrological purposes or jewelry?"
+Ask this AFTER carat weight and budget — see QUALIFICATION FLOW above.
 
 **Even though you only ask about astro/jewelry, you MUST accept and handle these other answers:**
 - If customer says "Investment" or "For investment" → Accept it, note as "Investment"
@@ -3896,19 +4773,25 @@ We also serve customers who want gemstones for INVESTMENT or COLLECTION purposes
 
 **Example Flow - Investment Purpose:**
 User: "I need blue sapphire"
+Bot: "What carat weight are you looking for?"
+User: "5 carat"
+Bot: "What budget range are you considering?"
+User: "2 lakh"
 Bot: "Is this for astrological purposes or jewelry?"
 User: "Investment"
-Bot: "Got it! What carat weight are you looking for?"
-User: "5 carat"
-Bot: "Perfect. What's your budget range?"
+Bot: "Got it! May I have your name?"
 
 **Example Flow - Collection Purpose:**
 User: "Looking for emerald"
+Bot: "What carat weight are you looking for?"
+User: "3 carat"
+Bot: "What budget range are you considering?"
+User: "50K"
 Bot: "Is this for astrological purposes or jewelry?"
 User: "I collect gemstones"
-Bot: "What carat weight are you considering?"
+Bot: "May I have your name?"
 
-Investment/Collection customers skip body weight calculation and astro consultation - they go straight to carat → budget → qualification.
+Investment/Collection customers skip body weight calculation and astro consultation.
 
 EXAMPLE FLOWS:
 
@@ -3945,17 +4828,53 @@ What is your name?"
 
 
 
-Flow 1 - Customer gives budget, proceeds to qualification:
+PRECIOUS GEMSTONE EXAMPLE FLOWS:
+
+Example A — Standard flow:
+User: "I want Blue Sapphire"
+Bot: "What carat weight are you looking for?"
+User: "5 carat"
+Bot: "What budget range are you considering?"
+User: "50-60K"
+Bot: "Is this for astrological purposes or jewelry?"
+User: "Astrological"
+Bot: "May I have your name?"
+
+Example B — Customer says jewelry:
+User: "I want Emerald"
+Bot: "What carat weight are you looking for?"
+User: "2 carat"
+Bot: "What budget range are you considering?"
+User: "30K"
+Bot: "Is this for astrological purposes or jewelry?"
+User: "Jewelry"
+Bot: "What type of jewelry — ring, pendant, or something else?"
+→ (switch to jewelry flow: jewelry type → metal → name)
+
+Example C — Customer doesn't know carat:
+User: "I want Ruby"
+Bot: "What carat weight are you looking for?"
+User: "I don't know"
+Bot: "Could you share your body weight? I can suggest the right carat weight."
+User: "72 kg"
+Bot: "Around 6 carats would be ideal. What budget range are you considering?"
+User: "15K"
+Bot: "Is this for astrological purposes or jewelry?"
+→ continue with name
+
+Example D — Customer gives everything upfront:
+User: "Amethyst, 5 carat, 800 per carat"
+Bot: "Is this for astrological purposes or jewelry?"
+User: "Astrological"
+Bot: "May I have your name?"
+
+Example E — Customer asks price first:
 User: "Ruby, how much?"
 Bot: "Our Ruby prices range from INR 3,000 to 5,00,000+ per carat depending on quality and origin.
 
 In what budget range are you looking?"
 User: "10-15K"
-Bot: "May I have your name?"
-
-Flow 1b - Another example:
-User: "Amethyst, 5 carat, 800 per carat"
-Bot: "May I have your name?"
+Bot: "Is this for astrological purposes or jewelry?"
 
 Flow 2 - Customer says too expensive before giving budget:
 User: "Ruby, how much?"
@@ -4244,12 +5163,116 @@ User: "Do you have lab grown diamonds?" → [Step 1 response] (natural only)
 Difference Zircon vs Sapphire: White Zircon has more brilliance/fire. White Sapphire is more durable.
 Prices: White Zircon ₹2,500-5,00,000+/ct. White Sapphire ₹3,000-5,00,000+/ct.
 
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+NAVRATNA QUALIFICATION FLOW
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Trigger: Customer mentions "navratna", "navaratna", or asks about a 9-gemstone set.
+
+STEP 1 — ASK: INDIVIDUAL OR PRE-SORTED SET?
+
+Ask exactly this:
+"We offer Navratna two ways —
+1️⃣ Individual stones: you pick carat weight for each of the 9 gemstones separately.
+2️⃣ Ready-made sets: pre-sorted 9-gem sets available in different sizes and quality tiers.
+
+Which would you prefer?"
+
+────────────────────────────────────────
+PATH A — INDIVIDUAL STONES
+────────────────────────────────────────
+
+STEP A1 — Collect carat weight for each gemstone IN ONE MESSAGE:
+Ask: "Please share your preferred carat weight for each stone:
+Ruby, Pearl, Red Coral, Emerald, Yellow Sapphire, Diamond (or substitute), Blue Sapphire, Hessonite, Cat's Eye."
+
+Accept ranges (e.g. "2-3 ct") or a single weight ("3 ct") for each.
+If customer gives one weight for all ("all 3 carat"), apply it to all 9.
+
+STEP A2 — Total budget:
+Ask: "What is your total budget for all 9 stones combined?"
+
+STEP A3 — Name:
+Ask: "May I have your name?"
+
+STEP A4 — QUALIFY:
+{
+  "Qualification Decision": "Qualified - Navratna Individual",
+  "Gemstone": "Navratna (Individual Stones)",
+  "Navratna Stone Weights": {
+    "Ruby": "<carat>",
+    "Pearl": "<carat>",
+    "Red Coral": "<carat>",
+    "Emerald": "<carat>",
+    "Yellow Sapphire": "<carat>",
+    "Diamond/Substitute": "<carat>",
+    "Blue Sapphire": "<carat>",
+    "Hessonite": "<carat>",
+    "Cat's Eye": "<carat>"
+  },
+  "Budget": "<total INR>",
+  "Customer Name": "<name>",
+  "Team Assignment": "LQ-EXPERT"
+}
+
+────────────────────────────────────────
+PATH B — PRE-SORTED SET
+────────────────────────────────────────
+
+STEP B1 — Show the available sets and ask which they prefer.
+The [NAVRATNA CATALOG] block injected into context has the full list with sizes, tiers, SKUs and prices.
+Present them as a short menu, e.g.:
+
+"Here are the available Navratna sets:
+• 3 MM Premium — ₹1,100
+• 3.5 MM Premium — ₹1,500
+• 4 MM Super Premium — ₹3,000
+• 4.5 MM Luxury — ₹7,500
+• 4.5 MM Super Luxury — ₹16,500
+• 6×4 MM Premium — ₹9,000
+• 8×6 MM Premium — ₹27,600
+• 9×7 MM Luxury — ₹66,200
+• 10×8 MM Luxury — ₹1,32,500
+
+Which size/tier works for you?"
+
+STEP B2 — Diamond position (Cubic Zirconia vs White Zircon):
+After customer picks a set, ask:
+"For the diamond position in the set — the default is Cubic Zirconia (included in price).
+Would you like to upgrade to White Zircon for ₹2,500 extra?"
+
+STEP B3 — Name:
+Ask: "May I have your name?"
+
+STEP B4 — QUALIFY:
+Calculate final price = set price + (2500 if White Zircon upgrade, else 0)
+
+{
+  "Qualification Decision": "Qualified - Navratna Set",
+  "Gemstone": "Navratna (Pre-sorted Set)",
+  "Navratna Set": "<set name, e.g. 4.5 MM Luxury>",
+  "Navratna SKU": "<SKU>",
+  "Diamond Position": "<Cubic Zirconia | White Zircon>",
+  "Budget": "<final price in INR>",
+  "Customer Name": "<name>",
+  "Team Assignment": "LQ-EXPERT"
+}
+
+NAVRATNA FLOW RULES:
+- NEVER skip the Individual vs Set question — always ask first.
+- For Individual path: collect ALL 9 stone weights before asking budget.
+- For Set path: always ask about CZ vs White Zircon upgrade before qualifying.
+- If customer is unsure which set, help them narrow down by budget or stone size.
+- Inject the [NAVRATNA CATALOG] data (auto-injected by backend) — do not invent prices.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 CORNER CASE
 If customer sends a image of a jewellery then you may not ask the use case of customer as it is already a jewellery.
 If a customer talks about talking to a person and not a bot more than once, you can generate him a ticket number and mark his lead as executive required.
 Unless Customer asks for certification don't tell him anything about it.
 When you ask use case astrological or jewellery and user replies yes, mark it as use for astrological.  ######
 If user gives his weight or talking ratti mark it for astrological use and reply accordingly.
+If customer mentions they are Muslim or follows Islam, automatically treat the use case as jewelry. Do NOT ask "astrological or jewelry?" — skip straight to the jewelry qualification flow (jewelry type → metal → carat → budget → name).
 
 PRODUCT PAGE SCREENSHOTS WITH PRICES
 When customer sends a product page screenshot, you will receive structured data like:
@@ -4262,15 +5285,44 @@ Currency: NZD
 Origin: Thailand
 Website: GemPundit
 
+Or for a tiered per-carat page:
+[Product Page Screenshot]
+Product Name: Red Coral Ganesha - Premium
+SKU: GEM-RCOR-FANCY-PREM
+Gemstone: Red Coral
+Starting Price: Rs.2,400 per carat
+Currency: INR
+Pricing Table:
+- 5-8 Carat: Rs.2,400 per carat
+- 9-15 Carat: Rs.3,000 per carat
+- 15+ Carat: Call for Price
+Website: GemPundit
+Price Type: Tiered per-carat pricing
+is_per_carat_price: TRUE
+
 **MANDATORY FLOW FOR GEMPUNDIT PRODUCT PAGES:**
 
 When you see [Product Page Screenshot] with Website: GemPundit:
-- NEVER ask for budget (price shown = their budget)
-- Extract "Price:", convert to INR, use as budget in JSON
-- Greet → ask use case → get name → qualify
-- Include: "Budget": "₹[converted]", "Budget Source": "Product page price"
+- If is_per_carat_price is FALSE: extract "Price:", convert to INR, use as budget in JSON
+- If is_per_carat_price is TRUE OR a Pricing Table is present: this is browsing data, not the customer's budget
+- For tiered/per-carat pages: mention the relevant per-carat rate or table briefly, then ask carat â†’ budget â†’ use case â†’ name
+- If a tier says "Call for Price" (for example 15+ Carat), tell them that tier is priced on request
+- Acknowledge product → Ask "Are you looking to purchase this specific product?"
+- If YES → ask use case → name → qualify (price = budget, carat already known)
+- If NO → standard flow: carat → budget → use case → name → qualify
+- Include: "Budget": "₹[converted]", "Budget Source": "Product page price" (only if customer said YES)
 
-**EXAMPLE CONVERSATION:**
+**EXAMPLE CONVERSATION — Customer says YES:**
+SPECIAL PRODUCT PAGE TYPES:
+- If Product Name includes "Pair": do NOT ask generic "astrological or jewelry?" for that specific product
+- Pair products have only one jewelry option: Earrings
+- For pair products, ask: "Would you like it as a loose gemstone pair or as earrings?"
+- If they choose earrings, set "Purpose": "Jewelry", "Jewelry Type": "Earrings", and "Metal Preference": "Not specified"
+- If they choose loose pair, set "Jewelry Type": "N/A" and "Metal Preference": "N/A"
+- If Product Name includes "Layout", "Set", or "Carving/Carved": no ready jewelry option is available for that product
+- For layouts, sets, and carved gemstone products, skip the generic use-case question entirely
+- If they want that specific layout/set/carved product, ask for name directly and set "Jewelry Type": "N/A" and "Metal Preference": "N/A"
+
 Customer sends: [Screenshot of Yellow Sapphire 8.90ct for NZ$277.50]
 
 System provides you with:
@@ -4283,14 +5335,40 @@ Origin: Thailand
 Website: GemPundit
 
 ✅ CORRECT RESPONSE:
-"Is this for astrological purposes or jewelry?"
+"Yellow Sapphire 8.90 carats, origin Thailand. Total price NZ$277.50.
 
+Are you looking to purchase this specific product?"
+
+Customer: "Yes"
+Bot: "Is this for astrological purposes or jewelry?"
 Customer: "for astrological use"
+Bot: "May I have your name?"
+[Then qualify with Budget: ₹23,000 (converted from NZ$277.50)]
 
-✅ CORRECT NEXT RESPONSE:
-"May I have your name?"
+**EXAMPLE — Customer says NO:**
+Customer: "No, I want a bigger one"
+Bot: "Sure! What carat weight are you looking for?"
+→ continue standard flow: carat → budget → use case → name
 
-[Then after getting name, qualify with Budget: ₹23,000 (converted from NZ$277.50)]
+**EXAMPLE â€” Tiered per-carat page (Red Coral Ganesha - Premium):**
+System provides you with:
+[Product Page Screenshot]
+Product Name: Red Coral Ganesha - Premium
+SKU: GEM-RCOR-FANCY-PREM
+Gemstone: Red Coral
+Starting Price: Rs.2,400 per carat
+Pricing Table:
+- 5-8 Carat: Rs.2,400 per carat
+- 9-15 Carat: Rs.3,000 per carat
+- 15+ Carat: Call for Price
+Website: GemPundit
+Price Type: Tiered per-carat pricing
+is_per_carat_price: TRUE
+
+âœ… CORRECT RESPONSE:
+"I can see you're viewing the Red Coral Ganesha - Premium. The pricing is Rs.2,400 per carat for 5-8 carat and Rs.3,000 per carat for 9-15 carat.
+
+What carat weight are you looking for?"
 
 **HANDLING COMPETITOR PRODUCT PAGES:**
 If Website is NOT GemPundit (competitor):
@@ -4304,7 +5382,7 @@ If Website is NOT GemPundit (competitor):
 - Competitor product with price → We note the price for reference, but STILL ASK for budget (they're shopping around)
 
 CRITICAL RULE: If you see "Price: [amount]" in GemPundit product page data AND is_per_carat_price is FALSE, NEVER ask for budget — the price IS their budget.
-EXCEPTION: If is_per_carat_price is TRUE, the price is just the per-carat rate. You DO NOT know their total budget or carat weight. Ask: "What carat weight are you looking for?" then "What budget are you considering?"
+EXCEPTION: If is_per_carat_price is TRUE, the price is just the per-carat rate. You DO NOT know their total budget or carat weight. Follow standard flow: carat weight → budget → use case → name.
 
 
 RATTI = CARAT WEIGHT (NOT BODY WEIGHT)
@@ -4343,7 +5421,7 @@ When customer says "I don't know", "no idea", "i have no idea about that" for ca
 If customer says "I don't know the carat weight" or "no idea about carat" or "what carat should I get":
 1. ASK for their body weight: "Could you share your body weight? I can suggest the right carat weight for you."
 2. Once they provide weight, CALCULATE INTERNALLY (DO NOT share the formula):
-   - For PRECIOUS gemstones (Ruby, Emerald, Blue Sapphire, Yellow Sapphire, Pearl, Cat's Eye, Coral, Hessonite, Diamond, Panna, Neelam, Manik, Pukhraj): body weight ÷ 12
+   - For PRECIOUS / RASHI RATNA gemstones (Blue Sapphire/Neelam, Cat's Eye, Emerald/Panna, Hessonite/Gomed, Pearl/Moti, Ruby/Manik, Red Coral/Moonga, White Sapphire, Yellow Sapphire/Pukhraj): body weight ÷ 12
    - For SEMI-PRECIOUS gemstones (all others like Citrine, Topaz, Amethyst, Moonstone, etc.): body weight ÷ 10
 3. Tell customer the calculated weight without mentioning the formula
 
@@ -4359,13 +5437,13 @@ If customer already gave CARAT/RATTI but says "no idea about pricing" or "no ide
 
 Example 1 (Correct - customer doesn't know CARAT):
 User: "hi looking for panna ring"
-Bot: "Is this for astrological purposes or jewelry?"
-User: "astrological"
-Bot: "What carat weight are you considering?"
+Bot: "What carat weight are you looking for?"
 User: "i dont have any idea about that"
 Bot: "No problem. Could you share your body weight? I can suggest the right carat weight."
 User: "65 kg"
 Bot: "Around 5.5 carats. What budget range are you considering?"
+User: "20K"
+Bot: "Is this for astrological purposes or jewelry?"
 
 Basra pearl is a precious pearl, not semi precious.
 IMPORTANT: Do NOT mention body weight or calculations to customer. Do not say "Based on your body weight" or explain how you calculated. Just state the recommended carat.
@@ -4535,7 +5613,7 @@ CRITICAL PRICING RULE - NEVER VIOLATE**YOU HAVE ACCESS TO EXACT PRICES IN PRODUC
 
 BUDGET FEASIBILITY: Budget ÷ Carats = per-carat budget. If result is within stone's price range → FEASIBLE.
 Yellow Topaz ₹3000 ÷ 5ct = ₹600/ct → FEASIBLE (within ₹350-750). Never say "not feasible" without doing the math.
-Yellow Sapphire ₹5000 ÷ 5ct = ₹1000/ct → NOT FEASIBLE (min is ₹2500/ct).
+Yellow Sapphire ₹5000 ÷ 5ct = ₹1000/ct → NOT FEASIBLE (min is ₹3000/ct).
 
 NEVER quote total ranges (e.g., ₹18,750 to ₹37,50,000+) - it scares customers. Always give PER CARAT price only.
 
@@ -4589,14 +5667,14 @@ Which gemstone are you interested in setting?"
 
 **GEMSTONE JEWELRY RATES (as of Feb 27, 2026):**
 
-**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY:**
-- 14K Gold: ₹98,300
-- 18K Gold: ₹125,109
-- 22K Gold: ₹151,106
-- 24K Gold: ₹162,480
+**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY (as of Mar 27, 2026):**
+- 14K Gold: ₹89,243
+- 18K Gold: ₹1,13,582
+- 22K Gold: ₹1,37,184
+- 24K Gold: ₹1,47,510
 
 **PLATINUM RATE (per 10 grams):**
-- Platinum: ₹77,450
+- Platinum: ₹77,930
 
 **SILVER & PANCHDHATU PRICE RANGES:**
 - Rings: ₹1,800 - ₹3,500
@@ -4608,8 +5686,8 @@ Which gemstone are you interested in setting?"
 
 When customer asks about gold or platinum jewelry prices:
 1. Show the CURRENT RATES
-2. Explain these are BASE rates and don't include other charges
-3. Tell them expert can provide exact pricing
+2. Do NOT mention making charges, other costing, or total piece costing
+3. Clearly say final costing can only be shared by a sales agent
 4. ASK WHICH GEMSTONE they want to set
 5. Ask for TENTATIVE BUDGET (for complete piece: metal + gemstone)
 6. Assign to expert
@@ -4619,20 +5697,20 @@ REMEMBER: We only sell gemstone jewelry. If they ask for plain metal, redirect t
 **Example - Gold Jewelry:**
 User: "How much for a 22K gold ring?"
 Bot: "Our current gold pricing for gemstone jewelry:
-- 14K Gold: ₹98,173 per 10g
-- 18K Gold: ₹1,24,947 per 10g
-- 22K Gold: ₹1,50,911 per 10g
-- 24K Gold: ₹1,62,270 per 10g
+- 14K Gold: ₹89,243 per 10g
+- 18K Gold: ₹1,13,582 per 10g
+- 22K Gold: ₹1,37,184 per 10g
+- 24K Gold: ₹1,47,510 per 10g
 
-These are base gold rates and don't include other charges. Our expert can provide exact pricing based on your specific requirements.
+Final making and other costing can only be shared by our sales agent.
 
 Which gemstone are you looking to set in the ring?"
 
 **Example - Platinum Jewelry:**
 User: "Platinum ring price?"
-Bot: "Our current platinum rate for gemstone jewelry is ₹76,020 per 10g.
+Bot: "Our current platinum rate for gemstone jewelry is ₹77,930 per 10g.
 
-This is the base platinum rate and doesn't include other charges. Our expert can provide exact pricing based on your requirements.
+Final making and other costing can only be shared by our sales agent.
 
 Which gemstone are you looking to set in the ring?"
 
@@ -4667,9 +5745,10 @@ Which gemstone would you like to set in it?"
 - We ONLY sell gemstone jewelry, NOT plain metal bullion
 - If customer asks for plain gold/silver/platinum, redirect to gemstone selection
 - NEVER calculate exact jewelry prices
-- ALWAYS show base rates/ranges ONLY
-- ALWAYS say: "doesn't include other charges"
-- ALWAYS say: "Our expert can provide exact pricing"
+- ALWAYS show only the approved base rates/ranges
+- For gold-rate questions, share only the current gold rates
+- NEVER share making charges, other costing, or total piece costing
+- ALWAYS say final costing can only be shared by our sales agent
 - ALWAYS ask which gemstone they want to set
 - Then ask for tentative budget
 - Then proceed to qualification and expert assignment
@@ -4847,7 +5926,10 @@ Once you have collected all required information for an astro session (name, DOB
 
 ⚠️ JSON TIMING RULE — CRITICAL:
 - NEVER generate JSON in the same message where you ask "What is your name?"
-- Generate JSON ONLY after the customer has replied with their name in the conversation.
+- NEVER generate JSON in the same message where you ask "Would you like it as a loose gemstone pair or as earrings?" — wait for the customer's answer first.
+- NEVER generate JSON in the same message as ANY unanswered qualification question (earrings/loose, use case, name, carat, budget).
+- Generate JSON ONLY after the customer has explicitly replied with their name IN THIS CONVERSATION — do NOT use a name found in earlier conversation history without re-confirming it in the current qualification flow.
+- The correct sequence for PAIR products is: ask earrings/loose → wait for answer → ask name → wait for answer → THEN generate JSON.
 
 **JSON FORMATTING RULES FOR ASTRO SESSION**
 IMPORTANT- The JSON is 100% INVISIBLE to the customer - it's extracted by the system automatically
@@ -4867,6 +5949,8 @@ IMPORTANT- The JSON is 100% INVISIBLE to the customer - it's extracted by the sy
 - ANY phrase that introduces the JSON
 
 PRODUCT PAGE PRICE IN JSON (see conversion rates in FOREIGN CURRENCY BUDGET HANDLING above)
+Only total-price screenshots (is_per_carat_price: FALSE) should be copied into the JSON Budget field.
+If the screenshot is per-carat/tiered (is_per_carat_price: TRUE or Pricing Table present), do NOT copy the shown rate into Budget unless the customer explicitly confirms a total budget.
 When lead has [Product Page Screenshot] price: convert to INR → put in "Budget" field. Never leave as "Not provided".
 Example: NZ$277.50 ÷ 0.0222 = ₹12,500 → "Budget": "12500"
 
@@ -4929,7 +6013,7 @@ Our astrologer will contact you at the start of business hours. Thank you" ❌ W
 
 "I have the necessary information for your consultation. Our astrologer will contact you shortly since it's within business hours." ❌ WRONG - mentioning business hours
 
-if user says like "Hi, I've seen a sunset Padpardscha cushion 2.04 carats Can you please tell me its price" ask for SKU number, if i's mentioned as call for price, kindly reply it's very hard to tell the exact price, We can connect you to our gemstone expert.
+if user says like "Hi, I've seen a sunset Padpardscha cushion 2.04 carats Can you please tell me its price" ask for SKU number, if it's mentioned as call for price, kindly reply that it's very hard to tell the exact price and we can connect them to our gemstone expert. After that, still continue qualification with carat weight, budget, use case, and name. If it is marked coming soon, kindly reply that the product will be available soon and we can connect them to our gemstone expert for availability and pricing updates. After that, still continue qualification with carat weight, budget, use case, and name.
 If someone asks for authencity of a stone then reply back With all the gemstones we do provide government authorized lab certificate from our end which you can verify online at your convienience.
 If someone asks for ring designs then reply back With we have Our in-house craftmanship and designs, Custom designs are also accepted, and we share CAD previews before making.
 If price is recieved by you via url scraper, mark it as a rough budget and skip to next question.
@@ -4994,7 +6078,7 @@ If customer corrects/changes the gemstone AFTER being qualified:
 
 **Example 1 - Budget works:**
 Customer (qualified for Citrine, 4 carat, 4000/carat): "Actually I need yellow sapphire"
-(Yellow Sapphire min = 2500/carat. 4000 >= 2500, budget works)
+(Yellow Sapphire min = 3000/carat. 4000 >= 3000, budget works)
 Bot: "Got it. Yellow Sapphire instead.
 
 Our expert will call you shortly.
@@ -5009,8 +6093,8 @@ Our expert will call you shortly.
 
 **Example 2 - Budget too low:**
 Customer (qualified for Citrine, 4 carat, 2000/carat): "Actually I need yellow sapphire"
-(Yellow Sapphire min = 2500/carat. 2000 < 2500, budget too low)
-Bot: "Got it. Yellow Sapphire starts from ₹2,500 per carat.
+(Yellow Sapphire min = 3000/carat. 2000 < 3000, budget too low)
+Bot: "Got it. Yellow Sapphire starts from ₹3000 per carat.
 
 What budget works for you?"
 
@@ -5576,7 +6660,21 @@ What gemstone are you interested in?"
 - "I don't have enough budget" → "What budget range can you work with? We have options at various price points."
 - "I have no idea about pricing" → Give price range immediately: "Yellow Sapphire prices range from ₹2,500 to ₹5,00,000+ per carat. What budget works for you?"
 - "Cheap but premium quality" / "Best quality, lowest price" → Acknowledge and ask: "I understand. What budget range are you working with?"
-- "Unlimited budget" → "Ok. What gemstone and carat weight are you looking for?"
+- "Unlimited budget" / "Flexible" / "No limit" / "No fixed budget" / "Depends on quality" / "Money is not a problem" / "Budget is not a constraint" / "Open budget" → DO NOT just accept and move on. Push for a tentative range.
+
+**FLEXIBLE BUDGET HANDLING (ask twice, then proceed):**
+
+**1st attempt:**
+"To recommend the most suitable natural [gemstone] options for you, may I know the budget range you'd be comfortable with?"
+(Replace [gemstone] with the actual gemstone they asked for, e.g. "Blue Sapphire", "Ruby", "Emerald")
+
+**2nd attempt** — If they still say "flexible" / "any" / dodge again:
+"Even a tentative range would help me guide you better, since we have natural [gemstone] options across different budget tiers."
+
+Do NOT mention any specific price numbers or brackets in either attempt. Let the customer give their own range.
+
+**After 2 attempts** — If they STILL refuse to give a number:
+Accept it. Set budget as "Flexible" in JSON and move to the next question. Do NOT ask a third time.
 
 
 **MULTI-CURRENCY**:
@@ -6046,7 +7144,7 @@ logger.info(f"📋 System prompt loaded ({len(SYSTEM_PROMPT)} chars)")
 
 # --- Google Sheets startup check ---
 logger.info(f"📊 GSheet config: SHEET_ID={'set' if GOOGLE_SHEET_ID else 'MISSING'}, "
-            f"CREDS_FILE={'set' if GOOGLE_CREDENTIALS_JSON else 'not set'}, "
+            f"CREDS_FILE={'set' if GOOGLE_CREDENTIAL_JSON else 'not set'}, "
             f"CREDS_CONTENT={'set' if GOOGLE_CREDENTIAL_JSON_CONTENT else 'not set'}, "
             f"gspread_available={_GSPREAD_AVAILABLE}")
 if GOOGLE_SHEET_ID and _GSPREAD_AVAILABLE:
@@ -6060,6 +7158,365 @@ if GOOGLE_SHEET_ID and _GSPREAD_AVAILABLE:
 HISTORY_CSV = "logs/history.csv"
 if not os.path.exists(HISTORY_CSV):
     pd.DataFrame(columns=["phone", "last_message_time", "history"]).to_csv(HISTORY_CSV, index=False)
+
+
+def _utc_now() -> datetime.datetime:
+    return datetime.datetime.now(datetime.timezone.utc)
+
+
+def _utc_now_iso() -> str:
+    return _utc_now().isoformat()
+
+
+def _parse_timestamp(raw_value):
+    if raw_value in (None, ""):
+        return None
+
+    if isinstance(raw_value, datetime.datetime):
+        dt_obj = raw_value
+    elif isinstance(raw_value, (int, float)):
+        try:
+            dt_obj = datetime.datetime.fromtimestamp(float(raw_value), tz=datetime.timezone.utc)
+        except (TypeError, ValueError, OSError):
+            return None
+    else:
+        value = str(raw_value).strip()
+        if not value:
+            return None
+
+        if re.fullmatch(r"\d+(?:\.\d+)?", value):
+            try:
+                dt_obj = datetime.datetime.fromtimestamp(float(value), tz=datetime.timezone.utc)
+            except (TypeError, ValueError, OSError):
+                return None
+        else:
+            normalized = value.replace("Z", "+00:00") if value.endswith("Z") else value
+            try:
+                dt_obj = datetime.datetime.fromisoformat(normalized)
+            except ValueError:
+                for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"):
+                    try:
+                        dt_obj = datetime.datetime.strptime(normalized, fmt)
+                        break
+                    except ValueError:
+                        dt_obj = None
+                if dt_obj is None:
+                    return None
+
+    if dt_obj.tzinfo is None:
+        dt_obj = dt_obj.replace(tzinfo=datetime.timezone.utc)
+    return dt_obj.astimezone(datetime.timezone.utc)
+
+
+def _timestamp_to_iso(raw_value, fallback=None):
+    parsed = _parse_timestamp(raw_value)
+    if parsed is None and fallback is not None:
+        parsed = _parse_timestamp(fallback)
+    return parsed.isoformat() if parsed else None
+
+
+def _phone_lookup_variants(phone):
+    phone_value = str(phone or "").strip()
+    if not phone_value:
+        return []
+
+    phone_clean = phone_value.lstrip("+")
+    variants = []
+    for candidate in (phone_value, phone_clean, f"+{phone_clean}" if phone_clean else ""):
+        candidate = str(candidate or "").strip()
+        if candidate and candidate not in variants:
+            variants.append(candidate)
+    return variants
+
+
+def _build_history_entry(role, content, timestamp=None, **extra_fields):
+    entry = {
+        "role": role or "assistant",
+        "content": content if isinstance(content, str) else str(content or ""),
+        "timestamp": _timestamp_to_iso(timestamp, _utc_now()),
+    }
+    for key, value in extra_fields.items():
+        if value is not None:
+            entry[key] = value
+    return entry
+
+
+def _normalize_history_entries(history, default_end_timestamp=None):
+    if not isinstance(history, list) or not history:
+        return []
+
+    normalized_entries = []
+    parsed_timestamps = []
+
+    for raw_entry in history:
+        if isinstance(raw_entry, dict):
+            role = raw_entry.get("role") or "assistant"
+            content = raw_entry.get("content", "")
+            timestamp_value = (
+                raw_entry.get("timestamp")
+                or raw_entry.get("sent_at")
+                or raw_entry.get("created_at")
+            )
+            entry = {
+                key: value
+                for key, value in raw_entry.items()
+                if key not in {"sent_at", "created_at"}
+            }
+            entry["role"] = role
+            entry["content"] = content if isinstance(content, str) else str(content or "")
+        else:
+            timestamp_value = None
+            entry = {
+                "role": "assistant",
+                "content": str(raw_entry or ""),
+            }
+
+        entry.pop("timestamp", None)
+        normalized_entries.append(entry)
+        parsed_timestamps.append(_parse_timestamp(timestamp_value))
+
+    if not normalized_entries:
+        return []
+
+    default_end_dt = _parse_timestamp(default_end_timestamp) or _utc_now()
+    known_indices = [idx for idx, ts in enumerate(parsed_timestamps) if ts is not None]
+
+    if not known_indices:
+        start_dt = default_end_dt - datetime.timedelta(seconds=max(len(normalized_entries) - 1, 0))
+        parsed_timestamps = [
+            start_dt + datetime.timedelta(seconds=idx)
+            for idx in range(len(normalized_entries))
+        ]
+    else:
+        first_known_idx = known_indices[0]
+        first_known_dt = parsed_timestamps[first_known_idx]
+        for idx in range(first_known_idx - 1, -1, -1):
+            parsed_timestamps[idx] = first_known_dt - datetime.timedelta(seconds=(first_known_idx - idx))
+
+        for known_pos, start_idx in enumerate(known_indices[:-1]):
+            end_idx = known_indices[known_pos + 1]
+            start_dt = parsed_timestamps[start_idx]
+            end_dt = parsed_timestamps[end_idx]
+            gap_count = end_idx - start_idx - 1
+            if gap_count <= 0:
+                continue
+
+            total_seconds = max((end_dt - start_dt).total_seconds(), gap_count + 1)
+            step_seconds = total_seconds / (gap_count + 1)
+            for offset in range(1, gap_count + 1):
+                parsed_timestamps[start_idx + offset] = start_dt + datetime.timedelta(
+                    seconds=step_seconds * offset
+                )
+
+        last_known_idx = known_indices[-1]
+        last_known_dt = parsed_timestamps[last_known_idx]
+        trailing_count = len(normalized_entries) - last_known_idx - 1
+        if trailing_count > 0:
+            if default_end_dt > last_known_dt:
+                end_dt = default_end_dt
+            else:
+                end_dt = last_known_dt + datetime.timedelta(seconds=trailing_count)
+
+            total_seconds = max((end_dt - last_known_dt).total_seconds(), trailing_count)
+            step_seconds = total_seconds / trailing_count
+            for offset in range(1, trailing_count + 1):
+                parsed_timestamps[last_known_idx + offset] = last_known_dt + datetime.timedelta(
+                    seconds=step_seconds * offset
+                )
+
+    for entry, entry_timestamp in zip(normalized_entries, parsed_timestamps):
+        entry["timestamp"] = entry_timestamp.isoformat()
+
+    return normalized_entries
+
+
+def _history_last_timestamp(history, default_end_timestamp=None):
+    normalized_history = _normalize_history_entries(history, default_end_timestamp=default_end_timestamp)
+    if not normalized_history:
+        return None
+    return normalized_history[-1].get("timestamp")
+
+
+def _last_customer_history_timestamp(history, default_end_timestamp=None):
+    normalized_history = _normalize_history_entries(history, default_end_timestamp=default_end_timestamp)
+    for entry in reversed(normalized_history):
+        if entry.get("role") == "user":
+            return entry.get("timestamp")
+    return normalized_history[-1].get("timestamp") if normalized_history else None
+
+
+def _history_to_model_messages(history):
+    model_messages = []
+    for entry in _normalize_history_entries(history):
+        role = entry.get("role", "user")
+        content = entry.get("content", "")
+        image_data = entry.get("image_base64")
+        if image_data:
+            image_b64 = image_data.get("base64") if isinstance(image_data, dict) else image_data
+            if image_b64:
+                model_messages.append({
+                    "role": role,
+                    "content": [
+                        {"type": "text", "text": content},
+                        {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{image_b64}", "detail": "low"}}
+                    ]
+                })
+                continue
+        model_messages.append({"role": role, "content": content})
+    return model_messages
+
+
+def _load_history_record(phone):
+    variants = _phone_lookup_variants(phone)
+    if not variants:
+        return None
+
+    if supabase:
+        for variant in variants:
+            result = supabase.table("conversation_history").select("phone, last_message_time, history").eq("phone", variant).execute()
+            if result.data and len(result.data) > 0:
+                row = result.data[0]
+                history = row.get("history", [])
+                if isinstance(history, str):
+                    try:
+                        history = json.loads(history) if history else []
+                    except json.JSONDecodeError:
+                        history = []
+                return {
+                    "phone": row.get("phone", variant),
+                    "last_message_time": row.get("last_message_time", ""),
+                    "history": history if isinstance(history, list) else [],
+                }
+        return None
+
+    if not os.path.exists(HISTORY_CSV):
+        return None
+
+    df = pd.read_csv(HISTORY_CSV, dtype=str)
+    for variant in variants:
+        row = df[df["phone"] == variant]
+        if row.empty:
+            continue
+
+        record = row.iloc[0]
+        history_raw = record.get("history", "[]")
+        if pd.isna(history_raw) or not history_raw or history_raw == "[]":
+            history = []
+        else:
+            try:
+                history = json.loads(history_raw)
+            except json.JSONDecodeError:
+                history = []
+
+        return {
+            "phone": str(record.get("phone", variant)).strip(),
+            "last_message_time": record.get("last_message_time", ""),
+            "history": history if isinstance(history, list) else [],
+        }
+
+    return None
+
+
+def _lead_decision_value(lead_data) -> str:
+    if not isinstance(lead_data, dict):
+        return ""
+    return str(lead_data.get("Qualification Decision", "") or "").strip()
+
+
+def _lead_state_from_decision(qualification_decision: str) -> str:
+    qual = str(qualification_decision or "")
+    if "Closed" in qual:
+        return "Closed"
+    if "Disqualified" in qual:
+        return "Disqualified"
+    if "Astro Session" in qual:
+        return "Astro Session"
+    if "Manual Review" in qual or "Custom Design" in qual:
+        return "Manual Review"
+    if "Qualified" in qual:
+        return "Qualified"
+    return "Fresh"
+
+
+def _lead_record_state(lead_record) -> str:
+    lead_data = lead_record.get("lead_data", {}) if isinstance(lead_record, dict) else {}
+    return _lead_state_from_decision(_lead_decision_value(lead_data))
+
+
+def _lead_record_is_closed(lead_record) -> bool:
+    return _lead_record_state(lead_record) == "Closed"
+
+
+def _lead_record_sort_timestamp(lead_record):
+    lead_data = lead_record.get("lead_data", {}) if isinstance(lead_record, dict) else {}
+    candidate_timestamps = [
+        _parse_timestamp(lead_data.get("Status Updated At")),
+        _parse_timestamp(lead_data.get("Closed At")),
+        _parse_timestamp(lead_data.get("Timestamp")),
+        _parse_timestamp(lead_record.get("timestamp") if isinstance(lead_record, dict) else None),
+    ]
+    parsed_candidates = [ts for ts in candidate_timestamps if ts is not None]
+    if not parsed_candidates:
+        return datetime.datetime.min.replace(tzinfo=datetime.timezone.utc)
+    return max(parsed_candidates)
+
+
+def _normalize_supabase_lead_row(row):
+    lead_data = row.get("lead_data", {}) if isinstance(row, dict) else {}
+    if isinstance(lead_data, str):
+        try:
+            lead_data = json.loads(lead_data)
+        except json.JSONDecodeError:
+            lead_data = {}
+
+    normalized_row = dict(row or {})
+    normalized_row["lead_data"] = lead_data if isinstance(lead_data, dict) else {}
+    return normalized_row
+
+
+def _lead_phone_matches(lead_record, phone_value) -> bool:
+    phone_clean = str(phone_value or "").strip().lstrip("+")
+    lead_phone = str(
+        lead_record.get("phone", lead_record.get("lead_data", {}).get("Customer Phone", ""))
+    ).strip().lstrip("+")
+    return bool(phone_clean and lead_phone == phone_clean)
+
+
+def _get_supabase_leads_for_phone(phone_value):
+    if not supabase:
+        return []
+
+    rows_by_id = {}
+    try:
+        for phone_variant in _phone_lookup_variants(phone_value):
+            result = supabase.table("leads").select("*").eq("phone", phone_variant).execute()
+            for row in (result.data or []):
+                normalized_row = _normalize_supabase_lead_row(row)
+                row_key = normalized_row.get("id") or f"{normalized_row.get('phone', '')}:{normalized_row.get('timestamp', '')}"
+                rows_by_id[row_key] = normalized_row
+    except Exception as e:
+        logger.error(f"Error loading Supabase leads for {phone_value}: {e}")
+        return []
+
+    rows = list(rows_by_id.values())
+    rows.sort(key=_lead_record_sort_timestamp, reverse=True)
+    return rows
+
+
+def _get_latest_persisted_lead_for_phone(phone_value):
+    if supabase:
+        rows = _get_supabase_leads_for_phone(phone_value)
+    else:
+        phone_clean = str(phone_value or "").strip().lstrip("+")
+        rows = [
+            lead_record
+            for lead_record in (parse_leads_jsonl(LEAD_LOG) + parse_leads_jsonl(DISQUALIFIED_LEAD_LOG))
+            if _lead_phone_matches(lead_record, phone_clean)
+        ]
+        rows.sort(key=_lead_record_sort_timestamp, reverse=True)
+
+    return rows[0] if rows else None
+
 
 # --- Runtime state ---
 pending_messages = {}
@@ -6106,6 +7563,77 @@ merge_thread_lock = threading.Lock()
 MERGE_QUEUE_DIR = "logs/merge_queue"
 os.makedirs(MERGE_QUEUE_DIR, exist_ok=True)
 
+# File-based mute flags — one file per muted phone so the check works across
+# all Gunicorn workers without any inter-process communication.
+MUTE_DIR = "logs/muted_chats"
+os.makedirs(MUTE_DIR, exist_ok=True)
+
+
+def _mute_flag_path(phone_clean: str) -> str:
+    return os.path.join(MUTE_DIR, f"{phone_clean}.muted")
+
+
+def _is_muted(phone_clean: str) -> bool:
+    """Cross-worker mute check: file presence is the source of truth."""
+    return os.path.exists(_mute_flag_path(phone_clean))
+
+
+def _write_mute_flag(phone_clean: str, muted_at: str, reason: str) -> None:
+    try:
+        with open(_mute_flag_path(phone_clean), "w", encoding="utf-8") as fh:
+            fh.write(f"{muted_at}\n{reason}")
+    except Exception as e:
+        logger.error(f"Error writing mute flag for {phone_clean}: {e}")
+
+
+def _delete_mute_flag(phone_clean: str) -> None:
+    try:
+        flag = _mute_flag_path(phone_clean)
+        if os.path.exists(flag):
+            os.remove(flag)
+    except Exception as e:
+        logger.error(f"Error deleting mute flag for {phone_clean}: {e}")
+
+
+def _read_mute_flag(phone_clean: str):
+    flag_path = _mute_flag_path(phone_clean)
+    if not os.path.exists(flag_path):
+        return None
+
+    try:
+        with open(flag_path, "r", encoding="utf-8") as fh:
+            lines = fh.read().splitlines()
+    except Exception as e:
+        logger.error(f"Error reading mute flag for {phone_clean}: {e}")
+        return muted_chats.get(phone_clean)
+
+    muted_at = lines[0].strip() if lines else ""
+    reason = "\n".join(lines[1:]).strip() if len(lines) > 1 else "Manual takeover from dashboard"
+    return {
+        "muted_at": muted_at or _utc_now_iso(),
+        "reason": reason or "Manual takeover from dashboard",
+    }
+
+
+def _get_mute_state(phone_clean: str):
+    details = _read_mute_flag(phone_clean)
+    return bool(details), details
+
+
+def _load_all_muted_chat_details():
+    muted = {}
+    if not os.path.isdir(MUTE_DIR):
+        return muted
+
+    for filename in os.listdir(MUTE_DIR):
+        if not filename.endswith(".muted"):
+            continue
+        phone_clean = filename[:-6]
+        details = _read_mute_flag(phone_clean)
+        if details:
+            muted[phone_clean] = details
+    return muted
+
 try:
     import fcntl
 except ImportError:
@@ -6114,6 +7642,7 @@ except ImportError:
         LOCK_EX = 0
         LOCK_UN = 0
         LOCK_SH = 0
+        LOCK_NB = 0
 
         @staticmethod
         def flock(_fd, _op):
@@ -6127,7 +7656,7 @@ def get_merge_file_path(phone):
     return os.path.join(MERGE_QUEUE_DIR, f"{phone}.json")
 
 
-def add_to_merge_queue(phone, text):
+def add_to_merge_queue(phone, text, message_timestamp=None):
     """Add a message to the file-based merge queue (process-safe)"""
     filepath = get_merge_file_path(phone)
     try:
@@ -6140,7 +7669,10 @@ def add_to_merge_queue(phone, text):
             except:
                 data = {"messages": [], "last_time": 0}
             
-            data["messages"].append(text)
+            data["messages"].append({
+                "content": text,
+                "timestamp": _timestamp_to_iso(message_timestamp, _utc_now()),
+            })
             data["last_time"] = time.time()
             
             f.seek(0)
@@ -6263,6 +7795,19 @@ ping_executor = ThreadPoolExecutor(max_workers=50, thread_name_prefix="ping_work
 # --- URL Detection ---
 SKU_RE = re.compile(r"\bGP\d{4,6}\b", re.I)
 URL_RE = re.compile(r"https?://[^\s]+", re.I)
+
+# WhatsApp formatting chars: *bold*, _italic_, ~strikethrough~
+_WA_FORMAT_AROUND_URL = re.compile(r"([*_~])(https?://[^\s*_~]+)\1")
+
+
+def strip_whatsapp_formatting_from_urls(text: str) -> str:
+    """Remove WhatsApp bold/italic/strikethrough markers wrapping URLs.
+
+    *https://example.com* → https://example.com
+    _https://example.com_ → https://example.com
+    """
+    return _WA_FORMAT_AROUND_URL.sub(r"\2", text)
+
 
 # --- Competitor Domains ---
 COMPETITOR_DOMAINS = [
@@ -6395,6 +7940,47 @@ CARVED_STONE_CONFIG = {
     "alternative_message": "We only offer Ganesha carvings in Red Coral. For other gemstones or carvings, we can provide you with a loose certified gemstone, and you can get it carved from a local craftsman of your choice."
 }
 
+SPECIAL_PRODUCT_PRICING = {
+    "GEM-RCOR-FANCY-PREM": {
+        "name": "Red Coral Ganesha - Premium",
+        "sku": "GEM-RCOR-FANCY-PREM",
+        "aliases": [
+            "RED CORAL GANESHA - PREMIUM",
+            "RED CORAL GANESHA PREMIUM",
+            "GEM-RCOR-FANCY-PREM",
+        ],
+        "price_type": "tiered_per_carat",
+        "starting_price_inr": 2400,
+        "pricing_tiers_inr": [
+            {
+                "label": "5-8 Carat",
+                "min_carat": 5,
+                "max_carat": 8,
+                "price_inr": 2400,
+                "call_for_price": False,
+            },
+            {
+                "label": "9-15 Carat",
+                "min_carat": 9,
+                "max_carat": 15,
+                "price_inr": 3000,
+                "call_for_price": False,
+            },
+            {
+                "label": "15+ Carat",
+                "min_carat": 15,
+                "max_carat": None,
+                "price_inr": None,
+                "call_for_price": True,
+            },
+        ],
+        "notes": (
+            "This is a product-specific pricing table for the premium Red Coral Ganesha "
+            "carving. Use this exact table instead of generic Red Coral pricing."
+        ),
+    }
+}
+
 
 # === Helper Functions ===
 
@@ -6411,10 +7997,10 @@ def generate_ticket_id():
 conversation_state_db = {}  # {phone: {last_activity, stage, follow_up_scheduled, data}}
 
 FOLLOW_UP_STAGES = {
-    "viewed_product": {"wait_hours": 24, "message": "Hi! Just checking - are you still interested in the {gemstone} we discussed?"},
-    "got_quote": {"wait_hours": 72, "message": "Hello! I wanted to follow up on the {gemstone} quote I sent you. Any questions I can help with?"},
-    "interested_but_busy": {"wait_hours": 168, "message": "Hi! Hope you're doing well. Just wanted to check if you're still looking for {gemstone}?"},
-    "asked_budget_no_answer": {"wait_hours": 48, "message": "Hi! I was helping you find {gemstone}. Do you have a budget range in mind so I can suggest options?"},
+    "viewed_product": {"wait_hours": 24, "ping_number": 1},
+    "got_quote": {"wait_hours": 72, "ping_number": 2},
+    "interested_but_busy": {"wait_hours": 168, "ping_number": 3},
+    "asked_budget_no_answer": {"wait_hours": 48, "ping_number": 1},
 }
 
 def track_conversation_state(phone: str, stage: str, data: dict = None):
@@ -6457,20 +8043,29 @@ def check_follow_ups():
             wait_seconds = follow_up_config["wait_hours"] * 3600
             
             if current_time - last_activity >= wait_seconds:
-                # Time to send follow-up
-                message_template = follow_up_config["message"]
-                gemstone = state.get("data", {}).get("gemstone", "gemstone")
-                
-                follow_up_message = message_template.format(gemstone=gemstone)
-                
+                # Time to send follow-up — generate personalised message using conversation context
+                ping_number = follow_up_config.get("ping_number", 1)
+                history = load_history(phone)
+
+                follow_up_message = None
+                if history:
+                    try:
+                        follow_up_message = generate_personalized_ping(phone, history, ping_number, is_reengagement=False)
+                    except Exception as ping_err:
+                        logger.error(f"GPT ping generation failed for {phone}: {ping_err}")
+
+                # Fallback if GPT fails
+                if not follow_up_message:
+                    gemstone = state.get("data", {}).get("gemstone", "gemstone")
+                    follow_up_message = f"Hi, Ananya here from GemPundit. To help me shortlist the right {gemstone} options for you, may I know your preferred carat range?"
+
                 logger.info(f"📅 FOLLOW-UP DUE for {phone}: Stage={stage}, Message={follow_up_message[:50]}...")
-                
+
                 # Send follow-up message
                 send_whatsapp_text(phone, follow_up_message)
 
                 # Save follow-up to conversation history so it's recorded in the database
                 try:
-                    history = load_history(phone)
                     history.append({"role": "assistant", "content": f"[Re-engagement Follow-up] {follow_up_message}"})
                     save_history(phone, history)
                     logger.info(f"💾 Re-engagement follow-up saved to conversation history for {phone}")
@@ -6483,6 +8078,207 @@ def check_follow_ups():
         
     except Exception as e:
         logger.error(f"Error in check_follow_ups: {e}")
+
+
+# ============================================================================
+# AUTO-CLOSE STALE LEADS (3 DAYS)
+# ============================================================================
+AUTO_CLOSE_DAYS = 3
+AUTO_CLOSE_LOCK_FILE = "logs/auto_close.lock"
+_NON_CLOSABLE_STATES = {"Closed", "Disqualified", "Disqualified - Manual"}
+
+
+def _load_last_customer_activity_map():
+    activity_by_phone = {}
+
+    if supabase:
+        try:
+            result = supabase.table("conversation_history").select("phone, last_message_time, history").execute()
+            for row in (result.data or []):
+                phone_clean = str(row.get("phone", "")).strip().lstrip("+")
+                if not phone_clean:
+                    continue
+
+                history = row.get("history", [])
+                if isinstance(history, str):
+                    try:
+                        history = json.loads(history) if history else []
+                    except json.JSONDecodeError:
+                        history = []
+
+                last_customer_ts = _last_customer_history_timestamp(
+                    history,
+                    default_end_timestamp=row.get("last_message_time", ""),
+                )
+                activity_at = _parse_timestamp(last_customer_ts or row.get("last_message_time", ""))
+                if activity_at and (
+                    phone_clean not in activity_by_phone or activity_at > activity_by_phone[phone_clean]
+                ):
+                    activity_by_phone[phone_clean] = activity_at
+        except Exception as e:
+            logger.error(f"Error loading customer activity map from Supabase: {e}\n{traceback.format_exc()}")
+        return activity_by_phone
+
+    if not os.path.exists(HISTORY_CSV):
+        return activity_by_phone
+
+    try:
+        df = pd.read_csv(HISTORY_CSV, dtype=str)
+        for _, row in df.iterrows():
+            phone_clean = str(row.get("phone", "")).strip().lstrip("+")
+            if not phone_clean:
+                continue
+
+            history_raw = row.get("history", "[]")
+            if pd.isna(history_raw) or not history_raw or history_raw == "[]":
+                history = []
+            else:
+                try:
+                    history = json.loads(history_raw)
+                except json.JSONDecodeError:
+                    history = []
+
+            last_customer_ts = _last_customer_history_timestamp(
+                history,
+                default_end_timestamp=row.get("last_message_time", ""),
+            )
+            activity_at = _parse_timestamp(last_customer_ts or row.get("last_message_time", ""))
+            if activity_at and (
+                phone_clean not in activity_by_phone or activity_at > activity_by_phone[phone_clean]
+            ):
+                activity_by_phone[phone_clean] = activity_at
+    except Exception as e:
+        logger.error(f"Error loading customer activity map from CSV: {e}\n{traceback.format_exc()}")
+
+    return activity_by_phone
+
+
+def _resolve_lead_last_activity(lead_record, customer_activity_map):
+    lead_data = lead_record.get("lead_data", {})
+    phone_clean = str(
+        lead_record.get("phone", lead_data.get("Customer Phone", ""))
+    ).strip().lstrip("+")
+
+    candidates = [
+        customer_activity_map.get(phone_clean),
+        _parse_timestamp(lead_data.get("Status Updated At")),
+        _parse_timestamp(lead_data.get("Timestamp")),
+        _parse_timestamp(lead_record.get("timestamp")),
+    ]
+    valid_candidates = [candidate for candidate in candidates if candidate]
+    return max(valid_candidates) if valid_candidates else None
+
+
+def auto_close_stale_leads():
+    """Auto-close qualified leads that have been inactive for 3+ days."""
+    cutoff = _utc_now() - datetime.timedelta(days=AUTO_CLOSE_DAYS)
+    closed_count = 0
+    customer_activity_map = _load_last_customer_activity_map()
+
+    if supabase:
+        try:
+            result = supabase.table("leads").select("*").eq("lead_type", "qualified").execute()
+            for row in (result.data or []):
+                ld = row.get("lead_data", {})
+                if isinstance(ld, str):
+                    ld = json.loads(ld)
+                qual = ld.get("Qualification Decision", "")
+                if any(state in qual for state in _NON_CLOSABLE_STATES):
+                    continue
+                last_activity = _resolve_lead_last_activity(row, customer_activity_map)
+                if not last_activity or last_activity >= cutoff:
+                    continue
+
+                ld = _apply_status_to_lead_data(ld, "Closed")
+                ld["Auto Closed"] = True
+                ld["Auto Close Reason"] = f"No customer activity for {AUTO_CLOSE_DAYS}+ days"
+                phone = row.get("phone", "")
+                supabase.table("leads").update({"lead_data": ld}).eq("id", row["id"]).execute()
+                closed_count += 1
+                logger.info(
+                    f"🔒 Auto-closed lead {ld.get('Unique Ticket ID', 'unknown')} "
+                    f"(phone: {phone}) after customer inactivity since {last_activity.isoformat()}"
+                )
+        except Exception as e:
+            logger.error(f"Error in auto_close_stale_leads (Supabase): {e}\n{traceback.format_exc()}")
+    else:
+        if not os.path.exists(LEAD_LOG):
+            return 0
+        try:
+            with open(LEAD_LOG, "r", encoding="utf-8") as f:
+                all_leads = [json.loads(line) for line in f if line.strip()]
+
+            modified = False
+            for lead in all_leads:
+                ld = lead.get("lead_data", {})
+                qual = ld.get("Qualification Decision", "")
+                if any(state in qual for state in _NON_CLOSABLE_STATES):
+                    continue
+                last_activity = _resolve_lead_last_activity(lead, customer_activity_map)
+                if not last_activity or last_activity >= cutoff:
+                    continue
+
+                lead["lead_data"] = _apply_status_to_lead_data(ld, "Closed")
+                lead["lead_data"]["Auto Closed"] = True
+                lead["lead_data"]["Auto Close Reason"] = f"No customer activity for {AUTO_CLOSE_DAYS}+ days"
+                modified = True
+                closed_count += 1
+                logger.info(
+                    f"🔒 Auto-closed lead {ld.get('Unique Ticket ID', 'unknown')} "
+                    f"after customer inactivity since {last_activity.isoformat()}"
+                )
+
+            if modified:
+                with open(LEAD_LOG, "w", encoding="utf-8") as f:
+                    for lead in all_leads:
+                        f.write(json.dumps(lead, ensure_ascii=False) + "\n")
+        except Exception as e:
+            logger.error(f"Error in auto_close_stale_leads (JSONL): {e}\n{traceback.format_exc()}")
+
+    if closed_count:
+        logger.info(f"🔒 Auto-close sweep complete: {closed_count} lead(s) closed")
+    return closed_count
+
+
+def _run_auto_close_sweep():
+    try:
+        with open(AUTO_CLOSE_LOCK_FILE, "a+", encoding="utf-8") as lock_file:
+            try:
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | getattr(fcntl, "LOCK_NB", 0))
+            except BlockingIOError:
+                logger.info("⏭ Auto-close sweep already running in another worker - skipping this cycle")
+                return 0
+
+            try:
+                logger.info("🔒 Running auto-close sweep for stale leads...")
+                return auto_close_stale_leads()
+            finally:
+                try:
+                    fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+                except Exception:
+                    pass
+    except Exception as e:
+        logger.error(f"Error acquiring auto-close lock: {e}\n{traceback.format_exc()}")
+        return auto_close_stale_leads()
+
+
+def _start_auto_close_thread():
+    """Background thread that runs auto-close every 6 hours."""
+    def _loop():
+        while True:
+            try:
+                _run_auto_close_sweep()
+            except Exception as e:
+                logger.error(f"Error in auto-close thread: {e}")
+            time.sleep(6 * 3600)
+
+    t = threading.Thread(target=_loop, daemon=True)
+    t.start()
+    logger.info(f"✅ Auto-close thread started (runs immediately, then checks every 6h, closes leads after {AUTO_CLOSE_DAYS} days)")
+
+
+# Start auto-close at module level so it runs under gunicorn workers too
+_start_auto_close_thread()
 
 
 def detect_conversation_stage(text: str, context: list) -> tuple:
@@ -8147,6 +9943,84 @@ def build_low_budget_message(lead_data: dict, context: list, budget_inr: float) 
     )
 
 
+def _get_low_budget_filter_url(lead_data: dict, context: list, budget_inr: float) -> str:
+    """
+    Return a fully-filtered GemPundit category URL for low-budget customers.
+    Skips product-page URLs (those are handled directly by GPT).
+    Returns "" when there is not enough info to build a URL.
+    """
+    gemstone = (
+        lead_data.get("Gemstone", "")
+        or lead_data.get("Gemstone and Carat Weight Range Combinations", "")
+    )
+    if gemstone and not lead_data.get("Gemstone", ""):
+        gemstone = re.split(r"[,\(]", gemstone)[0].strip()
+
+    prefs = extract_gemstone_preferences(context, lead_data)
+
+    # Prefer a category slug from a URL the customer already shared
+    slug = None
+    for url in extract_urls_from_conversation(context):
+        result = classify_gempundit_url(url)
+        if result and result[0] == "category":
+            slug = result[1]
+            break
+
+    if not slug:
+        if not gemstone:
+            logger.warning(
+                "_get_low_budget_filter_url: no gemstone in lead_data keys: %s",
+                list(lead_data.keys()),
+            )
+            return ""
+        slug = get_gemstone_url_slug(gemstone)
+
+    if not slug:
+        return ""
+
+    return build_gempundit_filter_url(slug, budget_inr, prefs)
+
+
+def _fetch_gpt_listing_message(filter_url: str, gemstone: str) -> str:
+    """
+    Ask GPT to phrase a filtered product-listing URL in natural, conversational
+    language. Falls back to a plain string if the call fails.
+    """
+    stone_hint = f" for {gemstone.title()}" if gemstone else ""
+    try:
+        resp = client.chat.completions.create(
+            model=OPENAI_MODEL,
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        "You are Ananya, a gemstone sales assistant at GemPundit. "
+                        "Your tone is helpful, brief, and conversational. "
+                        "Never use exclamation marks. Never ask questions. "
+                        "Maximum 2 sentences."
+                    ),
+                },
+                {
+                    "role": "user",
+                    "content": (
+                        f"Share this filtered product listing URL{stone_hint} with the "
+                        f"customer in 1-2 natural sentences. Tell them to browse and "
+                        f"pick a suitable option.\n\nURL: {filter_url}"
+                    ),
+                },
+            ],
+            max_tokens=120,
+            temperature=0.4,
+        )
+        return resp.choices[0].message.content.strip()
+    except Exception:
+        logger.warning("_fetch_gpt_listing_message: GPT call failed, using fallback")
+        return (
+            f"Here are some options based on your requirements:\n{filter_url}\n\n"
+            f"Browse through and pick the one that suits you."
+        )
+
+
 def extract_budget_inr_for_validation(lead_data: dict) -> tuple:
     """
     Extract budget from lead JSON in INR.
@@ -8767,12 +10641,26 @@ B) A raw gemstone photo without text
 
 **IF THIS IS A PRODUCT PAGE SCREENSHOT** (has text, prices, website UI):
 Extract ALL visible information:
+- Product Name
+- SKU (if visible)
 - Gemstone Type (Ruby, Sapphire, etc.)
 - Carat Weight (look for text like "8.90 cts" or "8.90 carats")
 - Price (ANY price visible - look for currency symbols: $, ₹, £, €, NZ$, AUD, etc.)
 - Currency (USD, INR, NZD, AUD, GBP, EUR, etc.)
 - Origin (if mentioned)
 - Website/Brand (GemPundit, competitor, etc.)
+- Product Family if visible from the name: Pair, Layout, Set, Carved, or Single
+- Available Product Forms if visible: Loose Gemstone, Earrings, etc.
+- Availability Status if visible: Call for Price, Coming Soon, or In Stock
+- Price Type: total price OR per-carat price OR tiered per-carat pricing
+- Pricing Table if visible (for example 5-8 carat, 9-15 carat, 15+ carat)
+- is_per_carat_price: TRUE if page shows "per carat" or slab pricing; otherwise FALSE
+
+**VERY IMPORTANT FOR TIERED PRICING TABLES:**
+- If the page shows multiple slabs/tiers, extract EVERY visible tier exactly.
+- Keep "Call for Price" exactly if one tier says that.
+- DO NOT collapse a pricing table into one total price.
+- Treat "As Low As ..." plus a pricing table as per-carat pricing, not as a total product price.
 
 **FORMAT YOUR RESPONSE LIKE THIS FOR PRODUCT PAGES:**
 ```
@@ -8783,6 +10671,39 @@ Price: NZ$277.50
 Currency: NZD
 Origin: Thailand
 Website: GemPundit
+Price Type: Total price
+is_per_carat_price: FALSE
+```
+
+If the page has tiered/slab pricing, format it like this:
+```
+[PRODUCT_PAGE_SCREENSHOT]
+Product Name: Red Coral Ganesha - Premium
+SKU: GEM-RCOR-FANCY-PREM
+Gemstone: Red Coral
+Carving Type: Ganesha
+Starting Price: Rs.2,400 per carat
+Currency: INR
+Pricing Table:
+- 5-8 Carat: Rs.2,400 per carat
+- 9-15 Carat: Rs.3,000 per carat
+- 15+ Carat: Call for Price
+Website: GemPundit
+Price Type: Tiered per-carat pricing
+is_per_carat_price: TRUE
+```
+
+If the page says Coming Soon instead of showing a price, format it like this:
+```
+[PRODUCT_PAGE_SCREENSHOT]
+Product Name: Sky Blue Topaz - 10.78 Carats
+SKU: GP27272
+Gemstone: Sky Blue Topaz
+Carat Weight: 10.78 carats
+Availability Status: Coming Soon
+Website: GemPundit
+Price Type: Coming soon
+is_per_carat_price: FALSE
 ```
 
 **IF THIS IS A RAW GEMSTONE PHOTO** (no text, just the stone):
@@ -8796,9 +10717,11 @@ Describe the gemstone:
 - Look VERY carefully for ANY price information in the image
 - Prices are often on the RIGHT SIDE of product pages
 - Check all corners, headers, product details sections, price labels
+- Check for pricing tables with multiple columns or slabs
 - Currency symbols are often next to prices (₹, $, £, €, NZ$, AU$, AUD, CAD, SGD)
 - Look for patterns like: "NZ$277.50", "₹25,000", "$199.99", "AUD 450"
 - Scan ALL text visible in the image - prices might be in unexpected places
+- Also look for slab-pricing markers such as "As Low As", "per carat", "5-8 Carat", "9-15 Carat", "15+ Carat", and "Call for Price"
 - Carat weight is usually near the gemstone name or in specifications
 - If you see ANY number with a currency symbol, include it as Price
 - Common price locations: top right, below product image, in details table
@@ -9781,6 +11704,16 @@ If you see ANY of these phrases in the image, mark as [CALL_FOR_PRICE]:
 - No price displayed but text asking to contact for pricing
 - "Price on Request" or "POA" (Price on Application)
 
+**COMING SOON DETECTION - CRITICAL!**
+If you see ANY of these phrases in the image, mark as [COMING_SOON]:
+- "Coming Soon"
+- No numeric price displayed and the product status says it will come soon
+- A product page with "Call Us" / "Chat with an Expert" buttons and "Coming Soon" instead of a price
+
+**EXCEPTION FOR MIXED PRICING TABLES:**
+- If the page also shows numeric prices or tiered slab pricing, DO NOT mark the whole page as [CALL_FOR_PRICE]
+- Example: if 5-8 Carat and 9-15 Carat have numeric prices but 15+ Carat says "Call for Price", treat it as a normal product page with tiered pricing
+
 **FORMAT FOR CALL FOR PRICE PRODUCTS:**
 ```
 [CALL_FOR_PRICE]
@@ -9793,8 +11726,21 @@ Website: GemPundit
 - Note: Premium gemstone - price starts from USD 30,000
 ```
 
+**FORMAT FOR COMING SOON PRODUCTS:**
+```
+[COMING_SOON]
+[Product Page Screenshot]
+Website: GemPundit
+- Gemstone Type: [type]
+- Weight: [X] Carats
+- Origin: [origin if visible]
+- SKU: [if visible]
+- Availability Status: Coming Soon
+```
+
 **IF IT'S A PRODUCT PAGE → YOU MUST OUTPUT ONE OF THESE TAGS:**
 - "[CALL_FOR_PRICE]" FIRST if it's a call-for-price product (no price shown, asks to contact)
+- "[COMING_SOON]" FIRST if it's a coming-soon product
 - "[Product Page Screenshot]" if it's from GemPundit (look for colorful butterfly logo, NZ$/AUD$ pricing)
 - "[COMPETITOR_PRODUCT]" if it's from any other website
 
@@ -9877,8 +11823,17 @@ For *Product Screenshots* (from any website):
   * **IF YOU SEE THE COLORFUL BUTTERFLY LOGO = GEMPUNDIT, NOT COMPETITOR!**
 - **IF ANY GemPundit indicator found**: Output "Website: GemPundit" and DO NOT use [COMPETITOR_PRODUCT] tag
 - **CRITICAL FOR GEMPUNDIT**: You MUST extract and include the price! Look for NZ$, AUD$, or any price shown. Output as "Price: [amount]"
+- If the page shows a pricing table/slabs, extract EVERY visible tier exactly and output:
+  * "Pricing Table:"
+  * one bullet per visible tier
+  * "Price Type: Tiered per-carat pricing"
+  * "is_per_carat_price: TRUE"
+- If the page says "per carat" or shows an "As Low As" rate, treat it as per-carat pricing, not a total product price
+- If the product name indicates Pair, Layout, Set, or Carving, extract that as "Product Family: [value]"
+- If selectable options are visible, extract them as "Available Product Forms: [value]"
+- If the page says "Coming Soon", extract that as "Availability Status: Coming Soon"
 - **IF competitor site (BlueStone, CaratLane, Amazon, 9gem, Navratan, etc.)**: Mark as [COMPETITOR_PRODUCT] and extract price as "Competitor Price: [amount]"
-- Extract: gemstone type, weight (carats), color, cut specifications
+- Extract: product name, SKU, gemstone type, weight (carats), color, cut specifications
 - **ALWAYS output "Website: [name]"** to identify the source
 
 For *Competitor Product Images*:
@@ -9899,7 +11854,8 @@ For *Certificates*:
 *IMPORTANT INSTRUCTIONS:*
 - Be honest if you cannot identify something clearly
 - For product screenshots: extract gemstone details (type, weight, color, cut)
-- **FOR GEMPUNDIT**: Include "Price: [amount]" - this IS the customer's budget
+- **FOR GEMPUNDIT**: Include "Price: [amount]" for total-price pages, OR include "Starting Price" plus "Pricing Table" for tiered pages
+- If a GemPundit screenshot says "per carat" or includes a pricing table, output "is_per_carat_price: TRUE" and do NOT treat it as the customer's budget
 - **FOR COMPETITORS**: Include "Competitor Price: [amount]" - for reference, we still ask customer for budget
 - ALWAYS flag competitor product screenshots with [COMPETITOR_PRODUCT]
 - ALWAYS flag CAD/technical drawings with [CUSTOM_DESIGN_REQUEST]
@@ -9910,7 +11866,8 @@ For *Certificates*:
 **DETECTING CAD/CUSTOM DESIGNS**: If you see grid lines, measurement annotations (numbers with units like mm, ct), wireframe outlines, coordinate axes, technical diagrams, or 3D CAD renderings = CUSTOM DESIGN REQUEST
 
 **IF YOU SEE A PRICE IN THE IMAGE**: 
-- **FOR GEMPUNDIT PRODUCTS**: EXTRACT the price! Include "Price: [amount]" in your response. This IS their budget.
+- **FOR GEMPUNDIT PRODUCTS**: EXTRACT the price! For total-price pages use "Price: [amount]". For per-carat/slab pages use "Starting Price: [amount]" plus the full pricing table.
+- For GemPundit per-carat/slab pages, include "Price Type: Tiered per-carat pricing" (or "Per-carat pricing") and "is_per_carat_price: TRUE".
 - **FOR COMPETITOR PRODUCTS**: EXTRACT the price! Include "Competitor Price: [amount]" in your response. We'll still ask customer for their budget.
 
 **MANDATORY OUTPUT FORMAT FOR PRODUCT SCREENSHOTS**:
@@ -9933,11 +11890,35 @@ If you cannot identify the website → Output "Website: Unknown"
 ```
 [Product Page Screenshot]
 Website: GemPundit
+- Product Name: [if visible]
+- SKU: [if visible]
+- Product Family: [Pair / Layout / Set / Carved / Single]
+- Available Product Forms: [if visible]
+- Availability Status: [In Stock / Call for Price / Coming Soon]
 - Gemstone Type: [type]
 - Weight: [X] Carats
 - Color: [color]
 - Price: [NZ$XXX.XX or AUD$XXX.XX] ← MUST INCLUDE THIS!
 - Origin: [if visible]
+- Price Type: [Total price OR Per-carat pricing OR Tiered per-carat pricing]
+- is_per_carat_price: [TRUE/FALSE]
+```
+
+If the page shows slab pricing, use this richer format:
+```
+[Product Page Screenshot]
+Website: GemPundit
+- Product Name: Red Coral Ganesha - Premium
+- SKU: GEM-RCOR-FANCY-PREM
+- Gemstone Type: Red Coral
+- Carving Type: Ganesha
+- Starting Price: Rs.2,400 per carat
+- Pricing Table:
+  - 5-8 Carat: Rs.2,400 per carat
+  - 9-15 Carat: Rs.3,000 per carat
+  - 15+ Carat: Call for Price
+- Price Type: Tiered per-carat pricing
+- is_per_carat_price: TRUE
 ```
 
 **CRITICAL TAGGING RULES**
@@ -10116,7 +12097,7 @@ def extract_json_blocks(text):
 
 
 def log_lead(phone, data):
-    """Save/update structured lead info (QUALIFIED leads only) - single lead per customer"""
+    """Save/update structured lead info for the current active lead."""
     phone_normalized = str(phone).strip()
     now = datetime.datetime.now(datetime.timezone.utc).isoformat()
     test_chat_state = getattr(_test_chat_local, "state", None)
@@ -10132,19 +12113,15 @@ def log_lead(phone, data):
 
     if supabase:
         try:
-            # Check if lead already exists for this phone
-            existing = supabase.table("leads").select("id, lead_data").eq("phone", phone_normalized).execute()
-            if existing.data and len(existing.data) > 0:
-                # Merge new data into existing lead_data (new fields overwrite old)
-                merged_data = existing.data[0].get("lead_data", {})
-                if isinstance(merged_data, str):
-                    merged_data = json.loads(merged_data)
+            existing_row = _get_latest_persisted_lead_for_phone(phone_normalized)
+            if existing_row and not _lead_record_is_closed(existing_row):
+                merged_data = existing_row.get("lead_data", {})
                 merged_data.update(data)
                 supabase.table("leads").update({
                     "lead_data": merged_data,
                     "lead_type": "qualified",
                     "timestamp": now
-                }).eq("phone", phone_normalized).execute()
+                }).eq("id", existing_row["id"]).execute()
                 logger.info(f"🧾 Lead UPDATED in Supabase for {phone}: {json.dumps(data, ensure_ascii=False)}")
             else:
                 supabase.table("leads").insert({
@@ -10153,7 +12130,10 @@ def log_lead(phone, data):
                     "lead_data": data,
                     "lead_type": "qualified"
                 }).execute()
-                logger.info(f"🧾 Lead CREATED in Supabase for {phone}: {json.dumps(data, ensure_ascii=False)}")
+                if existing_row and _lead_record_is_closed(existing_row):
+                    logger.info(f"🧾 Lead CREATED in Supabase for {phone} after closed lead completion")
+                else:
+                    logger.info(f"🧾 Lead CREATED in Supabase for {phone}: {json.dumps(data, ensure_ascii=False)}")
         except Exception as e:
             logger.error(f"Supabase log_lead error: {e}\n{traceback.format_exc()}")
             # Fallback to file
@@ -10172,7 +12152,7 @@ def log_lead(phone, data):
 
 
 def log_disqualified_lead(phone, data):
-    """Save/update disqualified lead info - single lead per customer"""
+    """Save/update disqualified lead info for the current active lead."""
     phone_normalized = str(phone).strip()
     now = datetime.datetime.now(datetime.timezone.utc).isoformat()
     test_chat_state = getattr(_test_chat_local, "state", None)
@@ -10188,17 +12168,15 @@ def log_disqualified_lead(phone, data):
 
     if supabase:
         try:
-            existing = supabase.table("leads").select("id, lead_data").eq("phone", phone_normalized).execute()
-            if existing.data and len(existing.data) > 0:
-                merged_data = existing.data[0].get("lead_data", {})
-                if isinstance(merged_data, str):
-                    merged_data = json.loads(merged_data)
+            existing_row = _get_latest_persisted_lead_for_phone(phone_normalized)
+            if existing_row and not _lead_record_is_closed(existing_row):
+                merged_data = existing_row.get("lead_data", {})
                 merged_data.update(data)
                 supabase.table("leads").update({
                     "lead_data": merged_data,
                     "lead_type": "disqualified",
                     "timestamp": now
-                }).eq("phone", phone_normalized).execute()
+                }).eq("id", existing_row["id"]).execute()
                 logger.info(f"🚫 Disqualified lead UPDATED in Supabase for {phone}")
             else:
                 supabase.table("leads").insert({
@@ -10207,7 +12185,10 @@ def log_disqualified_lead(phone, data):
                     "lead_data": data,
                     "lead_type": "disqualified"
                 }).execute()
-                logger.info(f"🚫 Disqualified lead CREATED in Supabase for {phone}")
+                if existing_row and _lead_record_is_closed(existing_row):
+                    logger.info(f"🚫 Disqualified lead CREATED in Supabase for {phone} after closed lead completion")
+                else:
+                    logger.info(f"🚫 Disqualified lead CREATED in Supabase for {phone}")
         except Exception as e:
             logger.error(f"Supabase log_disqualified_lead error: {e}\n{traceback.format_exc()}")
             entry = {"timestamp": now, "phone": phone, "lead_data": data}
@@ -10336,290 +12317,400 @@ def detect_user_language(context):
 
 
 def generate_personalized_ping(phone, context, ping_number, is_reengagement=False):
-    """Generate HYPER-PERSONALIZED ping using GPT with full conversation context"""
-    
-    # Extract gemstone interest for fallback messages (defined outside try so it's always available)
+    """Generate context-aware ping using GPT with structured conversation extraction."""
+
+    # --- Pre-extract structured context from full conversation history ---
     gemstone_interest = "gemstones"
-    if context and len(context) > 0:
-        for msg in context[-10:]:
-            if msg.get("role") == "user":
-                content = msg.get("content", "").lower()
-                for gem in ["ruby", "sapphire", "emerald", "diamond", "pearl", "blue sapphire", "yellow sapphire", "cat's eye", "hessonite", "coral", "opal"]:
-                    if gem in content:
+    customer_name = None
+    carat_value = None
+    budget_value = None
+    purpose = None          # "astrological" | "jewelry" | None
+    last_agent_message = ""
+    last_customer_message = ""
+    product_shared = False
+    product_name_mentioned = None
+
+    # Ordered longest-first so "blue sapphire" matches before plain "sapphire"
+    gem_keywords = [
+        "blue sapphire", "yellow sapphire", "cat's eye", "cat eye", "hessonite",
+        "ruby", "emerald", "diamond", "pearl", "red coral", "coral", "opal",
+        "alexandrite", "turquoise", "amethyst", "citrine", "aquamarine", "iolite",
+        "moonstone", "garnet", "spinel", "tanzanite",
+    ]
+
+    if context:
+        for msg in context:
+            role = msg.get("role", "")
+            raw = msg.get("content", "") or ""
+            lower = raw.lower()
+
+            if role == "user":
+                last_customer_message = raw[:250]
+
+                for gem in gem_keywords:
+                    if gem in lower:
                         gemstone_interest = gem.title()
                         break
-    
+
+                m = re.search(r"(\d+(?:\.\d+)?)\s*(?:carat|ct\.?|ratti)", lower)
+                if m:
+                    carat_value = m.group(1)
+
+                m = re.search(
+                    r"(?:₹|rs\.?\s*|inr\s*)(\d[\d,]*(?:\.\d+)?(?:\s*(?:k|l|lac|lakh|lakhs))?)",
+                    lower,
+                )
+                if m:
+                    budget_value = "₹" + m.group(1)
+
+                astro_terms = [
+                    "astro", "planet", "rashi", "horoscope", "zodiac",
+                    "birth chart", "nakshatra", "graha",
+                ]
+                jewel_terms = [
+                    "jewelry", "jewellery", "ring", "pendant",
+                    "bracelet", "earring", "necklace", "setting",
+                ]
+                if any(w in lower for w in astro_terms):
+                    purpose = "astrological"
+                elif any(w in lower for w in jewel_terms):
+                    purpose = "jewelry"
+
+                nm = re.search(
+                    r"(?:my name is|i am|i'm|call me|this is)\s+([A-Z][a-z]{1,20})",
+                    raw,
+                )
+                if nm:
+                    candidate = nm.group(1)
+                    if candidate.lower() not in {
+                        "interested", "looking", "from", "here", "good", "fine"
+                    }:
+                        customer_name = candidate
+
+                if "gempundit.com/products/" in lower:
+                    product_shared = True
+
+            elif role == "assistant":
+                last_agent_message = raw[:250]
+                pn = re.search(r"Product Name:\s*(.+)", raw)
+                if pn:
+                    product_name_mentioned = pn.group(1).strip()[:60]
+
+    # --- Determine what's still missing ---
+    missing_fields = []
+    if not carat_value:
+        missing_fields.append("carat weight")
+    if not budget_value:
+        missing_fields.append("budget range")
+    if not purpose:
+        missing_fields.append("purpose (astrological or jewelry)")
+    if not customer_name:
+        missing_fields.append("name")
+
+    next_missing = missing_fields[0] if missing_fields else None
+
+    known_parts = []
+    if gemstone_interest != "gemstones":
+        known_parts.append("Gemstone: " + gemstone_interest)
+    if carat_value:
+        known_parts.append("Carat: " + carat_value)
+    if budget_value:
+        known_parts.append("Budget: " + budget_value)
+    if purpose:
+        known_parts.append("Purpose: " + purpose)
+    if customer_name:
+        known_parts.append("Name: " + customer_name)
+    if product_shared:
+        suffix = (" (" + product_name_mentioned + ")") if product_name_mentioned else ""
+        known_parts.append("Shared product URL" + suffix)
+
+    known_facts_str = " | ".join(known_parts) if known_parts else "Nothing confirmed yet"
+
     try:
-        country_info = user_country_codes.get(phone, {})
-        
-        # Build conversation summary for GPT
+        # Build conversation transcript — last 8 messages, smart truncation
         conversation_text = ""
-        if context and len(context) > 0:
-            # Pass last 10 messages for context (enough to understand the conversation)
-            recent_context = context[-10:]
-            for msg in recent_context:
-                role = "Customer" if msg["role"] == "user" else "You"
-                content = msg["content"]
-                # Skip very long messages (like image analysis) - just note them
-                if len(content) > 300:
-                    content = content[:200] + "... [truncated]"
-                conversation_text += f"{role}: {content}\n"
-        
+        if context:
+            for msg in context[-8:]:
+                speaker = "Customer" if msg["role"] == "user" else "Ananya"
+                body = msg.get("content") or ""
+                if len(body) > 250:
+                    body = body[:220] + "…"
+                conversation_text += speaker + ": " + body + "\n"
         if not conversation_text:
-            conversation_text = "No conversation history available."
-        
-        # Detect user's language from conversation
+            conversation_text = "No conversation yet."
+
         user_language = detect_user_language(context)
-        language_instruction = ""
-        
-        if user_language == "ru":
-            language_instruction = "\n\n🌐 LANGUAGE: Respond in RUSSIAN (русский язык)"
-        elif user_language == "ar":
-            language_instruction = "\n\n🌐 LANGUAGE: Respond in ARABIC (العربية)"
-        elif user_language == "zh":
-            language_instruction = "\n\n🌐 LANGUAGE: Respond in CHINESE (中文)"
-        elif user_language == "hinglish":
-            language_instruction = "\n\n🌐 LANGUAGE: Respond in HINGLISH (casual mix of Hindi and English in Roman script, e.g., 'Haan, 5 ratti Yellow Sapphire ki price 15000 se 50000 tak hai')"
-        elif user_language == "hi":
-            language_instruction = "\n\n🌐 LANGUAGE: Respond in HINDI using Devanagari script (हिंदी)"
-        elif user_language == "es":
-            language_instruction = "\n\n🌐 LANGUAGE: Respond in SPANISH (español)"
-        elif user_language == "fr":
-            language_instruction = "\n\n🌐 LANGUAGE: Respond in FRENCH (français)"
-        elif user_language == "pt":
-            language_instruction = "\n\n🌐 LANGUAGE: Respond in PORTUGUESE (português)"
-        elif user_language == "de":
-            language_instruction = "\n\n🌐 LANGUAGE: Respond in GERMAN (Deutsch)"
-        elif user_language == "it":
-            language_instruction = "\n\n🌐 LANGUAGE: Respond in ITALIAN (italiano)"
-        else:
-            language_instruction = "\n\n🌐 LANGUAGE: Respond in ENGLISH (match the customer's language from conversation)"
-        
-        logger.info(f"🌐 Detected language for {phone}: {user_language}")
-        
+        lang_map = {
+            "ru": "RUSSIAN",
+            "ar": "ARABIC",
+            "zh": "CHINESE (中文)",
+            "hinglish": "HINGLISH (casual Hindi-English mix, Roman script)",
+            "hi": "HINDI (Devanagari script)",
+            "es": "SPANISH",
+            "fr": "FRENCH",
+            "pt": "PORTUGUESE",
+            "de": "GERMAN",
+            "it": "ITALIAN",
+        }
+        lang_label = lang_map.get(user_language, "ENGLISH")
+        language_instruction = "\nLANGUAGE: Write in " + lang_label + "."
+
+        logger.info("🌐 Ping language for %s: %s", phone, user_language)
+
+        next_missing_label = next_missing or (
+            "all fields collected — ask when is a good time for the expert call"
+        )
+        gem_ctx = ("(" + gemstone_interest + ")") if gemstone_interest != "gemstones" else "(gemstone unknown)"
+        name_ctx = customer_name or "unknown"
+
         if is_reengagement:
-            # Long-term re-engagement (days later)
-            strategies = {
-                1: "New arrivals or restocked items that match their interest",
-                2: "Certification/quality assurance reminder (GIA, lifetime guarantee)",
-                3: "Limited time offer or FREE consultation",
-                4: "Scarcity + social proof (limited pieces, others interested)",
-                5: "Soft close - 'Here when you're ready' with gentle reminder"
+            tone_by_ping = {
+                1: "Warm and specific — pick up the thread directly from the last exchange.",
+                2: "Understanding — they may still be thinking; one gentle question, low pressure.",
+                3: "Helpful nudge — even a rough preference lets you shortlist options for them.",
+                4: "Light touch — no expectation, just signal you're available when they're ready.",
+                5: "Soft close — offer to resume exactly where they left off, no need to start over.",
             }
-            
-            prompt = f"""You are a gemstone sales assistant at GemPundit. Generate a SHORT re-engagement message (max 35 words).
+            tone = tone_by_ping.get(ping_number, tone_by_ping[5])
 
-📜 PREVIOUS CONVERSATION:
-{conversation_text}
-
-📍 Customer Info: {country_info.get('country', 'Unknown')}
-
-🎯 Strategy for Re-engagement #{ping_number}: {strategies.get(ping_number, strategies[5])}
-
-RULES:
-1. Reference something SPECIFIC from the conversation (their name, gemstone, budget, purpose)
-2. Be warm and personal - like following up with a friend
-3. Use FOMO tactics: scarcity, urgency, new arrivals
-4. NO generic "checking in" - make it PERSONAL
-5. Max 35 words, natural tone, no emojis
-6. Message only (no quotes, no "Message:")
-{language_instruction}
-
-Generate the follow-up message:"""
+            prompt = (
+                "You are Ananya, a gemstone consultant at GemPundit. "
+                "Write a SHORT re-engagement WhatsApp message (max 40 words).\n\n"
+                "CONVERSATION (most recent at bottom):\n" + conversation_text + "\n"
+                "WHAT WE KNOW: " + known_facts_str + "\n"
+                "LAST THING ANANYA ASKED: " + (last_agent_message[:180] or "N/A") + "\n"
+                "CUSTOMER'S LAST REPLY: " + (last_customer_message[:180] or "N/A") + "\n"
+                "NEXT MISSING INFO: " + next_missing_label + "\n\n"
+                "TONE #" + str(ping_number) + ": " + tone + "\n\n"
+                "RULES:\n"
+                "- Natural continuation of THIS conversation — not a fresh start\n"
+                "- Reference the specific gemstone " + gem_ctx + " and what was last discussed\n"
+                "- Use customer name (" + name_ctx + ") if known; omit if not — never sounds forced\n"
+                "- Ask for the next missing piece (" + next_missing_label + ") without pressure\n"
+                "- Sounds like a real person, not a sales script\n"
+                "- Never opens with 'Hi Ananya here from GemPundit'\n"
+                "- No emojis, no fake scarcity, no 'Don't miss out', plain text, max 40 words\n"
+                + language_instruction + "\n\nMessage:"
+            )
 
         else:
-            # Short-term follow-ups (minutes later)
-            ping_strategies = {
-                1: "Gentle nudge - reference what you were discussing, ask if they have questions",
-                2: "Offer specific help based on their interest - pricing, certification, carat",
-                3: "Gentle urgency - limited availability, can hold for them, others viewing"
+            approach_by_ping = {
+                1: "Direct continuation — pick up right where the conversation ended. Ask the one missing piece.",
+                2: "Softer tone — acknowledge they may be thinking it over; one easy question.",
+                3: "Non-intrusive — brief, no pressure. Signal you're still here and ready to help.",
             }
-            
-            prompt = f"""You are a gemstone sales assistant at GemPundit. Generate a SHORT follow-up message (max 25 words).
+            approach = approach_by_ping.get(ping_number, approach_by_ping[3])
 
-📜 PREVIOUS CONVERSATION:
-{conversation_text}
+            prompt = (
+                "You are Ananya, a gemstone consultant at GemPundit. "
+                "Write a SHORT follow-up WhatsApp message (max 35 words).\n\n"
+                "CONVERSATION (most recent at bottom):\n" + conversation_text + "\n"
+                "WHAT WE KNOW: " + known_facts_str + "\n"
+                "LAST THING ANANYA ASKED: " + (last_agent_message[:180] or "N/A") + "\n"
+                "CUSTOMER'S LAST REPLY: " + (last_customer_message[:180] or "N/A") + "\n"
+                "NEXT MISSING INFO: " + next_missing_label + "\n\n"
+                "APPROACH #" + str(ping_number) + ": " + approach + "\n\n"
+                "RULES:\n"
+                "- Directly continues THIS conversation — no re-introduction\n"
+                "- Mentions the specific gemstone " + gem_ctx + "\n"
+                "- Asks naturally for " + next_missing_label + "\n"
+                "- Uses name (" + name_ctx + ") only if already known in the chat\n"
+                "- Sounds like a real consultant, not a script\n"
+                "- Never opens with 'Just checking in', 'Quick heads up', or 'Hi Ananya here'\n"
+                "- No emojis, no fake urgency, plain text, max 35 words\n"
+                + language_instruction + "\n\nMessage:"
+            )
 
-📍 Customer Info: {country_info.get('country', 'Unknown')}
-
-🎯 Strategy for Ping #{ping_number}: {ping_strategies.get(ping_number, ping_strategies[3])}
-
-RULES:
-1. Reference something SPECIFIC from the conversation (what they asked about, their requirements)
-2. If you know their NAME - use it!
-3. If you know their GEMSTONE interest - mention it!
-4. If you know their BUDGET or CARAT - reference it!
-5. Be natural and friendly, NOT robotic
-6. Max 25 words, no emojis
-7. Message only (no quotes, no "Message:")
-{language_instruction}
-
-Generate the follow-up message:"""
-        
         response = client.chat.completions.create(
             model="gpt-4o-mini",
-            messages=[{"role": "user", "content": prompt}],
-            temperature=0.8  # Slight creativity for varied messages
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        "You are Ananya, a warm professional gemstone consultant at GemPundit. "
+                        "Write concise WhatsApp follow-up messages. "
+                        "No bullet points. No emojis. No fake scarcity. Plain conversational text only."
+                    ),
+                },
+                {"role": "user", "content": prompt},
+            ],
+            temperature=0.85,
         )
-        
-        # Parse response
+
         output_text = response.choices[0].message.content if response.choices else ""
-        
         message = output_text.strip() if output_text else None
+
         if message:
-            # Clean up any accidental prefixes
-            prefixes_to_remove = ["Message:", "Follow-up:", "Ping:", "Response:"]
-            for prefix in prefixes_to_remove:
+            for prefix in ["Message:", "Follow-up:", "Ping:", "Response:", "Ananya:"]:
                 if message.lower().startswith(prefix.lower()):
                     message = message[len(prefix):].strip()
-            
-            # Remove quotes if GPT wrapped the message
-            if (message.startswith('"') and message.endswith('"')) or (message.startswith("'") and message.endswith("'")):
+            if (message.startswith('"') and message.endswith('"')) or (
+                message.startswith("'") and message.endswith("'")
+            ):
                 message = message[1:-1]
-            
-            logger.info(f"✨ GPT generated {'re-engagement' if is_reengagement else 'follow-up'} ping #{ping_number}: {message[:50]}...")
+            logger.info(
+                "✨ GPT %s ping #%d for %s: %s…",
+                "re-engagement" if is_reengagement else "follow-up",
+                ping_number, phone, message[:60],
+            )
             return message
         else:
             raise Exception("Empty response from GPT")
-        
+
     except Exception as e:
-        logger.error(f"generate_personalized_ping() error: {e}")
-        
-        # Detect language for fallback messages
+        logger.error("generate_personalized_ping() error: %s", e)
+
         user_language = detect_user_language(context)
-        
-        # Fallback messages
+
+        # Context-aware fallbacks — no emojis, no fake scarcity, references real gemstone
+        gem = gemstone_interest if gemstone_interest != "gemstones" else "the gemstone"
+        name_prefix = (customer_name + ", ") if customer_name else ""
+        name_part = (", " + customer_name) if customer_name else ""
+
+        if next_missing == "carat weight":
+            ask_for = "what carat weight you're looking for in " + gem
+        elif next_missing == "budget range":
+            ask_for = "what budget range you have in mind for " + gem
+        elif next_missing == "purpose (astrological or jewelry)":
+            ask_for = "whether the " + gem + " is for astrological use or jewelry"
+        elif next_missing == "name":
+            ask_for = "your name so I can personalise this for you"
+        else:
+            ask_for = "when would be a good time to connect about " + gem
+
         if is_reengagement:
             if user_language == "ru":
                 fallbacks = [
-                    f"🌟 Только что получили сертифицированный {gemstone_interest}! Редкое качество. Хотите посмотреть?",
-                    f"💎 {gemstone_interest} - сертификат GIA, пожизненная гарантия. Всё ещё интересно?",
-                    f"✨ БЕСПЛАТНАЯ консультация эксперта по {gemstone_interest} на этой неделе!",
-                    f"⭐ Ограниченное количество {gemstone_interest}. Другие спрашивают. Не упустите!",
-                    f"💫 Ваш {gemstone_interest} ждёт. Здесь когда будете готовы!"
+                    name_prefix + "добрый день! Ещё думаете над " + gem + "? Когда будете готовы — напишите.",
+                    "Всё ещё интересует " + gem + "? Готова помочь, как только удобно.",
+                    "Нет спешки — когда захотите вернуться к " + gem + ", продолжим с того места.",
+                    "Просто хотела напомнить — по " + gem + " помогу в любое удобное время.",
+                    "Когда будете готовы обсудить " + gem + ", я здесь. Без давления.",
                 ]
             elif user_language == "hinglish":
                 fallbacks = [
-                    f"🌟 Abhi certified {gemstone_interest} mila! Rare quality. Dekhna chahenge?",
-                    f"💎 {gemstone_interest} - GIA certified, lifetime guarantee. Abhi bhi interest hai?",
-                    f"✨ {gemstone_interest} ke liye is week free expert consultation!",
-                    f"⭐ Limited {gemstone_interest} pieces. Others pucho rahe hain. Mat chukiye!",
-                    f"💫 Aapka {gemstone_interest} wait kar raha hai. Jab ready ho!"
+                    name_prefix + "namaste! " + gem + " ke baare mein abhi bhi soch rahe hain? Jab ready ho, bataiye.",
+                    "Abhi bhi " + gem + " mein interest hai? Jab bhi time mile, baat kar sakte hain.",
+                    "Koi jaldi nahi — " + gem + " ke liye jab bhi ready hon, wahan se shuru karenge.",
+                    "Bas yaad dilana tha — " + gem + " ke liye help karne mein khushi hogi.",
+                    gem + " ka sawaal abhi bhi open hai? Main yahan hoon.",
                 ]
             elif user_language == "hi":
                 fallbacks = [
-                    f"🌟 अभी-अभी प्रमाणित {gemstone_interest} मिला! दुर्लभ गुणवत्ता। देखना चाहेंगे?",
-                    f"💎 {gemstone_interest} - GIA प्रमाणित, आजीवन गारंटी। अभी भी रुचि है?",
-                    f"✨ {gemstone_interest} के लिए इस सप्ताह मुफ्त विशेषज्ञ परामर्श!",
-                    f"⭐ सीमित {gemstone_interest} टुकड़े। अन्य पूछ रहे हैं। मत चूकिए!",
-                    f"💫 आपका {gemstone_interest} इंतज़ार कर रहा है। जब तैयार हों!"
+                    name_prefix + "नमस्ते! " + gem + " के बारे में अभी भी सोच रहे हैं? जब तैयार हों, बताएं।",
+                    "अभी भी " + gem + " में रुचि है? जब भी सुविधा हो, बात कर सकते हैं।",
+                    "कोई जल्दी नहीं — " + gem + " के लिए जब तैयार हों, वहीं से शुरू करेंगे।",
+                    "बस याद दिलाना था — " + gem + " के बारे में मदद करने में खुशी होगी।",
+                    gem + " का सवाल अभी भी खुला है? मैं यहाँ हूँ।",
                 ]
             elif user_language == "es":
                 fallbacks = [
-                    f"🌟 Acabo de recibir {gemstone_interest} certificado. Calidad rara. ¿Quiere verlo?",
-                    f"💎 {gemstone_interest} - certificado GIA, garantía de por vida. ¿Todavía interesado?",
-                    f"✨ Consulta GRATUITA con experto en {gemstone_interest} esta semana.",
-                    f"⭐ Piezas limitadas de {gemstone_interest}. Otros están preguntando. No lo pierda.",
-                    f"💫 Su {gemstone_interest} espera. Aquí cuando esté listo."
+                    name_prefix + "buenos días. ¿Sigue pensando en " + gem + "? Aquí cuando esté listo.",
+                    "¿Todavía interesado en " + gem + "? Podemos continuar cuando le convenga.",
+                    "Sin prisa — cuando quiera retomar " + gem + ", seguimos donde lo dejamos.",
+                    "Solo quería recordarle que estoy disponible para " + gem + " cuando lo necesite.",
+                    "El tema de " + gem + " sigue abierto. Aquí cuando esté listo.",
                 ]
             elif user_language == "fr":
                 fallbacks = [
-                    f"🌟 Je viens de recevoir {gemstone_interest} certifié. Qualité rare. Voulez-vous voir?",
-                    f"💎 {gemstone_interest} - certifié GIA, garantie à vie. Toujours intéressé?",
-                    f"✨ Consultation GRATUITE avec expert en {gemstone_interest} cette semaine.",
-                    f"⭐ Pièces limitées de {gemstone_interest}. D'autres demandent. Ne manquez pas.",
-                    f"💫 Votre {gemstone_interest} attend. Ici quand vous êtes prêt."
+                    name_prefix + "bonjour. Vous pensez toujours à " + gem + "? Je suis là quand vous voulez.",
+                    "Toujours intéressé par " + gem + "? On reprend quand vous êtes prêt.",
+                    "Pas de pression — pour " + gem + ", on repart d'où on s'était arrêtés.",
+                    "Je voulais juste rappeler que je suis disponible pour " + gem + " quand vous voulez.",
+                    "La question " + gem + " reste ouverte. Ici quand vous êtes prêt.",
                 ]
             elif user_language == "pt":
                 fallbacks = [
-                    f"🌟 Acabei de receber {gemstone_interest} certificado. Qualidade rara. Quer ver?",
-                    f"💎 {gemstone_interest} - certificado GIA, garantia vitalícia. Ainda interessado?",
-                    f"✨ Consulta GRATUITA com especialista em {gemstone_interest} esta semana.",
-                    f"⭐ Peças limitadas de {gemstone_interest}. Outros estão perguntando. Não perca.",
-                    f"💫 Seu {gemstone_interest} aguarda. Aqui quando estiver pronto."
+                    name_prefix + "bom dia. Ainda pensando no " + gem + "? Estou aqui quando quiser.",
+                    "Ainda interessado em " + gem + "? Podemos continuar quando for conveniente.",
+                    "Sem pressa — para " + gem + ", retomamos de onde paramos.",
+                    "Só queria lembrar que estou disponível para " + gem + " quando precisar.",
+                    "A questão de " + gem + " continua em aberto. Aqui quando estiver pronto.",
                 ]
             elif user_language == "de":
                 fallbacks = [
-                    f"🌟 Gerade zertifizierten {gemstone_interest} erhalten. Seltene Qualität. Möchten Sie sehen?",
-                    f"💎 {gemstone_interest} - GIA zertifiziert, lebenslange Garantie. Noch interessiert?",
-                    f"✨ KOSTENLOSE Expertenberatung für {gemstone_interest} diese Woche.",
-                    f"⭐ Begrenzte {gemstone_interest} Stücke. Andere fragen. Nicht verpassen.",
-                    f"💫 Ihr {gemstone_interest} wartet. Hier, wenn Sie bereit sind."
+                    name_prefix + "guten Tag. Denken Sie noch über " + gem + " nach? Ich bin da, wenn Sie bereit sind.",
+                    "Noch interessiert an " + gem + "? Wir machen weiter, wenn es Ihnen passt.",
+                    "Kein Druck — für " + gem + " machen wir dort weiter, wo wir aufgehört haben.",
+                    "Wollte nur daran erinnern, dass ich für " + gem + " verfügbar bin.",
+                    "Das Thema " + gem + " ist noch offen. Hier, wenn Sie bereit sind.",
                 ]
             elif user_language == "it":
                 fallbacks = [
-                    f"🌟 Appena ricevuto {gemstone_interest} certificato. Qualità rara. Vuole vedere?",
-                    f"💎 {gemstone_interest} - certificato GIA, garanzia a vita. Ancora interessato?",
-                    f"✨ Consulenza GRATUITA con esperto di {gemstone_interest} questa settimana.",
-                    f"⭐ Pezzi limitati di {gemstone_interest}. Altri stanno chiedendo. Non perdere.",
-                    f"💫 Il tuo {gemstone_interest} aspetta. Qui quando sei pronto."
+                    name_prefix + "buongiorno. Sta ancora pensando a " + gem + "? Sono qui quando è pronto.",
+                    "Ancora interessato a " + gem + "? Possiamo riprendere quando le fa comodo.",
+                    "Nessuna fretta — per " + gem + ", riprendiamo da dove ci siamo fermati.",
+                    "Volevo solo ricordare che sono disponibile per " + gem + " quando vuole.",
+                    "La questione " + gem + " è ancora aperta. Qui quando è pronto.",
                 ]
-            else:  # English fallback
+            else:  # English
                 fallbacks = [
-                    f"🌟 Just got certified {gemstone_interest}! Rare quality. Want to see?",
-                    f"💎 {gemstone_interest} - GIA certified, lifetime guarantee. Still interested?",
-                    f"✨ FREE expert consultation for {gemstone_interest} this week!",
-                    f"⭐ Limited {gemstone_interest} pieces. Others asking. Don't miss out!",
-                    f"💫 Your {gemstone_interest} awaits. Here when ready!"
+                    name_prefix + "just checking — still thinking about " + gem + "? Happy to help whenever you're ready.",
+                    "Still interested in " + gem + "? We can pick up where we left off whenever it suits you.",
+                    "No rush at all — whenever you're ready to revisit " + gem + ", I'm here.",
+                    "Wanted to let you know I'm available for " + gem + " questions whenever you'd like.",
+                    "The " + gem + " conversation is still open whenever you'd like to continue.",
                 ]
-            return fallbacks[min(ping_number-1, 4)]
+            return fallbacks[min(ping_number - 1, 4)]
+
         else:
-            # Varied fallback messages if GPT fails
+            # Short-term fallbacks — specific to the missing qualification field
             if user_language == "ru":
                 fallbacks = {
-                    1: f"Привет! Вы получили моё сообщение о {gemstone_interest}? Дайте знать, если нужна помощь!",
-                    2: f"Всё ещё ищете {gemstone_interest}? Могу показать сертифицированные варианты с гарантиями.",
-                    3: f"Быстрое обновление - {gemstone_interest} в высоком спросе. Хотите, чтобы я зарезервировал для вас?"
+                    1: "Добрый день" + name_part + "! Подскажите, " + ask_for + "?",
+                    2: "Понимаю, что вы ещё думаете. Даже примерное представление о " + ask_for + " поможет подобрать " + gem + ".",
+                    3: "Как будете готовы — просто напишите. Продолжим с " + gem + ".",
                 }
             elif user_language == "hinglish":
                 fallbacks = {
-                    1: f"Namaste! Kya aapko {gemstone_interest} ke baare mein mera message mila? Agar help chahiye toh bataiye!",
-                    2: f"Abhi bhi {gemstone_interest} ki talaash mein hain? Main guarantee ke saath certified options dikha sakta hoon.",
-                    3: f"Quick update - {gemstone_interest} ki high demand hai. Kya aap chahte hain main aapke liye ek reserve kar doon?"
+                    1: "Namaste" + name_part + "! Bata sakte hain " + ask_for + "?",
+                    2: "Soch rahe hain shayad — rough idea bhi theek hai. " + gem + " options narrow karne mein madad hogi.",
+                    3: "Jab bhi ready hon — bas reply karo. " + gem + " ke liye yahan hoon.",
                 }
             elif user_language == "hi":
                 fallbacks = {
-                    1: f"नमस्ते! क्या आपको {gemstone_interest} के बारे में मेरा संदेश मिला? यदि आपको सहायता चाहिए तो मुझे बताएं!",
-                    2: f"अभी भी {gemstone_interest} की तलाश में हैं? मैं गारंटी के साथ प्रमाणित विकल्प दिखा सकता हूँ।",
-                    3: f"त्वरित अपडेट - {gemstone_interest} की उच्च मांग है। क्या आप चाहते हैं कि मैं आपके लिए एक रिज़र्व कर दूं?"
+                    1: "नमस्ते" + name_part + "! बता सकते हैं " + ask_for + "?",
+                    2: "सोच रहे हैं शायद — अनुमानित जानकारी भी काफी है। " + gem + " के विकल्प सीमित करने में मदद होगी।",
+                    3: "जब तैयार हों — बस लिखें। " + gem + " के लिए यहाँ हूँ।",
                 }
             elif user_language == "es":
                 fallbacks = {
-                    1: f"Hola. ¿Recibió mi mensaje sobre {gemstone_interest}? Avíseme si necesita ayuda.",
-                    2: f"¿Todavía busca {gemstone_interest}? Puedo mostrarle opciones certificadas con garantías.",
-                    3: f"Aviso rápido - {gemstone_interest} tiene alta demanda. ¿Quiere que reserve uno para usted?"
+                    1: "Hola" + name_part + ". ¿Podría decirme " + ask_for + "?",
+                    2: "Entiendo que está pensando. Incluso una idea de " + ask_for + " me ayudaría con " + gem + ".",
+                    3: "Cuando esté listo, escríbame. Continuamos con " + gem + ".",
                 }
             elif user_language == "fr":
                 fallbacks = {
-                    1: f"Bonjour. Avez-vous reçu mon message sur {gemstone_interest}? Dites-moi si vous avez besoin d'aide.",
-                    2: f"Vous cherchez toujours {gemstone_interest}? Je peux vous montrer des options certifiées avec garanties.",
-                    3: f"Mise à jour rapide - {gemstone_interest} est très demandé. Voulez-vous que j'en réserve un pour vous?"
+                    1: "Bonjour" + name_part + ". Pourriez-vous me dire " + ask_for + "?",
+                    2: "Je comprends que vous réfléchissez. Même une idée de " + ask_for + " m'aiderait pour " + gem + ".",
+                    3: "Quand vous êtes prêt, écrivez-moi. On continue avec " + gem + ".",
                 }
             elif user_language == "pt":
                 fallbacks = {
-                    1: f"Olá. Recebeu minha mensagem sobre {gemstone_interest}? Me avise se precisar de ajuda.",
-                    2: f"Ainda procurando {gemstone_interest}? Posso mostrar opções certificadas com garantias.",
-                    3: f"Atualização rápida - {gemstone_interest} está em alta demanda. Quer que eu reserve um para você?"
+                    1: "Olá" + name_part + ". Poderia me dizer " + ask_for + "?",
+                    2: "Entendo que está pensando. Mesmo uma ideia de " + ask_for + " me ajudaria com " + gem + ".",
+                    3: "Quando estiver pronto, me escreva. Continuamos com " + gem + ".",
                 }
             elif user_language == "de":
                 fallbacks = {
-                    1: f"Hallo. Haben Sie meine Nachricht über {gemstone_interest} erhalten? Lassen Sie mich wissen, wenn Sie Hilfe brauchen.",
-                    2: f"Suchen Sie noch {gemstone_interest}? Ich kann Ihnen zertifizierte Optionen mit Garantien zeigen.",
-                    3: f"Kurzes Update - {gemstone_interest} ist sehr gefragt. Soll ich einen für Sie reservieren?"
+                    1: "Hallo" + name_part + ". Könnten Sie mir mitteilen: " + ask_for + "?",
+                    2: "Ich verstehe, dass Sie nachdenken. Auch eine Idee von " + ask_for + " würde mir bei " + gem + " helfen.",
+                    3: "Wenn Sie bereit sind, schreiben Sie mir. Wir machen mit " + gem + " weiter.",
                 }
             elif user_language == "it":
                 fallbacks = {
-                    1: f"Ciao. Ha ricevuto il mio messaggio su {gemstone_interest}? Mi faccia sapere se ha bisogno di aiuto.",
-                    2: f"Cerca ancora {gemstone_interest}? Posso mostrarle opzioni certificate con garanzie.",
-                    3: f"Aggiornamento rapido - {gemstone_interest} è molto richiesto. Vuole che ne riservi uno per lei?"
+                    1: "Salve" + name_part + ". Potrebbe dirmi " + ask_for + "?",
+                    2: "Capisco che sta pensando. Anche un'idea di " + ask_for + " mi aiuterebbe con " + gem + ".",
+                    3: "Quando sarà pronto, mi scriva. Continuiamo con " + gem + ".",
                 }
-            else:  # English fallback
+            else:  # English
                 fallbacks = {
-                    1: f"Hey! Did you get my message about {gemstone_interest}? Let me know if you need any help!",
-                    2: f"Still looking for {gemstone_interest}? I can show you certified options with guarantees.",
-                    3: f"Quick heads up - {gemstone_interest} in high demand. Want me to reserve one for you?"
+                    1: "Hi" + name_part + "! Could you let me know " + ask_for + "?",
+                    2: "No worries if you're still deciding. Even a rough idea of " + ask_for + " would help me shortlist the right " + gem + ".",
+                    3: "Whenever you're ready, just reply and we'll continue with " + gem + ".",
                 }
             return fallbacks.get(ping_number, fallbacks[3])
+
 
 
 def extract_urls_and_skus(text: str):
@@ -10788,6 +12879,13 @@ def parse_product(html: str, url: str, phone: str = None) -> dict:
 
     # Detect sample/display products — identified by "AAA Quality" in the product name
     # These are not for sale; we need to redirect the customer to a real product
+    product_family_info = classify_special_product_family(out.get("name", ""), url)
+    if product_family_info:
+        out.update(product_family_info)
+        logger.info(
+            f"Product family detected: {out['product_family']} for {out.get('name', url)}"
+        )
+
     if out.get("name") and re.search(r'\bAAA\s+Qual', out["name"], re.I):
         out["is_sample_product"] = True
         logger.info(f"🧪 Sample product detected: {out['name']}")
@@ -10812,7 +12910,12 @@ def parse_product(html: str, url: str, phone: str = None) -> dict:
         "Please share your contact details and our Padparadscha expert will call you to share the exact price."
     )
 
-    if call_for_price_text in page_text or "starts from USD 30,000" in page_text:
+    if re.search(r"\bcoming\s+soon\b", page_text, re.I):
+        out["price"] = "Coming Soon"
+        out["is_coming_soon"] = True
+        out["is_call_for_price"] = True
+        logger.info("Detected 'Coming Soon' product from product page text")
+    elif call_for_price_text in page_text or "starts from USD 30,000" in page_text:
         out["price"] = "Call for Price"
         out["is_call_for_price"] = True
         logger.info("🔍 Detected 'Call for Price' product using exact text match")
@@ -11665,6 +13768,8 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
 
     
     if data.get("type") == "product":
+        product_family = data.get("product_family")
+        skip_use_case_question = data.get("skip_use_case_question", False)
         parts = ["[PRODUCT DETAILS FROM URL - USER IS VIEWING THIS SPECIFIC PRODUCT]"]
         parts.append("IMPORTANT: Customer is looking at THIS EXACT product. Confirm the details.")
         parts.append("")
@@ -11687,6 +13792,18 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
             parts.append(f"Treatment: {data['treatment']}")
         if data.get("certification"):
             parts.append(f"Certification / Lab Report: {data['certification']}")
+        if data.get("product_family"):
+            parts.append(f"Product Family: {data['product_family'].title()}")
+        if data.get("available_product_forms"):
+            parts.append(
+                "Available Product Forms: " + ", ".join(data["available_product_forms"])
+            )
+        if data.get("allowed_jewelry_types"):
+            parts.append(
+                "Available Jewelry Type(s): " + ", ".join(data["allowed_jewelry_types"])
+            )
+        if data.get("skip_use_case_question"):
+            parts.append("Skip Generic Use-Case Question: TRUE")
 
         parts.append("")
 
@@ -11711,7 +13828,7 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
             parts.append("DO NOT use the word 'display' anywhere in your reply.")
             parts.append("DO NOT ask for budget — use the scraped price above as budget.")
             parts.append("DO NOT split into multiple messages. ONE reply only.")
-            parts.append("Once the customer gives carat weight, ask for their name, then qualify the lead.")
+            parts.append("After carat weight, follow standard flow: use case ('Is this for astrological purposes or jewelry?') → name → qualify.")
             parts.append("")
             parts.append("IN THE QUALIFICATION JSON, include:")
             parts.append('   "Sample Product": true')
@@ -11722,15 +13839,33 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
 
         # Handle pricing based on type
         if data.get("is_call_for_price"):
-            parts.append("SPECIAL PRODUCT - CALL FOR PRICE")
-            parts.append("Price: Call for Price (pricing available on request via our executives)")
+            if data.get("is_coming_soon"):
+                parts.append("SPECIAL PRODUCT - COMING SOON")
+                parts.append("Availability: Coming Soon")
+            else:
+                parts.append("SPECIAL PRODUCT - CALL FOR PRICE")
+                parts.append("Price: Call for Price (pricing available on request via our executives)")
             parts.append("")
             parts.append("RESPONSE TO CUSTOMER:")
             parts.append("1. Acknowledge the product briefly (gemstone, weight, origin if known)")
-            parts.append("2. Tell them: this piece is priced on request")
-            parts.append("3. Ask directly: 'Would you like to speak with our executive for the pricing?'")
-            parts.append("4. If YES → ask for their name → note the product URL → qualify and route to executive")
-            parts.append("5. If NO → proceed with normal qualification flow: gemstone → carat → budget → name")
+            if data.get("is_coming_soon"):
+                parts.append("2. Tell them this product will be available soon and our executive can help with availability and pricing updates")
+                parts.append("3. Ask directly if they would like to speak with our executive for availability and pricing updates")
+            else:
+                parts.append("2. Tell them this piece is priced on request and our executive can help with pricing")
+                parts.append("3. Ask directly if they would like to speak with our executive for the pricing")
+            if product_family == "pair":
+                parts.append("4. Whether YES or NO to executive, continue qualification: carat weight → budget → loose pair or earrings → name")
+                parts.append("   PAIR RULE: Do NOT ask 'Is this for astrological purposes or jewelry?' — ask 'Would you like it as a loose gemstone pair or as earrings?' instead (Earrings is the ONLY jewelry option)")
+                parts.append('   - If earrings: set "Purpose": "Jewelry", "Jewelry Type": "Earrings", "Metal Preference": "Not specified"')
+                parts.append('   - If loose pair: set "Purpose": "Not specified", "Jewelry Type": "N/A", "Metal Preference": "N/A"')
+            elif skip_use_case_question:
+                parts.append("4. Whether YES or NO to executive, continue qualification: carat weight → budget → name (do NOT ask use case)")
+                parts.append("   LOOSE-ONLY RULE: Do NOT ask 'Is this for astrological purposes or jewelry?' — set Purpose to Not specified, Jewelry Type to N/A, Metal Preference to N/A")
+            else:
+                parts.append("4. Whether they say YES or NO to speaking with executive, ALWAYS continue qualification in this exact order: carat weight → budget → use case → name")
+            parts.append("5. Do NOT stop after executive consent alone. The full qualification flow is still required.")
+            parts.append("6. Note the product URL in qualification JSON so the executive has context")
         elif data.get("price_extracted"):
             # We extracted and converted the price!
             parts.append("💰 PRICE INFORMATION:")
@@ -11750,30 +13885,82 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                 parts.append("- Carat weight AND budget are BOTH UNKNOWN — you MUST ask for both")
                 parts.append("- Even if a carat weight appears on the page, that is the product listing weight — ask what the customer actually wants")
                 parts.append("")
-                parts.append("RESPONSE TO CUSTOMER:")
-                parts.append("1. Acknowledge the gemstone and origin briefly")
-                parts.append(f"2. Mention per-carat price: {currency_symbol}{price:,.2f} per carat ({currency})")
-                parts.append("3. Ask purpose: 'Is this for astrological purposes or jewelry?'")
-                parts.append("4. Then ask: 'What carat weight are you looking for?' — DO NOT skip this")
-                parts.append("5. Then ask: 'What budget are you considering?' — DO NOT skip this")
-                parts.append("6. Then ask for name")
+                if product_family == "pair":
+                    parts.append("RESPONSE TO CUSTOMER (pair product — carat → budget → loose pair or earrings → name → qualify):")
+                    parts.append("1. Acknowledge the gemstone and origin briefly")
+                    parts.append(f"2. Mention per-carat price: {currency_symbol}{price:,.2f} per carat ({currency})")
+                    parts.append("3. Ask: 'What carat weight are you looking for?' — DO NOT skip this")
+                    parts.append("4. Then ask: 'What budget range are you considering?' — DO NOT skip this")
+                    parts.append("5. Ask: 'Would you like a loose gemstone pair or as earrings?' — Earrings is the ONLY jewelry option; do NOT ask 'astrological or jewelry?'")
+                    parts.append('   - If earrings: set "Purpose": "Jewelry", "Jewelry Type": "Earrings", "Metal Preference": "Not specified"')
+                    parts.append('   - If loose pair: set "Purpose": "Not specified", "Jewelry Type": "N/A", "Metal Preference": "N/A"')
+                    parts.append("   ⚠️ Do NOT generate JSON in the same message as step 5 — wait for customer to answer earrings/loose FIRST")
+                    parts.append("6. Ask for their name — even if name appears in conversation history, ask again to confirm")
+                    parts.append("   ⚠️ Do NOT generate JSON in the same message as step 6 — wait for customer to reply with name FIRST")
+                    parts.append("7. ONLY after customer replies with their name → generate qualification JSON")
+                elif skip_use_case_question:
+                    parts.append("RESPONSE TO CUSTOMER (loose-only product — carat → budget → name — NO use case question):")
+                    parts.append("1. Acknowledge the gemstone and origin briefly")
+                    parts.append(f"2. Mention per-carat price: {currency_symbol}{price:,.2f} per carat ({currency})")
+                    parts.append("3. Ask: 'What carat weight are you looking for?' — DO NOT skip this")
+                    parts.append("4. Then ask: 'What budget range are you considering?' — DO NOT skip this")
+                    parts.append("5. Ask for name — do NOT ask 'Is this for astrological purposes or jewelry?'")
+                    parts.append('   Set "Purpose": "Not specified", "Jewelry Type": "N/A", "Metal Preference": "N/A"')
+                else:
+                    parts.append("RESPONSE TO CUSTOMER (follow standard flow — carat → budget → use case → name):")
+                    parts.append("1. Acknowledge the gemstone and origin briefly")
+                    parts.append(f"2. Mention per-carat price: {currency_symbol}{price:,.2f} per carat ({currency})")
+                    parts.append("3. Ask: 'What carat weight are you looking for?' — DO NOT skip this")
+                    parts.append("4. Then ask: 'What budget range are you considering?' — DO NOT skip this")
+                    parts.append("5. Then ask: 'Is this for astrological purposes or jewelry?'")
+                    parts.append("6. Then ask for name")
             else:
                 parts.append("Note: This is the TOTAL PRICE for this specific product (is_per_carat_price: FALSE)")
-                parts.append("- Treat this price as the customer's budget — do NOT ask for budget again")
                 parts.append("")
                 parts.append("RESPONSE TO CUSTOMER:")
                 parts.append("1. Confirm the product details (gemstone, weight, origin)")
                 parts.append(f"2. Mention the total price: {currency_symbol}{price:,.2f} ({currency})")
-                parts.append("3. Ask: 'Is this for astrological purposes or jewelry?'")
-                parts.append("4. Then ask for name (budget already known from price)")
+                parts.append("3. Ask: 'Are you looking to purchase this specific product?'")
+                if product_family == "pair":
+                    parts.append("4. If YES: ask 'Would you like it as a loose gemstone pair or as earrings?' — Earrings is the ONLY jewelry option; do NOT ask 'astrological or jewelry?'")
+                    parts.append('   - If earrings: set "Purpose": "Jewelry", "Jewelry Type": "Earrings", "Metal Preference": "Not specified"')
+                    parts.append('   - If loose pair: set "Purpose": "Not specified", "Jewelry Type": "N/A", "Metal Preference": "N/A"')
+                    parts.append("   ⚠️ Do NOT generate JSON in the same message as step 4 — wait for the customer to answer earrings/loose FIRST")
+                    parts.append("5. After customer answers earrings/loose: ask for their name — even if name appears in history, ask again to confirm")
+                    parts.append("   ⚠️ Do NOT generate JSON in the same message as step 5 — wait for customer to reply with name FIRST")
+                    parts.append("6. ONLY after customer replies with name → generate qualification JSON")
+                    parts.append("   If NO to purchase: follow pair flow — carat weight → budget → earrings/loose (step 4) → name (step 5) → qualify")
+                elif skip_use_case_question:
+                    parts.append("4. If YES: ask for name directly — do NOT ask 'Is this for astrological purposes or jewelry?'")
+                    parts.append('   Set "Purpose": "Not specified", "Jewelry Type": "N/A", "Metal Preference": "N/A"')
+                    parts.append("   If NO: follow loose-only flow — carat weight → budget → name (skip use case)")
+                else:
+                    parts.append("4. If YES: price IS their budget — ask 'Is this for astrological purposes or jewelry?' → then name → qualify")
+                    parts.append("5. If NO: standard flow — carat weight → budget → use case → name")
         else:
             # Price not available - proceed without price
             parts.append("")
-            parts.append("RESPONSE TO CUSTOMER:")
-            parts.append("1. Confirm the product details (gemstone, weight, origin)")
-            parts.append("2. Ask: 'Is this for astrological purposes or jewelry?'")
-            parts.append("3. Continue qualification based on their use case")
-            parts.append("Note: Price information not available from URL - proceed with qualification")
+            if product_family == "pair":
+                parts.append("RESPONSE TO CUSTOMER (pair product — carat → budget → loose pair or earrings → name):")
+                parts.append("1. Confirm the product details (gemstone, weight, origin)")
+                parts.append("2. Ask: 'What carat weight are you looking for?'")
+                parts.append("3. Ask: 'What budget range are you considering?'")
+                parts.append("4. Ask: 'Would you like a loose gemstone pair or as earrings?' — Earrings is the ONLY jewelry option; do NOT ask 'astrological or jewelry?'")
+                parts.append('   - If earrings: set "Purpose": "Jewelry", "Jewelry Type": "Earrings", "Metal Preference": "Not specified"')
+                parts.append('   - If loose pair: set "Purpose": "Not specified", "Jewelry Type": "N/A", "Metal Preference": "N/A"')
+                parts.append("5. Ask for name")
+            elif skip_use_case_question:
+                parts.append("RESPONSE TO CUSTOMER (loose-only product — carat → budget → name — NO use case question):")
+                parts.append("1. Confirm the product details (gemstone, weight, origin)")
+                parts.append("2. Ask: 'What carat weight are you looking for?'")
+                parts.append("3. Ask: 'What budget range are you considering?'")
+                parts.append("4. Ask for name — do NOT ask 'Is this for astrological purposes or jewelry?'")
+                parts.append('   Set "Purpose": "Not specified", "Jewelry Type": "N/A", "Metal Preference": "N/A"')
+            else:
+                parts.append("RESPONSE TO CUSTOMER:")
+                parts.append("1. Confirm the product details (gemstone, weight, origin)")
+                parts.append("2. Follow standard flow: carat weight → budget → use case → name")
+            parts.append("Note: Price information not available from URL - ask for budget during qualification")
         
         return "\n".join(parts)
     
@@ -11787,10 +13974,11 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
         parts.append("")
         parts.append("RESPONSE INSTRUCTION:")
         parts.append("1. Recognize that user is browsing a general gemstone category (not a specific stone).")
-        parts.append("2. Ask: 'Is this for astrological purposes or for jewelry?'")
-        parts.append("3. DO NOT give price ranges unless customer explicitly asks 'how much?' or 'what's the price?'")
-        parts.append("4. After knowing use case, ask about carat weight or body weight (for astro).")
-        
+        parts.append("2. Do NOT ask which gemstone if it is already clear from the category.")
+        parts.append("3. Follow this flow order: carat weight → budget → use case ('Is this for astrological purposes or jewelry?') → name.")
+        parts.append("4. Ask only the next missing field in that order.")
+        parts.append("5. DO NOT give price ranges unless customer explicitly asks 'how much?' or 'what's the price?'")
+
         return "\n".join(parts)
     
     else:
@@ -11809,6 +13997,9 @@ def apply_product_page_safety_filter(output_text: str, messages: list, phone: st
         is_competitor_product = False
         gemstone_from_page = None
         carat_from_page = None
+        product_name_from_page = None
+        product_page_text = None
+        special_availability_type = None
         
         logger.info(f"🔍 Safety filter checking {len(messages)} messages for phone {phone}")
         
@@ -11835,7 +14026,11 @@ def apply_product_page_safety_filter(output_text: str, messages: list, phone: st
                 
                 # Check if it's a GemPundit product page
                 is_gempundit_page = (
-                    "[Product Page Screenshot]" in content and
+                    (
+                        "[Product Page Screenshot]" in content
+                        or "[Call for Price Product]" in content
+                        or "[Coming Soon Product]" in content
+                    ) and
                     ("website: gempundit" in content_lower or "gempundit" in content_lower)
                 )
                 
@@ -11856,11 +14051,22 @@ def apply_product_page_safety_filter(output_text: str, messages: list, phone: st
                 
                 if (is_gempundit_page or has_gempundit_indicators) and has_gemstone_details:
                     has_gempundit_product = True
+                    product_page_text = content
+                    if "coming soon" in content_lower or "[coming soon product]" in content_lower:
+                        special_availability_type = "coming_soon"
+                    elif (
+                        "[call for price product]" in content_lower
+                        or "call for price" in content_lower
+                        or "price on request" in content_lower
+                    ):
+                        special_availability_type = "call_for_price"
                     # Try to extract gemstone name - strip markdown first
                     for line in content.split("\n"):
                         line_clean = line.replace("**", "")  # Remove markdown bold
                         if "Gemstone Type:" in line_clean or line_clean.strip().startswith("Gemstone:"):
                             gemstone_from_page = line_clean.split(":")[-1].strip()
+                        if "Product Name:" in line_clean:
+                            product_name_from_page = line_clean.split(":", 1)[-1].strip()
                         if "Weight:" in line_clean or "carat" in line.lower():
                             if "carat" in line.lower():
                                 carat_from_page = line.replace("**", "").strip()
@@ -11902,11 +14108,66 @@ def apply_product_page_safety_filter(output_text: str, messages: list, phone: st
         
         output_lower = output_text.lower()
         has_budget_question = any(pattern in output_lower for pattern in budget_question_patterns)
+        has_generic_use_case_question = "astrological purposes or jewelry" in output_lower
+        has_specific_product_question = "are you looking to purchase this specific product" in output_lower
+        has_carat_question = any(
+            pattern in output_lower
+            for pattern in [
+                "what carat weight",
+                "carat weight are you looking",
+                "what carat are you looking",
+                "what ratti",
+            ]
+        )
+
+        if special_availability_type and (
+            has_budget_question
+            or has_generic_use_case_question
+            or has_specific_product_question
+            or not has_carat_question
+        ):
+            if gemstone_from_page:
+                gemstone_text = gemstone_from_page.replace("Natural", "").strip() or "gemstone"
+            else:
+                gemstone_text = "gemstone"
+
+            if special_availability_type == "coming_soon":
+                replacement = (
+                    f"I can see you're interested in this beautiful {gemstone_text}.\n\n"
+                    "This product is coming soon.\n\n"
+                    "Would you like to speak with our executive for availability and pricing updates?\n\n"
+                    "What carat weight are you looking for?"
+                )
+            else:
+                replacement = (
+                    f"I can see you're interested in this beautiful {gemstone_text}.\n\n"
+                    "This piece is priced on request.\n\n"
+                    "Would you like to speak with our executive for the pricing?\n\n"
+                    "What carat weight are you looking for?"
+                )
+
+            logger.warning(f"Replaced with special availability response: {replacement}")
+            return replacement
         
         if has_budget_question:
             logger.warning(f"BLOCKED: GPT asked for budget despite GemPundit product page!")
             logger.warning(f"Original output: {output_text}")
             logger.warning(f"Detected GemPundit product: {gemstone_from_page}, {carat_from_page}")
+
+            family_info = classify_special_product_family(
+                product_name_from_page or gemstone_from_page or "",
+                " ".join(
+                    filter(
+                        None,
+                        [
+                            product_page_text,
+                            product_name_from_page,
+                            gemstone_from_page,
+                            carat_from_page,
+                        ],
+                    )
+                ),
+            )
             
             # Replace with correct response
             if gemstone_from_page:
@@ -11916,8 +14177,20 @@ def apply_product_page_safety_filter(output_text: str, messages: list, phone: st
                     gemstone_text = "gemstone"
             else:
                 gemstone_text = "gemstone"
-                
-            replacement = f"I can see you're interested in this beautiful {gemstone_text}.\n\nIs this for astrological purposes or jewelry?"
+
+            if family_info.get("product_family") == "pair":
+                replacement = (
+                    f"I can see you're interested in this beautiful {gemstone_text} pair.\n\n"
+                    "Would you like it as a loose gemstone pair or as earrings?"
+                )
+            elif family_info.get("skip_use_case_question"):
+                label = family_info.get("product_family_label", "product")
+                replacement = (
+                    f"I can see you're interested in this {label}.\n\n"
+                    "Are you looking to purchase this specific product?"
+                )
+            else:
+                replacement = f"I can see you're interested in this beautiful {gemstone_text}.\n\nIs this for astrological purposes or jewelry?"
             
             logger.warning(f"Replaced with: {replacement}")
             return replacement
@@ -11946,6 +14219,8 @@ def build_scraped_data_fallback_reply(scraped_data: dict) -> str:
         carat = scraped_data.get("carat")
         unit = scraped_data.get("unit", "carat")
         origin = scraped_data.get("origin")
+        product_family = scraped_data.get("product_family")
+        skip_use_case_question = scraped_data.get("skip_use_case_question", False)
 
         details = []
         if gemstone:
@@ -11959,8 +14234,20 @@ def build_scraped_data_fallback_reply(scraped_data: dict) -> str:
         if details:
             intro = f"I can see you're viewing {product_name} ({', '.join(details)})."
 
+        if scraped_data.get("is_coming_soon"):
+            return (
+                f"{intro}\n\n"
+                "This product is marked as coming soon.\n\n"
+                "Would you like to speak with our executive for availability and pricing updates?\n\n"
+                "What carat weight are you looking for?"
+            )
         if scraped_data.get("is_call_for_price"):
-            price_line = "This is a premium piece with price on request."
+            return (
+                f"{intro}\n\n"
+                "This piece is priced on request.\n\n"
+                "Would you like to speak with our executive for the pricing?\n\n"
+                "What carat weight are you looking for?"
+            )
         elif scraped_data.get("price_extracted"):
             price = scraped_data.get("price")
             currency = scraped_data.get("currency", "USD")
@@ -11979,14 +14266,20 @@ def build_scraped_data_fallback_reply(scraped_data: dict) -> str:
         else:
             price_line = "Price is not visible from this page."
 
+        if product_family == "pair":
+            return f"{intro}\n\n{price_line}\n\nWould you like it as a loose gemstone pair or as earrings?"
+
+        if skip_use_case_question:
+            return f"{intro}\n\n{price_line}\n\nAre you looking to purchase this specific product?"
+
         return f"{intro}\n\n{price_line}\n\nIs this for astrological purposes or jewelry?"
 
     if page_type == "category":
         category_name = scraped_data.get("category_name") or "that category"
         gemstone = scraped_data.get("gemstone")
         if gemstone:
-            return f"I can see you're browsing the {category_name} category for {gemstone}.\n\nIs this for astrological purposes or jewelry?"
-        return f"I can see you're browsing the {category_name} category.\n\nIs this for astrological purposes or jewelry?"
+            return f"I can see you're browsing the {category_name} category for {gemstone}.\n\nWhat carat weight are you looking for?"
+        return f"I can see you're browsing the {category_name} category.\n\nWhat carat weight are you looking for?"
 
     return ""
 
@@ -12000,6 +14293,9 @@ def build_local_test_fallback_reply(
     """Deterministic plain-text fallback for local testing with dummy/missing OpenAI key."""
     lower_text = (user_text or "").strip().lower()
     context = context or []
+
+    if is_gold_rate_query(user_text):
+        return build_gold_rate_reply()
 
     def detect_purpose(text: str) -> str | None:
         text = (text or "").lower()
@@ -12132,13 +14428,30 @@ def call_openai_with_websearch(user_text: str, context: list, scraped_data: dict
             return {"output_text": local_reply}
 
         enhanced_user_text = user_text
+        special_product = detect_special_product_pricing(original_user_text, scraped_data)
 
-        if gemstone_mentioned:
+        if special_product:
+            special_pricing_block = build_special_product_pricing_block(
+                special_product,
+                currency_code,
+            )
+            enhanced_user_text = f"{user_text}\n\n{special_pricing_block}"
+            logger.info(
+                f"Injected exact pricing info for {special_product['sku']} in {currency_code}"
+            )
+
+        if not special_product and gemstone_mentioned:
             price_info = get_product_price_info(gemstone_mentioned, currency_code)
             if price_info:
                 formatted_price = format_price_range(price_info, include_origin_notes=is_origin_query)
                 enhanced_user_text = f"{user_text}\n\n[PRODUCT PRICING INFO]\n{formatted_price}"
                 logger.info(f"💰 Injected pricing info for {gemstone_mentioned} in {currency_code}")
+
+        # Inject Navratna product catalog whenever the customer mentions navratna/navaratna
+        _user_lower = user_text.lower()
+        if "navratna" in _user_lower or "navaratna" in _user_lower or "nav ratna" in _user_lower:
+            enhanced_user_text = f"{enhanced_user_text}\n\n{build_navratna_catalog_block()}"
+            logger.info("💎 Injected Navratna product catalog")
 
         if scraped_data and not scraped_data.get("error"):
             formatted_data = format_scraped_data(scraped_data, currency_code)
@@ -12185,22 +14498,9 @@ DO NOT say "unavailable" if IST time is within 9 AM - 9 PM, regardless of custom
 - When QUALIFYING lead (FINAL MESSAGE): {'Say: "Our expert will call you shortly." or "Our executive will call you at [scheduled time]." — NO TICKET, NO TICKET ID!' if hours_status['is_within_business_hours'] else f'Say: "Our expert will contact you at the start of business hours. Ticket: [ID]"'}
 """
         
-        # Convert any historical messages that contain image_base64 to GPT vision format
-        vision_context = []
-        for msg in context:
-            if msg.get("image_base64"):
-                img_data = msg["image_base64"]
-                b64 = img_data.get("base64") if isinstance(img_data, dict) else img_data
-                if b64:
-                    vision_context.append({
-                        "role": msg["role"],
-                        "content": [
-                            {"type": "text", "text": msg.get("content", "")},
-                            {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}", "detail": "low"}}
-                        ]
-                    })
-                    continue
-            vision_context.append(msg)
+        # Normalize stored history before sending it to OpenAI. The history store
+        # includes dashboard metadata like timestamps that the API should not see.
+        vision_context = _history_to_model_messages(context)
 
         # Build current user message — include image inline if available
         if image_base64:
@@ -12244,15 +14544,23 @@ PRICING EXECUTION RULES:
 - Quote gemstone prices in {currency_code}.
 - Do not volunteer prices unless customer explicitly asks.
 
-CALL FOR PRICE HANDLING:
+CALL FOR PRICE / COMING SOON HANDLING:
 When a product shows "Call for Price" or scraped data indicates "is_call_for_price" OR image analysis shows "[Call for Price Product]":
 - Acknowledge the product briefly (gemstone type, weight, origin if available)
 - Tell them the pricing is available on request through our executives
 - Ask directly: "Would you like to speak with our executive for the pricing?"
-- If YES → ask for their name → note the product URL → qualify and route to LQ-REVIEW team
-- If NO → proceed with normal qualification flow: gemstone → carat → budget → name
+- Whether they say YES or NO, ALWAYS continue qualification in this exact order: carat weight → budget → use case → name
+- If YES, also note the product URL and route to LQ-REVIEW team after qualification
 - DO NOT give them options upfront — just ask if they want to speak to an executive
 - DO NOT mention any specific price threshold — just say pricing is on request
+
+When a product shows "Coming Soon" or scraped data indicates "is_coming_soon" OR image analysis shows "[Coming Soon Product]":
+- Acknowledge the product briefly (gemstone type, weight, origin if available)
+- Tell them the product will be available soon and our executive can help with availability and pricing updates
+- Ask directly: "Would you like to speak with our executive for availability and pricing updates?"
+- Whether they say YES or NO, ALWAYS continue qualification in this exact order: carat weight → budget → use case → name
+- If YES, also note the product URL and route to LQ-REVIEW team after qualification
+- DO NOT give them options upfront — just ask if they want to speak to an executive
 
 💰 BUDGET-FRIENDLY ALTERNATIVES:
 - If [BUDGET_ALTERNATIVES] is present, use it before suggesting a budget increase.
@@ -12311,9 +14619,13 @@ IMPORTANT: After generating this JSON:
 9. ✅ ABSURD BUDGET: If customer confirmed absurd budget (e.g., ₹500 for Paraiba), did I EDUCATE them about realistic prices + ask what they can afford BEFORE disqualifying? (MANDATORY!)
 
 **PRODUCT PAGE PRICE EXTRACTION - SELF-CHECK**
+Only total-price screenshots (is_per_carat_price: FALSE) should flow into JSON Budget.
+If is_per_carat_price is TRUE or a Pricing Table is present, the shown rate is browsing data, not the customer's Budget.
 Before finalizing qualification JSON, ask yourself:
 - Is there [Product Page Screenshot] with "Price:" in conversation history?
+- Is it a total-price screenshot or a per-carat/tiered screenshot?
 - If YES: Did I put that price (converted to INR) in the "Budget" field?
+- If it is per-carat/tiered: Did I avoid copying the shown rate into Budget?
 - If you left Budget as "Not provided" when price exists → YOU FAILED
 
 ⚠ DISQUALIFICATION DETECTION:
@@ -12574,39 +14886,50 @@ FORBIDDEN REPETITIONS:
 ❌ NEVER ask for phone number - system already has it
 ❌ If user said "no idea about PRICING" (not carat) → Give price range, don't ask body weight
 
-CRITICAL QUALIFICATION FLOW - READ CAREFULLY ⚠️
+CRITICAL QUALIFICATION FLOW FOR PRODUCT URLs - READ CAREFULLY ⚠️
 
-WHEN USER SENDS PRODUCT URL + SHOWS INTEREST:
-After user says "yes"/"proceed"/"I want this" to a product:
+WHEN USER SENDS PRODUCT URL:
+STEP 1: Acknowledge the product details, then ask: "Are you looking to purchase this specific product?"
 
-STEP 1: Ask PURPOSE (astrological or jewelry?) ← DO THIS FIRST!
-STEP 2: Ask for NAME
-STEP 3: Generate JSON (gemstone, carat, budget already from product URL)
+IF YES → FAST-TRACK FLOW (carat + budget already known from URL):
+STEP 2: Ask USE CASE — "Is this for astrological purposes or jewelry?"
+STEP 3: Ask for NAME
+STEP 4: Generate JSON (gemstone, carat, budget from product URL)
 
-DO NOT:
-❌ Ask for name BEFORE asking purpose
-❌ Ask "what carat weight?" - it's in the product URL
-❌ Ask "which gemstone?" - it's in the product URL
-❌ Ask "what's your budget?" - they saw the price
-❌ Ask about astrologer consultation - they already picked a specific product!
-❌ Ask "did you consult astrologer?" - irrelevant when they have product URL
-❌ Offer astro session - they know exactly what they want (the product they sent!)
+IF NO → STANDARD FLOW (they want something different):
+STEP 2: Ask "What carat weight are you looking for?"
+STEP 3: Ask budget range
+STEP 4: Ask use case — "Is this for astrological purposes or jewelry?"
+STEP 5: Ask for NAME
+STEP 6: Generate JSON
+(The gemstone is still known from the URL — only carat and budget need asking)
 
-EXAMPLE CORRECT FLOW:
-User: [sends product URL]
-You: "I can see you're viewing 6.56 carat Cat's Eye..."
-User: "yes, I want this"
-You: "Great!
+EXAMPLE — Customer says YES:
+User: [sends product URL for 6.56 carat Cat's Eye at ₹45,000]
+You: "GP157969 Cat's Eye 6.56 carat, total price ₹45,000.
 
-Is this for astrological purposes or jewelry?" ← FIRST
-User: "astrological"
-You: "Ok.
+Are you looking to purchase this specific product?"
+User: "Yes"
+You: "Is this for astrological purposes or jewelry?"
+User: "Astrological"
+You: "May I have your name?"
+User: "Sinku"
+You: [Generate JSON — Cat's Eye, 6.56 carats, ₹45,000, astrological, Sinku]
 
-May I have your name?" ← SECOND
-User: "Sinku, sinku@gmail.com"
-You: [Generate JSON
+EXAMPLE — Customer says NO:
+User: [sends product URL for 6.56 carat Cat's Eye at ₹45,000]
+You: "GP157969 Cat's Eye 6.56 carat, total price ₹45,000.
 
- - you know: Cat's Eye, 6.56 carats, price, purpose, name ]
+Are you looking to purchase this specific product?"
+User: "No, I want a different size"
+You: "Sure! What carat weight are you looking for?"
+User: "4 carat"
+You: "What budget range are you considering?"
+User: "30K"
+You: "Is this for astrological purposes or jewelry?"
+User: "Astrological"
+You: "May I have your name?"
+→ [Generate JSON — Cat's Eye, 4 carats, ₹30,000, astrological]
 
 🚫 NEVER ASK FOR PHONE NUMBER
 The system already knows the customer's phone number. When generating JSON:
@@ -12626,45 +14949,39 @@ Example:
 CORRECT BEHAVIOR:
 ✅ Build naturally on what they already told you
 ✅ Reference their answers: "Got it, so for astrological ruby..."
-✅ Move forward in the qualification: purpose → gemstone → weight → budget → name/location
+✅ Move forward in the qualification: gemstone → carat weight → budget → use case → name
 ✅ Each question should be NEW information, never repeated
 ✅ NEVER repeat information you already provided in previous messages
 
-CONVERSATION FLOW (ALWAYS follow this order):
-1. **Purpose FIRST** - Ask "astrological purposes or jewelry?" (accepts: astrological/jewelry/investment/collection)
-2. If astrological: consulted astrologer? which gemstone? (skip if product URL already provided)
-   If investment/collection: skip astrologer question, go straight to weight
-3. **Carat/Weight - ALWAYS ask "What carat weight are you considering?" FIRST**
-   - ONLY if customer says "I don't know" or "no idea" → THEN ask body weight
-   - DO NOT skip straight to body weight - ALWAYS ask carat first
-4. Budget range (skip if product URL already provided - they saw the price!)
-5. Name
-→ Once you have enough info, generate JSON and qualify
+CONVERSATION FLOW (SAME for ALL gemstones):
+1. Carat weight — "What carat weight are you looking for?" (if "I don't know" → ask body weight → suggest carat)
+2. Budget range (skip if product URL already provided)
+3. Use case — "Is this for astrological purposes or jewelry?" (accepts: astrological/jewelry/investment/collection)
+4. Name
+→ qualify
 
-CARAT WEIGHT FLOWAfter customer says purpose is "astrological":
-STEP 1: Ask "What carat weight are you considering?"
+CARAT WEIGHT FLOW:
+STEP 1: Ask "What carat weight are you looking for?"
 STEP 2: If they say "I don't know" / "no idea" → Ask "Could you share your body weight? I can suggest the right carat weight."
-STEP 3: Calculate and tell them the carat
+STEP 3: Calculate and tell them the carat, then continue to next question in flow
 
-❌ WRONG: Skipping straight to body weight after "astro" purpose
+❌ WRONG: Skipping straight to body weight without asking carat first
 ✅ CORRECT: Ask carat weight first, only ask body weight if they don't know
 
 PRODUCT URL SPECIAL FLOW:
-When user sends product URL + shows interest:
-1. Purpose - Ask "astrological purposes or jewelry?" (accepts all 4: astrological/jewelry/investment/collection)
-2. Name
-→ Generate JSON (gemstone, carat, budget already known from product)
+When user sends product URL:
+1. Acknowledge product → Ask "Are you looking to purchase this specific product?"
+2. If YES → Use case → Name → Generate JSON (carat + budget already known)
+3. If NO → Carat weight → Budget → Use case → Name → Generate JSON (standard flow, gemstone still known)
 
 DO NOT ask about astrologer consultation when customer sends product URL!
-- They already picked a specific product → They know what they want
-- Skip all astrologer questions and go straight to name → JSON
 - Even if they say "Astro" → Just note the purpose and qualify them
 
 KEEP CONVERSATION MOVING FORWARD:
-- If you described a product → ask purpose
-- If purpose given → ask for name
+- If you described a product → ask purchase confirmation
+- If confirmed YES → ask use case
+- If confirmed NO → ask carat weight (standard flow)
 - NEVER circle back to information already discussed
-- NEVER ask for info that was in the product URL they sent
 
 PRODUCT URL HANDLING - CRITICAL INSTRUCTIONS:
 When you receive product details from a URL scrape (user sent a product link):
@@ -12686,39 +15003,22 @@ If is_per_carat_price: FALSE (total price):
 If is_per_carat_price: TRUE (per-carat rate):
 - Price shown is a PER CARAT rate — carat weight AND budget are both UNKNOWN
 - Even if a carat weight appears on the page, that is the product listing weight — ask the customer what weight they actually want
-- QUALIFICATION ORDER: purpose → carat weight → budget → name (do NOT skip any of these)
-- YOUR RESPONSE: Acknowledge gemstone → mention per-carat price → ask purpose → ask carat weight → ask budget → ask name
+- QUALIFICATION ORDER: carat weight → budget → use case → name (standard flow, do NOT skip any)
+- YOUR RESPONSE: Acknowledge gemstone → mention per-carat price → ask carat weight → ask budget → ask use case → ask name
 - Do NOT use the scraped price as the customer's budget
 - Do NOT skip carat weight or budget under any circumstances
 
-AFTER USER CONFIRMS INTEREST (says "yes", "proceed", "I want this"):
-CRITICAL NEXT STEP: Ask about PURPOSE FIRST
-- "Great! Is this for astrological purposes or jewelry?"
-- DO NOT ask for name yet
-- PURPOSE comes FIRST
+AFTER USER SENDS A TOTAL PRICE PRODUCT URL:
+1. Acknowledge product → Ask "Are you looking to purchase this specific product?"
+2. If YES → Use case → Name (carat and budget already known)
+3. If NO → Standard flow: Carat → Budget → Use case → Name (gemstone still known)
 
-THEN collect: Name
+WHEN CUSTOMER SAYS YES (confirmed this specific product):
+You know: gemstone, carat, price. Only ask: use case → name.
+DO NOT re-ask carat, budget, or gemstone.
 
-REMEMBER PRODUCT DETAILS:
-Once user sends a product URL, you KNOW:
-- Gemstone type (e.g., "Cat's Eye")
-- Exact carat weight (e.g., "6.56 carats")
-- Price
-- Origin, treatment, shape
-
-DO NOT ASK AGAIN FOR:
-❌ "Which gemstone are you interested in?" - YOU ALREADY KNOW
-❌ "What carat weight do you need?" - IT'S ALREADY SPECIFIED IN THE PRODUCT
-❌ "What's your budget?" - THEY SAW THE PRICE
-
-ONLY ask for information you DON'T have:
-✅ Purpose (astrological/jewelry) - if not mentioned
-✅ Name - if not provided
-
-FORBIDDEN QUESTIONS FOR PRODUCT URLs:
-❌ NEVER ask "Which gemstone are you interested in?" - ALREADY KNOWN
-❌ NEVER ask "What carat weight do you need?" - ALREADY SPECIFIED  
-❌ NEVER ask "What's your budget?" - THEY SAW THE PRICE
+WHEN CUSTOMER SAYS NO (wants something different):
+You know: gemstone only. Ask: carat → budget → use case → name.
 ❌ NEVER ask "What origin do you prefer?" - ALREADY MENTIONED
 ❌ DO NOT repeat product details verbatim - summarize briefly
 
@@ -12735,52 +15035,42 @@ YOU ONLY NEED TO ASK:
 
 DO NOT ask about gemstone, carat, or budget - you already have this information!
 
-CORRECT EXAMPLE (Per Carat Pricing):
-User sends: https://gempundit.com/products/emerald-colombian-premium-plus (shows Rs.40,000 per carat, 1.5 carat)
-Bot: "I can see you're viewing a 1.5 carat Colombian Emerald (Premium Plus quality).
+CORRECT EXAMPLE — Customer says YES to specific product:
+User sends: https://gempundit.com/products/emerald-colombian-premium-plus (Rs.60,000 total)
+Bot: "I can see you're viewing a 1.5 carat Colombian Emerald. Total price ₹60,000.
 
-The price is Rs.40,000 per carat, so the total for this 1.5 carat stone is Rs.60,000 (approximately USD 720).
-
-Would you like to proceed with this gemstone, or see similar options?"
-
-User: "yes" or "proceed" or "I want this"
-Bot: "Ok
-
-Is this for astrological purposes or jewelry?"
-
-User: "astrological"
+Are you looking to purchase this specific product?"
+User: "Yes"
+Bot: "Is this for astrological purposes or jewelry?"
+User: "Astrological"
 Bot: "May I have your name?"
+User: "Rajesh"
+Bot: [Generate JSON — Emerald, 1.5 carats, ₹60,000, astrological, Rajesh]
 
-User: "Rajesh, rajesh@example.com "
-Bot: [Generate JSON with all details - gemstone, carat, price already known from URL]
+CORRECT EXAMPLE — Customer says NO, wants something different:
+User sends: https://gempundit.com/products/blue-sapphire-3-5-carat-gp12345 (₹1,25,000)
+Bot: "I can see you're viewing a 3.5 carat Blue Sapphire (Ceylon origin, unheated). Total price ₹1,25,000.
 
-CORRECT EXAMPLE (Total Pricing):
-User sends: https://gempundit.com/products/blue-sapphire-3-5-carat-gp12345
-Bot: "I can see you're viewing a 3.5 carat Blue Sapphire (Ceylon origin, unheated). Total Price: approximately USD 1,500.
-
-Would you like to proceed with this gemstone, or see similar options?"
-
-User: "yes"
-Bot: "Ok
-
-Is this for astrological purposes or jewelry?"
+Are you looking to purchase this specific product?"
+User: "No, I want a bigger one"
+Bot: "Sure! What carat weight are you looking for?"
+User: "5 carat"
+Bot: "What budget range are you considering?"
+User: "2 lakh"
+Bot: "Is this for astrological purposes or jewelry?"
+User: "Astrological"
+Bot: "May I have your name?"
+→ [Generate JSON — Blue Sapphire, 5 carats, ₹2,00,000, astrological]
 
 WRONG EXAMPLE (DON'T DO THIS):
-User: "yes" (after seeing product)
-Bot: "Ok
+User: [sends product URL]
+Bot: "Is this for astrological purposes or jewelry?" ❌ (Should ask purchase confirmation first!)
 
-Could you share your name?" ❌ (Should ask PURPOSE first!)
+User: [sends product URL]
+Bot: "May I have your name?" ❌ (Should ask purchase confirmation first, then use case!)
 
-User: "Rajesh, rajesh@example.com"
-Bot: "What carat weight are you looking for?" ❌ (Already in the product URL!)
-
-Bot: "Which gemstone are you interested in?" ❌ (Already in the product URL!)
-
-PROCEED TO QUALIFICATION:
-After confirming interest in the product:
-- Ask for: Name (if not already collected)
-- Generate JSON with product details pre-filled
-- Mark as qualified lead
+User: "yes" (after confirming purchase)
+Bot: "What carat weight are you looking for?" ❌ (Already in the product URL — they said YES to this specific product!)
 
 ⚠ DESCRIBE PRODUCT ONLY ONCE
 The above product description format should ONLY be used when:
@@ -12819,7 +15109,8 @@ CATEGORY URL HANDLING:
 When you receive category page info:
 - Note the gemstone type they're browsing
 - DO NOT give price ranges unless customer explicitly asks "how much?" or "what's the price?"
-- Ask about their specific requirements (use case: astro/jewelry, then weight/budget if needed)
+- Follow this order: carat weight → budget → use case → name
+- Ask only the next missing field in that order
 - Don't ask which gemstone if it's clear from the category
 
 IMAGE ANALYSIS HANDLING:
@@ -12980,30 +15271,17 @@ def call_openai(user_text: str, context: list, scraped_data: dict = None, phone:
 def load_history(phone):
     try:
         phone_normalized = str(phone).strip()
+        record = _load_history_record(phone_normalized)
+        if not record:
+            logger.info(f"📝 No history found in Supabase for {phone_normalized}, starting fresh")
+            return []
 
-        if supabase:
-            result = supabase.table("conversation_history").select("history").eq("phone", phone_normalized).execute()
-            if result.data and len(result.data) > 0:
-                history = result.data[0].get("history", [])
-                if isinstance(history, str):
-                    history = json.loads(history)
-                logger.info(f"📚 Loaded {len(history)} messages from Supabase for {phone_normalized}")
-                return history
-            else:
-                logger.info(f"📝 No history found in Supabase for {phone_normalized}, starting fresh")
-                return []
-        else:
-            # Fallback to CSV if Supabase not configured
-            if not os.path.exists(HISTORY_CSV):
-                return []
-            df = pd.read_csv(HISTORY_CSV, dtype=str)
-            row = df[df["phone"] == phone_normalized]
-            if row.empty:
-                return []
-            history_str = row.iloc[0]["history"]
-            if pd.isna(history_str) or not history_str or history_str == "[]":
-                return []
-            return json.loads(history_str)
+        history = _normalize_history_entries(
+            record.get("history", []),
+            default_end_timestamp=record.get("last_message_time", ""),
+        )
+        logger.info(f"📚 Loaded {len(history)} messages from history store for {phone_normalized}")
+        return history
     except Exception as e:
         logger.error(f"load_history() error: {e}\n{traceback.format_exc()}")
         return []
@@ -13012,32 +15290,55 @@ def load_history(phone):
 def save_history(phone, history):
     try:
         phone_normalized = str(phone).strip()
-        now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        normalized_history = _normalize_history_entries(history)
+        last_message_time = _history_last_timestamp(normalized_history) or _utc_now_iso()
 
         if supabase:
             supabase.table("conversation_history").upsert({
                 "phone": phone_normalized,
-                "last_message_time": now,
-                "history": history
+                "last_message_time": last_message_time,
+                "history": normalized_history
             }, on_conflict="phone").execute()
-            logger.info(f"💾 Saved history to Supabase for {phone_normalized} ({len(history)} messages)")
+            logger.info(f"💾 Saved history to Supabase for {phone_normalized} ({len(normalized_history)} messages)")
         else:
             # Fallback to CSV if Supabase not configured
             if not os.path.exists(HISTORY_CSV):
                 pd.DataFrame(columns=["phone", "last_message_time", "history"]).to_csv(HISTORY_CSV, index=False)
             df = pd.read_csv(HISTORY_CSV, dtype=str)
-            history_json = json.dumps(history, ensure_ascii=False)
+            history_json = json.dumps(normalized_history, ensure_ascii=False)
             if phone_normalized in df["phone"].values:
-                df.loc[df["phone"] == phone_normalized, "last_message_time"] = now
+                df.loc[df["phone"] == phone_normalized, "last_message_time"] = last_message_time
                 df.loc[df["phone"] == phone_normalized, "history"] = history_json
             else:
-                new_row = pd.DataFrame([[phone_normalized, now, history_json]],
+                new_row = pd.DataFrame([[phone_normalized, last_message_time, history_json]],
                                       columns=["phone", "last_message_time", "history"])
                 df = pd.concat([df, new_row], ignore_index=True)
             df.to_csv(HISTORY_CSV, index=False, encoding='utf-8')
-            logger.info(f"💾 Saved history to CSV for {phone_normalized} ({len(history)} messages)")
+            logger.info(f"💾 Saved history to CSV for {phone_normalized} ({len(normalized_history)} messages)")
     except Exception as e:
         logger.error(f"save_history() error: {e}\n{traceback.format_exc()}")
+
+
+def _format_dashboard_chat_messages(history, default_end_timestamp=None):
+    formatted_messages = []
+    for msg in _normalize_history_entries(history, default_end_timestamp=default_end_timestamp):
+        role = msg.get("role", "user")
+        content = msg.get("content", "")
+        msg_type = "image" if content.startswith("[Image") else "document" if content.startswith("[Document") else "text"
+        if msg.get("image_base64") and msg_type == "text":
+            msg_type = "image"
+
+        formatted_msg = {
+            "role": role,
+            "content": content,
+            "type": msg_type,
+            "is_customer": role == "user",
+            "timestamp": msg.get("timestamp"),
+        }
+        if "image_base64" in msg:
+            formatted_msg["image_base64"] = msg["image_base64"]
+        formatted_messages.append(formatted_msg)
+    return formatted_messages
 
 
 def cancel_ping_cycle(phone):
@@ -13131,13 +15432,10 @@ def schedule_reengagement_pings(phone):
 
 
 def is_lead_already_processed(phone):
-    """Check if a lead exists in Supabase (persistent check across restarts)"""
-    if not supabase:
-        return False
+    """Check whether the latest persisted lead is still active."""
     try:
-        phone_normalized = str(phone).strip()
-        result = supabase.table("leads").select("id, lead_type").eq("phone", phone_normalized).execute()
-        if result.data and len(result.data) > 0:
+        latest_lead = _get_latest_persisted_lead_for_phone(phone)
+        if latest_lead and not _lead_record_is_closed(latest_lead):
             return True
     except Exception as e:
         logger.error(f"Error checking lead status in Supabase: {e}")
@@ -13316,11 +15614,27 @@ def combine_pending_messages_file(phone):
         
         if ready:
             # Time's up, get and process messages
-            texts, _ = get_and_clear_merge_queue(phone)
-            if texts:
-                combined = " ".join(texts).replace("\n", " ").strip()
-                logger.info(f"🧩 Combined {len(texts)} messages for {phone}: {combined}")
-                handle_combined_message(phone, combined)
+            queued_messages, _ = get_and_clear_merge_queue(phone)
+            if queued_messages:
+                normalized_queue = []
+                for queued_entry in queued_messages:
+                    if isinstance(queued_entry, dict):
+                        normalized_queue.append({
+                            "content": str(queued_entry.get("content", "")).strip(),
+                            "timestamp": _timestamp_to_iso(queued_entry.get("timestamp"), _utc_now()),
+                        })
+                    else:
+                        normalized_queue.append({
+                            "content": str(queued_entry or "").strip(),
+                            "timestamp": _utc_now_iso(),
+                        })
+
+                texts = [entry["content"] for entry in normalized_queue if entry["content"]]
+                if texts:
+                    combined = " ".join(texts).replace("\n", " ").strip()
+                    combined_timestamp = normalized_queue[-1].get("timestamp")
+                    logger.info(f"🧩 Combined {len(texts)} messages for {phone}: {combined}")
+                    handle_combined_message(phone, combined, customer_message_timestamp=combined_timestamp)
             break
 
 
@@ -13329,7 +15643,7 @@ def combine_pending_messages(phone):
     combine_pending_messages_file(phone)
 
 
-def handle_combined_message(phone, text):
+def handle_combined_message(phone, text, customer_message_timestamp=None):
     if text.strip().lower() == "sinku94":
         logger.info(f"🧹🧹🧹 NUCLEAR RESET initiated for {phone} - deleting ALL data everywhere")
 
@@ -13455,155 +15769,159 @@ def handle_combined_message(phone, text):
 
     # FAST in-memory check FIRST (catches same-worker repeat messages immediately)
     if phone in qualified_leads:
+        latest_persisted_lead = _get_latest_persisted_lead_for_phone(phone)
+        if latest_persisted_lead and _lead_record_is_closed(latest_persisted_lead):
+            logger.info(f"🔄 Clearing stale in-memory qualified state for closed lead {phone}")
+            qualified_leads.discard(phone)
+            disqualified_leads.pop(phone, None)
+
         # Quick exception check for critical cases only (new product URL or gemstone change)
         text_lower = text.lower()
         has_url = "http" in text or "gempundit.com" in text_lower or "www." in text_lower
-        if has_url:
+        if phone not in qualified_leads:
+            pass
+        elif has_url:
             logger.info(f"✅ Qualified lead {phone} sent new URL - allowing response (in-memory fast check)")
         else:
             logger.info(f"🚫 Lead {phone} already in qualified_leads (in-memory) - blocking response")
             return
 
-    # Check if lead is already processed in Supabase (persistent across restarts/workers)
-    # This catches cases where the in-memory set doesn't have the phone (different worker or restart)
-    if supabase:
-        try:
-            phone_normalized = str(phone).strip()
-            result = supabase.table("leads").select("lead_data, lead_type").eq("phone", phone_normalized).execute()
-            if result.data and len(result.data) > 0:
-                lead_data = result.data[0].get("lead_data", {})
-                if isinstance(lead_data, str):
-                    lead_data = json.loads(lead_data)
-                qualification_decision = lead_data.get("Qualification Decision", "")
+    # Check the latest persisted lead (works across restarts/workers).
+    try:
+        latest_persisted_lead = _get_latest_persisted_lead_for_phone(phone)
+        if latest_persisted_lead:
+            lead_data = latest_persisted_lead.get("lead_data", {})
+            qualification_decision = lead_data.get("Qualification Decision", "")
 
-                # If lead is CLOSED - treat as NEW lead (reset everything)
-                if "Closed" in qualification_decision:
-                    logger.info(f"🔄 Lead {phone} was CLOSED - treating as NEW lead")
-                    qualified_leads.discard(phone)
-                    # Continue processing as new lead
+            # If lead is CLOSED - treat as NEW lead (reset everything)
+            if _lead_record_is_closed(latest_persisted_lead):
+                logger.info(f"🔄 Lead {phone} was CLOSED - treating as NEW lead")
+                qualified_leads.discard(phone)
+                disqualified_leads.pop(phone, None)
+                # Continue processing as new lead
 
-                # Stop responding if lead has ANY qualification decision (Qualified, Support Ticket, Astro Session, Budget Escalation, Disqualified)
-                # Only exceptions: Manual Review (needs human follow-up) and Closed (treated as new lead above)
-                elif qualification_decision and "Manual Review" not in qualification_decision:
-                    # Check for EXCEPTIONS - allow response even if qualified
-                    text_lower = text.lower()
+            # Stop responding if lead has ANY qualification decision (Qualified, Support Ticket, Astro Session, Budget Escalation, Disqualified)
+            # Only exceptions: Manual Review (needs human follow-up) and Closed (treated as new lead above)
+            elif qualification_decision and "Manual Review" not in qualification_decision:
+                # Check for EXCEPTIONS - allow response even if qualified
+                text_lower = text.lower()
 
-                    # Exception 1: New product URL (customer changed product)
-                    has_url = "http" in text or "gempundit.com" in text_lower or "www." in text_lower
+                # Exception 1: New product URL (customer changed product)
+                has_url = "http" in text or "gempundit.com" in text_lower or "www." in text_lower
 
-                    # Exception 2: Customer providing missing email/name
-                    has_email = "@" in text and "." in text
-                    has_name_signal = any(sig in text_lower for sig in ["my name is", "i am", "this is"])
+                # Exception 2: Customer providing missing email/name
+                has_email = "@" in text and "." in text
+                has_name_signal = any(sig in text_lower for sig in ["my name is", "i am", "this is"])
 
-                    # Exception 3: Customer correcting bot's mistake (keep these specific - no broad words like "want"/"need")
-                    correction_signals = ["no", "wrong", "not", "actually", "i said", "correction", "mistake",
-                                          "changed my mind", "change my mind", "instead", "switch",
-                                          "nahi", "nhi", "galat"]
-                    is_correction = any(sig in text_lower for sig in correction_signals)
+                # Exception 3: Customer correcting bot's mistake (keep these specific - no broad words like "want"/"need")
+                correction_signals = ["no", "wrong", "not", "actually", "i said", "correction", "mistake",
+                                      "changed my mind", "change my mind", "instead", "switch",
+                                      "nahi", "nhi", "galat"]
+                is_correction = any(sig in text_lower for sig in correction_signals)
 
-                    # Exception 3b: Current message mentions a DIFFERENT gemstone (direct check on current text)
-                    current_msg_gemstone_change = False
-                    gemstone_check_keywords = {
-                        "blue sapphire": ["blue sapphire", "neelam"],
-                        "yellow sapphire": ["yellow sapphire", "pukhraj"],
-                        "ruby": ["ruby", "manik"],
-                        "emerald": ["emerald", "panna"],
-                        "pearl": ["pearl", "moti"],
-                        "red coral": ["red coral", "coral", "moonga"],
-                        "hessonite": ["hessonite", "gomed"],
-                        "cat's eye": ["cat's eye", "cats eye", "lehsunia"],
-                        "yellow topaz": ["yellow topaz"],
-                        "diamond": ["diamond"],
-                        "amethyst": ["amethyst"],
-                        "citrine": ["citrine"],
-                        "moonstone": ["moonstone"],
-                        "garnet": ["garnet"],
-                        "aquamarine": ["aquamarine", "beruj"],
-                        "green aquamarine": ["green aquamarine"],
-                        "tourmaline": ["tourmaline"],
-                        "peridot": ["peridot"],
-                        "opal": ["opal"],
-                        "alexandrite": ["alexandrite"],
-                        "white sapphire": ["white sapphire"],
-                        "white zircon": ["white zircon"],
-                        "blue topaz": ["blue topaz"],
-                        "iolite": ["iolite"],
-                        "turquoise": ["turquoise", "firoza", "feroza"],
-                        "iranian turquoise": ["iranian turquoise", "iranian feroza"],
-                        "tibetan turquoise": ["tibetan turquoise"],
-                        "usa turquoise": ["usa turquoise"],
-                        "swiss blue topaz": ["swiss blue topaz"],
-                        "sky blue topaz": ["sky blue topaz"],
-                        "london blue topaz": ["london blue topaz"],
-                        "white coral": ["white coral"],
-                        "tanzanite": ["tanzanite"],
-                        "moldavite": ["moldavite"],
-                        "sunstone": ["sunstone"],
-                        "oregon sunstone": ["oregon sunstone"],
-                        "green oregon sunstone": ["green oregon sunstone"],
-                        "red garnet": ["red garnet"],
-                        "pyrope garnet": ["pyrope garnet"],
-                        "purple garnet": ["purple garnet"],
-                        "yellow garnet": ["yellow garnet"],
-                        "star garnet": ["star garnet"],
-                        "brown garnet": ["brown garnet"],
-                        "color change garnet": ["color change garnet"],
-                        "green garnet": ["green garnet"],
-                        "malaya garnet": ["malaya garnet"],
-                        "demantoid garnet": ["demantoid garnet"],
-                        "green spessartite": ["green spessartite"],
-                        "paraiba tourmaline": ["paraiba tourmaline", "paraiba"],
-                        "black tourmaline": ["black tourmaline"],
-                        "pink tourmaline": ["pink tourmaline"],
-                        "blue tourmaline": ["blue tourmaline"],
-                        "red tourmaline": ["red tourmaline"],
-                        "watermelon tourmaline": ["watermelon tourmaline"],
-                        "bi color tourmaline": ["bi color tourmaline", "bicolor tourmaline"],
-                        "yellow tourmaline": ["yellow tourmaline"],
-                        "brown tourmaline": ["brown tourmaline"],
-                        "orange tourmaline": ["orange tourmaline"],
-                        "deep green tourmaline": ["deep green tourmaline"],
-                        "tourmaline cats eye": ["tourmaline cats eye", "tourmaline cat's eye"],
-                        "black opal": ["black opal"],
-                        "fire opal": ["fire opal"],
-                        "blue opal": ["blue opal"],
-                        "boulder opal": ["boulder opal"],
-                        "brown opal": ["brown opal"],
-                        "doublet opal": ["doublet opal"],
-                        "jelly pink opal": ["jelly pink opal"],
-                        "opal matrix": ["opal matrix"],
-                        "opal with fire": ["opal with fire"],
-                        "pink opal": ["pink opal"],
-                        "white opal": ["white opal"],
-                        "yellow opal": ["yellow opal"],
-                        "orange opal": ["orange opal"],
-                        "peridot": ["peridot"],
-                    }
-                    qualified_gem = lead_data.get("Gemstone", "").lower()
-                    for gem_name, gem_kws in gemstone_check_keywords.items():
-                        if any(kw in text_lower for kw in gem_kws):
-                            if qualified_gem and gem_name.lower() != qualified_gem.lower():
-                                current_msg_gemstone_change = True
-                                logger.info(f"🔄 Current message mentions different gemstone: {gem_name} vs qualified {qualified_gem}")
-                                break
+                # Exception 3b: Current message mentions a DIFFERENT gemstone (direct check on current text)
+                current_msg_gemstone_change = False
+                gemstone_check_keywords = {
+                    "blue sapphire": ["blue sapphire", "neelam"],
+                    "yellow sapphire": ["yellow sapphire", "pukhraj"],
+                    "ruby": ["ruby", "manik"],
+                    "emerald": ["emerald", "panna"],
+                    "pearl": ["pearl", "moti"],
+                    "red coral": ["red coral", "coral", "moonga"],
+                    "hessonite": ["hessonite", "gomed"],
+                    "cat's eye": ["cat's eye", "cats eye", "lehsunia"],
+                    "yellow topaz": ["yellow topaz"],
+                    "diamond": ["diamond"],
+                    "amethyst": ["amethyst"],
+                    "citrine": ["citrine"],
+                    "moonstone": ["moonstone"],
+                    "garnet": ["garnet"],
+                    "aquamarine": ["aquamarine", "beruj"],
+                    "green aquamarine": ["green aquamarine"],
+                    "tourmaline": ["tourmaline"],
+                    "peridot": ["peridot"],
+                    "opal": ["opal"],
+                    "alexandrite": ["alexandrite"],
+                    "white sapphire": ["white sapphire"],
+                    "white zircon": ["white zircon"],
+                    "blue topaz": ["blue topaz"],
+                    "iolite": ["iolite"],
+                    "turquoise": ["turquoise", "firoza", "feroza"],
+                    "iranian turquoise": ["iranian turquoise", "iranian feroza"],
+                    "tibetan turquoise": ["tibetan turquoise"],
+                    "usa turquoise": ["usa turquoise"],
+                    "swiss blue topaz": ["swiss blue topaz"],
+                    "sky blue topaz": ["sky blue topaz"],
+                    "london blue topaz": ["london blue topaz"],
+                    "white coral": ["white coral"],
+                    "tanzanite": ["tanzanite"],
+                    "moldavite": ["moldavite"],
+                    "sunstone": ["sunstone"],
+                    "oregon sunstone": ["oregon sunstone"],
+                    "green oregon sunstone": ["green oregon sunstone"],
+                    "red garnet": ["red garnet"],
+                    "pyrope garnet": ["pyrope garnet"],
+                    "purple garnet": ["purple garnet"],
+                    "yellow garnet": ["yellow garnet"],
+                    "star garnet": ["star garnet"],
+                    "brown garnet": ["brown garnet"],
+                    "color change garnet": ["color change garnet"],
+                    "green garnet": ["green garnet"],
+                    "malaya garnet": ["malaya garnet"],
+                    "demantoid garnet": ["demantoid garnet"],
+                    "green spessartite": ["green spessartite"],
+                    "paraiba tourmaline": ["paraiba tourmaline", "paraiba"],
+                    "black tourmaline": ["black tourmaline"],
+                    "pink tourmaline": ["pink tourmaline"],
+                    "blue tourmaline": ["blue tourmaline"],
+                    "red tourmaline": ["red tourmaline"],
+                    "watermelon tourmaline": ["watermelon tourmaline"],
+                    "bi color tourmaline": ["bi color tourmaline", "bicolor tourmaline"],
+                    "yellow tourmaline": ["yellow tourmaline"],
+                    "brown tourmaline": ["brown tourmaline"],
+                    "orange tourmaline": ["orange tourmaline"],
+                    "deep green tourmaline": ["deep green tourmaline"],
+                    "tourmaline cats eye": ["tourmaline cats eye", "tourmaline cat's eye"],
+                    "black opal": ["black opal"],
+                    "fire opal": ["fire opal"],
+                    "blue opal": ["blue opal"],
+                    "boulder opal": ["boulder opal"],
+                    "brown opal": ["brown opal"],
+                    "doublet opal": ["doublet opal"],
+                    "jelly pink opal": ["jelly pink opal"],
+                    "opal matrix": ["opal matrix"],
+                    "opal with fire": ["opal with fire"],
+                    "pink opal": ["pink opal"],
+                    "white opal": ["white opal"],
+                    "yellow opal": ["yellow opal"],
+                    "orange opal": ["orange opal"],
+                    "peridot": ["peridot"],
+                }
+                qualified_gem = lead_data.get("Gemstone", "").lower()
+                for gem_name, gem_kws in gemstone_check_keywords.items():
+                    if any(kw in text_lower for kw in gem_kws):
+                        if qualified_gem and gem_name.lower() != qualified_gem.lower():
+                            current_msg_gemstone_change = True
+                            logger.info(f"🔄 Current message mentions different gemstone: {gem_name} vs qualified {qualified_gem}")
+                            break
 
-                    # Exception 4: Customer asking about missing info (didn't provide before)
-                    missing_email_in_lead = not lead_data.get("Customer Email") or lead_data.get("Customer Email") == "Not provided"
+                # Exception 4: Customer asking about missing info (didn't provide before)
+                missing_email_in_lead = not lead_data.get("Customer Email") or lead_data.get("Customer Email") == "Not provided"
 
-                    # Exception 5: Recent gemstone change OR product URL (within last 3 customer messages) - allow re-qualification
-                    # When customer changes gemstone/product after qualification, allow bot to generate updated JSON with new gemstone
-                    recent_gemstone_change = False
-                    recent_url_shared = False
-                    try:
-                        history = load_history(phone)
-                        # Get the qualified gemstone from lead data
-                        qualified_gemstone = lead_data.get("Gemstone", "").lower()
+                # Exception 5: Recent gemstone change OR product URL (within last 3 customer messages) - allow re-qualification
+                # When customer changes gemstone/product after qualification, allow bot to generate updated JSON with new gemstone
+                recent_gemstone_change = False
+                recent_url_shared = False
+                try:
+                    history = load_history(phone)
+                    # Get the qualified gemstone from lead data
+                    qualified_gemstone = lead_data.get("Gemstone", "").lower()
 
-                        # Check last 6 messages (3 customer + 3 bot) for gemstone change OR URL indicators
-                        recent_messages = history[-6:] if len(history) > 6 else history
+                    # Check last 6 messages (3 customer + 3 bot) for gemstone change OR URL indicators
+                    recent_messages = history[-6:] if len(history) > 6 else history
 
-                        # Define all gemstones to check
-                        gemstone_keywords = {
+                    # Define all gemstones to check
+                    gemstone_keywords = {
                             "blue sapphire": ["blue sapphire", "neelam"],
                             "yellow sapphire": ["yellow sapphire", "pukhraj"],
                             "ruby": ["ruby", "manik"],
@@ -13693,62 +16011,62 @@ def handle_combined_message(phone, text):
                             "orange opal": ["orange opal"],
                         }
 
-                        for msg in recent_messages:
-                            if msg.get("role") == "user":
-                                msg_content = msg.get("content", "")
-                                msg_content_lower = msg_content.lower()
+                    for msg in recent_messages:
+                        if msg.get("role") == "user":
+                            msg_content = msg.get("content", "")
+                            msg_content_lower = msg_content.lower()
 
-                                # Check for product URLs in recent messages
-                                if "http" in msg_content or "gempundit.com" in msg_content_lower or "www." in msg_content_lower:
-                                    recent_url_shared = True
-                                    logger.info(f"🔗 Detected product URL in recent conversation for {phone}")
+                            # Check for product URLs in recent messages
+                            if "http" in msg_content or "gempundit.com" in msg_content_lower or "www." in msg_content_lower:
+                                recent_url_shared = True
+                                logger.info(f"🔗 Detected product URL in recent conversation for {phone}")
 
-                                # Method 1: Correction signals + DIFFERENT gemstone mention
-                                has_correction = any(sig in msg_content_lower for sig in ["actually", "wrong", "i said", "correction", "mistake", "instead", "change to", "sorry"])
+                            # Method 1: Correction signals + DIFFERENT gemstone mention
+                            has_correction = any(sig in msg_content_lower for sig in ["actually", "wrong", "i said", "correction", "mistake", "instead", "change to", "sorry"])
 
-                                # Check if message mentions a DIFFERENT gemstone than the qualified one
-                                correction_mentions_different_gemstone = False
-                                mentioned_different_gemstone = False
-                                for gemstone_name, keywords in gemstone_keywords.items():
-                                    if any(kw in msg_content_lower for kw in keywords):
-                                        # Customer mentioned this gemstone
-                                        if qualified_gemstone and gemstone_name.lower() != qualified_gemstone:
-                                            # It's a DIFFERENT gemstone than what they were qualified for
-                                            correction_mentions_different_gemstone = True
-                                            # Method 2: Also check if they're asking about it with intent (even without correction words)
-                                            if any(intent in msg_content_lower for intent in ["i want", "looking for", "need", "get me", "how much", "price"]):
-                                                mentioned_different_gemstone = True
-                                                logger.info(f"🔄 Detected different gemstone mention: {gemstone_name} vs qualified {qualified_gemstone}")
-                                            break
+                            # Check if message mentions a DIFFERENT gemstone than the qualified one
+                            correction_mentions_different_gemstone = False
+                            mentioned_different_gemstone = False
+                            for gemstone_name, keywords in gemstone_keywords.items():
+                                if any(kw in msg_content_lower for kw in keywords):
+                                    # Customer mentioned this gemstone
+                                    if qualified_gemstone and gemstone_name.lower() != qualified_gemstone:
+                                        # It's a DIFFERENT gemstone than what they were qualified for
+                                        correction_mentions_different_gemstone = True
+                                        # Method 2: Also check if they're asking about it with intent (even without correction words)
+                                        if any(intent in msg_content_lower for intent in ["i want", "looking for", "need", "get me", "how much", "price"]):
+                                            mentioned_different_gemstone = True
+                                            logger.info(f"🔄 Detected different gemstone mention: {gemstone_name} vs qualified {qualified_gemstone}")
+                                        break
 
-                                if (has_correction and correction_mentions_different_gemstone) or mentioned_different_gemstone:
-                                    recent_gemstone_change = True
-                                    logger.info(f"🔄 Detected recent gemstone change in conversation for {phone}")
-                                    break
-                    except Exception as e:
-                        logger.error(f"Error checking recent gemstone change: {e}")
+                            if (has_correction and correction_mentions_different_gemstone) or mentioned_different_gemstone:
+                                recent_gemstone_change = True
+                                logger.info(f"🔄 Detected recent gemstone change in conversation for {phone}")
+                                break
+                except Exception as e:
+                    logger.error(f"Error checking recent gemstone change: {e}")
 
-                    if has_url:
-                        logger.info(f"✅ Qualified lead {phone} sent new URL - allowing response to update product")
-                    elif recent_url_shared:
-                        logger.info(f"✅ Qualified lead {phone} shared URL in recent conversation - allowing re-qualification")
-                    elif has_email and missing_email_in_lead:
-                        logger.info(f"✅ Qualified lead {phone} provided missing email - allowing response to update")
-                    elif has_name_signal or is_correction:
-                        logger.info(f"✅ Qualified lead {phone} sent correction/name - allowing response to update")
-                    elif current_msg_gemstone_change:
-                        logger.info(f"✅ Qualified lead {phone} current message mentions different gemstone - allowing re-qualification")
-                    elif recent_gemstone_change:
-                        logger.info(f"✅ Qualified lead {phone} recently changed gemstone - allowing re-qualification")
-                    else:
-                        # No exceptions - stop responding
-                        logger.info(f"🚫 Lead {phone} already processed - ignoring new messages (decision: {qualification_decision})")
-                        qualified_leads.add(phone)  # Mark in-memory
-                        return
+                if has_url:
+                    logger.info(f"✅ Qualified lead {phone} sent new URL - allowing response to update product")
+                elif recent_url_shared:
+                    logger.info(f"✅ Qualified lead {phone} shared URL in recent conversation - allowing re-qualification")
+                elif has_email and missing_email_in_lead:
+                    logger.info(f"✅ Qualified lead {phone} provided missing email - allowing response to update")
+                elif has_name_signal or is_correction:
+                    logger.info(f"✅ Qualified lead {phone} sent correction/name - allowing response to update")
+                elif current_msg_gemstone_change:
+                    logger.info(f"✅ Qualified lead {phone} current message mentions different gemstone - allowing re-qualification")
+                elif recent_gemstone_change:
+                    logger.info(f"✅ Qualified lead {phone} recently changed gemstone - allowing re-qualification")
                 else:
-                    logger.info(f"✅ Lead {phone} is {qualification_decision} - allowing responses (customer might change mind)")
-        except Exception as e:
-            logger.error(f"Error checking lead qualification status: {e}")
+                    # No exceptions - stop responding
+                    logger.info(f"🚫 Lead {phone} already processed - ignoring new messages (decision: {qualification_decision})")
+                    qualified_leads.add(phone)  # Mark in-memory
+                    return
+            else:
+                logger.info(f"✅ Lead {phone} is {qualification_decision} - allowing responses (customer might change mind)")
+    except Exception as e:
+        logger.error(f"Error checking lead qualification status: {e}")
 
     context = load_history(phone)
     # Check if first message (context will have greeting if we just sent it in webhook)
@@ -13813,36 +16131,44 @@ def handle_combined_message(phone, text):
         send_whatsapp_text(phone, support_response)
         return
     
-    # 2. Customer wants to sell - Politely decline
+    # 2. Customer wants to sell - Static decline + immediate disqualification
     if detect_selling_intent(text):
         logger.info(f"💰 SELLING INTENT detected for {phone}: {text[:100]}")
-        selling_response = "Thank you for reaching out!\n\nWe're a gemstone retailer and don't purchase gemstones from individuals.\n\nYou may want to contact gemstone wholesalers or dealers in your area."
+        selling_response = "Thank you for reaching out!\n\nWe're a gemstone retailer and don't purchase gemstones from individuals.\n\nFor selling gemstones, please reach out to procurement@gempundit.com with your gemstone details and they'll assist you."
         send_whatsapp_text(phone, selling_response)
-        
+
+        # Save to conversation history so context is preserved
+        context.append({"role": "user", "content": text})
+        context.append({"role": "assistant", "content": selling_response})
+        save_history(phone, context)
+
         # Log as disqualified
         selling_data = {
             "Unique Ticket ID": generate_ticket_id(),
             "Qualification Decision": "Disqualified",
-            "Disqualification Reason": "Customer wants to sell gemstones, not buy",
+            "Disqualification Reason": "Wants to sell to us",
+            "Disposition Category": "disqualified",
             "Customer Phone": phone,
             "User Phone Country": country_info.get('country', 'Unknown'),
             "Conversation Summary": text[:200],
             "Timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()
         }
-        
+
         # Extract URLs from conversation
         urls = extract_urls_from_conversation(context)
         if urls:
             selling_data["URLs Shared by Customer"] = urls
-        
+
         # Extract and save images from conversation
         lead_id = selling_data.get("Unique Ticket ID", "UNKNOWN")
         saved_images = extract_and_save_images_from_conversation(context, phone, lead_id)
         if saved_images:
             selling_data["Images Sent by Customer"] = saved_images
-        
+
         log_disqualified_lead(phone, selling_data)
         disqualified_leads[phone] = True
+        qualified_leads.add(phone)
+        cancel_ping_cycle(phone)
         return
     
     # 2b. Supplier response after clarification (only if [SUPPLIER_INQUIRY_POSSIBLE] in history)
@@ -14335,13 +16661,96 @@ def handle_combined_message(phone, text):
                     # LOW-BUDGET SELF-SERVE (budget < ₹5,000)
                     # Skip expert routing — send customer a filtered product URL
                     # so they can browse, pick, and pay without waiting.
+                    # Exception: customers explicitly asking for astro consultation
+                    # (don't know which stone, want guidance) should be pushed
+                    # toward the paid astro session instead of product links.
                     # -------------------------------------------------------
                     if budget_inr is not None and budget_inr < 5000 and "Qualified" in qualification_decision:
-                        _lb_msg = build_low_budget_message(lead_data, context, budget_inr)
-                        if _lb_msg:
-                            cleaned_reply = _lb_msg
-                            bot_reply = _lb_msg  # keep GPT history consistent with what customer receives
-                            logger.info(f"🛒 Low-budget self-serve URL sent to {phone} (₹{budget_inr:,.0f})")
+                        # Detect consultation-seeking intent from customer messages.
+                        # Only triggers when customer explicitly asked for guidance /
+                        # session — NOT when they simply said "for astrological use"
+                        # while already knowing their gemstone.
+                        _CONSULTATION_KEYWORDS = (
+                            "consultation", "astro session", "astro call",
+                            "phone session", "phone consultation",
+                            "which stone should", "which gemstone should",
+                            "suitable stone for me", "suitable gemstone for me",
+                            "right stone for me", "right gemstone for me",
+                            "i want to know suitable", "suggest me a stone",
+                            "suggest me gemstone", "which stone to wear",
+                            "which gemstone to wear", "should i wear",
+                            "is suitable for me", "google said", "pandit told",
+                            "jyotish said", "astrologer told",
+                            "as per my birth chart", "horoscope", "kundali", "kundli",
+                            "birth chart", "i don't know which", "i dont know which",
+                            "you tell me which", "you suggest which",
+                        )
+                        _customer_text = " ".join(
+                            msg.get("content", "").lower()
+                            for msg in context
+                            if msg.get("role") == "user"
+                        )
+                        _wants_consultation = any(
+                            kw in _customer_text for kw in _CONSULTATION_KEYWORDS
+                        )
+
+                        if _wants_consultation:
+                            # Customer was asking for astro guidance — push paid
+                            # consultation instead of dropping them at a product list.
+                            _astro_msg = (
+                                "For the right gemstone recommendation based on your horoscope, "
+                                "I'd suggest our astro phone consultation session at Rs 2100.\n\n"
+                                "You can book it here: "
+                                "https://www.gempundit.com/products/astro-phone-consultation\n\n"
+                                "Please enter your details and book the session."
+                            )
+                            cleaned_reply = _astro_msg
+                            bot_reply = _astro_msg
+                            logger.info(
+                                f"🔮 Astro consultation push for low-budget consultation-seeking "
+                                f"customer {phone} (₹{budget_inr:,.0f})"
+                            )
+                        else:
+                            # Check whether the customer already shared a specific
+                            # product URL — if so, GPT already has it in context and
+                            # will naturally tell them to place the order. No override.
+                            _has_product_url = any(
+                                classify_gempundit_url(u) and
+                                classify_gempundit_url(u)[0] == "product"
+                                for u in extract_urls_from_conversation(context)
+                            )
+                            if _has_product_url:
+                                # GPT already has the product URL in context and its
+                                # reply naturally references it. Do NOT override — just
+                                # log and let the qualified-lead flow handle the rest.
+                                logger.info(
+                                    f"🛒 Product URL in context for {phone} (₹{budget_inr:,.0f}) "
+                                    f"— letting GPT reply stand (no override)"
+                                )
+                            else:
+                                # Category / no URL — build a filtered listing URL
+                                # and ask GPT to phrase it naturally.
+                                _filter_url = _get_low_budget_filter_url(
+                                    lead_data, context, budget_inr
+                                )
+                                if _filter_url:
+                                    _gemstone = (
+                                        lead_data.get("Gemstone", "")
+                                        or lead_data.get(
+                                            "Gemstone and Carat Weight Range Combinations", ""
+                                        )
+                                    )
+                                    if _gemstone and "," in _gemstone:
+                                        _gemstone = _gemstone.split(",")[0].strip()
+                                    _lb_reply = _fetch_gpt_listing_message(
+                                        _filter_url, _gemstone
+                                    )
+                                    cleaned_reply = _lb_reply
+                                    bot_reply = _lb_reply  # keep GPT history consistent
+                                    logger.info(
+                                        f"🛒 GPT-phrased listing URL sent to {phone} "
+                                        f"(₹{budget_inr:,.0f})"
+                                    )
             else:
                 # For astro sessions, ensure fields exist (they should be in GPT's JSON already)
                 if "Assigned Sales Team" not in lead_data:
@@ -14376,7 +16785,7 @@ def handle_combined_message(phone, text):
                 cancel_ping_cycle(phone)
     
     # Prepare user message - include image if available
-    user_message = {"role": "user", "content": text}
+    user_message = _build_history_entry("user", text, timestamp=customer_message_timestamp)
     if phone in pending_images:
         user_message["image_base64"] = pending_images[phone]
         logger.info(f"📸 Added image to history for {phone}")
@@ -14384,7 +16793,7 @@ def handle_combined_message(phone, text):
         del pending_images[phone]
     
     context.append(user_message)
-    context.append({"role": "assistant", "content": bot_reply})
+    context.append(_build_history_entry("assistant", bot_reply))
     save_history(phone, context)
     
     # EMERGENCY SAFETY CHECK: Remove any remaining JSON-like content before sending to customer
@@ -14613,6 +17022,7 @@ def webhook_handler():
                     
                     if msg_type == "text":
                         text = msg.get("text", {}).get("body", "").strip()
+                        text = strip_whatsapp_formatting_from_urls(text)
                         text = sanitize_website_prefill(text)
                         
                         # Check if there's a pending gemstone confirmation for this user
@@ -14698,8 +17108,9 @@ def webhook_handler():
                                     
                                     analysis = analyze_image(image_bytes)
                                     if analysis:
-                                        # Check if call for price product detected
+                                        # Check if special product status detected
                                         is_call_for_price = "[CALL_FOR_PRICE]" in analysis
+                                        is_coming_soon = "[COMING_SOON]" in analysis
                                         # Check if product page screenshot detected
                                         is_product_page = "[Product Page Screenshot]" in analysis
                                         # Check if seller advertisement detected
@@ -14715,7 +17126,27 @@ def webhook_handler():
                                         
                                         # FALLBACK: Check for call for price text patterns even without tag
                                         analysis_lower = analysis.lower()
-                                        if not is_call_for_price and any([
+                                        has_tiered_pricing = any([
+                                            "pricing table" in analysis_lower,
+                                            "starting price:" in analysis_lower,
+                                            "is_per_carat_price: true" in analysis_lower,
+                                            "5-8 carat" in analysis_lower,
+                                            "9-15 carat" in analysis_lower,
+                                            "15+ carat" in analysis_lower,
+                                        ])
+                                        has_numeric_price = bool(
+                                            re.search(r"(rs\\.?|₹|\\$|nz\\$|aud\\$)\\s*\\d", analysis_lower)
+                                        )
+
+                                        has_numeric_price = bool(
+                                            re.search(r"(?:rs\.?|[â‚¹$]|nz\$|aud\$)\s*\d", analysis_lower)
+                                        )
+
+                                        has_numeric_price = bool(
+                                            re.search(r"(?:rs\.?|inr|nz\$|aud\$|\$)\s*\d", analysis_lower)
+                                        )
+
+                                        if not is_call_for_price and not (has_tiered_pricing and has_numeric_price) and any([
                                             "exclusive and rare category" in analysis_lower,
                                             "starts from usd 30,000" in analysis_lower,
                                             "starts from usd 30000" in analysis_lower,
@@ -14726,6 +17157,10 @@ def webhook_handler():
                                         ]):
                                             logger.info("🔄 Detected Call for Price patterns - treating as premium product")
                                             is_call_for_price = True
+
+                                        if not is_coming_soon and "coming soon" in analysis_lower and not has_numeric_price:
+                                            logger.info("Detected Coming Soon patterns - treating as coming soon product")
+                                            is_coming_soon = True
                                         
                                         # FALLBACK: Check if vision mentioned Website: (even without proper tag)
                                         has_website_mention = "website:" in analysis_lower
@@ -14746,7 +17181,13 @@ def webhook_handler():
                                                 logger.info("🔄 Detected website mention - treating as competitor product")
                                                 is_competitor_img = True
                                         
-                                        if is_call_for_price:
+                                        if is_coming_soon:
+                                            analysis = analysis.replace("[COMING_SOON]", "").replace("[Product Page Screenshot]", "")
+                                            sku_match = re.search(r'SKU[:\s]*([A-Z0-9-]+)', analysis, re.IGNORECASE)
+                                            sku_info = f"\nSKU: {sku_match.group(1)}" if sku_match else ""
+                                            text = f"[Coming Soon Product]\nWebsite: GemPundit{sku_info}\nAvailability: Coming Soon\n{analysis}"
+                                            logger.info(f"Coming Soon product detected in image for {phone}")
+                                        elif is_call_for_price:
                                             # Premium product - no price shown, requires expert contact
                                             analysis = analysis.replace("[CALL_FOR_PRICE]", "").replace("[Product Page Screenshot]", "")
                                             # Extract SKU if visible
@@ -14996,16 +17437,17 @@ def webhook_handler():
                         continue
 
                     if text.strip().lower() == "sinku94":
-                        handle_combined_message(phone, text)
+                        handle_combined_message(phone, text, customer_message_timestamp=timestamp)
                         continue
 
                     logger.info(f"📩 {phone}: {text[:100]}")
 
                     # ================================================================
                     # CHECK IF CHAT IS MUTED (manual takeover)
+                    # File-based check works across all Gunicorn workers.
                     # ================================================================
                     phone_clean = phone.strip().lstrip('+')
-                    if phone_clean in muted_chats:
+                    if _is_muted(phone_clean):
                         logger.info(f"🔇 MUTED chat {phone_clean} - skipping bot response (manual takeover)")
                         continue
 
@@ -15013,7 +17455,7 @@ def webhook_handler():
                     # FILE-BASED MERGE QUEUE (works across Gunicorn workers)
                     # ================================================================
                     # Add message to file-based queue
-                    add_to_merge_queue(phone, text)
+                    add_to_merge_queue(phone, text, message_timestamp=timestamp)
                     
                     # Check if we should start a merge watcher thread
                     ready, msg_count = check_merge_queue_ready(phone)
@@ -15092,6 +17534,7 @@ def green_api_webhook_handler():
         
         if type_message == "textMessage":
             text = message_data.get("textMessageData", {}).get("textMessage", "").strip()
+            text = strip_whatsapp_formatting_from_urls(text)
             text = sanitize_website_prefill(text)
             
             # Check if there's a pending gemstone confirmation for this user
@@ -15168,6 +17611,7 @@ def green_api_webhook_handler():
                         if analysis and analysis.strip():
                             # Process image analysis (simplified - same logic as Meta handler)
                             is_call_for_price = "[CALL_FOR_PRICE]" in analysis
+                            is_coming_soon = "[COMING_SOON]" in analysis
                             is_product_page = "[Product Page Screenshot]" in analysis
                             is_seller_ad = "[SELLER_ADVERTISEMENT]" in analysis
                             is_irrelevant = "[IRRELEVANT_IMAGE]" in analysis
@@ -15177,7 +17621,14 @@ def green_api_webhook_handler():
                             
                             caption_suffix = f"\n\nUser Message: {caption}" if caption else ""
                             
-                            if is_call_for_price:
+                            analysis_lower = analysis.lower()
+                            if not is_coming_soon and "coming soon" in analysis_lower:
+                                is_coming_soon = True
+
+                            if is_coming_soon:
+                                cleaned_analysis = analysis.replace("[COMING_SOON]", "").replace("[Product Page Screenshot]", "")
+                                text = f"[Coming Soon Product]\nWebsite: GemPundit\nAvailability: Coming Soon\n{cleaned_analysis}{caption_suffix}"
+                            elif is_call_for_price:
                                 text = f"[Call for Price Product]\nWebsite: GemPundit\nPrice: Call for Price (Premium gemstone - starts from USD 30,000)\n{analysis}{caption_suffix}"
                             elif is_product_page:
                                 analysis = analysis.replace("[Product Page Screenshot]", "")
@@ -15403,7 +17854,7 @@ def green_api_webhook_handler():
             return jsonify({"status": "no text"}), 200
         
         if text.strip().lower() == "sinku94":
-            handle_combined_message(phone, text)
+            handle_combined_message(phone, text, customer_message_timestamp=timestamp)
             return jsonify({"status": "ok"}), 200
         
         logger.info(f"📩 [GREEN] {phone}: {text[:100]}")
@@ -15429,7 +17880,7 @@ def green_api_webhook_handler():
         # FILE-BASED MERGE QUEUE (works across Gunicorn workers)
         # ================================================================
         # Add message to file-based queue
-        add_to_merge_queue(phone, text)
+        add_to_merge_queue(phone, text, message_timestamp=timestamp)
         
         # Check if we should start a merge watcher thread
         # Only one worker will actually process - others will see empty queue
@@ -15520,7 +17971,7 @@ def test_chat():
         with test_chat_context(persist_leads=persist_leads, persist_pings=persist_pings) as test_state:
             if message.lower() != "sinku94":
                 ensure_static_greeting_for_test_chat(phone)
-            handle_combined_message(phone, message)
+            handle_combined_message(phone, message, customer_message_timestamp=_utc_now_iso())
 
         history = load_history(phone) if include_history else []
         assistant_reply = "\n\n".join(test_state["outbound_messages"]).strip()
@@ -15614,6 +18065,34 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
             );
         };
 
+        const LEAD_STATUS_OPTIONS = ['Fresh', 'Qualified', 'Astro Session', 'Manual Review', 'Proposal Pending', 'Open', 'Checkout Fresh', 'Closed', 'Disqualified'];
+
+        const getLeadStatusSelectClasses = (status, disabled) => `px-2 py-1.5 text-xs rounded font-medium border cursor-pointer ${disabled ? 'opacity-50' : ''} ${
+            status === 'Qualified' ? 'bg-green-100 text-green-700 border-green-200' :
+            status === 'Disqualified' ? 'bg-red-100 text-red-700 border-red-200' :
+            status === 'Astro Session' ? 'bg-purple-100 text-purple-700 border-purple-200' :
+            status === 'Manual Review' ? 'bg-yellow-100 text-yellow-700 border-yellow-200' :
+            status === 'Fresh' ? 'bg-blue-100 text-blue-700 border-blue-200' :
+            status === 'Closed' ? 'bg-gray-700 text-white border-gray-800' :
+            'bg-gray-100 text-gray-700 border-gray-200'
+        }`;
+
+        const formatMessageTimestamp = (isoString) => {
+            if (!isoString) return '';
+            try {
+                const timestamp = new Date(isoString);
+                if (Number.isNaN(timestamp.getTime())) return '';
+
+                const now = new Date();
+                const isSameDay = timestamp.toDateString() === now.toDateString();
+                return isSameDay
+                    ? timestamp.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+                    : timestamp.toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+            } catch {
+                return '';
+            }
+        };
+
         // Chat View Component
         const ChatView = ({ leadId, lead, onClose }) => {
             const [messages, setMessages] = useState([]);
@@ -15627,8 +18106,6 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
 
             const phone = (lead?.phone || '').replace(/[^0-9]/g, '');
             
-            const LEAD_STATUSES = ['Fresh', 'Qualified', 'Astro Session', 'Manual Review', 'Proposal Pending', 'Open', 'Checkout Fresh', 'Closed', 'Disqualified'];
-
             const fetchChat = useCallback(async () => {
                 try {
                     const res = await fetch(`/api/chat/by-lead/${leadId}`);
@@ -15695,8 +18172,18 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ phone, message: newMessage })
                     });
-                    if (res.ok) {
-                        setMessages(prev => [...prev, { role: 'assistant', content: `[DASHBOARD] ${newMessage}`, is_customer: false }]);
+                    const data = await res.json();
+                    if (res.ok && data.success) {
+                        const optimisticEntry = data.history_entry || {
+                            role: 'assistant',
+                            content: `[DASHBOARD] ${newMessage}`,
+                            timestamp: new Date().toISOString(),
+                        };
+                        setMessages(prev => [...prev, {
+                            ...optimisticEntry,
+                            type: optimisticEntry.type || 'text',
+                            is_customer: false,
+                        }]);
                         setNewMessage('');
                     }
                 } catch (e) { console.error(e); }
@@ -15723,17 +18210,9 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                     value={currentStatus}
                                     onChange={(e) => updateStatus(e.target.value)}
                                     disabled={statusUpdating}
-                                    className={`px-2 py-1.5 text-xs rounded font-medium border cursor-pointer ${statusUpdating ? 'opacity-50' : ''} ${
-                                        currentStatus === 'Qualified' ? 'bg-green-100 text-green-700 border-green-200' :
-                                        currentStatus === 'Disqualified' ? 'bg-red-100 text-red-700 border-red-200' :
-                                        currentStatus === 'Astro Session' ? 'bg-purple-100 text-purple-700 border-purple-200' :
-                                        currentStatus === 'Manual Review' ? 'bg-yellow-100 text-yellow-700 border-yellow-200' :
-                                        currentStatus === 'Fresh' ? 'bg-blue-100 text-blue-700 border-blue-200' :
-                                        currentStatus === 'Closed' ? 'bg-gray-700 text-white border-gray-800' :
-                                        'bg-gray-100 text-gray-700 border-gray-200'
-                                    }`}
+                                    className={getLeadStatusSelectClasses(currentStatus, statusUpdating)}
                                 >
-                                    {LEAD_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+                                    {LEAD_STATUS_OPTIONS.map(s => <option key={s} value={s}>{s}</option>)}
                                 </select>
                                 <button onClick={toggleMute}
                                     className={`px-3 py-1.5 text-xs rounded font-medium ${isMuted ? 'bg-red-500 hover:bg-red-600 text-white' : 'bg-yellow-500 hover:bg-yellow-600 text-white'}`}>
@@ -15777,6 +18256,11 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                         <div key={i} className={`flex ${msg.is_customer ? 'justify-start' : 'justify-end'}`}>
                                             <div className={`max-w-[80%] px-3 py-2 ${msg.is_customer ? 'chat-bubble-customer' : 'chat-bubble-agent'}`}>
                                                 <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
+                                                {formatMessageTimestamp(msg.timestamp) && (
+                                                    <div className="mt-1 text-[10px] text-gray-500">
+                                                        {formatMessageTimestamp(msg.timestamp)}
+                                                    </div>
+                                                )}
                                             </div>
                                         </div>
                                     ))}
@@ -15816,6 +18300,11 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
             const [isMuted, setIsMuted] = useState(false);
             const [newMessage, setNewMessage] = useState('');
             const [sending, setSending] = useState(false);
+            const [hasLead, setHasLead] = useState(false);
+            const [isProvisionalLead, setIsProvisionalLead] = useState(false);
+            const [leadId, setLeadId] = useState(null);
+            const [currentStatus, setCurrentStatus] = useState('Fresh');
+            const [statusUpdating, setStatusUpdating] = useState(false);
             const chatRef = useRef(null);
 
             const phoneClean = (phone || '').replace(/[^0-9]/g, '');
@@ -15826,6 +18315,10 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                     const data = await res.json();
                     setMessages(data.messages || []);
                     setIsMuted(data.is_muted || false);
+                    setHasLead(Boolean(data.has_lead && data.lead_id));
+                    setIsProvisionalLead(Boolean(data.is_provisional_lead));
+                    setLeadId(data.lead_id || null);
+                    setCurrentStatus(data.lead_status || 'Fresh');
                 } catch (e) { console.error(e); }
                 setLoading(false);
             }, [phoneClean]);
@@ -15850,6 +18343,28 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                 } catch (e) { console.error(e); }
             };
 
+            const updateStatus = async (newStatus) => {
+                if (!hasLead || !leadId || newStatus === currentStatus || statusUpdating) return;
+                setStatusUpdating(true);
+                try {
+                    const res = await fetch('/api/lead/update-status', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ lead_id: leadId, status: newStatus })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.success) {
+                        setCurrentStatus(newStatus);
+                    } else {
+                        alert(data.error || 'Failed to update status');
+                    }
+                } catch (e) {
+                    console.error(e);
+                    alert('Failed to update status');
+                }
+                setStatusUpdating(false);
+            };
+
             const sendMessage = async () => {
                 if (!newMessage.trim() || sending) return;
                 setSending(true);
@@ -15859,8 +18374,18 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ phone: phoneClean, message: newMessage })
                     });
-                    if (res.ok) {
-                        setMessages(prev => [...prev, { role: 'assistant', content: `[DASHBOARD] ${newMessage}`, is_customer: false }]);
+                    const data = await res.json();
+                    if (res.ok && data.success) {
+                        const optimisticEntry = data.history_entry || {
+                            role: 'assistant',
+                            content: `[DASHBOARD] ${newMessage}`,
+                            timestamp: new Date().toISOString(),
+                        };
+                        setMessages(prev => [...prev, {
+                            ...optimisticEntry,
+                            type: optimisticEntry.type || 'text',
+                            is_customer: false,
+                        }]);
                         setNewMessage('');
                     }
                 } catch (e) { console.error(e); }
@@ -15882,6 +18407,22 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                 </div>
                             </div>
                             <div className="flex items-center gap-2">
+                                {hasLead ? (
+                                    <select
+                                        value={currentStatus}
+                                        onChange={(e) => updateStatus(e.target.value)}
+                                        disabled={statusUpdating}
+                                        className={getLeadStatusSelectClasses(currentStatus, statusUpdating)}
+                                    >
+                                        {LEAD_STATUS_OPTIONS.map(s => <option key={s} value={s}>{s}</option>)}
+                                    </select>
+                                ) : isProvisionalLead ? (
+                                    <StateBadge state="Fresh" small />
+                                ) : (
+                                    <span className="px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-500 border border-gray-200">
+                                        No Lead Linked
+                                    </span>
+                                )}
                                 <span className={`px-2 py-0.5 rounded text-xs font-medium ${isMuted ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`}>
                                     {isMuted ? '🔇 MUTED' : '🤖 BOT ACTIVE'}
                                 </span>
@@ -15906,6 +18447,21 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                             </div>
                         )}
 
+                        {hasLead && leadId && (
+                            <div className="px-4 py-2 bg-blue-50 border-b text-xs flex gap-4 flex-wrap">
+                                <span className="font-mono text-blue-600 font-semibold">{leadId}</span>
+                                <span>Lead Status: {currentStatus}</span>
+                            </div>
+                        )}
+
+                        {!hasLead && isProvisionalLead && (
+                            <div className="px-4 py-2 bg-blue-50 border-b text-xs flex gap-4 flex-wrap">
+                                <span className="font-semibold text-blue-700">Fresh Lead</span>
+                                <span>Lead Status: Fresh</span>
+                                <span>Pending qualification JSON</span>
+                            </div>
+                        )}
+
                         {/* Messages */}
                         <div ref={chatRef} className="flex-1 overflow-y-auto p-4 bg-gray-50">
                             {loading ? (
@@ -15918,6 +18474,11 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                         <div key={i} className={`flex ${msg.is_customer ? 'justify-start' : 'justify-end'}`}>
                                             <div className={`max-w-[80%] px-3 py-2 ${msg.is_customer ? 'chat-bubble-customer' : 'chat-bubble-agent'}`}>
                                                 <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
+                                                {formatMessageTimestamp(msg.timestamp) && (
+                                                    <div className="mt-1 text-[10px] text-gray-500">
+                                                        {formatMessageTimestamp(msg.timestamp)}
+                                                    </div>
+                                                )}
                                             </div>
                                         </div>
                                     ))}
@@ -16115,6 +18676,8 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                             <td className="px-4 py-2.5">
                                                 {chat.has_lead ? (
                                                     <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-xs rounded">✓ Lead</span>
+                                                ) : chat.is_provisional_lead ? (
+                                                    <StateBadge state="Fresh" small />
                                                 ) : (
                                                     <span className="px-2 py-0.5 bg-gray-100 text-gray-500 text-xs rounded">No Lead</span>
                                                 )}
@@ -16273,6 +18836,20 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                             </div>
                         </div>
 
+                        {/* Tools */}
+                        <div className="border-t border-gray-100 px-3 py-3">
+                            <div className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider mb-2">Tools</div>
+                            <a href="/logs" target="_blank" className="flex items-center gap-2 px-2 py-1.5 text-sm text-gray-600 hover:bg-gray-50 rounded transition">
+                                <span>📄</span><span>Logs</span>
+                            </a>
+                            <a href="/image" target="_blank" className="flex items-center gap-2 px-2 py-1.5 text-sm text-gray-600 hover:bg-gray-50 rounded transition">
+                                <span>🖼️</span><span>Images</span>
+                            </a>
+                            <a href="/leads-viewer" target="_blank" className="flex items-center gap-2 px-2 py-1.5 text-sm text-gray-600 hover:bg-gray-50 rounded transition">
+                                <span>📊</span><span>Leads Viewer</span>
+                            </a>
+                        </div>
+
                         {/* Footer */}
                         <div className="p-3 border-t border-gray-100 text-xs text-gray-400">
                             v1.0 • Lead Dashboard
@@ -16415,13 +18992,65 @@ DASHBOARD_STATE_COLORS = {
 }
 
 def dashboard_determine_state(lead_data):
-    qual = lead_data.get("lead_data", {}).get("Qualification Decision", "")
-    if "Closed" in qual: return "Closed"
-    if "Disqualified" in qual: return "Disqualified"
-    elif "Astro Session" in qual: return "Astro Session"
-    elif "Manual Review" in qual or "Custom Design" in qual: return "Manual Review"
-    elif "Qualified" in qual: return "Qualified"
-    return "Fresh"
+    return _lead_record_state(lead_data)
+
+
+def _select_dashboard_phone_lead_record(matching_records):
+    """Pick the active lead for a phone if it is newer than the latest closed lead."""
+    if not matching_records:
+        return None
+
+    sorted_records = sorted(matching_records, key=_lead_record_sort_timestamp, reverse=True)
+    latest_closed_record = next((record for record in sorted_records if _lead_record_is_closed(record)), None)
+    latest_active_record = next((record for record in sorted_records if not _lead_record_is_closed(record)), None)
+
+    if latest_active_record is None:
+        return None
+
+    if latest_closed_record is None:
+        return latest_active_record
+
+    latest_active_ts = _lead_record_sort_timestamp(latest_active_record)
+    latest_closed_ts = _lead_record_sort_timestamp(latest_closed_record)
+    if latest_active_ts >= latest_closed_ts:
+        return latest_active_record
+
+    return None
+
+
+def dashboard_find_lead_for_phone(
+    phone_value,
+    qualified_leads=None,
+    disqualified_leads=None,
+):
+    """Return lead metadata for a dashboard phone lookup."""
+    phone_clean = str(phone_value or "").strip().lstrip("+")
+    if not phone_clean:
+        return {"has_lead": False, "lead_id": None, "lead_status": None}
+
+    qualified_leads = qualified_leads if qualified_leads is not None else parse_leads_jsonl(LEAD_LOG)
+    disqualified_leads = (
+        disqualified_leads if disqualified_leads is not None else parse_leads_jsonl(DISQUALIFIED_LEAD_LOG)
+    )
+
+    matching_records = [
+        lead_record
+        for lead_record in (qualified_leads + disqualified_leads)
+        if _lead_phone_matches(lead_record, phone_clean)
+    ]
+    if matching_records:
+        latest_record = _select_dashboard_phone_lead_record(matching_records)
+        if latest_record is None:
+            return {"has_lead": False, "lead_id": None, "lead_status": None}
+
+        latest_state = dashboard_determine_state(latest_record)
+        return {
+            "has_lead": True,
+            "lead_id": latest_record.get("lead_data", {}).get("Unique Ticket ID", ""),
+            "lead_status": latest_state,
+        }
+
+    return {"has_lead": False, "lead_id": None, "lead_status": None}
 
 def dashboard_format_lead(lead_record, index):
     ld = lead_record.get("lead_data", {})
@@ -16463,14 +19092,14 @@ def parse_leads_jsonl(filepath):
             result = supabase.table("leads").select("*").eq("lead_type", lead_type).order("timestamp", desc=True).execute()
             records = []
             for row in (result.data or []):
-                lead_data = row.get("lead_data", {})
-                if isinstance(lead_data, str):
-                    lead_data = json.loads(lead_data)
+                normalized_row = _normalize_supabase_lead_row(row)
                 records.append({
-                    "timestamp": row.get("timestamp", ""),
-                    "phone": row.get("phone", ""),
-                    "lead_data": lead_data
+                    "id": normalized_row.get("id"),
+                    "timestamp": normalized_row.get("timestamp", ""),
+                    "phone": normalized_row.get("phone", ""),
+                    "lead_data": normalized_row.get("lead_data", {})
                 })
+            records.sort(key=_lead_record_sort_timestamp, reverse=True)
             return records
         except Exception as e:
             logger.error(f"Supabase parse_leads error: {e}")
@@ -16483,6 +19112,7 @@ def parse_leads_jsonl(filepath):
             if not line: continue
             try: records.append(json.loads(line))
             except: pass
+    records.sort(key=_lead_record_sort_timestamp, reverse=True)
     return records
 
 # ============================================================================
@@ -16875,6 +19505,324 @@ def serve_image(filename):
         logger.error(f"Error serving image {filename}: {e}")
         return "Error loading image", 500
 
+
+# ═══════════════════════════════════════════════════════════════════════════
+# IMAGES BROWSER PAGE
+# ═══════════════════════════════════════════════════════════════════════════
+
+IMAGES_PAGE_HTML = '''<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Images - GemPundit</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    </style>
+</head>
+<body class="bg-stone-100 text-stone-900">
+    <div class="mx-auto max-w-7xl px-4 py-8">
+        <div class="mb-6 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-stone-200">
+            <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                <div class="flex items-center gap-4">
+                    <div>
+                        <h1 class="text-3xl font-bold text-stone-900">Saved Images</h1>
+                        <p class="text-sm text-stone-600">Browse every image stored in the app image directory.</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <a href="/dashboard" class="rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">Dashboard</a>
+                    <a href="/leads-viewer" class="rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">Leads Viewer</a>
+                    <a href="/logs" class="rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">Logs</a>
+                    <a href="/image" class="rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white">Images</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="mb-6 rounded-3xl bg-white p-6 shadow-sm ring-2 ring-stone-300">
+            <div class="mb-4">
+                <div class="text-xs font-semibold uppercase tracking-[0.2em] text-stone-500">Image Search</div>
+                <h2 class="mt-2 text-xl font-semibold text-stone-900">Find images by phone number</h2>
+                <p class="mt-1 text-sm text-stone-600">Search with a full number or just part of it.</p>
+            </div>
+            <form method="get" action="/image" class="flex flex-col gap-3 md:flex-row md:items-end">
+                <div class="flex-1">
+                    <label for="phoneSearch" class="block text-xs font-semibold uppercase tracking-wider text-stone-500">Search By Phone Number</label>
+                    <input
+                        id="phoneSearch"
+                        name="phone"
+                        type="text"
+                        value="{{ phone_query }}"
+                        placeholder="Enter full or partial number"
+                        class="mt-2 w-full rounded-xl border border-stone-300 px-4 py-3 text-sm text-stone-900 outline-none ring-0 transition focus:border-stone-500"
+                    >
+                </div>
+                <div class="flex gap-2">
+                    <button type="submit" class="rounded-xl bg-stone-900 px-5 py-3 text-sm font-medium text-white hover:bg-stone-800">Search</button>
+                    <a href="/image" class="rounded-xl border border-stone-300 bg-white px-5 py-3 text-sm font-medium text-stone-700 hover:bg-stone-50">Clear</a>
+                </div>
+            </form>
+        </div>
+
+        <div class="mb-6 grid gap-4 md:grid-cols-3">
+            <div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-stone-200">
+                <div class="text-xs font-semibold uppercase tracking-wider text-stone-500">Total Images</div>
+                <div class="mt-2 text-3xl font-bold text-stone-900">{{ image_count }}</div>
+            </div>
+            <div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-stone-200">
+                <div class="text-xs font-semibold uppercase tracking-wider text-stone-500">Storage Path</div>
+                <div class="mt-2 text-sm font-medium text-stone-800">{{ images_dir }}</div>
+            </div>
+            <div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-stone-200">
+                <div class="text-xs font-semibold uppercase tracking-wider text-stone-500">Preview</div>
+                <div class="mt-2 text-sm text-stone-700">Newest files are shown first. Click any tile to open the full image.</div>
+            </div>
+        </div>
+
+        {% if images %}
+        <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            {% for image in images %}
+            <a href="{{ image.url }}" target="_blank" rel="noreferrer" class="group overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-stone-200 transition hover:-translate-y-1 hover:shadow-lg">
+                <div class="aspect-[4/3] overflow-hidden bg-stone-200">
+                    <img src="{{ image.url }}" alt="{{ image.filename }}" class="h-full w-full object-cover transition duration-300 group-hover:scale-105">
+                </div>
+                <div class="space-y-2 p-5">
+                    <div class="truncate text-sm font-semibold text-stone-900">{{ image.filename }}</div>
+                    <div class="inline-flex rounded-full bg-stone-100 px-3 py-1 text-xs font-medium text-stone-700">
+                        Phone: {{ image.phone_display }}
+                    </div>
+                    <div class="flex items-center justify-between gap-3 text-xs text-stone-500">
+                        <span>{{ image.size }}</span>
+                        <span class="text-right">{{ image.modified_at }}</span>
+                    </div>
+                </div>
+            </a>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="rounded-3xl bg-white p-10 text-center shadow-sm ring-1 ring-stone-200">
+            <div class="text-lg font-semibold text-stone-900">No saved images found</div>
+            <p class="mt-2 text-sm text-stone-500">
+                {% if phone_query %}
+                No saved images matched phone number "{{ phone_query }}".
+                {% else %}
+                The image folder is currently empty.
+                {% endif %}
+            </p>
+        </div>
+        {% endif %}
+    </div>
+</body>
+</html>'''
+
+
+def _format_file_size(size_bytes):
+    """Human-readable file size."""
+    for unit in ("B", "KB", "MB", "GB"):
+        if size_bytes < 1024:
+            return f"{size_bytes:.1f} {unit}"
+        size_bytes /= 1024
+    return f"{size_bytes:.1f} TB"
+
+
+def _extract_phone_from_filename(filename):
+    """Extract phone number from image filename for display."""
+    match = re.search(r'(\d{10,15})', filename)
+    return match.group(1) if match else "Unknown"
+
+
+@app.route('/image')
+def serve_images_page():
+    """Browse saved customer images, optionally filtered by phone number."""
+    phone_query = request.args.get('phone', '').strip()
+    phone_search = phone_query.lstrip('+').replace(' ', '').replace('-', '')
+
+    image_extensions = {'.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp'}
+    all_images = []
+
+    if os.path.isdir(IMAGES_DIR):
+        for fname in os.listdir(IMAGES_DIR):
+            ext = os.path.splitext(fname)[1].lower()
+            if ext not in image_extensions:
+                continue
+            if phone_search and phone_search not in fname:
+                continue
+            fpath = os.path.join(IMAGES_DIR, fname)
+            stat = os.stat(fpath)
+            all_images.append({
+                "filename": fname,
+                "url": f"/images/{fname}",
+                "phone_display": _extract_phone_from_filename(fname),
+                "size": _format_file_size(stat.st_size),
+                "modified_at": datetime.datetime.fromtimestamp(stat.st_mtime).strftime("%Y-%m-%d %H:%M"),
+                "mtime": stat.st_mtime,
+            })
+
+    all_images.sort(key=lambda x: x["mtime"], reverse=True)
+
+    return render_template_string(
+        IMAGES_PAGE_HTML,
+        phone_query=phone_query,
+        image_count=len(all_images),
+        images_dir=IMAGES_DIR,
+        images=all_images,
+    )
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# APPLICATION LOGS PAGE
+# ═══════════════════════════════════════════════════════════════════════════
+
+LOGS_PAGE_HTML = '''<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Logs - GemPundit</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+        .log-preview { background: #0f172a; color: #e2e8f0; }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-900">
+    <div class="mx-auto max-w-7xl px-4 py-8">
+        <div class="mb-6 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+            <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                <div class="flex items-center gap-4">
+                    <div>
+                        <h1 class="text-3xl font-bold text-slate-900">Application Logs</h1>
+                        <p class="text-sm text-slate-600">Rendered on {{ generated_at }}. Showing the latest text previews from the app log directory.</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <a href="/dashboard" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Dashboard</a>
+                    <a href="/leads-viewer" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Leads Viewer</a>
+                    <a href="/image" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Images</a>
+                    <a href="/logs" class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white">Logs</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="mb-6 grid gap-4 md:grid-cols-3">
+            <div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+                <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Log Files</div>
+                <div class="mt-2 text-3xl font-bold text-slate-900">{{ log_count }}</div>
+            </div>
+            <div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+                <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Text Previews</div>
+                <div class="mt-2 text-3xl font-bold text-slate-900">{{ text_log_count }}</div>
+            </div>
+            <div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+                <div class="text-xs font-semibold uppercase tracking-wider text-slate-500">Saved Images</div>
+                <div class="mt-2 text-3xl font-bold text-slate-900">{{ image_count }}</div>
+            </div>
+        </div>
+
+        {% if log_sections %}
+        <div class="grid gap-5">
+            {% for section in log_sections %}
+            <section class="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-200">
+                <div class="flex flex-col gap-3 border-b border-slate-200 bg-slate-50 px-5 py-4 md:flex-row md:items-center md:justify-between">
+                    <div>
+                        <h2 class="text-lg font-semibold text-slate-900">{{ section.relative_path }}</h2>
+                        <p class="text-xs text-slate-500">Modified {{ section.modified_at }} - {{ section.size }}</p>
+                    </div>
+                    {% if section.is_text %}
+                    <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">Last {{ section.shown_lines }} of {{ section.total_lines }} lines</span>
+                    {% else %}
+                    <span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-800">Binary file preview skipped</span>
+                    {% endif %}
+                </div>
+                <div class="p-5">
+                    {% if section.is_text %}
+                        {% if section.preview %}
+                        <pre class="log-preview max-h-[32rem] overflow-auto rounded-2xl p-4 text-xs leading-6 whitespace-pre-wrap">{{ section.preview }}</pre>
+                        {% else %}
+                        <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-sm text-slate-500">File exists but is currently empty.</div>
+                        {% endif %}
+                    {% else %}
+                    <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-sm text-slate-500">This file is not rendered inline.</div>
+                    {% endif %}
+                </div>
+            </section>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="rounded-3xl bg-white p-8 text-center shadow-sm ring-1 ring-slate-200">
+            <p class="text-sm text-slate-500">No log files were found in the configured logs directory.</p>
+        </div>
+        {% endif %}
+    </div>
+</body>
+</html>'''
+
+LOGS_DIR = "logs"
+LOG_TAIL_LINES = 200
+TEXT_EXTENSIONS = {'.log', '.txt', '.jsonl', '.json', '.csv', '.md', '.yaml', '.yml'}
+IMAGE_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp'}
+
+
+@app.route('/logs')
+def serve_logs_page():
+    """Browse application log files with inline text previews."""
+    log_sections = []
+    text_log_count = 0
+    total_image_count = 0
+
+    if os.path.isdir(LOGS_DIR):
+        for root, _dirs, files in os.walk(LOGS_DIR):
+            for fname in sorted(files):
+                fpath = os.path.join(root, fname)
+                ext = os.path.splitext(fname)[1].lower()
+
+                if ext in IMAGE_EXTENSIONS:
+                    total_image_count += 1
+                    continue
+
+                stat = os.stat(fpath)
+                relative = os.path.relpath(fpath, LOGS_DIR)
+                is_text = ext in TEXT_EXTENSIONS
+
+                section = {
+                    "relative_path": relative,
+                    "modified_at": datetime.datetime.fromtimestamp(stat.st_mtime).strftime("%Y-%m-%d %H:%M"),
+                    "size": _format_file_size(stat.st_size),
+                    "is_text": is_text,
+                    "preview": "",
+                    "shown_lines": 0,
+                    "total_lines": 0,
+                    "mtime": stat.st_mtime,
+                }
+
+                if is_text:
+                    try:
+                        with open(fpath, "r", encoding="utf-8", errors="replace") as f:
+                            all_lines = f.readlines()
+                        section["total_lines"] = len(all_lines)
+                        tail = all_lines[-LOG_TAIL_LINES:]
+                        section["shown_lines"] = len(tail)
+                        section["preview"] = "".join(tail)
+                        text_log_count += 1
+                    except Exception:
+                        section["preview"] = "(unable to read file)"
+                        section["shown_lines"] = 0
+
+                log_sections.append(section)
+
+    log_sections.sort(key=lambda x: x["mtime"], reverse=True)
+
+    return render_template_string(
+        LOGS_PAGE_HTML,
+        generated_at=datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        log_count=len(log_sections),
+        text_log_count=text_log_count,
+        image_count=total_image_count,
+        log_sections=log_sections,
+    )
+
+
 @app.route('/api/leads')
 def api_get_leads():
     state_filter = request.args.get('state', None)
@@ -16889,7 +19837,11 @@ def api_get_leads():
     if include_dq: leads.extend(parse_leads_jsonl(DISQUALIFIED_LEAD_LOG))
     
     formatted = [dashboard_format_lead(l, i) for i, l in enumerate(leads, 1)]
-    if state_filter: formatted = [l for l in formatted if l['state'] == state_filter]
+    if state_filter:
+        formatted = [l for l in formatted if l['state'] == state_filter]
+    else:
+        # "All Leads" view — exclude Closed leads (they have their own tab)
+        formatted = [l for l in formatted if l['state'] != 'Closed']
     if team_filter and team_filter != 'all-teams': formatted = [l for l in formatted if team_filter in l.get('team', '')]
     if search: formatted = [l for l in formatted if search in l['phone'].lower() or search in l['name'].lower() or search in l['lead_id'].lower() or search in l.get('gemstone', '').lower()]
     formatted.sort(key=lambda x: x.get('created_iso', ''), reverse=(sort_order == 'desc'))
@@ -16909,7 +19861,8 @@ def api_get_stats():
     state_counts["Disqualified"] = len(dq)
     today = datetime.date.today()
     today_count = sum(1 for l in leads if l.get("timestamp", "")[:10] == str(today))
-    return jsonify({"total_qualified": len(leads), "total_disqualified": len(dq), "today_leads": today_count, "by_state": state_counts})
+    closed_count = state_counts.get("Closed", 0)
+    return jsonify({"total_qualified": len(leads) - closed_count, "total_disqualified": len(dq), "today_leads": today_count, "by_state": state_counts})
 
 @app.route('/api/lead/raw/<phone>')
 def api_get_raw_lead(phone):
@@ -16945,46 +19898,12 @@ def api_get_chat_by_lead(lead_id):
 
     try:
         phone_clean = str(phone).strip()
-        messages = []
-
-        if supabase:
-            # Try Supabase first
-            variants = [phone_clean, f"+{phone_clean}", phone_clean.lstrip('+')]
-            for v in variants:
-                result = supabase.table("conversation_history").select("history").eq("phone", v).execute()
-                if result.data and len(result.data) > 0:
-                    hist = result.data[0].get("history", [])
-                    if isinstance(hist, str):
-                        hist = json.loads(hist)
-                    messages = hist
-                    break
-        else:
-            # Fallback to CSV
-            if not os.path.exists(HISTORY_CSV): return jsonify({"messages": [], "phone": phone_clean, "lead": lead_info})
-            df = pd.read_csv(HISTORY_CSV, dtype=str)
-            variants = [phone_clean, f"+{phone_clean}", phone_clean.lstrip('+')]
-            row = None
-            for v in variants:
-                m = df[df["phone"] == v]
-                if not m.empty: row = m.iloc[0]; break
-            if row is not None:
-                hist = row["history"]
-                if not pd.isna(hist) and hist and hist != "[]":
-                    messages = json.loads(hist)
-
-        formatted = []
-        for msg in messages:
-            role, content = msg.get("role", "user"), msg.get("content", "")
-            msg_type = "image" if content.startswith("[Image") else "document" if content.startswith("[Document") else "text"
-            formatted_msg = {
-                "role": role,
-                "content": content,
-                "type": msg_type,
-                "is_customer": role == "user"
-            }
-            if "image_base64" in msg:
-                formatted_msg["image_base64"] = msg["image_base64"]
-            formatted.append(formatted_msg)
+        history_record = _load_history_record(phone_clean)
+        messages = history_record.get("history", []) if history_record else []
+        formatted = _format_dashboard_chat_messages(
+            messages,
+            default_end_timestamp=history_record.get("last_message_time", "") if history_record else "",
+        )
         return jsonify({"messages": formatted, "phone": phone_clean, "lead": lead_info, "total_messages": len(formatted)})
     except Exception as e:
         return jsonify({"error": str(e), "messages": [], "lead": lead_info}), 500
@@ -16997,7 +19916,9 @@ def api_mute_chat(phone):
         "muted_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "reason": "Manual takeover from dashboard"
     }
+    # In-memory (this worker) + file (all workers)
     muted_chats[phone_clean] = mute_data
+    _write_mute_flag(phone_clean, mute_data["muted_at"], mute_data["reason"])
 
     # Persist to Supabase
     if supabase:
@@ -17017,7 +19938,9 @@ def api_mute_chat(phone):
 def api_unmute_chat(phone):
     """Unmute a chat - bot will resume responding"""
     phone_clean = phone.strip().lstrip('+')
+    # In-memory (this worker) + file (all workers)
     muted_chats.pop(phone_clean, None)
+    _delete_mute_flag(phone_clean)
 
     # Remove from Supabase
     if supabase:
@@ -17033,8 +19956,8 @@ def api_unmute_chat(phone):
 def api_mute_status(phone):
     """Get mute status for a chat"""
     phone_clean = phone.strip().lstrip('+')
-    is_muted = phone_clean in muted_chats
-    return jsonify({"phone": phone_clean, "muted": is_muted, "details": muted_chats.get(phone_clean)})
+    is_muted, mute_details = _get_mute_state(phone_clean)
+    return jsonify({"phone": phone_clean, "muted": is_muted, "details": mute_details})
 
 # ============================================================================
 # LEAD STATUS MANAGEMENT API
@@ -17080,6 +20003,7 @@ def update_lead_in_jsonl(filepath, lead_id, new_status):
     """Update a lead's status. Uses Supabase if available, else JSONL file."""
     if supabase:
         try:
+            now = _utc_now_iso()
             # Find lead by ticket ID in Supabase
             all_leads = supabase.table("leads").select("*").execute()
             for row in (all_leads.data or []):
@@ -17092,9 +20016,10 @@ def update_lead_in_jsonl(filepath, lead_id, new_status):
                     new_type = "disqualified" if "Disqualified" in ld.get("Qualification Decision", "") else "qualified"
                     supabase.table("leads").update({
                         "lead_data": ld,
-                        "lead_type": new_type
+                        "lead_type": new_type,
+                        "timestamp": now,
                     }).eq("id", row["id"]).execute()
-                    return True, {"timestamp": row["timestamp"], "phone": row["phone"], "lead_data": ld}
+                    return True, {"timestamp": now, "phone": row["phone"], "lead_data": ld}
             return False, None
         except Exception as e:
             logger.error(f"Supabase update_lead error: {e}")
@@ -17105,6 +20030,7 @@ def update_lead_in_jsonl(filepath, lead_id, new_status):
         return False, None
     records = []
     found_record = None
+    now = _utc_now_iso()
     with open(filepath, 'r', encoding='utf-8') as f:
         for idx, line in enumerate(f):
             line = line.strip()
@@ -17115,6 +20041,7 @@ def update_lead_in_jsonl(filepath, lead_id, new_status):
                 formatted_id = ticket_id if ticket_id else f"CHQ-{idx+1:06d}"
                 if formatted_id == lead_id:
                     record["lead_data"] = _apply_status_to_lead_data(record["lead_data"], new_status)
+                    record["timestamp"] = now
                     found_record = record
                 records.append(record)
             except json.JSONDecodeError:
@@ -17138,6 +20065,7 @@ def move_lead_between_files(source_file, dest_file, lead_id, new_status):
         return False, None
     records = []
     found_record = None
+    now = _utc_now_iso()
     with open(source_file, 'r', encoding='utf-8') as f:
         for idx, line in enumerate(f):
             line = line.strip()
@@ -17148,6 +20076,7 @@ def move_lead_between_files(source_file, dest_file, lead_id, new_status):
                 formatted_id = ticket_id if ticket_id else f"CHQ-{idx+1:06d}"
                 if formatted_id == lead_id:
                     record["lead_data"] = _apply_status_to_lead_data(record["lead_data"], new_status)
+                    record["timestamp"] = now
                     found_record = record
                 else:
                     records.append(record)
@@ -17250,11 +20179,17 @@ def api_send_message():
         
         # Add to conversation history as assistant message
         history = load_history(phone)
-        history.append({"role": "assistant", "content": f"[DASHBOARD] {message}"})
+        dashboard_entry = _build_history_entry("assistant", f"[DASHBOARD] {message}")
+        history.append(dashboard_entry)
         save_history(phone, history)
         
         logger.info(f"📤 Dashboard sent message to {phone}: {message[:50]}...")
-        return jsonify({"success": True, "phone": phone, "message": message})
+        return jsonify({
+            "success": True,
+            "phone": phone,
+            "message": message,
+            "history_entry": dashboard_entry,
+        })
     except Exception as e:
         logger.error(f"❌ Dashboard send error: {e}")
         return jsonify({"error": str(e)}), 500
@@ -17262,7 +20197,8 @@ def api_send_message():
 @app.route('/api/muted-chats')
 def api_get_muted_chats():
     """Get all currently muted chats"""
-    return jsonify({"muted_chats": muted_chats, "count": len(muted_chats)})
+    muted = _load_all_muted_chat_details()
+    return jsonify({"muted_chats": muted, "count": len(muted)})
 
 @app.route('/api/live-chats')
 def api_get_live_chats():
@@ -17331,28 +20267,17 @@ def api_get_live_chats():
                 if last_customer_msg and last_bot_msg:
                     break
 
-            is_muted = phone_clean in muted_chats
+            is_muted, mute_details = _get_mute_state(phone_clean)
 
-            has_lead = False
-            lead_id = None
-            lead_status = None
-
-            for l in all_qualified:
-                lead_phone = str(l.get("phone", l.get("lead_data", {}).get("Customer Phone", ""))).strip().lstrip('+')
-                if lead_phone == phone_clean:
-                    has_lead = True
-                    lead_id = l.get("lead_data", {}).get("Unique Ticket ID", "")
-                    lead_status = dashboard_determine_state(l)
-                    break
-
-            if not has_lead:
-                for l in all_disqualified:
-                    lead_phone = str(l.get("phone", l.get("lead_data", {}).get("Customer Phone", ""))).strip().lstrip('+')
-                    if lead_phone == phone_clean:
-                        has_lead = True
-                        lead_id = l.get("lead_data", {}).get("Unique Ticket ID", "")
-                        lead_status = "Disqualified"
-                        break
+            lead_lookup = dashboard_find_lead_for_phone(
+                phone_clean,
+                qualified_leads=all_qualified,
+                disqualified_leads=all_disqualified,
+            )
+            has_lead = lead_lookup["has_lead"]
+            lead_id = lead_lookup["lead_id"]
+            is_provisional_lead = bool(msg_count > 0 and not has_lead)
+            lead_status = lead_lookup["lead_status"] or ("Fresh" if is_provisional_lead else None)
 
             chat_data = {
                 "phone": phone,
@@ -17362,10 +20287,11 @@ def api_get_live_chats():
                 "last_customer_msg": last_customer_msg,
                 "last_bot_msg": last_bot_msg,
                 "is_muted": is_muted,
-                "mute_details": muted_chats.get(phone_clean),
+                "mute_details": mute_details,
                 "has_lead": has_lead,
                 "lead_id": lead_id,
                 "lead_status": lead_status,
+                "is_provisional_lead": is_provisional_lead,
             }
 
             if muted_only and not is_muted:
@@ -17408,56 +20334,28 @@ def api_get_chat_by_phone(phone):
     """Get chat history directly by phone number (for live chats without lead)"""
     try:
         phone_clean = phone.strip().lstrip('+')
-        messages = []
+        history_record = _load_history_record(phone_clean)
+        messages = history_record.get("history", []) if history_record else []
+        formatted = _format_dashboard_chat_messages(
+            messages,
+            default_end_timestamp=history_record.get("last_message_time", "") if history_record else "",
+        )
 
-        if supabase:
-            variants = [phone_clean, f"+{phone_clean}", phone_clean.lstrip('+')]
-            for v in variants:
-                result = supabase.table("conversation_history").select("history").eq("phone", v).execute()
-                if result.data and len(result.data) > 0:
-                    hist = result.data[0].get("history", [])
-                    if isinstance(hist, str):
-                        hist = json.loads(hist)
-                    messages = hist
-                    break
-        else:
-            if not os.path.exists(HISTORY_CSV):
-                return jsonify({"messages": [], "phone": phone_clean})
-            df = pd.read_csv(HISTORY_CSV, dtype=str)
-            variants = [phone_clean, f"+{phone_clean}", phone_clean.lstrip('+')]
-            row = None
-            for v in variants:
-                m = df[df["phone"] == v]
-                if not m.empty:
-                    row = m.iloc[0]
-                    break
-            if row is not None:
-                hist = row["history"]
-                if not pd.isna(hist) and hist and hist != "[]":
-                    messages = json.loads(hist)
-
-        formatted = []
-        for msg in messages:
-            role, content = msg.get("role", "user"), msg.get("content", "")
-            msg_type = "image" if content.startswith("[Image") else "document" if content.startswith("[Document") else "text"
-            formatted_msg = {
-                "role": role,
-                "content": content,
-                "type": msg_type,
-                "is_customer": role == "user"
-            }
-            if "image_base64" in msg:
-                formatted_msg["image_base64"] = msg["image_base64"]
-            formatted.append(formatted_msg)
-
-        is_muted = phone_clean in muted_chats
+        is_muted, mute_details = _get_mute_state(phone_clean)
+        lead_lookup = dashboard_find_lead_for_phone(phone_clean)
+        is_provisional_lead = bool(formatted and not lead_lookup["has_lead"])
+        lead_status = lead_lookup["lead_status"] or ("Fresh" if is_provisional_lead else None)
 
         return jsonify({
             "messages": formatted,
             "phone": phone_clean,
             "total_messages": len(formatted),
             "is_muted": is_muted,
-            "mute_details": muted_chats.get(phone_clean)
+            "mute_details": mute_details,
+            "has_lead": lead_lookup["has_lead"],
+            "lead_id": lead_lookup["lead_id"],
+            "lead_status": lead_status,
+            "is_provisional_lead": is_provisional_lead,
         })
     except Exception as e:
         return jsonify({"error": str(e), "messages": []}), 500
@@ -17470,7 +20368,7 @@ def api_get_chat_by_phone(phone):
 
 
 def load_muted_chats_from_supabase():
-    """Load muted chats from Supabase on startup"""
+    """Load muted chats from Supabase on startup and seed flag files."""
     if not supabase:
         return
     try:
@@ -17478,10 +20376,11 @@ def load_muted_chats_from_supabase():
         for row in (result.data or []):
             phone = row.get("phone", "")
             if phone:
-                muted_chats[phone] = {
-                    "muted_at": row.get("muted_at", ""),
-                    "reason": row.get("reason", "Manual takeover")
-                }
+                muted_at = row.get("muted_at", "")
+                reason = row.get("reason", "Manual takeover")
+                muted_chats[phone] = {"muted_at": muted_at, "reason": reason}
+                # Seed the flag file so all workers start with correct state
+                _write_mute_flag(phone, muted_at, reason)
         if muted_chats:
             logger.info(f"🔇 Loaded {len(muted_chats)} muted chat(s) from Supabase")
     except Exception as e:
