@@ -4453,7 +4453,8 @@ This order applies to ALL stones: Blue Sapphire, Ruby, Emerald, Citrine, Amethys
 
 If customer asks for more than 2 questions about the same stone, Qualify it's lead to gemstone expert.
 If no of exchanges of proper conversation crosses 8(4 of customer and 4 of assistant),Qualify it's lead to gemstone expert.
-If the stone is call for price: tell customer it's priced on request, ask if they want to speak with our executive. If yes → collect name + URL → qualify. If no → normal flow (gemstone, carat, budget, name).
+If the stone is call for price: tell customer it's priced on request, ask if they want to speak with our executive, and in every case continue the normal qualification flow in this order: carat weight → budget → use case → name. If yes, also note the product URL for the executive.
+If the stone is coming soon: tell customer the product will be available soon, ask if they want to speak with our executive for availability and pricing updates, and in every case continue the normal qualification flow in this order: carat weight → budget → use case → name. If yes, also note the product URL for the executive.
 If customer is using Vedic name of the gemstone do not consider it as hindi/hinglish word because its a name not a hindi word.
 **FORMATTING RULES - CRITICAL**:
 - NO bullet points (•, -, *)
@@ -4497,7 +4498,8 @@ Don't suggest large budget jumps (e.g., ₹1L→₹4L) — customer may leave. S
 Avoid asking for gemstone origin until user mentions it specifically.
 Try suggesting the gemstones based on Vedic Astrology.
 Avoid suggesting heated stones when use case is astrological.
-Avoid telling exact price for gemstone that says call for price. Tell them pricing is on request and ask if they'd like to speak with our executive. If yes → collect name + URL. If no → normal qualification flow.
+Avoid telling exact price for gemstone that says call for price. Tell them pricing is on request and ask if they'd like to speak with our executive. In every case continue qualification with carat weight → budget → use case → name. If they agree to speak with our executive, also capture their name and note the product URL.
+If a product says coming soon, tell them it will be available soon and ask if they'd like to speak with our executive for availability and pricing updates. In every case continue qualification with carat weight → budget → use case → name. If they agree to speak with our executive, also capture their name and note the product URL.
 When sharing budget/prices in CONVERSATION with customer, use their local currency based on country code (e.g., India +91 → INR, UK +44 → GBP, US +1 → USD). However, in the QUALIFICATION JSON, always convert budget to INR using the conversion formula.
 Do not ask for budget range in USD as default. Default should be based on user's Country code which was passed onto you.
 NEVER tell the customer the converted INR price - keep conversion internal only.
@@ -5860,7 +5862,7 @@ Our astrologer will contact you at the start of business hours. Thank you" ❌ W
 
 "I have the necessary information for your consultation. Our astrologer will contact you shortly since it's within business hours." ❌ WRONG - mentioning business hours
 
-if user says like "Hi, I've seen a sunset Padpardscha cushion 2.04 carats Can you please tell me its price" ask for SKU number, if i's mentioned as call for price, kindly reply it's very hard to tell the exact price, We can connect you to our gemstone expert.
+if user says like "Hi, I've seen a sunset Padpardscha cushion 2.04 carats Can you please tell me its price" ask for SKU number, if it's mentioned as call for price, kindly reply that it's very hard to tell the exact price and we can connect them to our gemstone expert. After that, still continue qualification with carat weight, budget, use case, and name. If it is marked coming soon, kindly reply that the product will be available soon and we can connect them to our gemstone expert for availability and pricing updates. After that, still continue qualification with carat weight, budget, use case, and name.
 If someone asks for authencity of a stone then reply back With all the gemstones we do provide government authorized lab certificate from our end which you can verify online at your convienience.
 If someone asks for ring designs then reply back With we have Our in-house craftmanship and designs, Custom designs are also accepted, and we share CAD previews before making.
 If price is recieved by you via url scraper, mark it as a rough budget and skip to next question.
@@ -9984,6 +9986,7 @@ Extract ALL visible information:
 - Website/Brand (GemPundit, competitor, etc.)
 - Product Family if visible from the name: Pair, Layout, Set, Carved, or Single
 - Available Product Forms if visible: Loose Gemstone, Earrings, etc.
+- Availability Status if visible: Call for Price, Coming Soon, or In Stock
 - Price Type: total price OR per-carat price OR tiered per-carat pricing
 - Pricing Table if visible (for example 5-8 carat, 9-15 carat, 15+ carat)
 - is_per_carat_price: TRUE if page shows "per carat" or slab pricing; otherwise FALSE
@@ -10023,6 +10026,19 @@ Pricing Table:
 Website: GemPundit
 Price Type: Tiered per-carat pricing
 is_per_carat_price: TRUE
+```
+
+If the page says Coming Soon instead of showing a price, format it like this:
+```
+[PRODUCT_PAGE_SCREENSHOT]
+Product Name: Sky Blue Topaz - 10.78 Carats
+SKU: GP27272
+Gemstone: Sky Blue Topaz
+Carat Weight: 10.78 carats
+Availability Status: Coming Soon
+Website: GemPundit
+Price Type: Coming soon
+is_per_carat_price: FALSE
 ```
 
 **IF THIS IS A RAW GEMSTONE PHOTO** (no text, just the stone):
@@ -11023,6 +11039,12 @@ If you see ANY of these phrases in the image, mark as [CALL_FOR_PRICE]:
 - No price displayed but text asking to contact for pricing
 - "Price on Request" or "POA" (Price on Application)
 
+**COMING SOON DETECTION - CRITICAL!**
+If you see ANY of these phrases in the image, mark as [COMING_SOON]:
+- "Coming Soon"
+- No numeric price displayed and the product status says it will come soon
+- A product page with "Call Us" / "Chat with an Expert" buttons and "Coming Soon" instead of a price
+
 **EXCEPTION FOR MIXED PRICING TABLES:**
 - If the page also shows numeric prices or tiered slab pricing, DO NOT mark the whole page as [CALL_FOR_PRICE]
 - Example: if 5-8 Carat and 9-15 Carat have numeric prices but 15+ Carat says "Call for Price", treat it as a normal product page with tiered pricing
@@ -11039,8 +11061,21 @@ Website: GemPundit
 - Note: Premium gemstone - price starts from USD 30,000
 ```
 
+**FORMAT FOR COMING SOON PRODUCTS:**
+```
+[COMING_SOON]
+[Product Page Screenshot]
+Website: GemPundit
+- Gemstone Type: [type]
+- Weight: [X] Carats
+- Origin: [origin if visible]
+- SKU: [if visible]
+- Availability Status: Coming Soon
+```
+
 **IF IT'S A PRODUCT PAGE → YOU MUST OUTPUT ONE OF THESE TAGS:**
 - "[CALL_FOR_PRICE]" FIRST if it's a call-for-price product (no price shown, asks to contact)
+- "[COMING_SOON]" FIRST if it's a coming-soon product
 - "[Product Page Screenshot]" if it's from GemPundit (look for colorful butterfly logo, NZ$/AUD$ pricing)
 - "[COMPETITOR_PRODUCT]" if it's from any other website
 
@@ -11131,6 +11166,7 @@ For *Product Screenshots* (from any website):
 - If the page says "per carat" or shows an "As Low As" rate, treat it as per-carat pricing, not a total product price
 - If the product name indicates Pair, Layout, Set, or Carving, extract that as "Product Family: [value]"
 - If selectable options are visible, extract them as "Available Product Forms: [value]"
+- If the page says "Coming Soon", extract that as "Availability Status: Coming Soon"
 - **IF competitor site (BlueStone, CaratLane, Amazon, 9gem, Navratan, etc.)**: Mark as [COMPETITOR_PRODUCT] and extract price as "Competitor Price: [amount]"
 - Extract: product name, SKU, gemstone type, weight (carats), color, cut specifications
 - **ALWAYS output "Website: [name]"** to identify the source
@@ -11193,6 +11229,7 @@ Website: GemPundit
 - SKU: [if visible]
 - Product Family: [Pair / Layout / Set / Carved / Single]
 - Available Product Forms: [if visible]
+- Availability Status: [In Stock / Call for Price / Coming Soon]
 - Gemstone Type: [type]
 - Weight: [X] Carats
 - Color: [color]
@@ -12110,7 +12147,12 @@ def parse_product(html: str, url: str, phone: str = None) -> dict:
         "Please share your contact details and our Padparadscha expert will call you to share the exact price."
     )
 
-    if call_for_price_text in page_text or "starts from USD 30,000" in page_text:
+    if re.search(r"\bcoming\s+soon\b", page_text, re.I):
+        out["price"] = "Coming Soon"
+        out["is_coming_soon"] = True
+        out["is_call_for_price"] = True
+        logger.info("Detected 'Coming Soon' product from product page text")
+    elif call_for_price_text in page_text or "starts from USD 30,000" in page_text:
         out["price"] = "Call for Price"
         out["is_call_for_price"] = True
         logger.info("🔍 Detected 'Call for Price' product using exact text match")
@@ -13034,14 +13076,24 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
 
         # Handle pricing based on type
         if data.get("is_call_for_price"):
-            parts.append("SPECIAL PRODUCT - CALL FOR PRICE")
-            parts.append("Price: Call for Price (pricing available on request via our executives)")
+            if data.get("is_coming_soon"):
+                parts.append("SPECIAL PRODUCT - COMING SOON")
+                parts.append("Availability: Coming Soon")
+            else:
+                parts.append("SPECIAL PRODUCT - CALL FOR PRICE")
+                parts.append("Price: Call for Price (pricing available on request via our executives)")
             parts.append("")
             parts.append("RESPONSE TO CUSTOMER:")
             parts.append("1. Acknowledge the product briefly (gemstone, weight, origin if known)")
-            parts.append("2. Tell them: this piece is priced on request and our executive can help with pricing")
-            parts.append("3. Whether they say YES or NO to speaking with executive, ALWAYS follow standard flow: carat weight → budget → use case → name")
-            parts.append("4. Note the product URL in qualification JSON so the executive has context")
+            if data.get("is_coming_soon"):
+                parts.append("2. Tell them this product will be available soon and our executive can help with availability and pricing updates")
+                parts.append("3. Ask directly if they would like to speak with our executive for availability and pricing updates")
+            else:
+                parts.append("2. Tell them this piece is priced on request and our executive can help with pricing")
+                parts.append("3. Ask directly if they would like to speak with our executive for the pricing")
+            parts.append("4. Whether they say YES or NO to speaking with executive, ALWAYS continue qualification in this exact order: carat weight → budget → use case → name")
+            parts.append("5. Do NOT stop after executive consent alone. The full qualification flow is still required.")
+            parts.append("6. Note the product URL in qualification JSON so the executive has context")
         elif data.get("price_extracted"):
             # We extracted and converted the price!
             parts.append("💰 PRICE INFORMATION:")
@@ -13164,6 +13216,7 @@ def apply_product_page_safety_filter(output_text: str, messages: list, phone: st
         carat_from_page = None
         product_name_from_page = None
         product_page_text = None
+        special_availability_type = None
         
         logger.info(f"🔍 Safety filter checking {len(messages)} messages for phone {phone}")
         
@@ -13190,7 +13243,11 @@ def apply_product_page_safety_filter(output_text: str, messages: list, phone: st
                 
                 # Check if it's a GemPundit product page
                 is_gempundit_page = (
-                    "[Product Page Screenshot]" in content and
+                    (
+                        "[Product Page Screenshot]" in content
+                        or "[Call for Price Product]" in content
+                        or "[Coming Soon Product]" in content
+                    ) and
                     ("website: gempundit" in content_lower or "gempundit" in content_lower)
                 )
                 
@@ -13212,6 +13269,14 @@ def apply_product_page_safety_filter(output_text: str, messages: list, phone: st
                 if (is_gempundit_page or has_gempundit_indicators) and has_gemstone_details:
                     has_gempundit_product = True
                     product_page_text = content
+                    if "coming soon" in content_lower or "[coming soon product]" in content_lower:
+                        special_availability_type = "coming_soon"
+                    elif (
+                        "[call for price product]" in content_lower
+                        or "call for price" in content_lower
+                        or "price on request" in content_lower
+                    ):
+                        special_availability_type = "call_for_price"
                     # Try to extract gemstone name - strip markdown first
                     for line in content.split("\n"):
                         line_clean = line.replace("**", "")  # Remove markdown bold
@@ -13260,6 +13325,46 @@ def apply_product_page_safety_filter(output_text: str, messages: list, phone: st
         
         output_lower = output_text.lower()
         has_budget_question = any(pattern in output_lower for pattern in budget_question_patterns)
+        has_generic_use_case_question = "astrological purposes or jewelry" in output_lower
+        has_specific_product_question = "are you looking to purchase this specific product" in output_lower
+        has_carat_question = any(
+            pattern in output_lower
+            for pattern in [
+                "what carat weight",
+                "carat weight are you looking",
+                "what carat are you looking",
+                "what ratti",
+            ]
+        )
+
+        if special_availability_type and (
+            has_budget_question
+            or has_generic_use_case_question
+            or has_specific_product_question
+            or not has_carat_question
+        ):
+            if gemstone_from_page:
+                gemstone_text = gemstone_from_page.replace("Natural", "").strip() or "gemstone"
+            else:
+                gemstone_text = "gemstone"
+
+            if special_availability_type == "coming_soon":
+                replacement = (
+                    f"I can see you're interested in this beautiful {gemstone_text}.\n\n"
+                    "This product is coming soon.\n\n"
+                    "Would you like to speak with our executive for availability and pricing updates?\n\n"
+                    "What carat weight are you looking for?"
+                )
+            else:
+                replacement = (
+                    f"I can see you're interested in this beautiful {gemstone_text}.\n\n"
+                    "This piece is priced on request.\n\n"
+                    "Would you like to speak with our executive for the pricing?\n\n"
+                    "What carat weight are you looking for?"
+                )
+
+            logger.warning(f"Replaced with special availability response: {replacement}")
+            return replacement
         
         if has_budget_question:
             logger.warning(f"BLOCKED: GPT asked for budget despite GemPundit product page!")
@@ -13346,8 +13451,20 @@ def build_scraped_data_fallback_reply(scraped_data: dict) -> str:
         if details:
             intro = f"I can see you're viewing {product_name} ({', '.join(details)})."
 
+        if scraped_data.get("is_coming_soon"):
+            return (
+                f"{intro}\n\n"
+                "This product is marked as coming soon.\n\n"
+                "Would you like to speak with our executive for availability and pricing updates?\n\n"
+                "What carat weight are you looking for?"
+            )
         if scraped_data.get("is_call_for_price"):
-            price_line = "This is a premium piece with price on request."
+            return (
+                f"{intro}\n\n"
+                "This piece is priced on request.\n\n"
+                "Would you like to speak with our executive for the pricing?\n\n"
+                "What carat weight are you looking for?"
+            )
         elif scraped_data.get("price_extracted"):
             price = scraped_data.get("price")
             currency = scraped_data.get("currency", "USD")
@@ -13657,15 +13774,23 @@ PRICING EXECUTION RULES:
 - Quote gemstone prices in {currency_code}.
 - Do not volunteer prices unless customer explicitly asks.
 
-CALL FOR PRICE HANDLING:
+CALL FOR PRICE / COMING SOON HANDLING:
 When a product shows "Call for Price" or scraped data indicates "is_call_for_price" OR image analysis shows "[Call for Price Product]":
 - Acknowledge the product briefly (gemstone type, weight, origin if available)
 - Tell them the pricing is available on request through our executives
 - Ask directly: "Would you like to speak with our executive for the pricing?"
-- If YES → ask for their name → note the product URL → qualify and route to LQ-REVIEW team
-- If NO → proceed with normal qualification flow: gemstone → carat → budget → name
+- Whether they say YES or NO, ALWAYS continue qualification in this exact order: carat weight → budget → use case → name
+- If YES, also note the product URL and route to LQ-REVIEW team after qualification
 - DO NOT give them options upfront — just ask if they want to speak to an executive
 - DO NOT mention any specific price threshold — just say pricing is on request
+
+When a product shows "Coming Soon" or scraped data indicates "is_coming_soon" OR image analysis shows "[Coming Soon Product]":
+- Acknowledge the product briefly (gemstone type, weight, origin if available)
+- Tell them the product will be available soon and our executive can help with availability and pricing updates
+- Ask directly: "Would you like to speak with our executive for availability and pricing updates?"
+- Whether they say YES or NO, ALWAYS continue qualification in this exact order: carat weight → budget → use case → name
+- If YES, also note the product URL and route to LQ-REVIEW team after qualification
+- DO NOT give them options upfront — just ask if they want to speak to an executive
 
 💰 BUDGET-FRIENDLY ALTERNATIVES:
 - If [BUDGET_ALTERNATIVES] is present, use it before suggesting a budget increase.
@@ -16186,8 +16311,9 @@ def webhook_handler():
                                     
                                     analysis = analyze_image(image_bytes)
                                     if analysis:
-                                        # Check if call for price product detected
+                                        # Check if special product status detected
                                         is_call_for_price = "[CALL_FOR_PRICE]" in analysis
+                                        is_coming_soon = "[COMING_SOON]" in analysis
                                         # Check if product page screenshot detected
                                         is_product_page = "[Product Page Screenshot]" in analysis
                                         # Check if seller advertisement detected
@@ -16234,6 +16360,10 @@ def webhook_handler():
                                         ]):
                                             logger.info("🔄 Detected Call for Price patterns - treating as premium product")
                                             is_call_for_price = True
+
+                                        if not is_coming_soon and "coming soon" in analysis_lower and not has_numeric_price:
+                                            logger.info("Detected Coming Soon patterns - treating as coming soon product")
+                                            is_coming_soon = True
                                         
                                         # FALLBACK: Check if vision mentioned Website: (even without proper tag)
                                         has_website_mention = "website:" in analysis_lower
@@ -16254,7 +16384,13 @@ def webhook_handler():
                                                 logger.info("🔄 Detected website mention - treating as competitor product")
                                                 is_competitor_img = True
                                         
-                                        if is_call_for_price:
+                                        if is_coming_soon:
+                                            analysis = analysis.replace("[COMING_SOON]", "").replace("[Product Page Screenshot]", "")
+                                            sku_match = re.search(r'SKU[:\s]*([A-Z0-9-]+)', analysis, re.IGNORECASE)
+                                            sku_info = f"\nSKU: {sku_match.group(1)}" if sku_match else ""
+                                            text = f"[Coming Soon Product]\nWebsite: GemPundit{sku_info}\nAvailability: Coming Soon\n{analysis}"
+                                            logger.info(f"Coming Soon product detected in image for {phone}")
+                                        elif is_call_for_price:
                                             # Premium product - no price shown, requires expert contact
                                             analysis = analysis.replace("[CALL_FOR_PRICE]", "").replace("[Product Page Screenshot]", "")
                                             # Extract SKU if visible
@@ -16678,6 +16814,7 @@ def green_api_webhook_handler():
                         if analysis and analysis.strip():
                             # Process image analysis (simplified - same logic as Meta handler)
                             is_call_for_price = "[CALL_FOR_PRICE]" in analysis
+                            is_coming_soon = "[COMING_SOON]" in analysis
                             is_product_page = "[Product Page Screenshot]" in analysis
                             is_seller_ad = "[SELLER_ADVERTISEMENT]" in analysis
                             is_irrelevant = "[IRRELEVANT_IMAGE]" in analysis
@@ -16687,7 +16824,14 @@ def green_api_webhook_handler():
                             
                             caption_suffix = f"\n\nUser Message: {caption}" if caption else ""
                             
-                            if is_call_for_price:
+                            analysis_lower = analysis.lower()
+                            if not is_coming_soon and "coming soon" in analysis_lower:
+                                is_coming_soon = True
+
+                            if is_coming_soon:
+                                cleaned_analysis = analysis.replace("[COMING_SOON]", "").replace("[Product Page Screenshot]", "")
+                                text = f"[Coming Soon Product]\nWebsite: GemPundit\nAvailability: Coming Soon\n{cleaned_analysis}{caption_suffix}"
+                            elif is_call_for_price:
                                 text = f"[Call for Price Product]\nWebsite: GemPundit\nPrice: Call for Price (Premium gemstone - starts from USD 30,000)\n{analysis}{caption_suffix}"
                             elif is_product_page:
                                 analysis = analysis.replace("[Product Page Screenshot]", "")
