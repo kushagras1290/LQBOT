@@ -13947,9 +13947,30 @@ def scrape_url(url: str, phone: str = None) -> dict:
         elif is_jewellery_category_url(url):
             result = parse_category(html, url)
             result["type"] = "jewellery_category"
-            jwl_match = re.search(r'/jewellery/([a-z0-9\-]+)', url.lower())
-            result["jewellery_type"] = jwl_match.group(1) if jwl_match else "jewellery"
-            logger.info(f"💍 Jewellery category scraped: {result.get('jewellery_type', 'Unknown')}")
+            # Capture /jewellery/<type> and optional deeper sub-category slug
+            # e.g. /jewellery/pendants/blue-sapphire-pendants
+            jwl_match = re.search(r'/jewellery/([a-z0-9\-]+)(?:/([a-z0-9\-]+))?', url.lower())
+            if jwl_match:
+                jewellery_type = jwl_match.group(1)   # e.g. "pendants"
+                result["jewellery_type"] = jewellery_type
+                sub_slug = jwl_match.group(2)          # e.g. "blue-sapphire-pendants", or None
+                if sub_slug and not result.get("gemstone"):
+                    # Strip the jewellery type suffix (plural or its -s-stripped form) from the
+                    # sub-slug to isolate the gemstone slug.
+                    # "blue-sapphire-pendants" → strip "-pendants" → "blue-sapphire" → "Blue Sapphire"
+                    singular = jewellery_type.rstrip("s")
+                    gemstone_slug = sub_slug
+                    for suffix in (jewellery_type, singular):
+                        gemstone_slug = re.sub(rf'-{re.escape(suffix)}$', "", gemstone_slug)
+                    gemstone_slug = gemstone_slug.strip("-")
+                    if gemstone_slug:
+                        result["gemstone"] = gemstone_slug.replace("-", " ").title()
+            else:
+                result["jewellery_type"] = "jewellery"
+            logger.info(
+                f"💍 Jewellery category scraped: {result.get('jewellery_type', 'Unknown')}"
+                f", gemstone: {result.get('gemstone', 'none')}"
+            )
             return result
         elif is_vault_url(url):
             result = parse_category(html, url)
