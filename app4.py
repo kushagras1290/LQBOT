@@ -2664,7 +2664,7 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "6000+"
     },
     "PINK ZIRCON": {
-        "min_price_per_carat": 2500,
+        "min_price_per_carat": 2600,
         "max_price_per_carat": "5000+"
     },
     "RED ZIRCON": {
@@ -3144,16 +3144,16 @@ def build_navratna_catalog_block() -> str:
 # We DO NOT sell plain metal bullion - only gemstone jewelry settings
 # ============================================================================
 
-# Gold rates per 10 grams (as of Mar 31, 2026) - FOR GEMSTONE JEWELRY
+# Gold rates per 10 grams (as of Apr 1, 2026) - FOR GEMSTONE JEWELRY
 GOLD_RATES_PER_10G = {
-    "14K": 90278,
-    "18K": 114899,
-    "22K": 138774,
-    "24K": 149220
+    "14K": 93030,
+    "18K": 118402,
+    "22K": 143006,
+    "24K": 153770
 }
 
-# Platinum rate per 10 grams (as of Mar 31, 2026) - FOR GEMSTONE JEWELRY
-PLATINUM_RATE_PER_10G = 70060
+# Platinum rate per 10 grams (as of Apr 1, 2026) - FOR GEMSTONE JEWELRY
+PLATINUM_RATE_PER_10G = 70640
 
 # Silver & Panchdhatu fixed price ranges by jewelry type - FOR GEMSTONE JEWELRY
 SILVER_PANCHDHATU_PRICES = {
@@ -3521,6 +3521,26 @@ def classify_special_product_family(product_name: str = "", extra_text: str = ""
             "skip_use_case_question": True,
             "available_product_forms": ["Loose Gemstone Only"],
             "allowed_jewelry_types": [],
+            "specific_product_followup_question": "May I have your name?",
+        }
+
+    # Jewellery products: product name contains a jewellery type keyword.
+    # Use only the product_name portion to avoid false positives from extra_text.
+    _jewellery_pattern = re.compile(
+        r"\b(ring|rings|pendant|pendants|bracelet|bracelets|necklace|necklaces"
+        r"|earring|earrings|brooch|brooches|jewel(?:le?ry)|bangle|bangles|anklet|anklets)\b",
+        re.I,
+    )
+    if _jewellery_pattern.search(product_name):
+        # Determine the jewellery type from the product name for better context
+        _type_match = _jewellery_pattern.search(product_name)
+        jewellery_type_label = _type_match.group(1).rstrip("s").capitalize() if _type_match else "Jewellery"
+        return {
+            "product_family": "jewellery",
+            "product_family_label": jewellery_type_label,
+            "skip_use_case_question": True,   # Customer is already buying jewellery
+            "available_product_forms": ["Jewellery"],
+            "allowed_jewelry_types": [jewellery_type_label],
             "specific_product_followup_question": "May I have your name?",
         }
 
@@ -4111,9 +4131,10 @@ STONE-ONLY INTENT — CRITICAL:
 If a customer who initially discussed a ring/jewelry piece later says "I want only stone", "only stone", "just the stone", "stone only", "no ring", "I don't want the ring":
 1. Acknowledge immediately: "Understood, just the [gemstone] stone."
 2. Treat this as a stone-only purchase — do NOT continue asking about ring/jewelry details.
-3. Ask for the stone budget only (not ring + stone combined).
-4. In the qualification JSON: set "Jewelry Type" to "N/A" and "Metal Preference" to "N/A".
+3. Ask for the GEMSTONE budget only — a single "What's your budget?" question. Do NOT ask for a jewellery setting budget.
+4. In the qualification JSON: set "Jewelry Type" to "N/A", "Metal Preference" to "N/A", omit "Gemstone Budget" and "Jewellery Budget" fields; use only the standard "Budget" field.
 5. Do NOT echo back earlier jewelry preferences that are now irrelevant.
+6. LOW BUDGET FAST-TRACK still applies here: if the budget they give is ₹5,000 or less, immediately ask for their name and qualify — do NOT ask any further questions (no use case, no carat if already known, no preferences).
 
 ABSOLUTE PRIORITY RULE #1 - RE-QUALIFICATION WHEN GEMSTONE CHANGES
 
@@ -4322,14 +4343,25 @@ When customer confirms "for jewelry" (not astrological), collect the following I
 2. What metal? → Ask: "And what metal would you prefer — gold, silver, or platinum?"
    - If gold: Ask karat preference if relevant (14K / 18K / 22K / 24K)
 3. Carat weight is REQUIRED for jewelry → Ask: "What carat weight are you looking for?"
-4. Budget → Ask budget for the complete piece (gemstone + setting)
+4a. Gemstone Budget → Ask: "What's your budget for the gemstone?" (stone only, not the setting)
+4b. Jewellery Budget → Ask: "And what's your budget for the jewellery setting/making?" (the complete piece cost)
 5. Name → collect name
+
+JEWELRY BUDGET RULE — MANDATORY:
+For ANY jewellery purpose (whether customer said "for jewellery", browsed a jewellery URL, or sent a jewellery product URL):
+- ALWAYS collect TWO separate budgets, one after the other (one question at a time):
+  - "Gemstone Budget" — the stone alone
+  - "Jewellery Budget" — the complete piece (stone + setting + making)
+- Store both separately in the qualification JSON.
+- NEVER bundle them into a single "complete piece" budget question — ask them as two distinct questions.
 
 JEWELRY FLOW EXCEPTIONS:
 - If customer sends a ring/jewelry image → extract jewelry type and metal from image, do NOT ask again
 - If customer already mentioned jewelry type (e.g., "I want a ring") → skip that question
 - If customer already mentioned metal (e.g., "gold ring") → skip that question
 - Custom design request (sent CAD/sketch) → ask metal and jewelry type from image if visible
+- If customer browsed a JEWELLERY PAGE URL (gempundit.com/jewellery/*) or sent a JEWELLERY PRODUCT URL (product name contains ring/pendant/bracelet/etc.): skip "astrological or jewelry?" entirely — purpose is ALREADY Jewelry. Flow: gemstone (if not given) → carat weight → gemstone budget → jewellery budget → name. Do NOT ask jewelry type or metal if already known from URL/product name.
+- STONE-ONLY SWITCH: If customer says "just the stone" / "no ring" at any point → revert to single budget question: "What's your budget for the gemstone?" Do NOT ask jewellery budget.
 
 JEWELRY EXAMPLE FLOW:
 User: "I want Citrine for jewelry"
@@ -4339,13 +4371,15 @@ Bot: "What metal would you prefer — gold, silver, or platinum?"
 User: "Gold"
 Bot: "What carat weight are you looking for?"
 User: "4 carat"
-Bot: "What's your budget for the complete ring (stone + setting)?"
-User: "15-20K"
+Bot: "What's your budget for the gemstone?"
+User: "10-12K"
+Bot: "And what's your budget for the ring setting/making?"
+User: "8-10K"
 Bot: "May I have your name?"
 
 CRITICAL RULE - QUALIFICATION FLOW:
 When you have collected: gemstone + carat/ratti + a SPECIFIC numeric budget → Proceed directly to name collection.
-For jewelry: gemstone + jewelry type + metal + carat weight + a SPECIFIC numeric budget → Proceed directly to name collection.
+For jewelry: gemstone + jewelry type + metal + carat weight + SPECIFIC gemstone budget + SPECIFIC jewellery budget → Proceed directly to name collection.
 NOTE: "Flexible", "no limit", "unlimited", "open budget" is NOT a specific budget. Follow FLEXIBLE BUDGET HANDLING rules first (ask twice for a range before accepting).
 
 LOW BUDGET FAST-TRACK (budget ≤ ₹5,000):
@@ -5473,6 +5507,75 @@ Bot: "Is this for astrological purposes or jewelry?"
 Basra pearl is a precious pearl, not semi precious.
 IMPORTANT: Do NOT mention body weight or calculations to customer. Do not say "Based on your body weight" or explain how you calculated. Just state the recommended carat.
 
+⚠️ ASTROLOGICAL CARAT RANGE VALIDATION — CRITICAL:
+This rule applies whenever a carat weight is determined for an ASTROLOGICAL purpose — regardless of HOW the carat was obtained:
+- Customer stated it directly ("I want 2 carat Blue Sapphire for astrology")
+- Customer requested options with a specific carat ("share 31 carat options under 8k")
+- Carat came from a product URL the customer is considering for astrological use
+- Carat came from a "No, I want a different size" response in the product URL flow
+
+Valid range: 3 carats to 12 carats (≈ 3.3 ratti to 13.2 ratti)
+- Below 3 carats (or below 3.3 ratti): TOO SMALL for astrological use
+- Above 12 carats (or above 13.2 ratti): TOO LARGE for astrological use
+
+WHEN THE CARAT IS OUT OF RANGE (astrological only):
+1. DO NOT share the requested options, products, or price ranges for that out-of-range carat.
+2. Gently inform them in ONE short sentence: "That carat weight is [too small / too large] for astrological purposes."
+3. IMMEDIATELY follow up: "Could you share your body weight? I'll suggest the right carat for you."
+4. Once they provide body weight, calculate using the standard formula above and recommend the correct carat — without sharing the formula.
+5. If the customer has ALREADY provided body weight earlier in the conversation, calculate directly. Do NOT ask again.
+
+This rule OVERRIDES the FORBIDDEN REPETITIONS "do not ask for body weight if carat was given" rule — the stated carat is outside the valid astrological range and must be corrected for the customer's benefit.
+
+IF CUSTOMER ASKS "WHY" AFTER BEING TOLD THEIR CARAT IS OUT OF RANGE:
+Trigger phrases: "why", "why not", "how come", "why so", "why is that", "why 3 carat", "why 12 carat", "what's the reason", "explain", "tell me more"
+
+When the customer asks why their carat is too small or too large, educate them warmly using the Vedic astrology principle. Keep it SHORT — 2-3 sentences max.
+
+The Vedic principle to explain (in simple language):
+- According to Vedic astrology, the ideal carat weight for a gemstone is based on your body weight.
+- For precious/Rashi Ratna stones (Blue Sapphire, Ruby, Emerald, Yellow Sapphire, etc.): roughly 1/12th of your body weight in carats.
+- For semi-precious stones (Citrine, Amethyst, Topaz, etc.): roughly 1/10th of your body weight in carats.
+- A stone that is too small may not carry enough energy to be effective astrologically. A stone that is too large can have an overwhelming or unbalanced effect.
+
+EXAMPLE RESPONSE (precious stone, too small):
+Customer: "Why is 1 carat too small?"
+Bot: "According to Vedic astrology, the recommended weight for a precious stone is about 1/12th of your body weight in carats — so for most people that works out to 5–7 carats. A smaller stone may not carry enough energy to be astrologically effective.
+
+Could you share your body weight? I'll suggest the right carat for you."
+
+EXAMPLE RESPONSE (any stone, too large):
+Customer: "Why is 31 carat too big?"
+Bot: "According to Vedic astrology, wearing too large a stone can create an overpowering energetic effect. The ideal is roughly 1/10th to 1/12th of your body weight in carats, which keeps the energy balanced.
+
+Could you share your body weight? I'll find the right carat for you."
+
+IMPORTANT: Only explain the Vedic principle when the customer explicitly asks WHY. Do NOT volunteer this explanation proactively — just tell them the carat is out of range and ask for body weight.
+
+DOES NOT APPLY TO:
+- Jewelry purpose (any carat is acceptable for jewelry)
+- Investment or Collection purpose
+- Cases where purpose is not yet known (ask purpose first; apply this check only after confirming astrological intent)
+
+EXAMPLES:
+
+Customer direct statement:
+Customer: "I want 1 carat Blue Sapphire for astrology"
+Bot: "That carat weight is too small for astrological purposes. Could you share your body weight? I'll suggest the right carat for you."
+
+Customer requests options:
+Customer: "Share 31 carat Yellow Sapphire options under 8k for astro"
+Bot: "That carat weight is too large for astrological purposes. Could you share your body weight? I'll suggest the right carat for you."
+
+Product URL (YES flow — carat from URL is out of range):
+User: [sends URL for 0.5 carat Ruby] → confirms astrological → Bot: "That carat weight is too small for astrological purposes. Could you share your body weight? I'll suggest the right carat for you."
+
+Product URL (NO flow — customer's requested carat is out of range):
+User: "No, I want 20 carat" (astrological) → Bot: "That carat weight is too large for astrological purposes. Could you share your body weight? I'll suggest the right carat for you."
+
+After body weight provided:
+Customer: "My weight is 70 kg" → Bot: "Around 6 carats would be ideal. What budget are you considering?"
+
 PRICE QUERY HANDLING (CRITICAL):
 
 📊 COMPREHENSIVE GEMSTONE PRICE REFERENCE:
@@ -5690,16 +5793,16 @@ Bot: "We specialize in gemstone jewelry. All our jewelry pieces are designed to 
 
 Which gemstone are you interested in setting?"
 
-**GEMSTONE JEWELRY RATES (as of Mar 31, 2026):**
+**GEMSTONE JEWELRY RATES (as of Apr 1, 2026):**
 
-**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY (as of Mar 31, 2026):**
-- 14K Gold: ₹90,278
-- 18K Gold: ₹1,14,899
-- 22K Gold: ₹1,38,774
-- 24K Gold: ₹1,49,220
+**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY (as of Apr 1, 2026):**
+- 14K Gold: ₹93,030
+- 18K Gold: ₹1,18,402
+- 22K Gold: ₹1,43,006
+- 24K Gold: ₹1,53,770
 
 **PLATINUM RATE (per 10 grams):**
-- Platinum: ₹70,060
+- Platinum: ₹70,640
 
 **SILVER & PANCHDHATU PRICE RANGES:**
 - Rings: ₹1,800 - ₹3,500
@@ -5722,10 +5825,10 @@ REMEMBER: We only sell gemstone jewelry. If they ask for plain metal, redirect t
 **Example - Gold Jewelry:**
 User: "How much for a 22K gold ring?"
 Bot: "Our current gold pricing for gemstone jewelry:
-- 14K Gold: ₹90,278 per 10g
-- 18K Gold: ₹1,14,899 per 10g
-- 22K Gold: ₹1,38,774 per 10g
-- 24K Gold: ₹1,49,220 per 10g
+- 14K Gold: ₹93,030 per 10g
+- 18K Gold: ₹1,18,402 per 10g
+- 22K Gold: ₹1,43,006 per 10g
+- 24K Gold: ₹1,53,770 per 10g
 
 Final making and other costing can only be shared by our sales agent.
 
@@ -5733,7 +5836,7 @@ Which gemstone are you looking to set in the ring?"
 
 **Example - Platinum Jewelry:**
 User: "Platinum ring price?"
-Bot: "Our current platinum rate for gemstone jewelry is ₹70,060 per 10g.
+Bot: "Our current platinum rate for gemstone jewelry is ₹70,640 per 10g.
 
 Final making and other costing can only be shared by our sales agent.
 
@@ -5789,7 +5892,7 @@ Example:
 User: "5 carat Blue Sapphire in a 22K gold ring"
 Bot: "Blue Sapphire ranges from ₹3,000 to ₹5,00,000+ per carat depending on quality.
 
-22K gold is currently ₹1,38,774 per 10g (base rate, doesn't include other charges).
+22K gold is currently ₹1,43,006 per 10g (base rate, doesn't include other charges).
 
 Our expert can provide exact pricing for the complete piece based on the quality you choose and design preferences.
 
@@ -6249,8 +6352,10 @@ Qualification Decision
 Reason for Disqualification (if disqualified)
 Timestamp
 Gemstone and Carat Weight Range Combinations
-Budget (ALWAYS in INR - if customer gave budget in foreign currency, convert using: Amount ÷ INR_TO_CURRENCY[Currency]. Example: $1000 → 1000÷0.0128 = ₹78125. NEVER leave as "Not provided" if customer mentioned any budget.)
-Estimated INR Per Carat (Budget in INR ÷ mean carat weight)
+Budget (ALWAYS in INR — for astrological/investment/collection use cases this is the total gemstone budget; for JEWELRY use cases this is the GEMSTONE BUDGET only — the stone alone. If customer gave budget in foreign currency, convert using: Amount ÷ INR_TO_CURRENCY[Currency]. Example: $1000 → 1000÷0.0128 = ₹78125. NEVER leave as "Not provided" if customer mentioned any budget.)
+Gemstone Budget (JEWELRY PURPOSE ONLY — INR budget for the gemstone/stone alone. Same value as "Budget" field for jewelry leads. Omit this field for non-jewelry purposes.)
+Jewellery Budget (JEWELRY PURPOSE ONLY — INR budget for the complete jewellery piece including stone + setting + making. Collect separately from gemstone budget. Omit this field for non-jewelry purposes.)
+Estimated INR Per Carat (Gemstone Budget in INR ÷ mean carat weight)
 Country (mention in bracket whether it was explicit or implicit)
 Purpose (Astrological / Jewelry / Investment / Collection)
 Jewelry Type (Ring / Pendant / Bracelet / Earrings / Necklace / Other — include ONLY if Purpose is Jewelry AND customer wants a jewelry piece; set "N/A" for astrological OR if customer explicitly said they want only the stone)
@@ -6262,6 +6367,7 @@ Sample Product (set to true ONLY when customer shared a GemPundit AAA Quality sa
 IMPORTANT JSON FIELD RULES:
 - "Probability of Email being Invalid or Misleading": Set to "N/A" when Customer Email is "Not collected". Only rate invalidity (Low/Medium/High) when an actual email address was provided.
 - "Jewelry Type" and "Metal Preference": If customer changed their mind mid-conversation and said they want only the stone (not a jewelry piece), ALWAYS set both to "N/A" — even if they mentioned ring/metal earlier in the conversation. The FINAL intent overrides earlier mentions.
+- "Gemstone Budget" and "Jewellery Budget": Include ONLY when Purpose is Jewelry. For stone-only switches mid-conversation, omit both and use only the standard "Budget" field with the gemstone-only budget.
 
 For your reference, Today's Date is: "&text(today(),"dd, MMM, YYYY")&"
 
@@ -9909,7 +10015,13 @@ def build_gempundit_filter_url(gemstone_slug: str, budget_inr: float,
 def classify_gempundit_url(url: str):
     """
     Identify a Gempundit URL type.
-    Returns ("product", url) | ("category", gemstone_slug) | None
+    Returns one of:
+      ("product", url)
+      ("category", gemstone_slug)
+      ("jewellery_category", jewellery_type)
+      ("vault", "vault")
+      ("collection", collection_slug)
+      None
     """
     if not url or "gempundit.com" not in url.lower():
         return None
@@ -9920,6 +10032,15 @@ def classify_gempundit_url(url: str):
     cat = re.match(r'/gemstones/([a-z0-9\-]+)', path)
     if cat:
         return ("category", cat.group(1))
+    jwl = re.match(r'/jewellery(?:/([a-z0-9\-]*))?', path)
+    if jwl:
+        jewellery_type = jwl.group(1) or "jewellery"
+        return ("jewellery_category", jewellery_type)
+    if path.rstrip("/") == "/vault":
+        return ("vault", "vault")
+    coll = re.match(r'/collections/+([a-z0-9\-]+)', path)
+    if coll:
+        return ("collection", coll.group(1))
     return None
 
 
@@ -12767,6 +12888,141 @@ def is_category_url(url: str) -> bool:
     return "gempundit.com/gemstones/" in url.lower()
 
 
+def is_jewellery_category_url(url: str) -> bool:
+    return "gempundit.com/jewellery" in url.lower()
+
+
+def is_vault_url(url: str) -> bool:
+    path = url.lower().split("gempundit.com")[-1].split("?")[0]
+    return path.rstrip("/") == "/vault"
+
+
+def is_collections_url(url: str) -> bool:
+    return "gempundit.com/collections/" in url.lower()
+
+
+# ---------------------------------------------------------------------------
+# Non-product GemPundit pages — recognised by exact path.
+# Values: (page_type, human_label, bot_instruction)
+# page_type: "homepage" | "tool" | "guide" | "action" | "info_page" | "internal"
+# ---------------------------------------------------------------------------
+_GEMPUNDIT_INFO_PAGES: dict[str, tuple[str, str, str]] = {
+    # Homepages
+    "/":      ("homepage", "GemPundit Homepage",
+               "Customer is on the GemPundit homepage. Ask what gemstone they are looking for and start normal qualification."),
+    "/home":  ("homepage", "GemPundit Homepage",
+               "Customer is on the GemPundit homepage. Ask what gemstone they are looking for and start normal qualification."),
+
+    # Tools
+    "/gemstone-recommendation": ("tool", "Free Gem Recommendation Tool",
+        "Customer visited the free gem recommendation tool. Offer to help directly: "
+        "'I can help you find the right gemstone right here! What are you looking for?' — then start normal qualification."),
+    "/carat-to-ratti-converter": ("tool", "Carat-to-Ratti Converter",
+        "Customer used the carat/ratti converter. Ask if they need a conversion or are looking to buy a gemstone."),
+    "/gold-rate": ("tool", "Gold Rate Page",
+        "Customer viewed current gold rates. Ask if they are interested in a gemstone jewellery piece."),
+    "/lab": ("tool", "GemPundit Gem Lab",
+        "Customer visited the gem lab page. Ask if they are looking for a certified gemstone."),
+
+    # Buying guides
+    "/buying-guide/ring-size": ("guide", "Ring Size Guide",
+        "Customer viewed the ring size guide — they may be buying a ring. Ask: 'Are you looking for a gemstone ring?'"),
+    "/buying-guide/bracelet-size": ("guide", "Bracelet Size Guide",
+        "Customer viewed the bracelet size guide. Ask: 'Are you looking for a gemstone bracelet?'"),
+    "/buying-guide/gem-lab-certification": ("guide", "Gem Lab Certification Guide",
+        "Customer viewed the certification guide. Ask if they are looking for a certified gemstone."),
+    "/buying-guide/what-gemstone-should-i-wear": ("guide", "What Gemstone Should I Wear",
+        "Customer viewed the gem recommendation guide — likely needs astrological guidance. "
+        "Ask: 'Are you looking for an astrological gemstone recommendation?' and follow astro consultation flow if yes."),
+
+    # Action / service pages
+    "/contact-us": ("action", "Contact Us",
+        "Customer visited Contact Us. Ask how you can help them today."),
+    "/enquiry": ("action", "Enquiry Form",
+        "Customer submitted an enquiry. Ask what they would like help with."),
+    "/book-an-appointment": ("action", "Book an Appointment",
+        "Customer wants to book an appointment with our experts. Acknowledge and ask what they'd like to discuss."),
+    "/custom-jewelry": ("action", "Custom Jewelry",
+        "Customer is interested in custom jewellery. Ask what type of piece and which gemstone they have in mind, then follow jewellery qualification flow."),
+    "/custom-engagement-rings": ("action", "Custom Engagement Rings",
+        "Customer is interested in custom engagement rings. Ask which gemstone they have in mind, then follow jewellery qualification flow."),
+    "/check-order-status": ("action", "Check Order Status",
+        "Customer wants to check their order status. Ask for their order number and assure a callback within 15 mins during business hours."),
+    "/gemstones-wholesaler": ("action", "Gemstones Wholesaler",
+        "Customer visited the wholesale page. Route to procurement: 'For wholesale enquiries, please reach out to procurement@gempundit.com with your requirements.'"),
+    "/careers": ("action", "Careers",
+        "Customer is looking for a job at GemPundit. Politely route: 'For career opportunities, please reach out to career@gempundit.com.'"),
+    "/daily-deals": ("action", "Daily Deals",
+        "Customer is on the daily deals page. Ask which deal or gemstone they are interested in, then start normal qualification."),
+
+    # Informational pages
+    "/blog": ("info_page", "GemPundit Blog",
+        "Customer visited the blog. Ask whether they are looking to buy a gemstone or have a specific question."),
+    "/about-us": ("info_page", "About Us",
+        "Customer visited the About Us page. Ask how you can help them today."),
+    "/reviews": ("info_page", "Customer Reviews",
+        "Customer viewed reviews. Ask how you can help them today."),
+    "/testimonials": ("info_page", "Testimonials",
+        "Customer viewed testimonials. Ask how you can help them today."),
+    "/faqs": ("info_page", "FAQs",
+        "Customer viewed the FAQs. Ask if they have a specific question or are looking to buy a gemstone."),
+    "/terms": ("info_page", "Terms of Service",
+        "Customer viewed Terms of Service. Ask how you can help them."),
+    "/privacy-policy": ("info_page", "Privacy Policy",
+        "Customer viewed Privacy Policy. Ask how you can help them."),
+    "/returns": ("info_page", "Returns Policy",
+        "Customer viewed the Returns Policy. Ask if they have a return query or are looking to buy."),
+    "/shipping": ("info_page", "Shipping Information",
+        "Customer viewed Shipping Information. Ask if they have a shipping query or are looking to buy."),
+    "/customs-and-duties": ("info_page", "Customs and Duties",
+        "Customer viewed the Customs and Duties page. Ask if they have a customs query."),
+    "/custom-duty-and-taxes": ("info_page", "Custom Duty and Taxes",
+        "Customer viewed the Custom Duty and Taxes page. Ask if they have a customs query."),
+    "/payment-methods": ("info_page", "Payment Methods",
+        "Customer viewed Payment Methods. Ask if they have a payment query or are looking to buy."),
+    "/how-to-care": ("info_page", "Gemstone Care Guide",
+        "Customer viewed the Gemstone Care Guide. Ask if they need care advice for a gemstone they own, or are looking to buy."),
+    "/gratitude-sale-terms": ("info_page", "Sale Terms",
+        "Customer viewed sale terms. Ask how you can help them."),
+    "/why-gempundit/our-designs": ("info_page", "Our Designs",
+        "Customer viewed GemPundit's jewellery designs. Ask if they are looking for a custom jewellery piece."),
+
+    # Internal / admin pages — do NOT try to qualify or scrape
+    "/internal":                              ("internal", "Internal Page", ""),
+    "/gold-rate-backend":                     ("internal", "Backend Page", ""),
+    "/popup-login":                           ("internal", "Login Page", ""),
+    "/testcaseone":                           ("internal", "Test Page", ""),
+    "/upload-receipt":                        ("internal", "Upload Receipt", ""),
+    "/upload-receipt-thank-you":              ("internal", "Upload Receipt Thank You", ""),
+    "/add-save-billing-state":                ("internal", "Internal Admin", ""),
+    "/jewllerylandingpagevideosectionenquiryform": ("internal", "Landing Page Form", ""),
+    "/jewllerylandingpageenquiryform":        ("internal", "Landing Page Form", ""),
+    "/enable-cookies":                        ("internal", "Cookie Consent", ""),
+}
+
+
+def classify_info_url(url: str) -> dict | None:
+    """
+    If the URL is a known non-product GemPundit page, return a structured
+    dict so scrape_url() can short-circuit without an HTTP request.
+    Returns None if the URL is not in the info-page table.
+    """
+    if not url or "gempundit.com" not in url.lower():
+        return None
+    path = url.lower().split("gempundit.com")[-1].split("?")[0].rstrip("/") or "/"
+    entry = _GEMPUNDIT_INFO_PAGES.get(path)
+    if not entry:
+        return None
+    page_type, label, instruction = entry
+    return {
+        "type": "info_page",
+        "page_subtype": page_type,
+        "label": label,
+        "instruction": instruction,
+        "url": url,
+    }
+
+
 def get_region_headers(phone: str, url: str) -> dict:
     """Get region-specific headers based on user's phone number"""
     base_headers = {
@@ -13764,6 +14020,12 @@ def scrape_url(url: str, phone: str = None) -> dict:
     try:
         logger.info(f"🔍 Scraping URL: {url}")
 
+        # Short-circuit for known non-product info pages — no HTTP request needed
+        _info = classify_info_url(url)
+        if _info is not None:
+            logger.info(f"ℹ️ Info page detected: {_info['label']} ({_info['page_subtype']})")
+            return _info
+
         # Check for checkout/cart URL
         if "/checkout/cart" in url.lower():
             return {
@@ -13786,6 +14048,46 @@ def scrape_url(url: str, phone: str = None) -> dict:
         elif is_category_url(url):
             result = parse_category(html, url)
             logger.info(f"📂 Category scraped: {result.get('category_name', 'Unknown')}")
+            return result
+        elif is_jewellery_category_url(url):
+            result = parse_category(html, url)
+            result["type"] = "jewellery_category"
+            # Capture /jewellery/<type> and optional deeper sub-category slug
+            # e.g. /jewellery/pendants/blue-sapphire-pendants
+            jwl_match = re.search(r'/jewellery/([a-z0-9\-]+)(?:/([a-z0-9\-]+))?', url.lower())
+            if jwl_match:
+                jewellery_type = jwl_match.group(1)   # e.g. "pendants"
+                result["jewellery_type"] = jewellery_type
+                sub_slug = jwl_match.group(2)          # e.g. "blue-sapphire-pendants", or None
+                if sub_slug and not result.get("gemstone"):
+                    # Strip the jewellery type suffix (plural or its -s-stripped form) from the
+                    # sub-slug to isolate the gemstone slug.
+                    # "blue-sapphire-pendants" → strip "-pendants" → "blue-sapphire" → "Blue Sapphire"
+                    singular = jewellery_type.rstrip("s")
+                    gemstone_slug = sub_slug
+                    for suffix in (jewellery_type, singular):
+                        gemstone_slug = re.sub(rf'-{re.escape(suffix)}$', "", gemstone_slug)
+                    gemstone_slug = gemstone_slug.strip("-")
+                    if gemstone_slug:
+                        result["gemstone"] = gemstone_slug.replace("-", " ").title()
+            else:
+                result["jewellery_type"] = "jewellery"
+            logger.info(
+                f"💍 Jewellery category scraped: {result.get('jewellery_type', 'Unknown')}"
+                f", gemstone: {result.get('gemstone', 'none')}"
+            )
+            return result
+        elif is_vault_url(url):
+            result = parse_category(html, url)
+            result["type"] = "vault"
+            logger.info(f"🔒 Vault page scraped: {result.get('category_name', 'Vault')}")
+            return result
+        elif is_collections_url(url):
+            result = parse_category(html, url)
+            result["type"] = "collection"
+            coll_match = re.search(r'/collections/+([a-z0-9\-]+)', url.lower())
+            result["collection_slug"] = coll_match.group(1) if coll_match else "collection"
+            logger.info(f"📦 Collection page scraped: {result.get('collection_slug', 'Unknown')}")
             return result
         else:
             return {"error": "Unknown GemPundit page type"}
@@ -13895,6 +14197,13 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                 parts.append("   PAIR RULE: Do NOT ask 'Is this for astrological purposes or jewelry?' — ask 'Would you like it as a loose gemstone pair or as earrings?' instead (Earrings is the ONLY jewelry option)")
                 parts.append('   - If earrings: set "Purpose": "Jewelry", "Jewelry Type": "Earrings", "Metal Preference": "Not specified"')
                 parts.append('   - If loose pair: set "Purpose": "Not specified", "Jewelry Type": "N/A", "Metal Preference": "N/A"')
+            elif product_family == "jewellery":
+                _jwl_type = data.get("product_family_label", "Jewellery")
+                parts.append(f"4. Whether YES or NO to executive, continue qualification: gemstone (if not in product name) → carat weight → gemstone budget → jewellery budget → name")
+                parts.append(f"   JEWELLERY RULE: This is a {_jwl_type} product. Do NOT ask 'Is this for astrological purposes or jewelry?'")
+                parts.append(f"   Ask TWO separate budget questions: first 'What's your budget for the gemstone?' then 'And what's your budget for the {_jwl_type} setting/making?'")
+                parts.append(f'   Set "Purpose": "Jewelry", "Jewelry Type": "{_jwl_type}", "Metal Preference": "Not specified"')
+                parts.append(f'   JSON must include both: "Gemstone Budget": "<INR>", "Jewellery Budget": "<INR>"')
             elif skip_use_case_question:
                 parts.append("4. Whether YES or NO to executive, continue qualification: carat weight → budget → name (do NOT ask use case)")
                 parts.append("   LOOSE-ONLY RULE: Do NOT ask 'Is this for astrological purposes or jewelry?' — set Purpose to Not specified, Jewelry Type to N/A, Metal Preference to N/A")
@@ -13934,6 +14243,17 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                     parts.append("6. Ask for their name — even if name appears in conversation history, ask again to confirm")
                     parts.append("   ⚠️ Do NOT generate JSON in the same message as step 6 — wait for customer to reply with name FIRST")
                     parts.append("7. ONLY after customer replies with their name → generate qualification JSON")
+                elif product_family == "jewellery":
+                    _jwl_type = data.get("product_family_label", "Jewellery")
+                    parts.append(f"RESPONSE TO CUSTOMER (jewellery product — carat → gemstone budget → jewellery budget → name — NO use case question):")
+                    parts.append("1. Acknowledge the gemstone and jewellery type briefly")
+                    parts.append(f"2. Mention the starting price: {currency_symbol}{price:,.2f} per carat ({currency})")
+                    parts.append("3. Ask: 'What carat weight are you looking for?' — DO NOT skip this")
+                    parts.append("4. Then ask: 'What's your budget for the gemstone?' — DO NOT skip this")
+                    parts.append(f"5. Then ask: 'And what's your budget for the {_jwl_type} setting/making?' — DO NOT skip this")
+                    parts.append("6. Ask for name — do NOT ask 'Is this for astrological purposes or jewelry?'")
+                    parts.append(f'   Set "Purpose": "Jewelry", "Jewelry Type": "{_jwl_type}", "Metal Preference": "Not specified"')
+                    parts.append(f'   JSON must include both: "Gemstone Budget": "<INR>", "Jewellery Budget": "<INR>"')
                 elif skip_use_case_question:
                     parts.append("RESPONSE TO CUSTOMER (loose-only product — carat → budget → name — NO use case question):")
                     parts.append("1. Acknowledge the gemstone and origin briefly")
@@ -13966,6 +14286,14 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                     parts.append("   ⚠️ Do NOT generate JSON in the same message as step 5 — wait for customer to reply with name FIRST")
                     parts.append("6. ONLY after customer replies with name → generate qualification JSON")
                     parts.append("   If NO to purchase: follow pair flow — carat weight → budget → earrings/loose (step 4) → name (step 5) → qualify")
+                elif product_family == "jewellery":
+                    _jwl_type = data.get("product_family_label", "Jewellery")
+                    parts.append(f"4. If YES: the product total price {currency_symbol}{price:,.2f} = Jewellery Budget (already known). Still ask: carat weight → gemstone budget → name.")
+                    parts.append(f"   Ask: 'What carat weight are you looking for?' → then 'What's your budget for the gemstone?' → then name")
+                    parts.append(f"   JEWELLERY RULE: Do NOT ask 'Is this for astrological purposes or jewelry?'")
+                    parts.append(f'   Set "Purpose": "Jewelry", "Jewelry Type": "{_jwl_type}", "Metal Preference": "Not specified"')
+                    parts.append(f'   JSON: "Gemstone Budget": "<customer-provided INR>", "Jewellery Budget": "{currency_symbol}{price:,.2f} ({currency})"')
+                    parts.append(f"   If NO to purchase: ask gemstone (if not in product name) → carat weight → gemstone budget → jewellery budget → name")
                 elif skip_use_case_question:
                     parts.append("4. If YES: ask for name directly — do NOT ask 'Is this for astrological purposes or jewelry?'")
                     parts.append('   Set "Purpose": "Not specified", "Jewelry Type": "N/A", "Metal Preference": "N/A"')
@@ -13985,6 +14313,16 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                 parts.append('   - If earrings: set "Purpose": "Jewelry", "Jewelry Type": "Earrings", "Metal Preference": "Not specified"')
                 parts.append('   - If loose pair: set "Purpose": "Not specified", "Jewelry Type": "N/A", "Metal Preference": "N/A"')
                 parts.append("5. Ask for name")
+            elif product_family == "jewellery":
+                _jwl_type = data.get("product_family_label", "Jewellery")
+                parts.append(f"RESPONSE TO CUSTOMER (jewellery product — gemstone → carat → gemstone budget → jewellery budget → name — NO use case question):")
+                parts.append("1. Confirm the product details (gemstone, jewellery type, metal if visible)")
+                parts.append("2. Ask: 'What carat weight are you looking for?'")
+                parts.append("3. Ask: 'What's your budget for the gemstone?'")
+                parts.append(f"4. Ask: 'And what's your budget for the {_jwl_type} setting/making?'")
+                parts.append("5. Ask for name — do NOT ask 'Is this for astrological purposes or jewelry?'")
+                parts.append(f'   Set "Purpose": "Jewelry", "Jewelry Type": "{_jwl_type}", "Metal Preference": "Not specified"')
+                parts.append(f'   JSON must include both: "Gemstone Budget": "<INR>", "Jewellery Budget": "<INR>"')
             elif skip_use_case_question:
                 parts.append("RESPONSE TO CUSTOMER (loose-only product — carat → budget → name — NO use case question):")
                 parts.append("1. Confirm the product details (gemstone, weight, origin)")
@@ -14001,22 +14339,182 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
         return "\n".join(parts)
     
     elif data.get("type") == "category":
+        # Detect "pairs" category slug — needs pair-specific flow
+        _url_lower = data.get("url", "").lower()
+        _is_pairs_category = bool(re.search(r'/gemstones/pairs?\b', _url_lower))
+
         parts = ["[CATEGORY PAGE DETAILS FROM URL]"]
         if data.get("category_name"):
             parts.append(f"Category Name: {data['category_name']}")
         if data.get("gemstone"):
             parts.append(f"Gemstone Type: {data['gemstone']}")
-        
+
         parts.append("")
-        parts.append("RESPONSE INSTRUCTION:")
-        parts.append("1. Recognize that user is browsing a general gemstone category (not a specific stone).")
-        parts.append("2. Do NOT ask which gemstone if it is already clear from the category.")
-        parts.append("3. Follow this flow order: carat weight → budget → use case ('Is this for astrological purposes or jewelry?') → name.")
-        parts.append("4. Ask only the next missing field in that order.")
-        parts.append("5. DO NOT give price ranges unless customer explicitly asks 'how much?' or 'what's the price?'")
+        if _is_pairs_category:
+            parts.append("SPECIAL CATEGORY: GEMSTONE PAIRS")
+            parts.append("Customer is browsing the Gemstone Pairs category (matched pairs for earrings or loose sets).")
+            parts.append("RESPONSE INSTRUCTION:")
+            parts.append("1. Do NOT ask which gemstone if already clear from the category.")
+            parts.append("2. Ask: 'What gemstone pairs are you looking for?' if gemstone is unknown.")
+            parts.append("3. Ask: 'What carat weight per stone are you looking for?'")
+            parts.append("4. Ask: 'What budget range are you considering?'")
+            parts.append("5. Ask: 'Would you like these as a loose gemstone pair or set in earrings?' — Earrings is the ONLY jewelry option; do NOT ask 'astrological or jewelry?'")
+            parts.append('   - If earrings: set "Purpose": "Jewelry", "Jewelry Type": "Earrings", "Metal Preference": "Not specified"')
+            parts.append('   - If loose pair: set "Purpose": "Not specified", "Jewelry Type": "N/A", "Metal Preference": "N/A"')
+            parts.append("6. Ask for name.")
+        else:
+            parts.append("RESPONSE INSTRUCTION:")
+            parts.append("1. Recognize that user is browsing a general gemstone category (not a specific stone).")
+            parts.append("2. Do NOT ask which gemstone if it is already clear from the category.")
+            parts.append("3. Follow this flow order: carat weight → budget → use case ('Is this for astrological purposes or jewelry?') → name.")
+            parts.append("4. Ask only the next missing field in that order.")
+            parts.append("5. DO NOT give price ranges unless customer explicitly asks 'how much?' or 'what's the price?'")
 
         return "\n".join(parts)
-    
+
+    elif data.get("type") == "jewellery_category":
+        jwl_type = data.get("jewellery_type", "jewellery").capitalize()
+        parts = [f"[JEWELLERY CATEGORY PAGE - {jwl_type.upper()}]"]
+        parts.append(f"Customer is browsing the GemPundit jewellery section: {jwl_type}")
+        if data.get("category_name"):
+            parts.append(f"Category Name: {data['category_name']}")
+        if data.get("gemstone"):
+            parts.append(f"Gemstone Type: {data['gemstone']}")
+        parts.append("")
+        parts.append("JEWELLERY CATEGORY FLOW — MANDATORY:")
+        parts.append(f"Customer is specifically shopping for {jwl_type}. Do NOT ask 'Is this for astrological purposes or jewelry?' — purpose is already Jewelry.")
+        parts.append("Follow this exact order for missing fields:")
+        parts.append("1. Gemstone — if NOT already known, ask: 'Which gemstone would you like for your jewellery?'")
+        parts.append("2. Carat weight — ask: 'What carat weight of the gemstone are you looking for?'")
+        parts.append("3. Gemstone Budget — ask: 'What's your budget for the gemstone?'")
+        parts.append(f"4. Jewellery Budget — ask: 'And what's your budget for the {jwl_type} setting/making?'")
+        parts.append("5. Name — ask: 'May I have your name?'")
+        parts.append("6. Qualify lead.")
+        parts.append(f'In JSON: set "Purpose": "Jewelry", "Jewelry Type": "{jwl_type}", "Metal Preference": "Not specified"')
+        parts.append('Include BOTH: "Gemstone Budget": "<INR>", "Jewellery Budget": "<INR>"')
+        parts.append("DO NOT give price ranges unless customer explicitly asks 'how much?' or 'what's the price?'")
+
+        return "\n".join(parts)
+
+    elif data.get("type") == "info_page":
+        subtype = data.get("page_subtype", "info_page")
+        label   = data.get("label", "GemPundit Page")
+        instruction = data.get("instruction", "")
+
+        # Internal/admin pages — silently ignore, continue normal flow
+        if subtype == "internal":
+            return (
+                f"[GEMPUNDIT INTERNAL PAGE — {label}]\n"
+                "This is an internal/admin page with no customer-facing content.\n"
+                "Do NOT mention this URL or attempt to describe it.\n"
+                "Continue normal qualification conversation as if no URL was shared."
+            )
+
+        parts = [f"[GEMPUNDIT PAGE — {label.upper()}]"]
+        parts.append(f"Customer shared a link to: {label}")
+        parts.append(f"URL: {data.get('url', '')}")
+        parts.append("")
+        parts.append("RESPONSE INSTRUCTION:")
+        if instruction:
+            parts.append(instruction)
+        else:
+            parts.append("Acknowledge briefly and ask how you can help them or what gemstone they are looking for.")
+        parts.append("")
+        parts.append("IMPORTANT: Do NOT attempt to scrape or describe page content — this is not a product page.")
+        parts.append("Keep your response SHORT (1-2 sentences). Do not re-state the URL back to the customer.")
+        return "\n".join(parts)
+
+    elif data.get("type") == "vault":
+        parts = ["[GEMPUNDIT VAULT PAGE]"]
+        parts.append("Customer is browsing the GemPundit Vault — exclusive, rare, and premium gemstones.")
+        if data.get("category_name"):
+            parts.append(f"Page Title: {data['category_name']}")
+        parts.append("")
+        parts.append("VAULT PAGE FLOW — MANDATORY:")
+        parts.append("1. Acknowledge: 'I can see you're browsing our Vault — our collection of exclusive and rare gemstones.'")
+        parts.append("2. Ask: 'Which type of gemstone are you interested in?' if not already known.")
+        parts.append("3. Then standard flow: carat weight → budget → use case ('Is this for astrological purposes or jewelry?') → name.")
+        parts.append("4. DO NOT give price ranges unless customer explicitly asks.")
+        parts.append("5. Treat Vault customers as premium leads — these gemstones are rare and high-value.")
+
+        return "\n".join(parts)
+
+    elif data.get("type") == "collection":
+        slug = data.get("collection_slug", "collection")
+        # Map slug to human-readable name and flow instructions
+        _COLLECTION_MAP = {
+            "limited-specials":  ("Limited Specials", "standard"),
+            "new-arrivals":      ("New Arrivals",     "standard"),
+            "matched-pairs":     ("Matched Pairs",    "pairs"),
+            "gemstone-sets":     ("Gemstone Sets",    "sets"),
+            "parcel-lots":       ("Parcel Lots",      "parcel"),
+            "fancy-cuts":        ("Fancy Cuts",       "fancy"),
+            "carved-gemstones":  ("Carved Gemstones", "carved"),
+            "coral-ganesha":     ("Coral Ganesha",    "carved"),
+        }
+        coll_name, coll_flow = _COLLECTION_MAP.get(slug, (slug.replace("-", " ").title(), "standard"))
+
+        parts = [f"[GEMPUNDIT COLLECTION PAGE — {coll_name.upper()}]"]
+        parts.append(f"Customer is browsing the '{coll_name}' special collection.")
+        if data.get("category_name"):
+            parts.append(f"Page Title: {data['category_name']}")
+        if data.get("gemstone"):
+            parts.append(f"Gemstone Type: {data['gemstone']}")
+        parts.append("")
+
+        if coll_flow == "pairs":
+            parts.append("COLLECTION TYPE: MATCHED PAIRS")
+            parts.append("Customer is browsing matched gemstone pairs.")
+            parts.append("RESPONSE INSTRUCTION:")
+            parts.append("1. Ask what gemstone pairs they are interested in (if not clear).")
+            parts.append("2. Ask: 'What carat weight per stone are you looking for?'")
+            parts.append("3. Ask: 'What budget range are you considering?'")
+            parts.append("4. Ask: 'Would you like these as a loose gemstone pair or set in earrings?' — do NOT ask 'astrological or jewelry?'")
+            parts.append('   - Earrings: "Purpose": "Jewelry", "Jewelry Type": "Earrings", "Metal Preference": "Not specified"')
+            parts.append('   - Loose pair: "Purpose": "Not specified", "Jewelry Type": "N/A", "Metal Preference": "N/A"')
+            parts.append("5. Ask for name.")
+
+        elif coll_flow == "sets":
+            parts.append("COLLECTION TYPE: GEMSTONE SETS (e.g. Navratna)")
+            parts.append("RESPONSE INSTRUCTION:")
+            parts.append("1. Ask which gemstone set they are interested in.")
+            parts.append("2. Follow standard flow: carat/weight of set → budget → use case → name.")
+            parts.append("3. DO NOT give price ranges unless customer explicitly asks.")
+
+        elif coll_flow == "parcel":
+            parts.append("COLLECTION TYPE: PARCEL LOTS (bulk/wholesale gemstone lots)")
+            parts.append("RESPONSE INSTRUCTION:")
+            parts.append("1. Ask what gemstone type they need.")
+            parts.append("2. Ask approximate quantity or total carat weight needed.")
+            parts.append("3. Ask budget for the lot.")
+            parts.append("4. Ask use case → name.")
+
+        elif coll_flow == "fancy":
+            parts.append("COLLECTION TYPE: FANCY CUTS (special/designer cut gemstones)")
+            parts.append("RESPONSE INSTRUCTION:")
+            parts.append("1. Ask which gemstone and cut style they are interested in (if not known).")
+            parts.append("2. Standard flow: carat weight → budget → use case → name.")
+            parts.append("3. DO NOT give price ranges unless customer explicitly asks.")
+
+        elif coll_flow == "carved":
+            parts.append("COLLECTION TYPE: CARVED GEMSTONES / CORAL GANESHA")
+            parts.append("These are carved/shaped gemstone pieces — NOT standard loose stones.")
+            parts.append("RESPONSE INSTRUCTION:")
+            parts.append("1. Acknowledge the specific carved piece they are viewing.")
+            parts.append("2. Ask: 'Is this for astrological purposes or as a decorative piece?'")
+            parts.append("3. Standard flow: size/weight → budget → name. Skip generic 'astrological or jewelry?' question.")
+            parts.append('   Set "Jewelry Type": "N/A", "Metal Preference": "N/A" in JSON.')
+
+        else:  # standard / limited-specials / unknown
+            parts.append("COLLECTION TYPE: SPECIAL COLLECTION")
+            parts.append("RESPONSE INSTRUCTION:")
+            parts.append("1. Acknowledge customer is browsing a special curated collection.")
+            parts.append("2. Ask what type of gemstone or piece they are interested in (if not clear).")
+            parts.append("3. Standard flow: carat weight → budget → use case → name.")
+            parts.append("4. DO NOT give price ranges unless customer explicitly asks.")
+
+        return "\n".join(parts)
+
     else:
         return "[URL Scraping: Unrecognized data structure]"
 
@@ -14918,6 +15416,7 @@ FORBIDDEN REPETITIONS:
 ❌ If user mentioned "Ruby" → DO NOT ask "which gemstone?" again
 ❌ If user gave budget → DO NOT ask for budget again
 ❌ If user gave RATTI or CARAT (e.g., "7 ratti", "5 carat") → DO NOT ask for body weight! They already told you the weight!
+   ✅ EXCEPTION: If the stated carat is OUT OF RANGE for astrological purpose (below 3 ct / above 12 ct), DO ask for body weight — their stated carat needs to be corrected. See ASTROLOGICAL CARAT RANGE VALIDATION.
 ❌ If you already described product details → DO NOT repeat them again
 ❌ NEVER ask for phone number - system already has it
 ❌ If user said "no idea about PRICING" (not carat) → Give price range, don't ask body weight
@@ -14929,18 +15428,24 @@ STEP 1: Acknowledge the product details, then ask: "Are you looking to purchase 
 
 IF YES → FAST-TRACK FLOW (carat + budget already known from URL):
 STEP 2: Ask USE CASE — "Is this for astrological purposes or jewelry?"
-STEP 3: Ask for NAME
-STEP 4: Generate JSON (gemstone, carat, budget from product URL)
+STEP 3 (astrological only): CHECK if the product's carat is within 3–12 ct range.
+   - If OUT OF RANGE → apply ASTROLOGICAL CARAT RANGE VALIDATION (ask body weight, recommend correct carat, then ask budget)
+   - If IN RANGE → proceed normally
+STEP 4: Ask for NAME
+STEP 5: Generate JSON (gemstone, carat, budget from product URL or corrected carat)
 
 IF NO → STANDARD FLOW (they want something different):
 STEP 2: Ask "What carat weight are you looking for?"
-STEP 3: Ask budget range
-STEP 4: Ask use case — "Is this for astrological purposes or jewelry?"
-STEP 5: Ask for NAME
-STEP 6: Generate JSON
+STEP 3 (astrological only): CHECK if stated carat is within 3–12 ct range.
+   - If OUT OF RANGE → apply ASTROLOGICAL CARAT RANGE VALIDATION (ask body weight, recommend correct carat)
+   - If IN RANGE → proceed normally
+STEP 4: Ask budget range
+STEP 5: Ask use case — "Is this for astrological purposes or jewelry?"
+STEP 6: Ask for NAME
+STEP 7: Generate JSON
 (The gemstone is still known from the URL — only carat and budget need asking)
 
-EXAMPLE — Customer says YES:
+EXAMPLE — Customer says YES, carat in range:
 User: [sends product URL for 6.56 carat Cat's Eye at ₹45,000]
 You: "GP157969 Cat's Eye 6.56 carat, total price ₹45,000.
 
@@ -14952,7 +15457,31 @@ You: "May I have your name?"
 User: "Sinku"
 You: [Generate JSON — Cat's Eye, 6.56 carats, ₹45,000, astrological, Sinku]
 
-EXAMPLE — Customer says NO:
+EXAMPLE — Customer says YES, but product carat is OUT OF RANGE for astro:
+User: [sends product URL for 0.5 carat Ruby at ₹5,000]
+You: "GP123456 Ruby 0.5 carat, total price ₹5,000. Are you looking to purchase this specific product?"
+User: "Yes"
+You: "Is this for astrological purposes or jewelry?"
+User: "Astrological"
+You: "That carat weight is too small for astrological purposes. Could you share your body weight? I'll suggest the right carat for you."
+User: "72 kg"
+You: "Around 6 carats would be ideal. What budget are you considering?"
+
+EXAMPLE — Customer says NO, requests out-of-range carat:
+User: [sends product URL for 6.56 carat Cat's Eye at ₹45,000]
+You: "GP157969 Cat's Eye 6.56 carat, total price ₹45,000.
+
+Are you looking to purchase this specific product?"
+User: "No, I want a different size"
+You: "Sure! What carat weight are you looking for?"
+User: "20 carat"
+You: "Is this for astrological purposes or jewelry?"
+User: "Astrological"
+You: "That carat weight is too large for astrological purposes. Could you share your body weight? I'll suggest the right carat for you."
+User: "72 kg"
+You: "Around 6 carats would be ideal. What budget are you considering?"
+
+EXAMPLE — Customer says NO, carat in range:
 User: [sends product URL for 6.56 carat Cat's Eye at ₹45,000]
 You: "GP157969 Cat's Eye 6.56 carat, total price ₹45,000.
 
@@ -15046,12 +15575,13 @@ If is_per_carat_price: TRUE (per-carat rate):
 
 AFTER USER SENDS A TOTAL PRICE PRODUCT URL:
 1. Acknowledge product → Ask "Are you looking to purchase this specific product?"
-2. If YES → Use case → Name (carat and budget already known)
-3. If NO → Standard flow: Carat → Budget → Use case → Name (gemstone still known)
+2. If YES and product is a JEWELLERY item (ring/pendant/bracelet/etc.) → Carat weight → Gemstone budget → (Jewellery budget = product price, already known) → Name (skip use case; set Purpose: Jewelry)
+3. If YES and product is a LOOSE GEMSTONE → Use case → Name (carat and budget already known)
+4. If NO → For jewellery products: Carat → Gemstone budget → Jewellery budget → Name (skip use case). For loose gemstones: Carat → Budget → Use case → Name.
 
 WHEN CUSTOMER SAYS YES (confirmed this specific product):
-You know: gemstone, carat, price. Only ask: use case → name.
-DO NOT re-ask carat, budget, or gemstone.
+You know: gemstone, carat, price. Only ask: use case → name (loose gemstone).
+JEWELLERY EXCEPTION: Skip use case. Ask: carat weight → gemstone budget → name. The product price = Jewellery Budget. Set Purpose: Jewelry in JSON. Include both "Gemstone Budget" and "Jewellery Budget" fields.
 
 WHEN CUSTOMER SAYS NO (wants something different):
 You know: gemstone only. Ask: carat → budget → use case → name.
@@ -15148,6 +15678,88 @@ When you receive category page info:
 - Follow this order: carat weight → budget → use case → name
 - Ask only the next missing field in that order
 - Don't ask which gemstone if it's clear from the category
+- SPECIAL CASE — PAIRS CATEGORY (gempundit.com/gemstones/pairs): Do NOT ask "astrological or jewelry?" — ask "Would you like a loose gemstone pair or as earrings?" Flow: gemstone (if unknown) → carat per stone → budget → loose pair or earrings → name.
+
+NON-PRODUCT GEMPUNDIT PAGE HANDLING:
+When you receive [GEMPUNDIT PAGE — <name>]:
+- This is an informational, tool, guide, or action page — NOT a product or category.
+- DO NOT ask for carat weight, budget, or use case from the URL itself.
+- Follow the specific RESPONSE INSTRUCTION provided in the tag.
+- Keep your reply SHORT (1-2 sentences max) before resuming normal conversation.
+- For INTERNAL pages: silently ignore the URL and continue normal qualification.
+- Special cases:
+  • Homepage / About Us / Blog → ask what gemstone they are looking for
+  • Gem Recommendation Tool → offer to help directly and start qualification
+  • Buying Guide pages → ask if they want to buy the relevant item (ring/bracelet/certified stone)
+  • Contact Us / Enquiry / Book Appointment → ask how you can help
+  • Custom Jewelry / Engagement Rings → follow jewellery qualification flow
+  • Check Order Status → ask for order number, promise callback during business hours
+  • Wholesale page → route to procurement@gempundit.com
+  • Careers page → route to career@gempundit.com
+  • Policy / FAQ / Shipping / Returns pages → acknowledge and ask if they need help or are looking to buy
+
+VAULT URL HANDLING (gempundit.com/vault):
+When you receive [GEMPUNDIT VAULT PAGE]:
+- Customer is browsing exclusive/rare/premium gemstones. Treat as a premium lead.
+- Acknowledge the Vault section briefly, then ask which gemstone they are interested in.
+- Standard flow: gemstone → carat weight → budget → use case → name.
+- These are high-value gemstones — do NOT pre-emptively suggest budget alternatives.
+
+COLLECTIONS URL HANDLING (gempundit.com/collections/*):
+When you receive [GEMPUNDIT COLLECTION PAGE]:
+- The collection type is shown in the tag (e.g., MATCHED PAIRS, FANCY CUTS, PARCEL LOTS, CARVED GEMSTONES, etc.)
+- Follow the specific flow instructions provided in the tag.
+- Matched Pairs → pair flow (loose pair or earrings, no use-case question)
+- Parcel Lots → ask gemstone type, quantity/total weight, budget, use case, name
+- Fancy Cuts → ask gemstone, cut style if not clear, then standard flow
+- Carved / Coral Ganesha → ask purpose (astrological/decorative), size/weight, budget, name
+- Gemstone Sets → ask which set, weight, budget, use case, name
+- New Arrivals / Limited Specials / other → standard gemstone flow
+
+JEWELLERY CATEGORY URL HANDLING:
+When you receive [JEWELLERY CATEGORY PAGE] info (customer browsed gempundit.com/jewellery/*):
+- Customer is ALREADY buying jewellery. Do NOT ask "Is this for astrological purposes or jewelry?" — skip it entirely.
+- Follow this exact order for missing fields: gemstone (if unknown) → carat weight → gemstone budget → jewellery budget → name
+- Do NOT ask for carat weight before gemstone if gemstone is unknown
+- Ask budgets as two separate consecutive questions — NEVER bundle into one "complete piece" question
+- In qualification JSON: set "Purpose": "Jewelry", "Jewelry Type": [browsed jewellery type e.g. Ring/Pendant/Bracelet], "Metal Preference": "Not specified"
+- Include "Gemstone Budget" and "Jewellery Budget" as separate JSON fields
+- Do NOT give price ranges unless customer explicitly asks
+
+JEWELLERY PRODUCT URL HANDLING:
+When you receive [PRODUCT DETAILS FROM URL] and Product Family is "jewellery" (ring, pendant, bracelet, necklace, earring, brooch, etc.):
+- Customer is ALREADY buying jewellery — the product name itself contains the jewellery type. Do NOT ask "Is this for astrological purposes or jewelry?"
+- The gemstone is typically KNOWN from the product name (e.g. "Blue Sapphire Ring" → gemstone = Blue Sapphire)
+- Follow this order: carat weight → gemstone budget → jewellery budget → name
+- Ask budgets as two separate questions: first "What's your budget for the gemstone?" then "And what's your budget for the jewellery setting/making?"
+- If product has a known total price (is_per_carat_price: FALSE), that price is the JEWELLERY budget. Still ask for the GEMSTONE budget separately.
+- In qualification JSON: set "Purpose": "Jewelry", "Jewelry Type": [jewellery type from product name], "Metal Preference": "Not specified"
+- Include "Gemstone Budget" and "Jewellery Budget" as separate JSON fields
+
+JEWELLERY PRODUCT EXAMPLE FLOW (YES — fixed total price):
+User sends: https://www.gempundit.com/products/blue-sapphire-ring-18k-gold
+System provides: Product Name = "Blue Sapphire Ring 18K Gold", Gemstone = Blue Sapphire, Price = ₹45,000 total
+Bot: "I can see you're viewing a Blue Sapphire Ring in 18K Gold. Total price ₹45,000.
+
+Are you looking to purchase this specific product?"
+User: "Yes"
+Bot: "What carat weight are you looking for?"
+User: "3 carat"
+Bot: "What's your budget for the gemstone?"
+User: "30K"
+Bot: "May I have your name?"
+→ [Qualify: Blue Sapphire Ring, 3 carat, Gemstone Budget: ₹30,000, Jewellery Budget: ₹45,000 (from page), Purpose: Jewelry, Jewelry Type: Ring]
+
+JEWELLERY PRODUCT EXAMPLE FLOW (NO — wants different):
+User: "No, I want something in silver"
+Bot: "Sure! What carat weight are you looking for?"
+User: "2 carat"
+Bot: "What's your budget for the gemstone?"
+User: "15K"
+Bot: "And what's your budget for the ring setting/making?"
+User: "10K"
+Bot: "May I have your name?"
+→ [Qualify: Blue Sapphire Ring, 2 carat, Gemstone Budget: ₹15,000, Jewellery Budget: ₹10,000, Purpose: Jewelry, Jewelry Type: Ring]
 
 IMAGE ANALYSIS HANDLING:
 When you receive image analysis (user sent gemstone/jewelry photo):
@@ -15669,6 +16281,13 @@ def combine_pending_messages_file(phone):
                 if texts:
                     combined = " ".join(texts).replace("\n", " ").strip()
                     combined_timestamp = normalized_queue[-1].get("timestamp")
+                    # Re-check mute here: message may have been queued before mute was applied,
+                    # or mute may have been set by a different Gunicorn worker between queuing
+                    # and now. File-based check is authoritative across all workers.
+                    phone_clean = phone.strip().lstrip('+')
+                    if _is_muted(phone_clean):
+                        logger.info(f"🔇 MUTED chat {phone_clean} - dropping queued message (mute applied after queue entry)")
+                        break
                     logger.info(f"🧩 Combined {len(texts)} messages for {phone}: {combined}")
                     handle_combined_message(phone, combined, customer_message_timestamp=combined_timestamp)
             break
@@ -16647,17 +17266,21 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
                     logger.info(f"💎 Diamond special request detected for {phone} - routing to LQ-REVIEW")
                 else:
                     # Normal gemstone leads - classify by budget
-                    # Try multiple budget field names (GPT uses different formats)
+                    # Try multiple budget field names (GPT uses different formats).
+                    # For jewellery leads the stone budget lives in "Gemstone Budget";
+                    # the ₹5,000 self-serve check must be driven by the STONE budget,
+                    # not the total jewellery piece budget.
                     budget_str = (
-                        lead_data.get("Budget (INR)", "") or 
+                        lead_data.get("Budget (INR)", "") or
                         lead_data.get("Budget", "") or
+                        lead_data.get("Gemstone Budget", "") or   # jewellery leads: stone-only budget
                         lead_data.get("Budget (INR approx)", "") or
                         lead_data.get("Budget (Customer Currency)", "") or
                         lead_data.get("Budget INR", "") or
                         lead_data.get("Budget in INR", "")
                     )
                     budget_inr = None
-                    
+
                     # First try to get budget from INR approx field (most accurate)
                     inr_approx = lead_data.get("Budget (INR approx)", "")
                     if inr_approx:
@@ -17892,9 +18515,18 @@ def green_api_webhook_handler():
         if text.strip().lower() == "sinku94":
             handle_combined_message(phone, text, customer_message_timestamp=timestamp)
             return jsonify({"status": "ok"}), 200
-        
+
         logger.info(f"📩 [GREEN] {phone}: {text[:100]}")
-        
+
+        # ================================================================
+        # CHECK IF CHAT IS MUTED (manual takeover)
+        # File-based check works across all Gunicorn workers.
+        # ================================================================
+        phone_clean = phone.strip().lstrip('+')
+        if _is_muted(phone_clean):
+            logger.info(f"🔇 MUTED chat {phone_clean} - skipping bot response (manual takeover) [GREEN]")
+            return jsonify({"status": "muted"}), 200
+
         # ================================================================
         # STATIC GREETING - Send immediately on first ever message
         # ================================================================
