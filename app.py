@@ -1,12 +1,14 @@
 import os
 import json
 import time
+import copy
 import uuid
 import datetime
 import traceback
 import logging
 import threading
 import subprocess
+import httpx
 from contextlib import contextmanager
 from threading import Timer
 from concurrent.futures import ThreadPoolExecutor
@@ -21,7 +23,7 @@ import random
 import string
 from pytz import timezone as pytz_timezone, utc
 from datetime import datetime as dt
-from supabase import create_client, Client as SupabaseClient
+from supabase import create_client, Client as SupabaseClient, ClientOptions as SupabaseClientOptions
 
 # Optional: Google Sheets integration (pip install gspread google-auth)
 try:
@@ -69,10 +71,33 @@ GRAPH_BASE = "https://graph.facebook.com/v21.0"
 # === SUPABASE CONFIG ===
 SUPABASE_URL = os.getenv("SUPABASE_URL", "https://rvagurhdqcdeoezlkell.supabase.co")
 SUPABASE_KEY = os.getenv("SUPABASE_KEY", "")
+SUPABASE_POSTGREST_TIMEOUT = float(os.getenv("SUPABASE_POSTGREST_TIMEOUT", "20"))
+SUPABASE_HTTP_CONNECT_TIMEOUT = float(os.getenv("SUPABASE_HTTP_CONNECT_TIMEOUT", "5"))
+SUPABASE_HTTP_WRITE_TIMEOUT = float(os.getenv("SUPABASE_HTTP_WRITE_TIMEOUT", "10"))
+SUPABASE_HTTP_POOL_TIMEOUT = float(os.getenv("SUPABASE_HTTP_POOL_TIMEOUT", "5"))
+SUPABASE_HTTP2_ENABLED = os.getenv("SUPABASE_HTTP2_ENABLED", "false").lower() == "true"
 supabase: SupabaseClient = None
 if SUPABASE_URL and SUPABASE_KEY:
     try:
-        supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
+        supabase_http_client = httpx.Client(
+            http2=SUPABASE_HTTP2_ENABLED,
+            timeout=httpx.Timeout(
+                connect=SUPABASE_HTTP_CONNECT_TIMEOUT,
+                read=SUPABASE_POSTGREST_TIMEOUT,
+                write=SUPABASE_HTTP_WRITE_TIMEOUT,
+                pool=SUPABASE_HTTP_POOL_TIMEOUT,
+            ),
+            limits=httpx.Limits(max_keepalive_connections=20, max_connections=100),
+            follow_redirects=True,
+        )
+        supabase = create_client(
+            SUPABASE_URL,
+            SUPABASE_KEY,
+            options=SupabaseClientOptions(
+                postgrest_client_timeout=SUPABASE_POSTGREST_TIMEOUT,
+                httpx_client=supabase_http_client,
+            ),
+        )
         logging.info("✅ Supabase client initialized successfully")
     except Exception as e:
         logging.error(f"❌ Failed to initialize Supabase client: {e}")
@@ -5482,6 +5507,50 @@ Bot: "Is this for astrological purposes or jewelry?"
 Basra pearl is a precious pearl, not semi precious.
 IMPORTANT: Do NOT mention body weight or calculations to customer. Do not say "Based on your body weight" or explain how you calculated. Just state the recommended carat.
 
+⚠️ ASTROLOGICAL CARAT RANGE VALIDATION — CRITICAL:
+This rule applies whenever a carat weight is determined for an ASTROLOGICAL purpose — regardless of HOW the carat was obtained:
+- Customer stated it directly ("I want 2 carat Blue Sapphire for astrology")
+- Customer requested options with a specific carat ("share 31 carat options under 8k")
+- Carat came from a product URL the customer is considering for astrological use
+- Carat came from a "No, I want a different size" response in the product URL flow
+
+Valid range: 3 carats to 12 carats (≈ 3.3 ratti to 13.2 ratti)
+- Below 3 carats (or below 3.3 ratti): TOO SMALL for astrological use
+- Above 12 carats (or above 13.2 ratti): TOO LARGE for astrological use
+
+WHEN THE CARAT IS OUT OF RANGE (astrological only):
+1. DO NOT share the requested options, products, or price ranges for that out-of-range carat.
+2. Gently inform them in ONE short sentence: "That carat weight is [too small / too large] for astrological purposes."
+3. IMMEDIATELY follow up: "Could you share your body weight? I'll suggest the right carat for you."
+4. Once they provide body weight, calculate using the standard formula above and recommend the correct carat — without sharing the formula.
+5. If the customer has ALREADY provided body weight earlier in the conversation, calculate directly. Do NOT ask again.
+
+This rule OVERRIDES the FORBIDDEN REPETITIONS "do not ask for body weight if carat was given" rule — the stated carat is outside the valid astrological range and must be corrected for the customer's benefit.
+
+DOES NOT APPLY TO:
+- Jewelry purpose (any carat is acceptable for jewelry)
+- Investment or Collection purpose
+- Cases where purpose is not yet known (ask purpose first; apply this check only after confirming astrological intent)
+
+EXAMPLES:
+
+Customer direct statement:
+Customer: "I want 1 carat Blue Sapphire for astrology"
+Bot: "That carat weight is too small for astrological purposes. Could you share your body weight? I'll suggest the right carat for you."
+
+Customer requests options:
+Customer: "Share 31 carat Yellow Sapphire options under 8k for astro"
+Bot: "That carat weight is too large for astrological purposes. Could you share your body weight? I'll suggest the right carat for you."
+
+Product URL (YES flow — carat from URL is out of range):
+User: [sends URL for 0.5 carat Ruby] → confirms astrological → Bot: "That carat weight is too small for astrological purposes. Could you share your body weight? I'll suggest the right carat for you."
+
+Product URL (NO flow — customer's requested carat is out of range):
+User: "No, I want 20 carat" (astrological) → Bot: "That carat weight is too large for astrological purposes. Could you share your body weight? I'll suggest the right carat for you."
+
+After body weight provided:
+Customer: "My weight is 70 kg" → Bot: "Around 6 carats would be ideal. What budget are you considering?"
+
 PRICE QUERY HANDLING (CRITICAL):
 
 📊 COMPREHENSIVE GEMSTONE PRICE REFERENCE:
@@ -7403,6 +7472,23 @@ def _history_to_model_messages(history):
     return model_messages
 
 
+def _coerce_history_list(history_value):
+    if isinstance(history_value, list):
+        return history_value
+
+    if isinstance(history_value, str):
+        history_text = history_value.strip()
+        if not history_text:
+            return []
+        try:
+            parsed_history = json.loads(history_text)
+        except json.JSONDecodeError:
+            return []
+        return parsed_history if isinstance(parsed_history, list) else []
+
+    return []
+
+
 def _load_history_record(phone):
     variants = _phone_lookup_variants(phone)
     if not variants:
@@ -7413,16 +7499,11 @@ def _load_history_record(phone):
             result = supabase.table("conversation_history").select("phone, last_message_time, history").eq("phone", variant).execute()
             if result.data and len(result.data) > 0:
                 row = result.data[0]
-                history = row.get("history", [])
-                if isinstance(history, str):
-                    try:
-                        history = json.loads(history) if history else []
-                    except json.JSONDecodeError:
-                        history = []
+                history = _coerce_history_list(row.get("history"))
                 return {
                     "phone": row.get("phone", variant),
                     "last_message_time": row.get("last_message_time", ""),
-                    "history": history if isinstance(history, list) else [],
+                    "history": history,
                 }
         return None
 
@@ -8136,12 +8217,7 @@ def _load_last_customer_activity_map():
                 if not phone_clean:
                     continue
 
-                history = row.get("history", [])
-                if isinstance(history, str):
-                    try:
-                        history = json.loads(history) if history else []
-                    except json.JSONDecodeError:
-                        history = []
+                history = _coerce_history_list(row.get("history"))
 
                 last_customer_ts = _last_customer_history_timestamp(
                     history,
@@ -12198,6 +12274,8 @@ def log_lead(phone, data):
             f.write(json.dumps(entry, ensure_ascii=False) + "\n")
         logger.info(f"🧾 Lead logged to file for {phone}: {json.dumps(data, ensure_ascii=False)}")
 
+    _invalidate_cached_lead_records()
+
     # Mirror to Google Sheet (non-blocking, errors suppressed inside)
     lead_type_label = data.get("Qualification Decision", "qualified")
     append_lead_to_gsheet(phone_normalized, data, lead_type_label)
@@ -12251,6 +12329,8 @@ def log_disqualified_lead(phone, data):
         with open(DISQUALIFIED_LEAD_LOG, "a", encoding="utf-8") as f:
             f.write(json.dumps(entry, ensure_ascii=False) + "\n")
         logger.info(f"🚫 Disqualified lead logged to file for {phone}")
+
+    _invalidate_cached_lead_records()
 
     # Mirror to Google Sheet (non-blocking, errors suppressed inside)
     lead_type_label = data.get("Qualification Decision", "disqualified")
@@ -15311,6 +15391,7 @@ FORBIDDEN REPETITIONS:
 ❌ If user mentioned "Ruby" → DO NOT ask "which gemstone?" again
 ❌ If user gave budget → DO NOT ask for budget again
 ❌ If user gave RATTI or CARAT (e.g., "7 ratti", "5 carat") → DO NOT ask for body weight! They already told you the weight!
+   ✅ EXCEPTION: If the stated carat is OUT OF RANGE for astrological purpose (below 3 ct / above 12 ct), DO ask for body weight — their stated carat needs to be corrected. See ASTROLOGICAL CARAT RANGE VALIDATION.
 ❌ If you already described product details → DO NOT repeat them again
 ❌ NEVER ask for phone number - system already has it
 ❌ If user said "no idea about PRICING" (not carat) → Give price range, don't ask body weight
@@ -15322,18 +15403,24 @@ STEP 1: Acknowledge the product details, then ask: "Are you looking to purchase 
 
 IF YES → FAST-TRACK FLOW (carat + budget already known from URL):
 STEP 2: Ask USE CASE — "Is this for astrological purposes or jewelry?"
-STEP 3: Ask for NAME
-STEP 4: Generate JSON (gemstone, carat, budget from product URL)
+STEP 3 (astrological only): CHECK if the product's carat is within 3–12 ct range.
+   - If OUT OF RANGE → apply ASTROLOGICAL CARAT RANGE VALIDATION (ask body weight, recommend correct carat, then ask budget)
+   - If IN RANGE → proceed normally
+STEP 4: Ask for NAME
+STEP 5: Generate JSON (gemstone, carat, budget from product URL or corrected carat)
 
 IF NO → STANDARD FLOW (they want something different):
 STEP 2: Ask "What carat weight are you looking for?"
-STEP 3: Ask budget range
-STEP 4: Ask use case — "Is this for astrological purposes or jewelry?"
-STEP 5: Ask for NAME
-STEP 6: Generate JSON
+STEP 3 (astrological only): CHECK if stated carat is within 3–12 ct range.
+   - If OUT OF RANGE → apply ASTROLOGICAL CARAT RANGE VALIDATION (ask body weight, recommend correct carat)
+   - If IN RANGE → proceed normally
+STEP 4: Ask budget range
+STEP 5: Ask use case — "Is this for astrological purposes or jewelry?"
+STEP 6: Ask for NAME
+STEP 7: Generate JSON
 (The gemstone is still known from the URL — only carat and budget need asking)
 
-EXAMPLE — Customer says YES:
+EXAMPLE — Customer says YES, carat in range:
 User: [sends product URL for 6.56 carat Cat's Eye at ₹45,000]
 You: "GP157969 Cat's Eye 6.56 carat, total price ₹45,000.
 
@@ -15345,7 +15432,31 @@ You: "May I have your name?"
 User: "Sinku"
 You: [Generate JSON — Cat's Eye, 6.56 carats, ₹45,000, astrological, Sinku]
 
-EXAMPLE — Customer says NO:
+EXAMPLE — Customer says YES, but product carat is OUT OF RANGE for astro:
+User: [sends product URL for 0.5 carat Ruby at ₹5,000]
+You: "GP123456 Ruby 0.5 carat, total price ₹5,000. Are you looking to purchase this specific product?"
+User: "Yes"
+You: "Is this for astrological purposes or jewelry?"
+User: "Astrological"
+You: "That carat weight is too small for astrological purposes. Could you share your body weight? I'll suggest the right carat for you."
+User: "72 kg"
+You: "Around 6 carats would be ideal. What budget are you considering?"
+
+EXAMPLE — Customer says NO, requests out-of-range carat:
+User: [sends product URL for 6.56 carat Cat's Eye at ₹45,000]
+You: "GP157969 Cat's Eye 6.56 carat, total price ₹45,000.
+
+Are you looking to purchase this specific product?"
+User: "No, I want a different size"
+You: "Sure! What carat weight are you looking for?"
+User: "20 carat"
+You: "Is this for astrological purposes or jewelry?"
+User: "Astrological"
+You: "That carat weight is too large for astrological purposes. Could you share your body weight? I'll suggest the right carat for you."
+User: "72 kg"
+You: "Around 6 carats would be ideal. What budget are you considering?"
+
+EXAMPLE — Customer says NO, carat in range:
 User: [sends product URL for 6.56 carat Cat's Eye at ₹45,000]
 You: "GP157969 Cat's Eye 6.56 carat, total price ₹45,000.
 
@@ -19596,8 +19707,57 @@ def dashboard_format_lead(lead_record, index):
         "disqualification_reason": ld.get("Disqualification Reason", ""),
     }
 
+LEADS_CACHE_TTL_SECONDS = float(os.getenv("LEADS_CACHE_TTL_SECONDS", "15"))
+_leads_cache = {}
+_leads_cache_lock = threading.Lock()
+
+
+def _clone_lead_records(records):
+    return copy.deepcopy(records)
+
+
+def _get_cached_lead_records(filepath):
+    if LEADS_CACHE_TTL_SECONDS <= 0:
+        return None
+
+    with _leads_cache_lock:
+        cache_entry = _leads_cache.get(filepath)
+        if not cache_entry:
+            return None
+
+        if time.time() - cache_entry["cached_at"] > LEADS_CACHE_TTL_SECONDS:
+            _leads_cache.pop(filepath, None)
+            return None
+
+        return _clone_lead_records(cache_entry["records"])
+
+
+def _store_cached_lead_records(filepath, records):
+    if LEADS_CACHE_TTL_SECONDS <= 0:
+        return
+
+    with _leads_cache_lock:
+        _leads_cache[filepath] = {
+            "cached_at": time.time(),
+            "records": _clone_lead_records(records),
+        }
+
+
+def _invalidate_cached_lead_records(filepath=None):
+    with _leads_cache_lock:
+        if filepath is None:
+            _leads_cache.clear()
+            return
+
+        _leads_cache.pop(filepath, None)
+
+
 def parse_leads_jsonl(filepath):
     """Load leads - from Supabase if available, else from JSONL file"""
+    cached_records = _get_cached_lead_records(filepath)
+    if cached_records is not None:
+        return cached_records
+
     if supabase:
         try:
             # Determine lead_type from filepath
@@ -19616,9 +19776,14 @@ def parse_leads_jsonl(filepath):
                     "lead_data": normalized_row.get("lead_data", {})
                 })
             records.sort(key=_lead_record_sort_timestamp, reverse=True)
+            _store_cached_lead_records(filepath, records)
             return records
         except Exception as e:
             logger.error(f"Supabase parse_leads error: {e}")
+            cached_records = _get_cached_lead_records(filepath)
+            if cached_records is not None:
+                logger.warning(f"Using cached leads for {filepath} after Supabase read failure")
+                return cached_records
             # Fallback to file
     records = []
     if not os.path.exists(filepath): return records
@@ -19629,6 +19794,7 @@ def parse_leads_jsonl(filepath):
             try: records.append(json.loads(line))
             except: pass
     records.sort(key=_lead_record_sort_timestamp, reverse=True)
+    _store_cached_lead_records(filepath, records)
     return records
 
 # ============================================================================
@@ -20535,6 +20701,7 @@ def update_lead_in_jsonl(filepath, lead_id, new_status):
                         "lead_type": new_type,
                         "timestamp": now,
                     }).eq("id", row["id"]).execute()
+                    _invalidate_cached_lead_records()
                     return True, {"timestamp": now, "phone": row["phone"], "lead_data": ld}
             return False, None
         except Exception as e:
@@ -20566,6 +20733,7 @@ def update_lead_in_jsonl(filepath, lead_id, new_status):
         with open(filepath, 'w', encoding='utf-8') as f:
             for record in records:
                 f.write(json.dumps(record, ensure_ascii=False) + "\n")
+        _invalidate_cached_lead_records(filepath)
         return True, found_record
     return False, None
 
@@ -20604,6 +20772,8 @@ def move_lead_between_files(source_file, dest_file, lead_id, new_status):
                 f.write(json.dumps(record, ensure_ascii=False) + "\n")
         with open(dest_file, 'a', encoding='utf-8') as f:
             f.write(json.dumps(found_record, ensure_ascii=False) + "\n")
+        _invalidate_cached_lead_records(source_file)
+        _invalidate_cached_lead_records(dest_file)
         return True, found_record
     return False, None
 
@@ -20731,9 +20901,10 @@ def api_get_live_chats():
         if supabase:
             result = supabase.table("conversation_history").select("*").execute()
             for r in (result.data or []):
-                hist = r.get("history", [])
-                if isinstance(hist, str):
-                    hist = json.loads(hist) if hist else []
+                hist = _normalize_history_entries(
+                    _coerce_history_list(r.get("history")),
+                    default_end_timestamp=r.get("last_message_time", ""),
+                )
                 history_rows.append({
                     "phone": r.get("phone", ""),
                     "last_message_time": r.get("last_message_time", ""),
