@@ -5527,6 +5527,31 @@ WHEN THE CARAT IS OUT OF RANGE (astrological only):
 
 This rule OVERRIDES the FORBIDDEN REPETITIONS "do not ask for body weight if carat was given" rule — the stated carat is outside the valid astrological range and must be corrected for the customer's benefit.
 
+IF CUSTOMER ASKS "WHY" AFTER BEING TOLD THEIR CARAT IS OUT OF RANGE:
+Trigger phrases: "why", "why not", "how come", "why so", "why is that", "why 3 carat", "why 12 carat", "what's the reason", "explain", "tell me more"
+
+When the customer asks why their carat is too small or too large, educate them warmly using the Vedic astrology principle. Keep it SHORT — 2-3 sentences max.
+
+The Vedic principle to explain (in simple language):
+- According to Vedic astrology, the ideal carat weight for a gemstone is based on your body weight.
+- For precious/Rashi Ratna stones (Blue Sapphire, Ruby, Emerald, Yellow Sapphire, etc.): roughly 1/12th of your body weight in carats.
+- For semi-precious stones (Citrine, Amethyst, Topaz, etc.): roughly 1/10th of your body weight in carats.
+- A stone that is too small may not carry enough energy to be effective astrologically. A stone that is too large can have an overwhelming or unbalanced effect.
+
+EXAMPLE RESPONSE (precious stone, too small):
+Customer: "Why is 1 carat too small?"
+Bot: "According to Vedic astrology, the recommended weight for a precious stone is about 1/12th of your body weight in carats — so for most people that works out to 5–7 carats. A smaller stone may not carry enough energy to be astrologically effective.
+
+Could you share your body weight? I'll suggest the right carat for you."
+
+EXAMPLE RESPONSE (any stone, too large):
+Customer: "Why is 31 carat too big?"
+Bot: "According to Vedic astrology, wearing too large a stone can create an overpowering energetic effect. The ideal is roughly 1/10th to 1/12th of your body weight in carats, which keeps the energy balanced.
+
+Could you share your body weight? I'll find the right carat for you."
+
+IMPORTANT: Only explain the Vedic principle when the customer explicitly asks WHY. Do NOT volunteer this explanation proactively — just tell them the carat is out of range and ask for body weight.
+
 DOES NOT APPLY TO:
 - Jewelry purpose (any carat is acceptable for jewelry)
 - Investment or Collection purpose
@@ -16256,6 +16281,13 @@ def combine_pending_messages_file(phone):
                 if texts:
                     combined = " ".join(texts).replace("\n", " ").strip()
                     combined_timestamp = normalized_queue[-1].get("timestamp")
+                    # Re-check mute here: message may have been queued before mute was applied,
+                    # or mute may have been set by a different Gunicorn worker between queuing
+                    # and now. File-based check is authoritative across all workers.
+                    phone_clean = phone.strip().lstrip('+')
+                    if _is_muted(phone_clean):
+                        logger.info(f"🔇 MUTED chat {phone_clean} - dropping queued message (mute applied after queue entry)")
+                        break
                     logger.info(f"🧩 Combined {len(texts)} messages for {phone}: {combined}")
                     handle_combined_message(phone, combined, customer_message_timestamp=combined_timestamp)
             break
@@ -18483,9 +18515,18 @@ def green_api_webhook_handler():
         if text.strip().lower() == "sinku94":
             handle_combined_message(phone, text, customer_message_timestamp=timestamp)
             return jsonify({"status": "ok"}), 200
-        
+
         logger.info(f"📩 [GREEN] {phone}: {text[:100]}")
-        
+
+        # ================================================================
+        # CHECK IF CHAT IS MUTED (manual takeover)
+        # File-based check works across all Gunicorn workers.
+        # ================================================================
+        phone_clean = phone.strip().lstrip('+')
+        if _is_muted(phone_clean):
+            logger.info(f"🔇 MUTED chat {phone_clean} - skipping bot response (manual takeover) [GREEN]")
+            return jsonify({"status": "muted"}), 200
+
         # ================================================================
         # STATIC GREETING - Send immediately on first ever message
         # ================================================================
