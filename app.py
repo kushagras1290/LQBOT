@@ -10036,6 +10036,10 @@ def classify_gempundit_url(url: str):
     if jwl:
         jewellery_type = jwl.group(1) or "jewellery"
         return ("jewellery_category", jewellery_type)
+    eng = re.match(r'/engagement-rings(?:/([a-z0-9\-]*))?', path)
+    if eng:
+        gem_slug = eng.group(1) or ""
+        return ("engagement_rings_category", gem_slug)
     if path.rstrip("/") == "/vault":
         return ("vault", "vault")
     coll = re.match(r'/collections/+([a-z0-9\-]+)', path)
@@ -12892,6 +12896,10 @@ def is_jewellery_category_url(url: str) -> bool:
     return "gempundit.com/jewellery" in url.lower()
 
 
+def is_engagement_rings_url(url: str) -> bool:
+    return "gempundit.com/engagement-rings" in url.lower()
+
+
 def is_vault_url(url: str) -> bool:
     path = url.lower().split("gempundit.com")[-1].split("?")[0]
     return path.rstrip("/") == "/vault"
@@ -14077,6 +14085,21 @@ def scrape_url(url: str, phone: str = None) -> dict:
                 f", gemstone: {result.get('gemstone', 'none')}"
             )
             return result
+        elif is_engagement_rings_url(url):
+            result = parse_category(html, url)
+            result["type"] = "engagement_rings_category"
+            eng_match = re.search(r'/engagement-rings/([a-z0-9\-]+)', url.lower())
+            if eng_match:
+                sub_slug = eng_match.group(1)  # e.g. "blue-sapphire-engagement-rings"
+                if not result.get("gemstone"):
+                    # Strip "-engagement-rings" or "-engagement-ring" suffix to isolate gemstone slug
+                    gemstone_slug = re.sub(r'-engagement-rings?$', '', sub_slug).strip("-")
+                    if gemstone_slug:
+                        result["gemstone"] = gemstone_slug.replace("-", " ").title()
+            logger.info(
+                f"💍 Engagement ring category scraped: gemstone={result.get('gemstone', 'unknown')}"
+            )
+            return result
         elif is_vault_url(url):
             result = parse_category(html, url)
             result["type"] = "vault"
@@ -14391,6 +14414,38 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
         parts.append("5. Name — ask: 'May I have your name?'")
         parts.append("6. Qualify lead.")
         parts.append(f'In JSON: set "Purpose": "Jewelry", "Jewelry Type": "{jwl_type}", "Metal Preference": "Not specified"')
+        parts.append('Include BOTH: "Gemstone Budget": "<INR>", "Jewellery Budget": "<INR>"')
+        parts.append("DO NOT give price ranges unless customer explicitly asks 'how much?' or 'what's the price?'")
+
+        return "\n".join(parts)
+
+    elif data.get("type") == "engagement_rings_category":
+        gemstone = data.get("gemstone", "")
+        parts = ["[ENGAGEMENT RINGS CATEGORY PAGE]"]
+        parts.append("Customer is browsing GemPundit Engagement Rings.")
+        if data.get("category_name"):
+            parts.append(f"Category Name: {data['category_name']}")
+        if gemstone:
+            parts.append(f"Gemstone Type: {gemstone}")
+        parts.append("")
+        parts.append("ENGAGEMENT RINGS FLOW — MANDATORY:")
+        parts.append("1. Purpose is JEWELRY, type is RING. Do NOT ask 'Is this for astrological purposes or jewelry?' — skip entirely.")
+        parts.append("2. Metal is ALWAYS Gold (14K or 18K) ONLY. Do NOT mention or offer silver, platinum, rose gold, or white gold.")
+        parts.append("3. Gold Purity question is MANDATORY — always ask after carat weight: 'Would you prefer 14K Gold or 18K Gold for the ring setting?'")
+        parts.append("")
+        parts.append("Follow this EXACT order for missing fields:")
+        if gemstone:
+            parts.append(f"  a. Gemstone — KNOWN: {gemstone}. Do NOT ask again.")
+        else:
+            parts.append("  a. Gemstone — ask: 'Which gemstone would you like for your engagement ring?'")
+        parts.append("  b. Carat weight — ask: 'What carat weight of the gemstone are you looking for?'")
+        parts.append("  c. Gold Purity — ask: 'Would you prefer 14K Gold or 18K Gold for the ring setting?'")
+        parts.append("  d. Gemstone Budget — ask: 'What's your budget for the gemstone?'")
+        parts.append("  e. Jewellery Budget — ask: 'And what's your budget for the ring setting/making?'")
+        parts.append("  f. Name — ask: 'May I have your name?'")
+        parts.append("  g. Qualify lead.")
+        parts.append("")
+        parts.append('In JSON: set "Purpose": "Jewelry", "Jewelry Type": "Ring", "Metal Preference": "Gold", "Gold Purity": "14K" or "18K"')
         parts.append('Include BOTH: "Gemstone Budget": "<INR>", "Jewellery Budget": "<INR>"')
         parts.append("DO NOT give price ranges unless customer explicitly asks 'how much?' or 'what's the price?'")
 
@@ -15725,6 +15780,17 @@ When you receive [JEWELLERY CATEGORY PAGE] info (customer browsed gempundit.com/
 - In qualification JSON: set "Purpose": "Jewelry", "Jewelry Type": [browsed jewellery type e.g. Ring/Pendant/Bracelet], "Metal Preference": "Not specified"
 - Include "Gemstone Budget" and "Jewellery Budget" as separate JSON fields
 - Do NOT give price ranges unless customer explicitly asks
+
+ENGAGEMENT RINGS URL HANDLING:
+When you receive [ENGAGEMENT RINGS CATEGORY PAGE] (customer browsed gempundit.com/engagement-rings/*):
+- Customer is ALREADY buying an Engagement Ring. Do NOT ask "Is this for astrological purposes or jewelry?" — skip entirely.
+- Metal is ALWAYS Gold. NEVER ask about silver, platinum, rose gold, or white gold — ONLY 14K or 18K Gold is available for engagement rings.
+- Gold Purity question is MANDATORY — always ask "Would you prefer 14K Gold or 18K Gold for the ring setting?" after carat weight, before budget.
+- Follow this EXACT order for missing fields: gemstone (if unknown) → carat weight → gold purity (14K or 18K) → gemstone budget → jewellery budget → name
+- Ask budgets as two separate consecutive questions — NEVER bundle into one
+- In qualification JSON: set "Purpose": "Jewelry", "Jewelry Type": "Ring", "Metal Preference": "Gold", "Gold Purity": "14K" or "18K"
+- Include "Gemstone Budget" and "Jewellery Budget" as separate JSON fields
+- DO NOT give price ranges unless customer explicitly asks
 
 JEWELLERY PRODUCT URL HANDLING:
 When you receive [PRODUCT DETAILS FROM URL] and Product Family is "jewellery" (ring, pendant, bracelet, necklace, earring, brooch, etc.):
