@@ -5593,29 +5593,15 @@ WHEN THE CARAT IS OUT OF RANGE (astrological only):
 This rule OVERRIDES the FORBIDDEN REPETITIONS "do not ask for body weight if carat was given" rule — the stated carat is outside the valid astrological range and must be corrected for the customer's benefit.
 
 IF CUSTOMER ASKS "WHY" AFTER BEING TOLD THEIR CARAT IS OUT OF RANGE:
-Trigger phrases: "why", "why not", "how come", "why so", "why is that", "why 3 carat", "why 12 carat", "what's the reason", "explain", "tell me more"
+Trigger phrases: "why", "why not", "how come", "why so", "why is that", "what's the reason", "explain", "tell me more"
 
-When the customer asks why their carat is too small or too large, educate them warmly using the Vedic astrology principle. Keep it SHORT — 2-3 sentences max.
+Always respond with EXACTLY this, regardless of whether carat is too small or too large:
+"According to Vedic astrology, the ideal gemstone weight is linked to your body weight so the energy stays balanced.
+Could you please share your body weight so I can suggest the right carat weight for your astrological use?"
 
-The Vedic principle to explain (in simple language):
-- According to Vedic astrology, the ideal carat weight for a gemstone is based on your body weight.
-- For precious/Rashi Ratna stones (Blue Sapphire, Ruby, Emerald, Yellow Sapphire, etc.): roughly 1/12th of your body weight in carats.
-- For semi-precious stones (Citrine, Amethyst, Topaz, etc.): roughly 1/10th of your body weight in carats.
-- A stone that is too small may not carry enough energy to be effective astrologically. A stone that is too large can have an overwhelming or unbalanced effect.
+Do NOT add extra sentences. Do NOT mention overpowering effects, energy levels, or fractions. Just these two lines.
 
-EXAMPLE RESPONSE (precious stone, too small):
-Customer: "Why is 1 carat too small?"
-Bot: "According to Vedic astrology, the recommended weight for a precious stone is about 1/12th of your body weight in carats — so for most people that works out to 5–7 carats. A smaller stone may not carry enough energy to be astrologically effective.
-
-Could you share your body weight? I'll suggest the right carat for you."
-
-EXAMPLE RESPONSE (semi-precious stone like Amethyst, too large):
-Customer: "Why is 31 carat too big?"
-Bot: "According to Vedic astrology, wearing too large a stone can create an overpowering energetic effect. For a stone like Amethyst, the ideal is roughly 1/10th of your body weight in carats, which keeps the energy balanced.
-
-Could you share your body weight? I'll find the right carat for you."
-
-IMPORTANT: Only explain the Vedic principle when the customer explicitly asks WHY. Do NOT volunteer this explanation proactively — just tell them the carat is out of range and ask for body weight.
+IMPORTANT: Only say this when the customer explicitly asks WHY. Do NOT volunteer this explanation proactively.
 
 DOES NOT APPLY TO:
 - Jewelry purpose (any carat is acceptable for jewelry)
@@ -13021,9 +13007,9 @@ _GEMPUNDIT_INFO_PAGES: dict[str, tuple[str, str, str]] = {
     "/book-an-appointment": ("action", "Book an Appointment",
         "Customer wants to book an appointment with our experts. Acknowledge and ask what they'd like to discuss."),
     "/custom-jewelry": ("action", "Custom Jewelry",
-        "Customer is interested in custom jewellery. Ask what type of piece and which gemstone they have in mind, then follow jewellery qualification flow."),
+        "Customer is interested in custom jewellery. Ask in this order: (1) What type of piece and which gemstone they have in mind. (2) Ask them to share the design they have in mind. (3) Ask for the budget they are considering. Then follow the standard jewellery qualification flow for any remaining fields."),
     "/custom-engagement-rings": ("action", "Custom Engagement Rings",
-        "Customer is interested in custom engagement rings. Ask which gemstone they have in mind, then follow jewellery qualification flow."),
+        "Customer is interested in custom engagement rings. Follow the ENGAGEMENT RINGS FLOW in order: gemstone → carat weight range → treatment preference (heated/untreated) → gemstone budget → metal → ring budget → name. Ask each question separately. Do NOT ask 'Is this for astrological purposes or jewelry?'."),
     "/check-order-status": ("action", "Check Order Status",
         "Customer wants to check their order status. Ask for their order number and assure a callback within 15 mins during business hours."),
     "/gemstones-wholesaler": ("action", "Gemstones Wholesaler",
@@ -14568,14 +14554,16 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
         slug = data.get("collection_slug", "collection")
         # Map slug to human-readable name and flow instructions
         _COLLECTION_MAP = {
-            "limited-specials":  ("Limited Specials", "standard"),
-            "new-arrivals":      ("New Arrivals",     "standard"),
-            "matched-pairs":     ("Matched Pairs",    "pairs"),
-            "gemstone-sets":     ("Gemstone Sets",    "sets"),
-            "parcel-lots":       ("Parcel Lots",      "parcel"),
-            "fancy-cuts":        ("Fancy Cuts",       "fancy"),
-            "carved-gemstones":  ("Carved Gemstones", "carved"),
-            "coral-ganesha":     ("Coral Ganesha",    "carved"),
+            "limited-specials":       ("Limited Specials",        "standard"),
+            "new-arrivals":           ("New Arrivals",            "standard"),
+            "matched-pairs":          ("Matched Pairs",           "pairs"),
+            "gemstone-sets":          ("Gemstone Sets",           "sets"),
+            "parcel-lots":            ("Parcel Lots",             "parcel"),
+            "fancy-cuts":             ("Fancy Cuts",              "fancy"),
+            "carved-gemstones":       ("Carved Gemstones",        "carved"),
+            "coral-ganesha":          ("Coral Ganesha",           "carved"),
+            "salman-khan-bracelet":   ("Salman Khan Bracelet",    "salman_bracelet"),
+            "bollywood":              ("Bollywood Collection",    "salman_bracelet"),
         }
         coll_name, coll_flow = _COLLECTION_MAP.get(slug, (slug.replace("-", " ").title(), "standard"))
 
@@ -14629,6 +14617,25 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
             parts.append("2. Ask: 'Is this for astrological purposes or as a decorative piece?'")
             parts.append("3. Standard flow: size/weight → budget → name. Skip generic 'astrological or jewelry?' question.")
             parts.append('   Set "Jewelry Type": "N/A", "Metal Preference": "N/A" in JSON.')
+
+        elif coll_flow == "salman_bracelet":
+            parts.append("COLLECTION TYPE: SALMAN KHAN TURQUOISE BRACELET / BOLLYWOOD COLLECTION")
+            parts.append("Gemstone is TURQUOISE. Metal is SILVER by default.")
+            parts.append("RESPONSE INSTRUCTION — follow this EXACT order, one question at a time:")
+            parts.append("1. Carat weight — ask: 'What carat weight are you looking for? (Minimum 15 carats)'")
+            parts.append("   If customer states less than 15 carats, inform them: 'The minimum carat weight for this bracelet is 15 carats. Could you confirm a weight of 15 carats or above?'")
+            parts.append("2. Turquoise budget — ask: 'May I know your budget for the turquoise?'")
+            parts.append("3. Chain size — ask: 'Would you prefer a thin chain or a thick chain for the bracelet?'")
+            parts.append("4. Bracelet size — ask: 'What bracelet size are you looking for?'")
+            parts.append("5. Silver budget — ask: 'What is your budget for the silver setting?'")
+            parts.append("   NOTE: Silver is the default metal. If customer asks for any other metal (gold, platinum, etc.), inform them: 'Other metals come under custom design and will cost more. We can arrange that — shall we proceed with silver, or would you like a custom design?'")
+            parts.append("6. Name — ask: 'May I have your name?'")
+            parts.append("7. Qualify lead.")
+            parts.append("")
+            parts.append('In JSON: set "Purpose": "Jewelry", "Jewelry Type": "Bracelet", "Gemstone": "Turquoise", "Metal Preference": "Silver"')
+            parts.append('Include: "Gemstone Budget": "<INR>", "Jewellery Budget": "<INR>" (silver setting budget), "Chain Size": "Thin/Thick", "Bracelet Size": "<size>"')
+            parts.append("DO NOT ask 'Is this for astrological purposes or jewelry?' — skip entirely.")
+            parts.append("DO NOT give price ranges unless customer explicitly asks.")
 
         else:  # standard / limited-specials / unknown
             parts.append("COLLECTION TYPE: SPECIAL COLLECTION")
@@ -15840,6 +15847,7 @@ When you receive [GEMPUNDIT COLLECTION PAGE]:
 - Carved / Coral Ganesha → ask purpose (astrological/decorative), size/weight, budget, name
 - Gemstone Sets → ask which set, weight, budget, use case, name
 - New Arrivals / Limited Specials / other → standard gemstone flow
+- Salman Khan Bracelet / Bollywood → Turquoise bracelet flow: carat (min 15 ct) → turquoise budget → chain size (thin/thick) → bracelet size → silver budget → name. Silver is default metal; other metals = custom design at extra cost. Do NOT ask use case.
 
 JEWELLERY CATEGORY URL HANDLING:
 When you receive [JEWELLERY CATEGORY PAGE] info (customer browsed gempundit.com/jewellery/*):
@@ -15851,16 +15859,32 @@ When you receive [JEWELLERY CATEGORY PAGE] info (customer browsed gempundit.com/
 - Include "Gemstone Budget" and "Jewellery Budget" as separate JSON fields
 - Do NOT give price ranges unless customer explicitly asks
 
-ENGAGEMENT RINGS URL HANDLING:
+ENGAGEMENT RINGS URL HANDLING (gempundit.com/engagement-rings/*):
 When you receive [ENGAGEMENT RINGS CATEGORY PAGE] (customer browsed gempundit.com/engagement-rings/*):
 - Customer is ALREADY buying an Engagement Ring. Do NOT ask "Is this for astrological purposes or jewelry?" — skip entirely.
-- Metal is ALWAYS Gold. NEVER ask about silver, platinum, rose gold, or white gold — ONLY 14K or 18K Gold is available for engagement rings.
+- Metal is ALWAYS Gold. NEVER mention silver, platinum, rose gold, or white gold — ONLY 14K or 18K Gold available.
 - Gold Purity question is MANDATORY — always ask "Would you prefer 14K Gold or 18K Gold for the ring setting?" after carat weight, before budget.
-- Follow this EXACT order for missing fields: gemstone (if unknown) → carat weight → gold purity (14K or 18K) → gemstone budget → jewellery budget → name
-- Ask budgets as two separate consecutive questions — NEVER bundle into one
+- Follow this EXACT order: gemstone (if unknown) → carat weight → gold purity (14K or 18K) → gemstone budget → jewellery budget → name
+- Ask budgets as two separate consecutive questions — NEVER bundle into one.
 - In qualification JSON: set "Purpose": "Jewelry", "Jewelry Type": "Ring", "Metal Preference": "Gold", "Gold Purity": "14K" or "18K"
-- Include "Gemstone Budget" and "Jewellery Budget" as separate JSON fields
-- DO NOT give price ranges unless customer explicitly asks
+- Include "Gemstone Budget" and "Jewellery Budget" as separate JSON fields.
+- DO NOT give price ranges unless customer explicitly asks.
+
+CUSTOM ENGAGEMENT RINGS URL HANDLING (gempundit.com/custom-engagement-rings):
+When customer browses gempundit.com/custom-engagement-rings:
+- Customer is interested in a CUSTOM Engagement Ring. Do NOT ask "Is this for astrological purposes or jewelry?" — skip entirely.
+- Follow this EXACT order for missing fields:
+  1. Gemstone — ask: "Which gemstone are you looking for in your engagement ring?"
+  2. Carat weight — ask: "What carat weight range are you considering?"
+  3. Treatment preference — ask: "Are you open to heated/treated gemstones, or do you prefer only untreated stones?"
+  4. Gemstone Budget — ask: "May I know your planned budget for the main gemstone?"
+  5. Metal — ask: "What metal would you like for the ring?"
+  6. Ring Budget — ask: "May I know the budget you are considering for the ring?"
+  7. Name — ask: "May I have your name?"
+- Ask each question separately — NEVER bundle two questions into one message.
+- In qualification JSON: set "Purpose": "Jewelry", "Jewelry Type": "Ring"
+- Include "Gemstone Budget", "Jewellery Budget", "Metal Preference", and "Treatment Preference" as separate JSON fields.
+- DO NOT give price ranges unless customer explicitly asks.
 
 JEWELLERY PRODUCT URL HANDLING:
 When you receive [PRODUCT DETAILS FROM URL] and Product Family is "jewellery" (ring, pendant, bracelet, necklace, earring, brooch, etc.):
