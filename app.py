@@ -70,7 +70,7 @@ GRAPH_BASE = "https://graph.facebook.com/v21.0"
 
 # === SUPABASE CONFIG ===
 SUPABASE_URL = os.getenv("SUPABASE_URL", "https://rvagurhdqcdeoezlkell.supabase.co")
-SUPABASE_KEY = os.getenv("SUPABASE_KEY", "")
+SUPABASE_KEY = os.getenv("SUPABASE_KEY", "").strip()
 SUPABASE_POSTGREST_TIMEOUT = float(os.getenv("SUPABASE_POSTGREST_TIMEOUT", "20"))
 SUPABASE_HTTP_CONNECT_TIMEOUT = float(os.getenv("SUPABASE_HTTP_CONNECT_TIMEOUT", "5"))
 SUPABASE_HTTP_WRITE_TIMEOUT = float(os.getenv("SUPABASE_HTTP_WRITE_TIMEOUT", "10"))
@@ -11564,9 +11564,10 @@ def send_whatsapp_text(to: str, text: str):
         if WHATSAPP_API_MODE == "green":
             # GREEN API
             url = f"{GREEN_API_BASE}/sendMessage/{GREEN_API_TOKEN_INSTANCE}"
-            # Green API uses phone without + prefix, with @c.us suffix
+            # Green API uses phone without + prefix, with @c.us suffix for individuals,
+            # @g.us for groups (group IDs contain a '-' separator, e.g. 91XXXXXXXXXX-XXXXXXXXXX)
             to_clean = to.lstrip('+')
-            chat_id = f"{to_clean}@c.us"
+            chat_id = f"{to_clean}@g.us" if '-' in to_clean else f"{to_clean}@c.us"
             
             for i, msg in enumerate(messages_to_send):
                 payload = {
