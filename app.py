@@ -5518,6 +5518,13 @@ Valid range: 3 carats to 12 carats (≈ 3.3 ratti to 13.2 ratti)
 - Below 3 carats (or below 3.3 ratti): TOO SMALL for astrological use
 - Above 12 carats (or above 13.2 ratti): TOO LARGE for astrological use
 
+PRODUCT URL FLOW — SPECIAL RULE (MOST IMPORTANT):
+When a customer sends a GemPundit product URL and then confirms "astrological" as their purpose, you MUST check the product's carat weight against the valid range (3–12 ct) BEFORE doing anything else — BEFORE asking for budget, BEFORE asking for name, BEFORE any other step.
+- If the product carat is below 3 ct → immediately say it's too small and ask for body weight.
+- If the product carat is above 12 ct → immediately say it's too large and ask for body weight.
+- Only if the product carat is within 3–12 ct → continue the normal qualification flow.
+DO NOT skip this check. DO NOT proceed to name or budget if the carat is out of range.
+
 WHEN THE CARAT IS OUT OF RANGE (astrological only):
 1. DO NOT share the requested options, products, or price ranges for that out-of-range carat.
 2. Gently inform them in ONE short sentence: "That carat weight is [too small / too large] for astrological purposes."
@@ -5567,8 +5574,12 @@ Customer requests options:
 Customer: "Share 31 carat Yellow Sapphire options under 8k for astro"
 Bot: "That carat weight is too large for astrological purposes. Could you share your body weight? I'll suggest the right carat for you."
 
-Product URL (YES flow — carat from URL is out of range):
+Product URL (YES flow — carat from URL is TOO SMALL):
 User: [sends URL for 0.5 carat Ruby] → confirms astrological → Bot: "That carat weight is too small for astrological purposes. Could you share your body weight? I'll suggest the right carat for you."
+
+Product URL (YES flow — carat from URL is TOO LARGE):
+User: [sends URL for Amethyst 119.99 carats] → confirms astrological → Bot: "That carat weight is too large for astrological purposes. Could you share your body weight? I'll suggest the right carat for you."
+❌ WRONG: Proceeding to ask name/budget after confirming astro, without checking the 119.99 ct product carat first.
 
 Product URL (NO flow — customer's requested carat is out of range):
 User: "No, I want 20 carat" (astrological) → Bot: "That carat weight is too large for astrological purposes. Could you share your body weight? I'll suggest the right carat for you."
@@ -15969,7 +15980,7 @@ EXAMPLES OF HOW TO HANDLE:
         
         # SAFETY FILTER: Block budget questions when product page with price was sent
         output_text = apply_product_page_safety_filter(output_text, messages, phone)
-        
+
         logger.info(f"💬 GPT output: {output_text[:120]}...")
         return {"output_text": output_text}
 
