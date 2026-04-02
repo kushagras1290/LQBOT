@@ -12117,6 +12117,25 @@ Website: GemPundit
 - is_per_carat_price: [TRUE/FALSE]
 ```
 
+**FOR GEMPUNDIT DIAMOND JEWELLERY PAGES — ADDITIONAL FIELDS:**
+If the product name contains "Diamond" or a "DIAMOND DETAILS" section is visible, extract these extra fields:
+```
+- Diamond Total Weight: [X.XX Carats Approx]
+- Diamond Count: [number]
+- Diamond Size: [X mm]
+- Diamond Shape: [Round / Princess / Oval / etc.]
+- Diamond Grade: [IJ-SI / GH-VS / EF-VVS]
+- Metal Purity: [14K Yellow Gold / 18K Yellow Gold / 14K Rose Gold / 18K Rose Gold / 14K White Gold / 18K White Gold / Platinum]
+- Metal Weight: [X.X gm]
+- Setting Type: [Prong Setting / Bezel / Pavé / etc.]
+- Price Breakup (if visible):
+  - Gold/Metal: [Rs.XXXXX]
+  - Diamond: [Rs.XXXXX]
+  - Making Charges: [Rs.XXXXX]
+  - GST: [Rs.XXXXX]
+  - Total: [Rs.XXXXX]
+```
+
 If the page shows slab pricing, use this richer format:
 ```
 [Product Page Screenshot]
@@ -13007,7 +13026,16 @@ _GEMPUNDIT_INFO_PAGES: dict[str, tuple[str, str, str]] = {
     "/book-an-appointment": ("action", "Book an Appointment",
         "Customer wants to book an appointment with our experts. Acknowledge and ask what they'd like to discuss."),
     "/custom-jewelry": ("action", "Custom Jewelry",
-        "Customer is interested in custom jewellery. Ask in this order: (1) What type of piece and which gemstone they have in mind. (2) Ask them to share the design they have in mind. (3) Ask for the budget they are considering. Then follow the standard jewellery qualification flow for any remaining fields."),
+        "Customer is interested in custom jewellery. Follow this EXACT flow, one question at a time: "
+        "(1) Ask: 'What piece are you looking for?' "
+        "(2) Ask: 'Are you looking to include a gemstone in it?' "
+        "  — If YES: ask carat weight, then ask budget for the gemstone. "
+        "  — If NO: skip carat and gemstone budget, proceed to step 3. "
+        "(3) Ask: 'Could you share the design you have in mind? (You can describe it or share a reference image)' "
+        "(4) Ask: 'What budget are you considering for the design/making?' "
+        "(5) Ask: 'May I have your name?' "
+        "(6) Qualify the lead under MANUAL REVIEW with category: Custom Design. "
+        "Do NOT ask 'Is this for astrological purposes or jewelry?' — skip entirely."),
     "/custom-engagement-rings": ("action", "Custom Engagement Rings",
         "Customer is interested in custom engagement rings. Follow the ENGAGEMENT RINGS FLOW in order: gemstone → carat weight range → treatment preference (heated/untreated) → gemstone budget → metal → ring budget → name. Ask each question separately. Do NOT ask 'Is this for astrological purposes or jewelry?'."),
     "/check-order-status": ("action", "Check Order Status",
@@ -13732,6 +13760,52 @@ def parse_product(html: str, url: str, phone: str = None) -> dict:
     if cert_block:
         out["certification"] = cert_block
 
+    # --- DIAMOND JEWELLERY DETECTION ---
+    # Products with "diamond" in the name have additional structured details on the page
+    if "diamond" in out.get("name", "").lower() or out.get("gemstone", "").lower() == "diamond":
+        out["is_diamond_jewellery"] = True
+
+        m = re.search(r"Diamond\s+Total\s+Weight[^:]*:\s*([\d.]+)\s*(?:Carats?\s*Approx\.?|Carats?|ct\.?)", spec_text, re.I)
+        if m:
+            out["diamond_total_weight"] = m.group(1)
+
+        m = re.search(r"Diamond\s+Count[^:]*:\s*(\d+)", spec_text, re.I)
+        if m:
+            out["diamond_count"] = m.group(1)
+
+        m = re.search(r"Diamond\s+Size[^:]*:\s*([\d.]+\s*mm)", spec_text, re.I)
+        if m:
+            out["diamond_size"] = m.group(1).strip()
+
+        m = re.search(r"Diamond\s+Shape[^:]*:\s*([A-Za-z]+)", spec_text, re.I)
+        if m:
+            out["diamond_shape"] = m.group(1).strip()
+
+        m = re.search(r"Diamond\s+Grade[^:]*:\s*([A-Za-z0-9\-]+)", spec_text, re.I)
+        if m:
+            out["diamond_grade"] = m.group(1).strip()
+        if not out.get("diamond_grade"):
+            gm = re.search(r"\b(EF-VVS|EF\s*VVS|GH-VS|GH\s*VS|IJ-SI|IJ\s*SI)\b", spec_text, re.I)
+            if gm:
+                out["diamond_grade"] = gm.group(1).replace(" ", "-").upper()
+
+        m = re.search(r"Metal\s+Purity[^:]*:\s*([A-Za-z0-9\s]+?)(?:\n|$)", spec_text, re.I)
+        if m:
+            out["metal_purity"] = m.group(1).strip()
+
+        m = re.search(r"Metal\s+Weight[^:]*:\s*([\d.]+\s*(?:gm|g|grams?))", spec_text, re.I)
+        if m:
+            out["metal_weight"] = m.group(1).strip()
+
+        m = re.search(r"Product\s+Setting\s+Type[^:]*:\s*([A-Za-z\s]+?)(?:\n|$)", spec_text, re.I)
+        if m:
+            out["setting_type"] = m.group(1).strip()
+
+        logger.info(
+            f"💎 Diamond jewellery detected: grade={out.get('diamond_grade')}, "
+            f"total_weight={out.get('diamond_total_weight')}, metal={out.get('metal_purity')}"
+        )
+
     logger.info(f"✅ Extracted product details: {out.get('name', 'Unknown')}")
     return out
 
@@ -14222,6 +14296,40 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
         if data.get("skip_use_case_question"):
             parts.append("Skip Generic Use-Case Question: TRUE")
 
+        # Diamond jewellery — extra scraped fields
+        if data.get("is_diamond_jewellery"):
+            parts.append("")
+            parts.append("DIAMOND JEWELLERY DETAILS:")
+            if data.get("diamond_total_weight"):
+                parts.append(f"Diamond Total Weight: {data['diamond_total_weight']} carats")
+            if data.get("diamond_count"):
+                parts.append(f"Diamond Count: {data['diamond_count']}")
+            if data.get("diamond_size"):
+                parts.append(f"Diamond Size: {data['diamond_size']}")
+            if data.get("diamond_shape"):
+                parts.append(f"Diamond Shape: {data['diamond_shape']}")
+            if data.get("diamond_grade"):
+                parts.append(f"Diamond Grade: {data['diamond_grade']}")
+            if data.get("metal_purity"):
+                parts.append(f"Metal Purity: {data['metal_purity']}")
+            if data.get("metal_weight"):
+                parts.append(f"Metal Weight: {data['metal_weight']}")
+            if data.get("setting_type"):
+                parts.append(f"Setting Type: {data['setting_type']}")
+            parts.append("")
+            parts.append("DIAMOND JEWELLERY FLOW — MANDATORY:")
+            parts.append("This is a diamond jewellery product. Do NOT ask 'Is this for astrological purposes or jewelry?' — skip entirely.")
+            parts.append("Follow this EXACT order for any fields not already known from the product page:")
+            parts.append("  1. Diamond Grade — if not known, ask: 'Which diamond grade would you prefer? (IJ-SI / GH-VS / EF-VVS)'")
+            parts.append("  2. Metal — if not known, ask: 'Which metal would you like? (14K Yellow Gold / 18K Yellow Gold / 14K Rose Gold / 18K Rose Gold / 14K White Gold / 18K White Gold / Platinum)'")
+            parts.append("  3. Jewellery type — if not known from product name, ask: 'What type of jewellery are you looking for? (Ring / Pendant / Earrings)'")
+            parts.append("  4. Diamond budget — ask: 'What is your tentative budget for the diamond(s)?'")
+            parts.append("  5. Metal/making budget — ask: 'And what is your tentative budget for the metal and making?'")
+            parts.append("  6. Name — ask: 'May I have your name?'")
+            parts.append("  7. Qualify under MANUAL REVIEW with category: Diamond Jewellery.")
+            parts.append('In JSON: set "Purpose": "Jewelry", "Manual Review": true, "Category": "Diamond Jewellery"')
+            parts.append('Include: "Gemstone Budget": "<INR>", "Jewellery Budget": "<INR>", "Diamond Grade": "<grade>", "Metal Preference": "<metal>"')
+
         parts.append("")
 
         # --- SAMPLE PRODUCT HANDLING ---
@@ -14453,6 +14561,30 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
 
     elif data.get("type") == "jewellery_category":
         jwl_type = data.get("jewellery_type", "jewellery").capitalize()
+
+        # --- DIAMOND JEWELLERY CATEGORY — special flow ---
+        if data.get("jewellery_type", "").lower() == "diamond":
+            parts = ["[JEWELLERY CATEGORY PAGE - DIAMOND]"]
+            parts.append("Customer is browsing the GemPundit Diamond Jewellery section.")
+            if data.get("category_name"):
+                parts.append(f"Category Name: {data['category_name']}")
+            parts.append("")
+            parts.append("DIAMOND JEWELLERY FLOW — MANDATORY:")
+            parts.append("Do NOT ask 'Is this for astrological purposes or jewelry?' — skip entirely.")
+            parts.append("Follow this EXACT order, one question at a time:")
+            parts.append("1. Diamond Grade — ask: 'Which diamond grade are you looking for? (IJ-SI / GH-VS / EF-VVS)'")
+            parts.append("2. Metal — ask: 'Which metal would you like? (14K Yellow Gold / 18K Yellow Gold / 14K Rose Gold / 18K Rose Gold / 14K White Gold / 18K White Gold / Platinum)'")
+            parts.append("3. Jewellery type — ask: 'What type of jewellery are you looking for? (Ring / Pendant / Earrings)'")
+            parts.append("4. Diamond budget — ask: 'What is your tentative budget for the diamond(s)?'")
+            parts.append("5. Metal/making budget — ask: 'And what is your tentative budget for the metal and making?'")
+            parts.append("6. Name — ask: 'May I have your name?'")
+            parts.append("7. Qualify under MANUAL REVIEW with category: Diamond Jewellery.")
+            parts.append('In JSON: set "Purpose": "Jewelry", "Manual Review": true, "Category": "Diamond Jewellery"')
+            parts.append('Include: "Gemstone Budget": "<INR>", "Jewellery Budget": "<INR>", "Diamond Grade": "<grade>", "Metal Preference": "<metal>", "Jewelry Type": "<type>"')
+            parts.append("DO NOT give price ranges unless customer explicitly asks.")
+            return "\n".join(parts)
+
+        # --- Standard jewellery category flow ---
         parts = [f"[JEWELLERY CATEGORY PAGE - {jwl_type.upper()}]"]
         parts.append(f"Customer is browsing the GemPundit jewellery section: {jwl_type}")
         if data.get("category_name"):
@@ -15848,6 +15980,15 @@ When you receive [GEMPUNDIT COLLECTION PAGE]:
 - Gemstone Sets → ask which set, weight, budget, use case, name
 - New Arrivals / Limited Specials / other → standard gemstone flow
 - Salman Khan Bracelet / Bollywood → Turquoise bracelet flow: carat (min 15 ct) → turquoise budget → chain size (thin/thick) → bracelet size → silver budget → name. Silver is default metal; other metals = custom design at extra cost. Do NOT ask use case.
+
+DIAMOND JEWELLERY URL HANDLING (gempundit.com/jewellery/diamond or any diamond product):
+When you receive [JEWELLERY CATEGORY PAGE - DIAMOND] or a diamond jewellery product:
+- Do NOT ask 'Is this for astrological purposes or jewelry?' — skip entirely.
+- Follow this EXACT order: diamond grade (IJ-SI / GH-VS / EF-VVS) → metal → jewellery type (ring/pendant/earrings) → diamond budget → metal/making budget → name
+- Qualify under MANUAL REVIEW with category: Diamond Jewellery.
+- In JSON: set "Purpose": "Jewelry", "Manual Review": true, "Category": "Diamond Jewellery"
+- Include "Gemstone Budget" (diamond budget) and "Jewellery Budget" (metal/making budget) as separate fields.
+- If grade/metal/jewellery type are already known from the product page, skip those questions.
 
 JEWELLERY CATEGORY URL HANDLING:
 When you receive [JEWELLERY CATEGORY PAGE] info (customer browsed gempundit.com/jewellery/*):
