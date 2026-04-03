@@ -3775,9 +3775,17 @@ def build_compact_budget_qualification_prompt() -> str:
     """Compact replacement for verbose budget qualification examples."""
     return """BUDGET QUALIFICATION PROTOCOL:
 
-- When a budget looks impossible, clarify once before disqualifying.
+QUALIFICATION THRESHOLD — based on SINGLE GEMSTONE budget, not combined total:
+
+Single gemstone: minimum ₹5,000 for that one stone.
+Multiple gemstones (Navratna, combo orders, any multi-stone): take the HIGHEST single-stone
+  budget within the order. Minimum = ₹3,000 for that one stone. Do NOT sum all stones together.
+  Example: Navratna total ₹27,000 / 9 stones → highest stone ~₹5,000 → QUALIFY.
+  Example: Ruby + Emerald combo total ₹4,000 → highest stone ~₹2,000 → educate first.
+
 - Always do per-carat feasibility math before deciding a budget is not workable.
 - Cheap stones can still be feasible on low total budgets if the per-carat math works.
+- When a budget looks non-viable, clarify once before disqualifying.
 - If the customer confirms an impossible budget again, close politely and log the reason.
 - If the budget is low but feasible, continue qualification normally.
 """
@@ -4134,7 +4142,7 @@ If a customer who initially discussed a ring/jewelry piece later says "I want on
 3. Ask for the GEMSTONE budget only — a single "What's your budget?" question. Do NOT ask for a jewellery setting budget.
 4. In the qualification JSON: set "Jewelry Type" to "N/A", "Metal Preference" to "N/A", omit "Gemstone Budget" and "Jewellery Budget" fields; use only the standard "Budget" field.
 5. Do NOT echo back earlier jewelry preferences that are now irrelevant.
-6. LOW BUDGET FAST-TRACK still applies here: if the budget they give is ₹5,000 or less, immediately ask for their name and qualify — do NOT ask any further questions (no use case, no carat if already known, no preferences).
+6. LOW BUDGET FAST-TRACK still applies here: if the budget they give is ₹5,000 or less for a single stone (or ₹3,000 or less for the highest stone in a multi-stone order), immediately ask for their name and qualify — do NOT ask any further questions (no use case, no carat if already known, no preferences).
 
 ABSOLUTE PRIORITY RULE #1 - RE-QUALIFICATION WHEN GEMSTONE CHANGES
 
@@ -4447,12 +4455,23 @@ When you have collected: gemstone + carat/ratti + a SPECIFIC numeric budget → 
 For jewelry: gemstone + jewelry type + metal + carat weight + SPECIFIC gemstone budget + SPECIFIC jewellery budget → Proceed directly to name collection.
 NOTE: "Flexible", "no limit", "unlimited", "open budget" is NOT a specific budget. Follow FLEXIBLE BUDGET HANDLING rules first (ask twice for a range before accepting).
 
-LOW BUDGET FAST-TRACK (budget ≤ ₹5,000):
-Once you have gemstone + carat/ratti + budget and the budget is ₹5,000 or less:
-- DO NOT ask about colour, origin, treatment, certification, or any other preference.
-- DO NOT ask for purpose if already mentioned.
-- Immediately ask for their name and qualify the lead.
-- Every extra question wastes the customer's time. Get their name and close.
+LOW BUDGET FAST-TRACK:
+Qualification budget threshold — evaluate based on SINGLE GEMSTONE budget:
+
+SINGLE GEMSTONE:
+- Minimum qualifying budget = ₹5,000 for that one stone.
+- Once you have gemstone + carat/ratti + budget ≥ ₹5,000 → ask name and qualify immediately.
+- Budget < ₹5,000 → educate once, offer substitute if relevant, then qualify if they confirm.
+- DO NOT ask about colour, origin, treatment, certification, or any other preference for low budgets.
+
+MULTIPLE GEMSTONES (e.g. Navratna, Ruby + Emerald combo, any multi-stone order):
+- Do NOT use the combined total budget as the threshold.
+- Identify the HIGHEST single-stone budget within the order.
+- Minimum qualifying threshold for multi-gemstone = ₹3,000 for the highest-priced single stone.
+- If highest single-stone budget ≥ ₹3,000 → qualify the lead.
+- If highest single-stone budget < ₹3,000 → educate once, then qualify or disqualify.
+- Example: Navratna total budget ₹27,000 across 9 stones → highest stone ≈ ₹5,000–₹7,000 → QUALIFY.
+- Example: 2-stone order Ruby + Emerald, total ₹4,000 → highest single stone ≈ ₹2,000 → educate first.
 
 ABSOLUTE RULE: MAXIMUM ONE QUESTION PER MESSAGE**THIS IS NOT NEGOTIABLE. THIS IS NOT A SUGGESTION. THIS IS MANDATORY.**
 
@@ -5218,6 +5237,24 @@ Bot: "No problem. Thank you for reaching out to GemPundit. Feel free to contact 
   "Qualification Decision": "Disqualified",
   "Disqualification Reason": "Customer wanted Rudraksha only, not interested in gemstones",
   "Product Interest": "Rudraksha (Not Available)"
+}
+
+🔷 3D PRINTED / RESIN PRODUCTS (NOT AVAILABLE — IMMEDIATE DISQUALIFICATION)
+
+When customer asks about 3D printed gemstones, resin stones, resin jewellery, synthetic resin,
+resin casting, or any product described as "3D printed resin" / "resin-made":
+- We DO NOT deal in 3D printed or resin products whatsoever.
+- Do NOT offer alternatives. Do NOT continue the conversation.
+- Immediately close and disqualify.
+
+Bot response (one line, polite):
+"We only deal in certified natural gemstones and gemstone jewellery — we don't work with 3D printed or resin products. Thank you for reaching out."
+
+DISQUALIFICATION JSON:
+{
+  "Qualification Decision": "Disqualified",
+  "Disqualification Reason": "Customer enquired about 3D printed / resin product — not a category we deal in",
+  "Product Interest": "3D Printed / Resin (Not Available)"
 }
 
 🔷 DIAMOND HANDLING (SPECIAL PRODUCT)
@@ -6327,6 +6364,10 @@ Note that typical reasons for disqualification are:
    - If per-carat budget is within the gemstone's price range, DO NOT disqualify even if total budget is low
    - Example: Amethyst 3-5 carat with ₹3000-₹5000 total = ₹600-₹1667 per carat (feasible) -> continue qualification
    - Disqualify only when budget stays below feasible range even after clarification/education
+   SINGLE GEMSTONE MINIMUM: ₹5,000 total budget for the stone.
+   MULTIPLE GEMSTONES MINIMUM: ₹3,000 for the highest-priced single stone in the order.
+   - For multi-stone orders (Navratna, combos): take the highest individual stone budget, NOT the combined total.
+   - If highest single-stone budget ≥ ₹3,000 → do NOT disqualify on budget grounds.
 3. The person is actually looking to sell gemstones to us (in which case  we ask him to rather reach out to procurement@gempundit.com)
 4. The person is looking for a job with our company and not to buy a gemstone! (in which case we ask him to reach out to career@gempundit.com)
 5. Its not a product related to gems and jewellery. In which case, we politely inform and stop responding to the conversation
@@ -13206,6 +13247,110 @@ def get_region_headers(phone: str, url: str) -> dict:
     return base_headers
 
 
+def _try_shopify_product_json(product_url: str, timeout: int = 10) -> dict | None:
+    """
+    GemPundit runs on Shopify. Shopify exposes /products/<slug>.json which returns
+    all variants with EXACT prices — no JavaScript required.
+    Returns the parsed 'product' dict or None if unavailable.
+    """
+    from urllib.parse import urlparse, urlunparse
+    try:
+        parsed = urlparse(product_url)
+        slug = parsed.path.rstrip("/").split("/products/")[-1]
+        # Remove any existing extension
+        slug = re.sub(r'\.[a-z]{2,5}$', '', slug)
+        json_path = f"/products/{slug}.json"
+        json_url = urlunparse(parsed._replace(path=json_path, query="", fragment=""))
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+            "Accept": "application/json, */*",
+        }
+        res = requests.get(json_url, headers=headers, timeout=timeout)
+        if res.status_code == 200 and res.json():
+            data = res.json()
+            return data.get("product")
+    except Exception as e:
+        logger.debug(f"Shopify JSON fetch skipped: {e}")
+    return None
+
+
+def _parse_shopify_product(shopify_product: dict, url: str,
+                            user_currency: str = "USD",
+                            user_currency_symbol: str = "$") -> dict:
+    """
+    Convert Shopify product JSON into the same dict structure that parse_product returns.
+
+    Render server has a US IP → Shopify always returns USD prices in the JSON,
+    exactly like the HTML page.  We convert to the user's display currency using
+    the same convert_usd_to_currency() path that parse_product uses.
+    """
+    out: dict = {"url": url, "type": "product", "source": "shopify_json"}
+    out["name"] = shopify_product.get("title", "")
+
+    # Collect option names (e.g. "Quality", "Gemstone Weight", "Diamond Quality", "Gold Purity")
+    options = shopify_product.get("options", [])
+    option_names = [o.get("name", "") for o in options]
+
+    variants = shopify_product.get("variants", [])
+    if not variants:
+        return out
+
+    # All Shopify variant prices come in USD (server is US-based).
+    # Group by option1 (Quality tier on GemPundit products).
+    tier_prices_usd: dict[str, list[float]] = {}
+    all_usd: list[float] = []
+
+    for v in variants:
+        try:
+            usd = float(v.get("price", 0))
+        except (ValueError, TypeError):
+            continue
+        if usd <= 0:
+            continue
+        all_usd.append(usd)
+        tier = v.get("option1") or "Default"
+        tier_prices_usd.setdefault(tier, []).append(usd)
+
+    if not all_usd:
+        return out
+
+    # Convert all prices to the user's display currency
+    def _conv(usd_val: float) -> float:
+        return convert_usd_to_currency(usd_val, user_currency)
+
+    sym = user_currency_symbol
+
+    # Expose min-variant price as the canonical "price" field
+    out["price"] = _conv(min(all_usd))
+    out["price_max"] = _conv(max(all_usd))
+    out["usd_price"] = min(all_usd)
+    out["currency"] = user_currency
+    out["currency_symbol"] = sym
+    out["is_per_carat_price"] = False      # Shopify variant prices are always totals
+    out["price_extracted"] = True
+
+    # Build a human-readable pricing table (converted to user currency)
+    pricing_lines = [f"PRICING TABLE (all variants, {user_currency} total):"]
+    for tier, usd_list in tier_prices_usd.items():
+        lo = _conv(min(usd_list))
+        hi = _conv(max(usd_list))
+        if abs(lo - hi) < 1:
+            pricing_lines.append(f"  • {tier}: {sym}{lo:,.0f}")
+        else:
+            pricing_lines.append(f"  • {tier}: {sym}{lo:,.0f} – {sym}{hi:,.0f}")
+    out["pricing_table"] = "\n".join(pricing_lines)
+
+    if option_names:
+        out["variant_options"] = option_names
+
+    logger.info(
+        f"✅ Shopify JSON parsed: {out['name']} | "
+        f"variants={len(variants)} | USD range ${min(all_usd):,.2f}–${max(all_usd):,.2f} | "
+        f"display currency: {user_currency}"
+    )
+    return out
+
+
 def fetch_html(url: str, timeout=15, phone: str = None):
     """Fetch HTML with rotating user-agents and realistic browser headers"""
 
@@ -13318,13 +13463,14 @@ def parse_product(html: str, url: str, phone: str = None) -> dict:
         usd_price = None
         is_per_carat = False
         
-        # USD price patterns
+        # Render server has a US IP → Shopify/GemPundit always returns USD prices in the HTML.
+        # Extract USD price, then convert to user's display currency via country code.
         usd_patterns = [
-            r'\$\s*([\d,]+(?:\.\d{2})?)',  # $1,234 or $1234.56
+            r'\$\s*([\d,]+(?:\.\d{2})?)',   # $1,234 or $1234.56
             r'USD\s*([\d,]+(?:\.\d{2})?)',  # USD 1234
             r'([\d,]+(?:\.\d{2})?)\s*USD',  # 1234 USD
         ]
-        
+
         for pattern in usd_patterns:
             match = re.search(pattern, page_text, re.I)
             if match:
@@ -13333,38 +13479,41 @@ def parse_product(html: str, url: str, phone: str = None) -> dict:
                     usd_price = float(price_str)
                     logger.info(f"💵 Found USD price: ${usd_price}")
                     break
-                except:
+                except (ValueError, TypeError):
                     pass
-        
+
         # Check if price is per carat
         if re.search(r'per\s+carat|/\s*carat|per\s+ct', page_text, re.I):
             is_per_carat = True
             logger.info("📊 Price is per carat")
-        
-        # Convert USD to user's currency
+
         if usd_price:
             out["price_extracted"] = True
             out["usd_price"] = usd_price
-            
             if user_currency == "USD":
-                # User wants USD, no conversion needed
                 out["price"] = usd_price
                 out["currency"] = "USD"
                 out["currency_symbol"] = "$"
             else:
-                # Convert USD to user's currency
                 converted_price = convert_usd_to_currency(usd_price, user_currency)
                 out["price"] = converted_price
                 out["currency"] = user_currency
                 out["currency_symbol"] = get_currency_symbol(user_currency)
-                logger.info(f"💱 Converted ${usd_price} USD → {get_currency_symbol(user_currency)}{converted_price} {user_currency}")
-            
+                logger.info(
+                    f"💱 Converted ${usd_price} USD → "
+                    f"{get_currency_symbol(user_currency)}{converted_price} {user_currency}"
+                )
             out["is_per_carat_price"] = is_per_carat
-            logger.info(f"✅ Final price: {out['currency_symbol']}{out['price']} ({out['currency']}), Per Carat: {is_per_carat}")
+            logger.info(
+                f"✅ Final price: {out['currency_symbol']}{out['price']} "
+                f"({out['currency']}), Per Carat: {is_per_carat}"
+            )
         else:
-            # No price found - proceed without price
+            # Note: HTML path for product pages is only reached when Shopify JSON
+            # was unavailable. No USD price in HTML means the product has a
+            # call-for-price or coming-soon state (already handled above).
             out["price_available"] = False
-            logger.info("No price found - will proceed without price information")
+            logger.info("No USD price found in HTML — proceeding without price")
 
     # Extract all other details
     spec_text = page_text
@@ -14194,12 +14343,47 @@ def scrape_url(url: str, phone: str = None) -> dict:
 
         if not is_gempundit_url(url):
             return {"error": "Not a GemPundit URL"}
-        
-        # Single fetch with country-specific headers (automatically uses right region)
+
+        # For product pages, try Shopify JSON first — it returns ALL variant prices
+        # without any JavaScript execution, solving the JS-rendered price problem.
+        # Render server has a US IP so Shopify always returns USD; convert to user currency.
+        if is_product_url(url):
+            # Resolve user currency before any fetch so both paths use the same values
+            _country_info = extract_country_code(phone) if phone else {}
+            _user_currency = _country_info.get("currency_code", "USD")
+            _user_symbol = get_currency_symbol(_user_currency)
+
+            shopify_product = _try_shopify_product_json(url)
+            if shopify_product:
+                result = _parse_shopify_product(
+                    shopify_product, url,
+                    user_currency=_user_currency,
+                    user_currency_symbol=_user_symbol,
+                )
+                # Supplement with static HTML for details Shopify JSON doesn't carry
+                # (gemstone type from name, weight, shape, treatment, certifications)
+                html = fetch_html(url, phone=phone)
+                if html:
+                    html_result = parse_product(html, url, phone=phone)
+                    # Merge: prefer Shopify JSON prices but keep HTML-parsed metadata
+                    for key in ("gemstone", "carat", "unit", "shape", "color", "origin",
+                                "treatment", "certification", "sku", "product_family",
+                                "is_sample_product", "is_call_for_price", "is_diamond_jewellery",
+                                "diamond_total_weight", "diamond_count", "diamond_size",
+                                "diamond_shape", "diamond_grade", "metal_purity",
+                                "available_product_forms", "allowed_jewelry_types",
+                                "skip_use_case_question", "is_moldavite",
+                                "is_coming_soon", "product_family"):
+                        if html_result.get(key) and not result.get(key):
+                            result[key] = html_result[key]
+                logger.info(f"📦 Product scraped via Shopify JSON: {result.get('name', 'Unknown')}")
+                return result
+
+        # For non-product pages (or Shopify JSON unavailable), fetch static HTML
         html = fetch_html(url, phone=phone)
         if not html:
             return {"error": "Failed to fetch page"}
-        
+
         if is_product_url(url):
             result = parse_product(html, url, phone=phone)
             logger.info(f"📦 Product scraped: {result.get('name', 'Unknown')}")
@@ -14306,6 +14490,14 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
             parts.append(f"Certification / Lab Report: {data['certification']}")
         if data.get("product_family"):
             parts.append(f"Product Family: {data['product_family'].title()}")
+        # Shopify JSON-sourced pricing table (all variants/quality tiers with total prices)
+        if data.get("pricing_table"):
+            parts.append("")
+            parts.append(data["pricing_table"])
+            parts.append("NOTE: These are TOTAL prices per variant (not per-carat). "
+                         "Use this table when the customer asks about pricing.")
+            if data.get("variant_options"):
+                parts.append(f"Product options: {', '.join(data['variant_options'])}")
         if data.get("available_product_forms"):
             parts.append(
                 "Available Product Forms: " + ", ".join(data["available_product_forms"])
