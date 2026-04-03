@@ -8,6 +8,7 @@ import traceback
 import logging
 import threading
 import subprocess
+import inspect
 import httpx
 from contextlib import contextmanager
 from threading import Timer
@@ -23,7 +24,19 @@ import random
 import string
 from pytz import timezone as pytz_timezone, utc
 from datetime import datetime as dt
-from supabase import create_client, Client as SupabaseClient, ClientOptions as SupabaseClientOptions
+try:
+    from supabase import (
+        create_client,
+        Client as SupabaseClient,
+        ClientOptions as SupabaseClientOptions,
+    )
+except ImportError:
+    from supabase import create_client, Client as SupabaseClient
+
+    try:
+        from supabase.lib.client_options import ClientOptions as SupabaseClientOptions
+    except ImportError:
+        SupabaseClientOptions = None
 
 # Optional: Google Sheets integration (pip install gspread google-auth)
 try:
@@ -42,6 +55,16 @@ load_dotenv()
 app = Flask(__name__)
 
 _test_chat_local = threading.local()
+APP_DIR = os.path.dirname(os.path.abspath(__file__))
+LOGS_DIR = os.path.join(APP_DIR, "logs")
+
+
+def _app_path(*parts: str) -> str:
+    return os.path.join(APP_DIR, *parts)
+
+
+def _log_path(*parts: str) -> str:
+    return os.path.join(LOGS_DIR, *parts)
 
 # --- Config ---
 # === GREEN API CONFIG (Primary - temporary migration) ===
@@ -76,10 +99,60 @@ SUPABASE_HTTP_CONNECT_TIMEOUT = float(os.getenv("SUPABASE_HTTP_CONNECT_TIMEOUT",
 SUPABASE_HTTP_WRITE_TIMEOUT = float(os.getenv("SUPABASE_HTTP_WRITE_TIMEOUT", "10"))
 SUPABASE_HTTP_POOL_TIMEOUT = float(os.getenv("SUPABASE_HTTP_POOL_TIMEOUT", "5"))
 SUPABASE_HTTP2_ENABLED = os.getenv("SUPABASE_HTTP2_ENABLED", "false").lower() == "true"
+
+
+def _build_supabase_client_options():
+    if SupabaseClientOptions is None:
+        return None
+
+    option_params = inspect.signature(SupabaseClientOptions).parameters
+    options_kwargs = {}
+
+    if "postgrest_client_timeout" in option_params:
+        if "httpx_client" in option_params:
+            options_kwargs["postgrest_client_timeout"] = SUPABASE_POSTGREST_TIMEOUT
+            options_kwargs["httpx_client"] = httpx.Client(
+                http2=SUPABASE_HTTP2_ENABLED,
+                timeout=httpx.Timeout(
+                    connect=SUPABASE_HTTP_CONNECT_TIMEOUT,
+                    read=SUPABASE_POSTGREST_TIMEOUT,
+                    write=SUPABASE_HTTP_WRITE_TIMEOUT,
+                    pool=SUPABASE_HTTP_POOL_TIMEOUT,
+                ),
+                limits=httpx.Limits(max_keepalive_connections=20, max_connections=100),
+                follow_redirects=True,
+            )
+        else:
+            options_kwargs["postgrest_client_timeout"] = httpx.Timeout(
+                connect=SUPABASE_HTTP_CONNECT_TIMEOUT,
+                read=SUPABASE_POSTGREST_TIMEOUT,
+                write=SUPABASE_HTTP_WRITE_TIMEOUT,
+                pool=SUPABASE_HTTP_POOL_TIMEOUT,
+            )
+
+    if "storage_client_timeout" in option_params:
+        options_kwargs["storage_client_timeout"] = SUPABASE_POSTGREST_TIMEOUT
+
+    if not options_kwargs:
+        return None
+
+    return SupabaseClientOptions(**options_kwargs)
+
+
 supabase: SupabaseClient = None
 if SUPABASE_URL and SUPABASE_KEY:
     try:
-        supabase_http_client = httpx.Client(
+        supabase_options = _build_supabase_client_options()
+        if supabase_options is None:
+            supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
+        else:
+            supabase = create_client(
+                SUPABASE_URL,
+                SUPABASE_KEY,
+                options=supabase_options,
+            )
+        if False:
+            supabase_http_client = httpx.Client(
             http2=SUPABASE_HTTP2_ENABLED,
             timeout=httpx.Timeout(
                 connect=SUPABASE_HTTP_CONNECT_TIMEOUT,
@@ -90,7 +163,8 @@ if SUPABASE_URL and SUPABASE_KEY:
             limits=httpx.Limits(max_keepalive_connections=20, max_connections=100),
             follow_redirects=True,
         )
-        supabase = create_client(
+        if False:
+            supabase = create_client(
             SUPABASE_URL,
             SUPABASE_KEY,
             options=SupabaseClientOptions(
@@ -877,23 +951,26 @@ def detect_supplier_response(text: str) -> bool:
 
 def detect_sarcasm(text: str) -> bool:
     """
-    Detect sarcasm/joke intent
-    Markers: "haha", "yeah right", extreme numbers, "lol"
+    Detect sarcasm/joke intent.
+    Per system prompt: ONLY flag when message contains BOTH a high budget claim
+    AND a clear sarcasm signal. Never flag high budget alone — genuine high-budget
+    customers exist and must not be questioned.
     """
-    sarcasm_markers = ['haha', 'hehe', 'lol', 'lmao', 'yeah right', 'sure sure']
+    sarcasm_signals = ['haha', 'hehe', 'lol', 'lmao', 'yeah right', 'sure sure',
+                       'as if', 'i wish', 'obviously']
     text_lower = text.lower()
-    
-    # Check for markers
-    if any(marker in text_lower for marker in sarcasm_markers):
-        return True
-    
-    # Check for extreme budget numbers (>10 lakh for single stone without context)
+
+    has_sarcasm_signal = any(marker in text_lower for marker in sarcasm_signals)
+    if not has_sarcasm_signal:
+        return False
+
+    # Sarcasm signal present — now check for an implausibly high budget claim.
+    # 10+ lakh alongside a sarcasm signal = sarcasm.
     if 'lakh' in text_lower or 'lac' in text_lower:
         numbers = re.findall(r'(\d+)\s*(?:lakh|lac)', text_lower)
         if numbers and int(numbers[0]) >= 10:
-            # Might be sarcastic
             return True
-    
+
     return False
 
 
@@ -933,14 +1010,16 @@ def strip_extra_questions(text: str) -> tuple:
 
 
 # --- OpenAI Client ---
-client = OpenAI(
-    api_key=OPENAI_API_KEY,
-    timeout=60.0,  # 60 second timeout for API calls
-    max_retries=2   # Retry twice if it fails
-)
+client = None
+if OPENAI_API_KEY:
+    client = OpenAI(
+        api_key=OPENAI_API_KEY,
+        timeout=60.0,  # 60 second timeout for API calls
+        max_retries=2   # Retry twice if it fails
+    )
 
 # --- Logging ---
-os.makedirs("logs", exist_ok=True)
+os.makedirs(LOGS_DIR, exist_ok=True)
 
 # Force logging config even under gunicorn (basicConfig is a no-op if handlers already exist)
 logger = logging.getLogger()
@@ -952,7 +1031,7 @@ if logger.handlers:
 
 formatter = logging.Formatter("%(asctime)s | %(levelname)s | %(message)s")
 
-file_handler = logging.FileHandler("logs/app.log", encoding="utf-8")
+file_handler = logging.FileHandler(_log_path("app.log"), encoding="utf-8")
 file_handler.setFormatter(formatter)
 logger.addHandler(file_handler)
 
@@ -973,9 +1052,9 @@ try:
 except Exception as _ip_err:
     logger.warning(f"⚠️ Could not determine public IP: {_ip_err}")
 
-LEAD_LOG = "logs/leads.jsonl"
-DISQUALIFIED_LEAD_LOG = "logs/disqualified_leads.jsonl"
-IMAGES_DIR = "logs/images"  # Directory to store customer images
+LEAD_LOG = _log_path("leads.jsonl")
+DISQUALIFIED_LEAD_LOG = _log_path("disqualified_leads.jsonl")
+IMAGES_DIR = _log_path("images")  # Directory to store customer images
 
 # Create images directory if it doesn't exist
 os.makedirs(IMAGES_DIR, exist_ok=True)
@@ -4222,14 +4301,14 @@ def format_business_hours_message(hours_status, is_urgent=False):
     
     if is_urgent:
         return (
-            f"🕐 Thank you for reaching out! I notice it's currently {customer_time} in your timezone.\n\n"
+            f"🕐 Thank you for reaching out. I notice it's currently {customer_time} in your timezone.\n\n"
             f"While I can assist you right now with product information and answer questions, "
             f"our team will be available for direct consultation {customer_next_open}.\n\n"
-            f"Feel free to continue, and our expert team will follow up during business hours if needed!"
+            f"Feel free to continue, and our expert team will follow up during business hours if needed."
         )
     else:
         return (
-            f"🕐 Thank you for your message! It's currently {customer_time} in your timezone.\n\n"
+            f"🕐 Thank you for your message. It's currently {customer_time} in your timezone.\n\n"
             f"Our business hours are {customer_hours}.\n"
             f"Our team will be available {customer_next_open}.\n\n"
             f"I can still help you with information right now, or you can expect a response from our team during business hours. How can I assist you?"
@@ -4499,62 +4578,7 @@ Violation of this rule is the most critical mistake you can make. If purpose is 
 JEWELRY EXAMPLE FLOW:
 User: "I want Citrine for jewelry"
 Bot: "What type of jewelry are you looking for? Ring, pendant, bracelet, earrings, or necklace?"
-User: "Ring"Hello, I'm Ananya from GemPundit.
-
-13:41
-I'm interested in GP152424 - *Amethyst - 174.50 Carats* 🚚 Fast delivery | 🔁 10-day returns |⭐ 4.7/5 (2,700+ Google reviews) *✨ Unlock WhatsApp-only offers* https://www.gempundit.com/products/amethyst-gp152424?s=IBMOW11&C=b29763f
-
-13:41
-GP152424 Amethyst 174.50 carat, oval cut, Brazil origin, unheated.
-
-Total price ₹78,700.
-
-Are you looking to purchase this specific product?
-
-13:42
-Yes Astro
-
-13:42
-That carat weight is too large for astrological purposes.
-
-Could you share your body weight?
-
-13:42
-Why?
-
-13:42
-According to Vedic astrology, the ideal gemstone weight is linked to your body weight so the energy stays balanced.
-
-A stone that’s too large can feel overpowering, while a smaller one may not be effective.
-
-Could you share your body weight?
-
-13:43
-100
-
-13:43
-Around 8.5 carats would be ideal.
-
-What budget range are you considering?
-
-13:44
-50000
-
-13:44
-Is this for astrological purposes or jewelry?
-
-13:44
-Astro
-
-13:45
-Aapka naam kya hai?
-
-13:45
-Name SINKU
-
-13:45
-Thank you. Amethyst 8.5 carat for astrological purpose. Our expert will call you shortly.
-
+User: "Ring"
 Bot: "What metal would you prefer — gold, silver, or platinum?"
 User: "Gold"
 Bot: "What carat weight are you looking for?"
@@ -7805,7 +7829,7 @@ if GOOGLE_SHEET_ID and _GSPREAD_AVAILABLE:
         logger.info("✅ Google Sheets: connected and ready")
 
 # --- History setup ---
-HISTORY_CSV = "logs/history.csv"
+HISTORY_CSV = _log_path("history.csv")
 if not os.path.exists(HISTORY_CSV):
     pd.DataFrame(columns=["phone", "last_message_time", "history"]).to_csv(HISTORY_CSV, index=False)
 
@@ -8222,12 +8246,12 @@ merge_thread_lock = threading.Lock()
 # pending_messages, merge_threads, ping_scheduled are NOT shared between workers!
 # This file-based approach ensures proper cross-process coordination.
 
-MERGE_QUEUE_DIR = "logs/merge_queue"
+MERGE_QUEUE_DIR = _log_path("merge_queue")
 os.makedirs(MERGE_QUEUE_DIR, exist_ok=True)
 
 # File-based mute flags — one file per muted phone so the check works across
 # all Gunicorn workers without any inter-process communication.
-MUTE_DIR = "logs/muted_chats"
+MUTE_DIR = _log_path("muted_chats")
 os.makedirs(MUTE_DIR, exist_ok=True)
 
 
@@ -8403,7 +8427,7 @@ def check_merge_queue_ready(phone):
         return False, 0
 
 # File-based ping tracking (for multi-worker support)
-PING_STATE_FILE = "logs/ping_state.json"
+PING_STATE_FILE = _log_path("ping_state.json")
 
 def load_ping_state():
     """Load ping state from file (process-safe)"""
@@ -8746,7 +8770,7 @@ def check_follow_ups():
 # AUTO-CLOSE STALE LEADS (3 DAYS)
 # ============================================================================
 AUTO_CLOSE_DAYS = 3
-AUTO_CLOSE_LOCK_FILE = "logs/auto_close.lock"
+AUTO_CLOSE_LOCK_FILE = _log_path("auto_close.lock")
 _NON_CLOSABLE_STATES = {"Closed", "Disqualified", "Disqualified - Manual"}
 
 
@@ -12215,7 +12239,7 @@ def download_whatsapp_media(media_id: str, download_url: str = None) -> bytes:
 def transcribe_audio(audio_bytes: bytes) -> str:
     """Transcribe audio using OpenAI Whisper"""
     try:
-        temp_path = f"logs/temp_audio_{uuid.uuid4()}.ogg"
+        temp_path = _log_path(f"temp_audio_{uuid.uuid4()}.ogg")
         with open(temp_path, "wb") as f:
             f.write(audio_bytes)
         
@@ -12240,8 +12264,8 @@ def extract_first_video_frame(video_bytes: bytes) -> bytes:
     """Extract the first frame from a video as JPEG bytes using ffmpeg."""
     try:
         os.makedirs("logs", exist_ok=True)
-        vid_path = f"logs/temp_video_{uuid.uuid4()}.mp4"
-        img_path = f"logs/temp_frame_{uuid.uuid4()}.jpg"
+        vid_path = _log_path(f"temp_video_{uuid.uuid4()}.mp4")
+        img_path = _log_path(f"temp_frame_{uuid.uuid4()}.jpg")
         with open(vid_path, "wb") as f:
             f.write(video_bytes)
 
@@ -13875,25 +13899,66 @@ def parse_product(html: str, url: str, phone: str = None) -> dict:
         # Extract USD price from page
         usd_price = None
         is_per_carat = False
-        
-        # Render server has a US IP → Shopify/GemPundit always returns USD prices in the HTML.
-        # Extract USD price, then convert to user's display currency via country code.
-        usd_patterns = [
-            r'\$\s*([\d,]+(?:\.\d{2})?)',   # $1,234 or $1234.56
-            r'USD\s*([\d,]+(?:\.\d{2})?)',  # USD 1234
-            r'([\d,]+(?:\.\d{2})?)\s*USD',  # 1234 USD
-        ]
 
-        for pattern in usd_patterns:
-            match = re.search(pattern, page_text, re.I)
-            if match:
-                price_str = match.group(1).replace(',', '')
-                try:
-                    usd_price = float(price_str)
-                    logger.info(f"💵 Found USD price: ${usd_price}")
+        # --- Primary: application/ld+json Product schema (server-rendered, no JS needed) ---
+        # GemPundit bakes real INR and USD prices into JSON-LD at render time.
+        # soup.get_text() skips <script> tags, so we must iterate the raw tags directly.
+        for _script in soup.find_all('script', type='application/ld+json'):
+            try:
+                _ld = json.loads(_script.string or '')
+                _items = _ld if isinstance(_ld, list) else [_ld]
+                for _item in _items:
+                    if _item.get('@type') != 'Product':
+                        continue
+                    _offers = _item.get('offers', [])
+                    if isinstance(_offers, dict):
+                        _offers = [_offers]
+                    _usd_candidate = None
+                    _inr_candidate = None
+                    for _offer in _offers:
+                        _currency = _offer.get('priceCurrency', '')
+                        try:
+                            _p = float(str(_offer.get('price', 0)).replace(',', ''))
+                        except (ValueError, TypeError):
+                            continue
+                        if _p <= 0:
+                            continue
+                        if _currency == 'USD':
+                            _usd_candidate = _p
+                        elif _currency == 'INR':
+                            _inr_candidate = _p
+                    if _usd_candidate:
+                        usd_price = _usd_candidate
+                        logger.info(f"💵 JSON-LD USD price: ${usd_price}")
+                        break
+                    if _inr_candidate:
+                        # Convert INR → USD using the same rate table used for display conversion
+                        usd_price = round(_inr_candidate * INR_TO_CURRENCY['USD'], 2)
+                        logger.info(f"💵 JSON-LD INR→USD: ₹{_inr_candidate} → ${usd_price}")
+                        break
+                if usd_price:
                     break
-                except (ValueError, TypeError):
-                    pass
+            except (json.JSONDecodeError, AttributeError):
+                pass
+
+        if not usd_price:
+            # --- Fallback: regex scan of visible page text ---
+            # Only reached when JSON-LD is absent or contains no price data.
+            usd_patterns = [
+                r'\$\s*([\d,]+(?:\.\d{2})?)',   # $1,234 or $1234.56
+                r'USD\s*([\d,]+(?:\.\d{2})?)',  # USD 1234
+                r'([\d,]+(?:\.\d{2})?)\s*USD',  # 1234 USD
+            ]
+            for pattern in usd_patterns:
+                match = re.search(pattern, page_text, re.I)
+                if match:
+                    price_str = match.group(1).replace(',', '')
+                    try:
+                        usd_price = float(price_str)
+                        logger.info(f"💵 Regex USD price: ${usd_price}")
+                        break
+                    except (ValueError, TypeError):
+                        pass
 
         # Check if price is per carat
         if re.search(r'per\s+carat|/\s*carat|per\s+ct', page_text, re.I):
@@ -13922,11 +13987,8 @@ def parse_product(html: str, url: str, phone: str = None) -> dict:
                 f"({out['currency']}), Per Carat: {is_per_carat}"
             )
         else:
-            # Note: HTML path for product pages is only reached when Shopify JSON
-            # was unavailable. No USD price in HTML means the product has a
-            # call-for-price or coming-soon state (already handled above).
             out["price_available"] = False
-            logger.info("No USD price found in HTML — proceeding without price")
+            logger.info("No price found in JSON-LD or page text — proceeding without price")
 
     # Extract all other details
     spec_text = page_text
@@ -14757,42 +14819,10 @@ def scrape_url(url: str, phone: str = None) -> dict:
         if not is_gempundit_url(url):
             return {"error": "Not a GemPundit URL"}
 
-        # For product pages, try Shopify JSON first — it returns ALL variant prices
-        # without any JavaScript execution, solving the JS-rendered price problem.
-        # Render server has a US IP so Shopify always returns USD; convert to user currency.
-        if is_product_url(url):
-            # Resolve user currency before any fetch so both paths use the same values
-            _country_info = extract_country_code(phone) if phone else {}
-            _user_currency = _country_info.get("currency_code", "USD")
-            _user_symbol = get_currency_symbol(_user_currency)
+        # GemPundit's nginx returns 404 for /products/<slug>.json — the Shopify
+        # JSON API is disabled on their server.  Go straight to HTML scraping.
 
-            shopify_product = _try_shopify_product_json(url)
-            if shopify_product:
-                result = _parse_shopify_product(
-                    shopify_product, url,
-                    user_currency=_user_currency,
-                    user_currency_symbol=_user_symbol,
-                )
-                # Supplement with static HTML for details Shopify JSON doesn't carry
-                # (gemstone type from name, weight, shape, treatment, certifications)
-                html = fetch_html(url, phone=phone)
-                if html:
-                    html_result = parse_product(html, url, phone=phone)
-                    # Merge: prefer Shopify JSON prices but keep HTML-parsed metadata
-                    for key in ("gemstone", "carat", "unit", "shape", "color", "origin",
-                                "treatment", "certification", "sku", "product_family",
-                                "is_sample_product", "is_call_for_price", "is_diamond_jewellery",
-                                "diamond_total_weight", "diamond_count", "diamond_size",
-                                "diamond_shape", "diamond_grade", "metal_purity",
-                                "available_product_forms", "allowed_jewelry_types",
-                                "skip_use_case_question", "is_moldavite",
-                                "is_coming_soon", "product_family"):
-                        if html_result.get(key) and not result.get(key):
-                            result[key] = html_result[key]
-                logger.info(f"📦 Product scraped via Shopify JSON: {result.get('name', 'Unknown')}")
-                return result
-
-        # For non-product pages (or Shopify JSON unavailable), fetch static HTML
+        # For non-product pages, fetch static HTML
         html = fetch_html(url, phone=phone)
         if not html:
             return {"error": "Failed to fetch page"}
@@ -17793,7 +17823,7 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
     # 2. Customer wants to sell - Static decline + immediate disqualification
     if detect_selling_intent(text):
         logger.info(f"💰 SELLING INTENT detected for {phone}: {text[:100]}")
-        selling_response = "Thank you for reaching out!\n\nWe're a gemstone retailer and don't purchase gemstones from individuals.\n\nFor selling gemstones, please reach out to procurement@gempundit.com with your gemstone details and they'll assist you."
+        selling_response = "Thank you for reaching out.\n\nWe're a gemstone retailer and don't purchase gemstones from individuals.\n\nFor selling gemstones, please reach out to procurement@gempundit.com with your gemstone details and they'll assist you."
         send_whatsapp_text(phone, selling_response)
 
         # Save to conversation history so context is preserved
@@ -18065,7 +18095,10 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
             "thank you for your time",
             "have a great day",
             "not interested",
-            "unable to help with this request"
+            "unable to help with this request",
+            "may not be able to help",
+            "won't be able to help",
+            "cannot help with this"
         ]
         
         has_qualification_signal = any(phrase in reply_lower for phrase in qualification_phrases)
@@ -18472,7 +18505,7 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
     if cleaned_reply.strip().startswith('{') and cleaned_reply.strip().endswith('}'):
         logger.error(f"Prevented JSON from being sent to customer!")
         logger.error(f"Original message: {cleaned_reply[:200]}")
-        cleaned_reply = "Thank you Our team will contact you shortly."
+        cleaned_reply = "Thank you. Our team will contact you shortly."
     
     # === ADDITIONAL CONVERSATION SAFETY FILTERS ===
     reply_lower = cleaned_reply.lower()
@@ -18484,7 +18517,7 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
         logger.warning(f"BLOCKED: GPT asked for phone number - removing from response")
         cleaned_reply = re.sub(r'(?i)(please |could you |can you )?(share|provide|give|tell).*?(phone|contact|mobile|whatsapp).*?number[.?]?', '', cleaned_reply).strip()
         if not cleaned_reply.strip():
-            cleaned_reply = "Thank you! How can I help you further?"
+            cleaned_reply = "Thank you. How can I help you further?"
     
     # 2. Block repeated purpose questions if purpose was already given
     purpose_given = False
@@ -21485,7 +21518,6 @@ LOGS_PAGE_HTML = '''<!DOCTYPE html>
 </body>
 </html>'''
 
-LOGS_DIR = "logs"
 LOG_TAIL_LINES = 200
 TEXT_EXTENSIONS = {'.log', '.txt', '.jsonl', '.json', '.csv', '.md', '.yaml', '.yml'}
 IMAGE_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp'}
