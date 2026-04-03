@@ -14831,6 +14831,11 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
 
     elif data.get("type") == "engagement_rings_category":
         gemstone = data.get("gemstone", "")
+        _STANDARD_ER_GEMS = ["blue sapphire", "emerald", "yellow sapphire", "tanzanite"]
+        _gem_lower = gemstone.lower() if gemstone else ""
+        _is_standard_gem = any(g in _gem_lower for g in _STANDARD_ER_GEMS)
+        _is_custom_gem = bool(gemstone) and not _is_standard_gem
+
         parts = ["[ENGAGEMENT RINGS CATEGORY PAGE]"]
         parts.append("Customer is browsing GemPundit Engagement Rings.")
         if data.get("category_name"):
@@ -14838,27 +14843,48 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
         if gemstone:
             parts.append(f"Gemstone Type: {gemstone}")
         parts.append("")
+        parts.append("STANDARD GEMSTONES FOR ENGAGEMENT RINGS (stocked, ready designs):")
+        parts.append("  1. Blue Sapphire   2. Emerald   3. Yellow Sapphire   4. Tanzanite")
+        parts.append("Any other gemstone = CUSTOM ORDER (prices and ring design will vary).")
+        parts.append("")
         parts.append("ENGAGEMENT RINGS FLOW — MANDATORY:")
         parts.append("1. Purpose is JEWELRY, type is RING. Do NOT ask 'Is this for astrological purposes or jewelry?' — skip entirely.")
-        parts.append("2. Metal is Gold. Ask the customer to choose the gold type and purity.")
-        parts.append("3. Metal question — ask: 'Which gold type would you prefer for the ring setting?'")
-        parts.append("   Options: Yellow Gold / White Gold / Rose Gold")
-        parts.append("4. Gold Purity question — ask immediately after metal type: 'And what purity? (14K / 18K)'")
+
+        if not gemstone:
+            parts.append("2. Gemstone is UNKNOWN — ask: 'Which gemstone would you like? We have ready designs in Blue Sapphire, Emerald, Yellow Sapphire, and Tanzanite. Other gemstones are available as custom orders.'")
+        elif _is_standard_gem:
+            parts.append(f"2. Gemstone is KNOWN and STANDARD: {gemstone}. Do NOT ask again.")
+        else:
+            parts.append(f"2. Gemstone is KNOWN but CUSTOM: {gemstone}.")
+            parts.append(f"   Inform the customer: 'We have ready engagement ring designs in Blue Sapphire, Emerald, Yellow Sapphire, and Tanzanite. {gemstone} can be done as a custom order — both the gemstone price and ring making cost will vary accordingly. Would you like to proceed with a custom {gemstone} engagement ring?'")
+            parts.append("   If customer says YES → proceed with custom flow below.")
+            parts.append("   If customer prefers a standard gemstone → update gemstone and continue.")
+
+        parts.append("3. Metal is Gold. Ask the customer to choose gold type AND purity:")
+        parts.append("   Gold Type: Yellow Gold / White Gold / Rose Gold")
+        parts.append("   Gold Purity: 14K / 18K")
         parts.append("")
         parts.append("Follow this EXACT order for missing fields:")
-        if gemstone:
-            parts.append(f"  a. Gemstone — KNOWN: {gemstone}. Do NOT ask again.")
+        if _is_custom_gem:
+            parts.append(f"  a. Confirm custom order intent for {gemstone} (see step 2 above).")
+        elif not gemstone:
+            parts.append("  a. Gemstone — ask with standard options nudge (see step 2 above).")
         else:
-            parts.append("  a. Gemstone — ask: 'Which gemstone would you like for your engagement ring?'")
+            parts.append(f"  a. Gemstone — KNOWN: {gemstone}.")
         parts.append("  b. Carat weight — ask: 'What carat weight of the gemstone are you looking for?'")
         parts.append("  c. Gold Type — ask: 'Which gold type would you prefer? (Yellow Gold / White Gold / Rose Gold)'")
-        parts.append("  d. Gold Purity — ask: 'And what purity would you like? (14K / 18K)'")
+        parts.append("  d. Gold Purity — ask: 'And what purity? (14K / 18K)'")
         parts.append("  e. Gemstone Budget — ask: 'What's your budget for the gemstone?'")
         parts.append("  f. Jewellery Budget — ask: 'And what's your budget for the ring setting/making?'")
         parts.append("  g. Name — ask: 'May I have your name?'")
         parts.append("  h. Qualify lead.")
         parts.append("")
-        parts.append('In JSON: set "Purpose": "Jewelry", "Jewelry Type": "Ring", "Metal Preference": "<Yellow Gold / White Gold / Rose Gold>", "Gold Purity": "<14K or 18K>"')
+        if _is_custom_gem:
+            parts.append('In JSON: set "Purpose": "Jewelry", "Jewelry Type": "Ring", "Custom Order": true, '
+                         '"Metal Preference": "<Yellow Gold / White Gold / Rose Gold>", "Gold Purity": "<14K or 18K>"')
+        else:
+            parts.append('In JSON: set "Purpose": "Jewelry", "Jewelry Type": "Ring", '
+                         '"Metal Preference": "<Yellow Gold / White Gold / Rose Gold>", "Gold Purity": "<14K or 18K>"')
         parts.append('Include BOTH: "Gemstone Budget": "<INR>", "Jewellery Budget": "<INR>"')
         parts.append("DO NOT give price ranges unless customer explicitly asks 'how much?' or 'what's the price?'")
 
@@ -16236,12 +16262,23 @@ When you receive [JEWELLERY CATEGORY PAGE] info (customer browsed gempundit.com/
 ENGAGEMENT RINGS URL HANDLING (gempundit.com/engagement-rings/*):
 When you receive [ENGAGEMENT RINGS CATEGORY PAGE] (customer browsed gempundit.com/engagement-rings/*):
 - Customer is ALREADY buying an Engagement Ring. Do NOT ask "Is this for astrological purposes or jewelry?" — skip entirely.
-- Metal is Gold. Ask the customer to choose gold type AND purity as two separate questions.
-- Gold Type question — ask: "Which gold type would you prefer? (Yellow Gold / White Gold / Rose Gold)"
-- Gold Purity question — ask immediately after: "And what purity? (14K / 18K)"
-- Follow this EXACT order: gemstone (if unknown) → carat weight → gold type (Yellow/White/Rose) → gold purity (14K or 18K) → gemstone budget → jewellery budget → name
+
+STANDARD GEMSTONES (ready designs, stocked): Blue Sapphire, Emerald, Yellow Sapphire, Tanzanite.
+Any other gemstone = CUSTOM ORDER — ring price AND gemstone price will vary.
+
+GEMSTONE HANDLING:
+- Gemstone unknown: ask "Which gemstone would you like? We have ready designs in Blue Sapphire, Emerald, Yellow Sapphire, and Tanzanite. Other gemstones are available as a custom order."
+- Gemstone is one of the 4 standard: proceed with normal flow.
+- Gemstone is anything else (e.g. Ruby, Amethyst): say "We have ready engagement ring designs in Blue Sapphire, Emerald, Yellow Sapphire, and Tanzanite. [Gemstone] can be done as a custom order — both the gemstone price and ring making cost will vary. Would you like to proceed with a custom order?" — if YES, qualify with "Custom Order": true; if they switch to a standard gem, proceed normally.
+
+METAL: Gold only — ask gold type AND purity as two separate questions.
+- Gold Type: Yellow Gold / White Gold / Rose Gold
+- Gold Purity: 14K / 18K
+
+- Follow this EXACT order: gemstone (nudge to standard 4 if unknown/custom) → carat weight → gold type → gold purity → gemstone budget → jewellery budget → name
 - Ask budgets as two separate consecutive questions — NEVER bundle into one.
 - In qualification JSON: set "Purpose": "Jewelry", "Jewelry Type": "Ring", "Metal Preference": "<Yellow Gold / White Gold / Rose Gold>", "Gold Purity": "<14K or 18K>"
+- For custom gemstone orders also set: "Custom Order": true
 - Include "Gemstone Budget" and "Jewellery Budget" as separate JSON fields.
 - DO NOT give price ranges unless customer explicitly asks.
 
