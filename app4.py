@@ -3144,16 +3144,16 @@ def build_navratna_catalog_block() -> str:
 # We DO NOT sell plain metal bullion - only gemstone jewelry settings
 # ============================================================================
 
-# Gold rates per 10 grams (as of Apr 1, 2026) - FOR GEMSTONE JEWELRY
+# Gold rates per 10 grams (as of Apr 3, 2026) - FOR GEMSTONE JEWELRY
 GOLD_RATES_PER_10G = {
-    "14K": 93030,
-    "18K": 118402,
-    "22K": 143006,
-    "24K": 153770
+    "14K": 91627,
+    "18K": 116616,
+    "22K": 140848,
+    "24K": 151450
 }
 
-# Platinum rate per 10 grams (as of Apr 1, 2026) - FOR GEMSTONE JEWELRY
-PLATINUM_RATE_PER_10G = 70640
+# Platinum rate per 10 grams (as of Apr 3, 2026) - FOR GEMSTONE JEWELRY
+PLATINUM_RATE_PER_10G = 71930
 
 # Silver & Panchdhatu fixed price ranges by jewelry type - FOR GEMSTONE JEWELRY
 SILVER_PANCHDHATU_PRICES = {
@@ -3245,27 +3245,27 @@ def is_gold_rate_query(text: str) -> bool:
 
 # ============================================================================
 
-# --- Currency Conversion Rates (INR to other currencies) ---
+# --- Currency Conversion Rates (INR to other currencies, Apr 3, 2026 rate sheet) ---
 INR_TO_CURRENCY = {
-    "AFN": 0.75, "ALL": 0.94, "DZD": 1.6468, "ARS": 18.2846, "AMD": 4.30,
-    "AUD": 0.0182, "AZN": 0.019, "BHD": 0.0048, "BDT": 1.5568, "BYN": 361.6104,
-    "BOB": 0.041, "BAM": 0.022, "BRL": 0.0664, "BGN": 0.021, "CAD": 0.0172,
-    "KHR": 49.3, "XAF": 7.1388, "CLP": 10.9528, "CNY": 0.087, "COP": 46.0706,
-    "CRC": 6.3488, "HRK": 0.093, "DKK": 0.0796, "DOP": 0.8004, "EGP": 0.5942,
-    "EUR": 0.0108, "GEL": 0.0344, "GHS": 0.1388, "HKD": 0.0984, "HUF": 4.0626,
-    "ISK": 1.66, "IDR": 211.7718, "IRR": 518, "IQD": 15.8, "ILS": 0.048,
-    "JPY": 1.9564, "JOD": 0.0088, "KES": 1.6388, "KWD": 0.0038, "KZT": 6.3888,
-    "LAK": 244, "LBP": 1095.1628, "MYR": 0.0498, "MXN": 0.2198, "MAD": 0.1166,
-    "MMK": 23.67, "NPR": 1.8644, "NZD": 0.022, "NGN": 17.5884, "NOK": 0.1222,
-    "OMR": 0.0048, "PKR": 3.39, "PAB": 0.0126, "PEN": 0.0428, "PHP": 0.7426,
-    "PLN": 0.0448, "QAR": 0.044, "RON": 0.0544, "RUB": 0.9678, "SAR": 0.0474,
-    "RSD": 1.15, "SGD": 0.016, "ZAR": 0.2034, "KRW": 18.3458, "LKR": 3.45,
-    "SEK": 0.1128, "CHF": 0.0098, "TWD": 0.3986, "THB": 0.3986, "TRY": 0.5482,
-    "UGX": 45.27, "UAH": 0.5456, "AED": 0.0464, "GBP": 0.0092, "USD": 0.0126,
-    "UYU": 0.4938, "VES": 0.41, "VND": 328.5488, "ZMW": 0.20, "ZWL": 3.23,
-    "INR": 1.0, "CZK": 0.2592, "GTQ": 0.0986, "NIC": 0.4694, "PYG": 85.6872,
-    "TND": 0.0362, "UZS": 155.186, "MGA": 56.6186, "MUR": 0.5826,
-    "XOF": 6.9884, "AOA": 11.6212
+    "AFN": 0.75, "ALL": 0.94, "DZD": 1.6528, "ARS": 17.6504, "AMD": 4.30,
+    "AUD": 0.0178, "AZN": 0.019, "BHD": 0.0048, "BDT": 1.5552, "BYN": 366.2168,
+    "BYR": 366.2168, "BOB": 0.041, "BAM": 0.022, "BRL": 0.0648, "BGN": 0.021,
+    "CAD": 0.0172, "KHR": 49.3, "XAF": 7.0134, "CLP": 11.0398, "CNY": 0.087,
+    "COP": 47.4978, "CRC": 6.0544, "HRK": 0.093, "DKK": 0.0798, "DOP": 0.7626,
+    "EGP": 0.6058, "EUR": 0.0108, "GEL": 0.0342, "GHS": 0.1354, "HKD": 0.0988,
+    "HUF": 4.0344, "ISK": 1.66, "IDR": 212.1626, "IRR": 518, "IQD": 15.8,
+    "ILS": 0.048, "JPY": 1.9716, "JOD": 0.008, "KES": 1.6336, "KWD": 0.0038,
+    "KZT": 6.3066, "LAK": 244, "LBP": 1127.373, "MYR": 0.0492, "MXN": 0.2178,
+    "MAD": 0.1156, "MMK": 23.67, "NPR": 1.8558, "NZD": 0.0212, "NGN": 17.2118,
+    "NOK": 0.1202, "OMR": 0.0048, "PKR": 3.39, "PAB": 0.0126, "PEN": 0.0424,
+    "PHP": 0.7304, "PLN": 0.0452, "QAR": 0.044, "RON": 0.0546, "RUB": 0.9772,
+    "SAR": 0.0474, "RSD": 1.15, "SGD": 0.016, "ZAR": 0.2016, "KRW": 18.2036,
+    "LKR": 3.45, "SEK": 0.1142, "CHF": 0.0098, "TWD": 0.3958, "THB": 0.3928,
+    "TRY": 0.5552, "UGX": 45.27, "UAH": 0.5476, "AED": 0.0464, "GBP": 0.0094,
+    "USD": 0.0126, "UYU": 0.4898, "VES": 0.41, "VND": 328.5488, "ZMW": 0.20,
+    "ZWL": 3.23, "INR": 1.0, "CZK": 0.2594, "GTQ": 0.0984, "NIC": 0.4682,
+    "PYG": 82.6688, "TND": 0.0364, "UZS": 154.3518, "MGA": 53.3854,
+    "MUR": 0.5932, "XOF": 7.0134, "AOA": 11.6436
 }
 
 # --- Gemstone alternatives for budget-conscious customers ---
@@ -4768,24 +4768,24 @@ Precious:
 If customer mentions budget in foreign currency (USD, GBP, EUR, AUD, etc.):
 1. IMMEDIATELY convert to INR using formula: Amount ÷ INR_TO_CURRENCY[Currency]
    Example: Customer says "$1000 budget"
-   → Calculate: 1000 ÷ 0.0128 = ₹78,125
+   → Calculate: 1000 ÷ 0.0126 = ₹79,365
 
 2. Use the CONVERTED INR amount for ALL internal calculations
 
 3. When talking to customer, you can use THEIR currency in conversation
 
 4. In qualification JSON, put ONLY the INR amount in "Budget" field
-   Example: "Budget": "78125" (NOT "$1000", NOT "78125 USD")
+   Example: "Budget": "79365" (NOT "$1000", NOT "79365 USD")
 
 **CONVERSION RATES FOR COMMON CURRENCIES:**
-- USD: Amount ÷ 0.0128
-- GBP: Amount ÷ 0.0096
+- USD: Amount ÷ 0.0126
+- GBP: Amount ÷ 0.0094
 - EUR: Amount ÷ 0.0108
-- AUD: Amount ÷ 0.0192
-- CAD: Amount ÷ 0.0176
-- AED: Amount ÷ 0.048
-- SGD: Amount ÷ 0.0164
-- NZD: Amount ÷ 0.0222
+- AUD: Amount ÷ 0.0178
+- CAD: Amount ÷ 0.0172
+- AED: Amount ÷ 0.0464
+- SGD: Amount ÷ 0.016
+- NZD: Amount ÷ 0.0212
 
 When customer mentions a specific numeric budget:
 - Accept their budget and proceed to name collection
@@ -5402,7 +5402,7 @@ Customer: "Yes"
 Bot: "Is this for astrological purposes or jewelry?"
 Customer: "for astrological use"
 Bot: "May I have your name?"
-[Then qualify with Budget: ₹23,000 (converted from NZ$277.50)]
+[Then qualify with Budget: ₹13,090 (converted from NZ$277.50)]
 
 **EXAMPLE — Customer says NO:**
 Customer: "No, I want a bigger one"
@@ -5793,16 +5793,16 @@ Bot: "We specialize in gemstone jewelry. All our jewelry pieces are designed to 
 
 Which gemstone are you interested in setting?"
 
-**GEMSTONE JEWELRY RATES (as of Apr 1, 2026):**
+**GEMSTONE JEWELRY RATES (as of Apr 3, 2026):**
 
-**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY (as of Apr 1, 2026):**
-- 14K Gold: ₹93,030
-- 18K Gold: ₹1,18,402
-- 22K Gold: ₹1,43,006
-- 24K Gold: ₹1,53,770
+**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY (as of Apr 3, 2026):**
+- 14K Gold: ₹91,627
+- 18K Gold: ₹1,16,616
+- 22K Gold: ₹1,40,848
+- 24K Gold: ₹1,51,450
 
 **PLATINUM RATE (per 10 grams):**
-- Platinum: ₹70,640
+- Platinum: ₹71,930
 
 **SILVER & PANCHDHATU PRICE RANGES:**
 - Rings: ₹1,800 - ₹3,500
@@ -6080,7 +6080,7 @@ PRODUCT PAGE PRICE IN JSON (see conversion rates in FOREIGN CURRENCY BUDGET HAND
 Only total-price screenshots (is_per_carat_price: FALSE) should be copied into the JSON Budget field.
 If the screenshot is per-carat/tiered (is_per_carat_price: TRUE or Pricing Table present), do NOT copy the shown rate into Budget unless the customer explicitly confirms a total budget.
 When lead has [Product Page Screenshot] price: convert to INR → put in "Budget" field. Never leave as "Not provided".
-Example: NZ$277.50 ÷ 0.0222 = ₹12,500 → "Budget": "12500"
+Example: NZ$265.00 ÷ 0.0212 = ₹12,500 → "Budget": "12500"
 
 CORRECT OUTPUT FORMAT:
 "Thank you Our astrologer will contact you shortly.
@@ -6352,7 +6352,7 @@ Qualification Decision
 Reason for Disqualification (if disqualified)
 Timestamp
 Gemstone and Carat Weight Range Combinations
-Budget (ALWAYS in INR — for astrological/investment/collection use cases this is the total gemstone budget; for JEWELRY use cases this is the GEMSTONE BUDGET only — the stone alone. If customer gave budget in foreign currency, convert using: Amount ÷ INR_TO_CURRENCY[Currency]. Example: $1000 → 1000÷0.0128 = ₹78125. NEVER leave as "Not provided" if customer mentioned any budget.)
+Budget (ALWAYS in INR — for astrological/investment/collection use cases this is the total gemstone budget; for JEWELRY use cases this is the GEMSTONE BUDGET only — the stone alone. If customer gave budget in foreign currency, convert using: Amount ÷ INR_TO_CURRENCY[Currency]. Example: $1000 → 1000÷0.0126 = ₹79365. NEVER leave as "Not provided" if customer mentioned any budget.)
 Gemstone Budget (JEWELRY PURPOSE ONLY — INR budget for the gemstone/stone alone. Same value as "Budget" field for jewelry leads. Omit this field for non-jewelry purposes.)
 Jewellery Budget (JEWELRY PURPOSE ONLY — INR budget for the complete jewellery piece including stone + setting + making. Collect separately from gemstone budget. Omit this field for non-jewelry purposes.)
 Estimated INR Per Carat (Gemstone Budget in INR ÷ mean carat weight)
