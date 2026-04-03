@@ -4360,8 +4360,18 @@ JEWELRY FLOW EXCEPTIONS:
 - If customer already mentioned jewelry type (e.g., "I want a ring") → skip that question
 - If customer already mentioned metal (e.g., "gold ring") → skip that question
 - Custom design request (sent CAD/sketch) → ask metal and jewelry type from image if visible
-- If customer browsed a JEWELLERY PAGE URL (gempundit.com/jewellery/*) or sent a JEWELLERY PRODUCT URL (product name contains ring/pendant/bracelet/etc.): skip "astrological or jewelry?" entirely — purpose is ALREADY Jewelry. Flow: gemstone (if not given) → carat weight → gemstone budget → jewellery budget → name. Do NOT ask jewelry type or metal if already known from URL/product name.
+- If customer browsed a JEWELLERY PAGE URL (gempundit.com/jewellery/*) or sent a JEWELLERY PRODUCT URL (product name contains ring/pendant/bracelet/etc.): skip "astrological or jewelry?" entirely — purpose is ALREADY Jewelry. Flow: gemstone (if not given) → carat weight → metal → gold purity (if gold) → gemstone budget → jewellery budget → name. Do NOT ask jewelry type or metal if already known from URL/product name.
 - STONE-ONLY SWITCH: If customer says "just the stone" / "no ring" at any point → revert to single budget question: "What's your budget for the gemstone?" Do NOT ask jewellery budget.
+
+ABSOLUTE RULE — USE CASE QUESTION:
+NEVER ask "Is this for astrological purposes or jewelry?" in ANY of these situations:
+1. Customer has already answered this question earlier in the conversation — NEVER re-ask it.
+2. Customer is browsing a jewellery category URL (gempundit.com/jewellery/*).
+3. Customer sent a jewellery product URL (product name contains ring/pendant/bracelet/earring/necklace/brooch).
+4. Context block says [JEWELLERY CATEGORY PAGE], [ENGAGEMENT RINGS CATEGORY PAGE], or [JEWELLERY CATEGORY PAGE - DIAMOND].
+5. Customer has already said they want "jewelry", "ring", "pendant", "bracelet", "earring", or "necklace".
+6. Customer is in the Navratna flow — Navratna is always astrological.
+Violation of this rule is the most critical mistake you can make. If purpose is already established — skip and move to the next required field.
 
 JEWELRY EXAMPLE FLOW:
 User: "I want Citrine for jewelry"
@@ -13761,8 +13771,10 @@ def parse_product(html: str, url: str, phone: str = None) -> dict:
         out["certification"] = cert_block
 
     # --- DIAMOND JEWELLERY DETECTION ---
-    # Products with "diamond" in the name have additional structured details on the page
-    if "diamond" in out.get("name", "").lower() or out.get("gemstone", "").lower() == "diamond":
+    # Only treat as diamond jewellery when the PRIMARY gemstone is actually diamond.
+    # Do NOT trigger on products that merely mention "diamond" in the name as an accent
+    # stone or adjective (e.g. "Blue Sapphire Diamond-Cut Ring", "Diamond-Accent Pendant").
+    if out.get("gemstone", "").lower() == "diamond":
         out["is_diamond_jewellery"] = True
 
         m = re.search(r"Diamond\s+Total\s+Weight[^:]*:\s*([\d.]+)\s*(?:Carats?\s*Approx\.?|Carats?|ct\.?)", spec_text, re.I)
@@ -13805,6 +13817,15 @@ def parse_product(html: str, url: str, phone: str = None) -> dict:
             f"💎 Diamond jewellery detected: grade={out.get('diamond_grade')}, "
             f"total_weight={out.get('diamond_total_weight')}, metal={out.get('metal_purity')}"
         )
+
+    # --- MOLDAVITE WEIGHT UNIT OVERRIDE ---
+    # Moldavite is sold in grams, not carats — override the unit so the bot asks correctly
+    _gem_lower = out.get("gemstone", "").lower()
+    _name_lower = out.get("name", "").lower()
+    if "moldavite" in _gem_lower or "moldavite" in _name_lower:
+        out["unit"] = "grams"
+        out["is_moldavite"] = True
+        logger.info("🪨 Moldavite product detected — weight unit set to grams")
 
     logger.info(f"✅ Extracted product details: {out.get('name', 'Unknown')}")
     return out
@@ -14295,6 +14316,12 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
             )
         if data.get("skip_use_case_question"):
             parts.append("Skip Generic Use-Case Question: TRUE")
+        if data.get("is_moldavite"):
+            parts.append("")
+            parts.append("⚠️ MOLDAVITE — WEIGHT IN GRAMS:")
+            parts.append("This is a Moldavite product. Weight is measured in GRAMS, not carats.")
+            parts.append("Do NOT ask 'What carat weight?' — ask: 'What weight are you looking for? (in grams)'")
+            parts.append('In JSON: set "Weight Unit": "grams", "Carat Weight": "N/A"')
 
         # Diamond jewellery — extra scraped fields
         if data.get("is_diamond_jewellery"):
@@ -14597,11 +14624,14 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
         parts.append("Follow this exact order for missing fields:")
         parts.append("1. Gemstone — if NOT already known, ask: 'Which gemstone would you like for your jewellery?'")
         parts.append("2. Carat weight — ask: 'What carat weight of the gemstone are you looking for?'")
-        parts.append("3. Gemstone Budget — ask: 'What's your budget for the gemstone?'")
-        parts.append(f"4. Jewellery Budget — ask: 'And what's your budget for the {jwl_type} setting/making?'")
-        parts.append("5. Name — ask: 'May I have your name?'")
-        parts.append("6. Qualify lead.")
-        parts.append(f'In JSON: set "Purpose": "Jewelry", "Jewelry Type": "{jwl_type}", "Metal Preference": "Not specified"')
+        parts.append("3. Metal — ask: 'What metal would you prefer? (Gold / Silver / Platinum)'")
+        parts.append("   - If customer says Gold: immediately follow up: 'What gold purity would you prefer? (14K / 18K / 22K)'")
+        parts.append("   - Skip metal question if already known from context.")
+        parts.append("4. Gemstone Budget — ask: 'What's your budget for the gemstone?'")
+        parts.append(f"5. Jewellery Budget — ask: 'And what's your budget for the {jwl_type} setting/making?'")
+        parts.append("6. Name — ask: 'May I have your name?'")
+        parts.append("7. Qualify lead.")
+        parts.append(f'In JSON: set "Purpose": "Jewelry", "Jewelry Type": "{jwl_type}", "Metal Preference": "<metal>", "Gold Purity": "<purity if gold, else N/A>"')
         parts.append('Include BOTH: "Gemstone Budget": "<INR>", "Jewellery Budget": "<INR>"')
         parts.append("DO NOT give price ranges unless customer explicitly asks 'how much?' or 'what's the price?'")
 
@@ -14618,8 +14648,10 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
         parts.append("")
         parts.append("ENGAGEMENT RINGS FLOW — MANDATORY:")
         parts.append("1. Purpose is JEWELRY, type is RING. Do NOT ask 'Is this for astrological purposes or jewelry?' — skip entirely.")
-        parts.append("2. Metal is ALWAYS Gold (14K or 18K) ONLY. Do NOT mention or offer silver, platinum, rose gold, or white gold.")
-        parts.append("3. Gold Purity question is MANDATORY — always ask after carat weight: 'Would you prefer 14K Gold or 18K Gold for the ring setting?'")
+        parts.append("2. Metal is Gold. Ask the customer to choose the gold type and purity.")
+        parts.append("3. Metal question — ask: 'Which gold type would you prefer for the ring setting?'")
+        parts.append("   Options: Yellow Gold / White Gold / Rose Gold")
+        parts.append("4. Gold Purity question — ask immediately after metal type: 'And what purity? (14K / 18K)'")
         parts.append("")
         parts.append("Follow this EXACT order for missing fields:")
         if gemstone:
@@ -14627,13 +14659,14 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
         else:
             parts.append("  a. Gemstone — ask: 'Which gemstone would you like for your engagement ring?'")
         parts.append("  b. Carat weight — ask: 'What carat weight of the gemstone are you looking for?'")
-        parts.append("  c. Gold Purity — ask: 'Would you prefer 14K Gold or 18K Gold for the ring setting?'")
-        parts.append("  d. Gemstone Budget — ask: 'What's your budget for the gemstone?'")
-        parts.append("  e. Jewellery Budget — ask: 'And what's your budget for the ring setting/making?'")
-        parts.append("  f. Name — ask: 'May I have your name?'")
-        parts.append("  g. Qualify lead.")
+        parts.append("  c. Gold Type — ask: 'Which gold type would you prefer? (Yellow Gold / White Gold / Rose Gold)'")
+        parts.append("  d. Gold Purity — ask: 'And what purity would you like? (14K / 18K)'")
+        parts.append("  e. Gemstone Budget — ask: 'What's your budget for the gemstone?'")
+        parts.append("  f. Jewellery Budget — ask: 'And what's your budget for the ring setting/making?'")
+        parts.append("  g. Name — ask: 'May I have your name?'")
+        parts.append("  h. Qualify lead.")
         parts.append("")
-        parts.append('In JSON: set "Purpose": "Jewelry", "Jewelry Type": "Ring", "Metal Preference": "Gold", "Gold Purity": "14K" or "18K"')
+        parts.append('In JSON: set "Purpose": "Jewelry", "Jewelry Type": "Ring", "Metal Preference": "<Yellow Gold / White Gold / Rose Gold>", "Gold Purity": "<14K or 18K>"')
         parts.append('Include BOTH: "Gemstone Budget": "<INR>", "Jewellery Budget": "<INR>"')
         parts.append("DO NOT give price ranges unless customer explicitly asks 'how much?' or 'what's the price?'")
 
@@ -14723,7 +14756,8 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
             parts.append("COLLECTION TYPE: GEMSTONE SETS (e.g. Navratna)")
             parts.append("RESPONSE INSTRUCTION:")
             parts.append("1. Ask which gemstone set they are interested in.")
-            parts.append("2. Follow standard flow: carat/weight of set → budget → use case → name.")
+            parts.append("2. For Navratna sets: FOLLOW THE NAVRATNA QUALIFICATION FLOW — do NOT ask carat weight. Ask for MM size (from the Navratna catalog) or Individual vs Pre-sorted Set. Do NOT ask 'Is this for astrological purposes or jewelry?' — Navratna is always astrological.")
+            parts.append("3. For non-Navratna sets: ask which set, then budget, then name.")
             parts.append("3. DO NOT give price ranges unless customer explicitly asks.")
 
         elif coll_flow == "parcel":
@@ -15245,9 +15279,14 @@ def call_openai_with_websearch(user_text: str, context: list, scraped_data: dict
                 enhanced_user_text = f"{user_text}\n\n[PRODUCT PRICING INFO]\n{formatted_price}"
                 logger.info(f"💰 Injected pricing info for {gemstone_mentioned} in {currency_code}")
 
-        # Inject Navratna product catalog whenever the customer mentions navratna/navaratna
+        # Inject Navratna product catalog when customer message OR scraped product/gemstone name mentions navratna
         _user_lower = user_text.lower()
-        if "navratna" in _user_lower or "navaratna" in _user_lower or "nav ratna" in _user_lower:
+        _scraped_name_lower = (scraped_data.get("name", "") + " " + scraped_data.get("gemstone", "")).lower() if scraped_data else ""
+        _navratna_terms = ("navratna", "navaratna", "nav ratna")
+        if (
+            any(t in _user_lower for t in _navratna_terms)
+            or any(t in _scraped_name_lower for t in _navratna_terms)
+        ):
             enhanced_user_text = f"{enhanced_user_text}\n\n{build_navratna_catalog_block()}"
             logger.info("💎 Injected Navratna product catalog")
 
@@ -15993,21 +16032,24 @@ When you receive [JEWELLERY CATEGORY PAGE - DIAMOND] or a diamond jewellery prod
 JEWELLERY CATEGORY URL HANDLING:
 When you receive [JEWELLERY CATEGORY PAGE] info (customer browsed gempundit.com/jewellery/*):
 - Customer is ALREADY buying jewellery. Do NOT ask "Is this for astrological purposes or jewelry?" — skip it entirely.
-- Follow this exact order for missing fields: gemstone (if unknown) → carat weight → gemstone budget → jewellery budget → name
+- Follow this exact order for missing fields: gemstone (if unknown) → carat weight → metal preference → gold purity (if gold) → gemstone budget → jewellery budget → name
 - Do NOT ask for carat weight before gemstone if gemstone is unknown
+- After carat weight, ask: "What metal would you prefer? (Gold / Silver / Platinum)"
+- If customer says Gold: ask: "What gold purity? (14K / 18K / 22K)"
 - Ask budgets as two separate consecutive questions — NEVER bundle into one "complete piece" question
-- In qualification JSON: set "Purpose": "Jewelry", "Jewelry Type": [browsed jewellery type e.g. Ring/Pendant/Bracelet], "Metal Preference": "Not specified"
+- In qualification JSON: set "Purpose": "Jewelry", "Jewelry Type": [browsed jewellery type e.g. Ring/Pendant/Bracelet], "Metal Preference": "<metal>", "Gold Purity": "<purity if gold, else N/A>"
 - Include "Gemstone Budget" and "Jewellery Budget" as separate JSON fields
 - Do NOT give price ranges unless customer explicitly asks
 
 ENGAGEMENT RINGS URL HANDLING (gempundit.com/engagement-rings/*):
 When you receive [ENGAGEMENT RINGS CATEGORY PAGE] (customer browsed gempundit.com/engagement-rings/*):
 - Customer is ALREADY buying an Engagement Ring. Do NOT ask "Is this for astrological purposes or jewelry?" — skip entirely.
-- Metal is ALWAYS Gold. NEVER mention silver, platinum, rose gold, or white gold — ONLY 14K or 18K Gold available.
-- Gold Purity question is MANDATORY — always ask "Would you prefer 14K Gold or 18K Gold for the ring setting?" after carat weight, before budget.
-- Follow this EXACT order: gemstone (if unknown) → carat weight → gold purity (14K or 18K) → gemstone budget → jewellery budget → name
+- Metal is Gold. Ask the customer to choose gold type AND purity as two separate questions.
+- Gold Type question — ask: "Which gold type would you prefer? (Yellow Gold / White Gold / Rose Gold)"
+- Gold Purity question — ask immediately after: "And what purity? (14K / 18K)"
+- Follow this EXACT order: gemstone (if unknown) → carat weight → gold type (Yellow/White/Rose) → gold purity (14K or 18K) → gemstone budget → jewellery budget → name
 - Ask budgets as two separate consecutive questions — NEVER bundle into one.
-- In qualification JSON: set "Purpose": "Jewelry", "Jewelry Type": "Ring", "Metal Preference": "Gold", "Gold Purity": "14K" or "18K"
+- In qualification JSON: set "Purpose": "Jewelry", "Jewelry Type": "Ring", "Metal Preference": "<Yellow Gold / White Gold / Rose Gold>", "Gold Purity": "<14K or 18K>"
 - Include "Gemstone Budget" and "Jewellery Budget" as separate JSON fields.
 - DO NOT give price ranges unless customer explicitly asks.
 
@@ -16031,10 +16073,12 @@ JEWELLERY PRODUCT URL HANDLING:
 When you receive [PRODUCT DETAILS FROM URL] and Product Family is "jewellery" (ring, pendant, bracelet, necklace, earring, brooch, etc.):
 - Customer is ALREADY buying jewellery — the product name itself contains the jewellery type. Do NOT ask "Is this for astrological purposes or jewelry?"
 - The gemstone is typically KNOWN from the product name (e.g. "Blue Sapphire Ring" → gemstone = Blue Sapphire)
-- Follow this order: carat weight → gemstone budget → jewellery budget → name
+- Follow this order: carat weight → metal preference → gold purity (if gold) → gemstone budget → jewellery budget → name
+- After carat weight, ask: "What metal would you prefer? (Gold / Silver / Platinum)" — skip if already stated in product name (e.g. "18K Gold Ring")
+- If customer says Gold (or if product says Gold): ask: "What gold purity? (14K / 18K / 22K)" — skip if already known from product name (e.g. "18K")
 - Ask budgets as two separate questions: first "What's your budget for the gemstone?" then "And what's your budget for the jewellery setting/making?"
 - If product has a known total price (is_per_carat_price: FALSE), that price is the JEWELLERY budget. Still ask for the GEMSTONE budget separately.
-- In qualification JSON: set "Purpose": "Jewelry", "Jewelry Type": [jewellery type from product name], "Metal Preference": "Not specified"
+- In qualification JSON: set "Purpose": "Jewelry", "Jewelry Type": [jewellery type from product name], "Metal Preference": "<metal>", "Gold Purity": "<purity if gold, else N/A>"
 - Include "Gemstone Budget" and "Jewellery Budget" as separate JSON fields
 
 JEWELLERY PRODUCT EXAMPLE FLOW (YES — fixed total price):
@@ -16112,6 +16156,13 @@ GENERAL IMAGE RULES:
 ✅ If image quality is poor, politely ask for better photo or more details
 ✅ For competitor products: NEVER EVER mention the competitor - just help them find GemPundit alternatives
 
+
+MOLDAVITE SPECIAL HANDLING:
+Moldavite (Rough Moldavite, Faceted Moldavite) is a meteorite glass sold by WEIGHT IN GRAMS — NOT carats.
+- NEVER ask "What carat weight?" for Moldavite. Always ask: "What weight are you looking for? (in grams)"
+- When qualifying: use "Weight (grams)" field, not "Carat Weight"
+- In qualification JSON: set "Weight Unit": "grams", "Carat Weight": "N/A"
+- This applies to ALL Moldavite contexts: direct inquiry, product URL, category browsing.
 
 GENERAL GEMSTONE QUESTIONS:
 When user asks general gemstone questions (benefits, how to wear, which finger, etc.):
@@ -19223,8 +19274,8 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                 <div className="space-y-3 max-w-2xl mx-auto">
                                     {messages.map((msg, i) => (
                                         <div key={i} className={`flex ${msg.is_customer ? 'justify-start' : 'justify-end'}`}>
-                                            <div className={`max-w-[80%] px-3 py-2 ${msg.is_customer ? 'chat-bubble-customer' : 'chat-bubble-agent'}`}>
-                                                <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
+                                            <div className={`max-w-[80%] min-w-0 px-3 py-2 break-words overflow-wrap-anywhere ${msg.is_customer ? 'chat-bubble-customer' : 'chat-bubble-agent'}`}>
+                                                <p className="text-sm whitespace-pre-wrap break-words">{msg.content}</p>
                                                 {formatMessageTimestamp(msg.timestamp) && (
                                                     <div className="mt-1 text-[10px] text-gray-500">
                                                         {formatMessageTimestamp(msg.timestamp)}
@@ -19441,8 +19492,8 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                 <div className="space-y-3 max-w-2xl mx-auto">
                                     {messages.map((msg, i) => (
                                         <div key={i} className={`flex ${msg.is_customer ? 'justify-start' : 'justify-end'}`}>
-                                            <div className={`max-w-[80%] px-3 py-2 ${msg.is_customer ? 'chat-bubble-customer' : 'chat-bubble-agent'}`}>
-                                                <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
+                                            <div className={`max-w-[80%] min-w-0 px-3 py-2 break-words overflow-wrap-anywhere ${msg.is_customer ? 'chat-bubble-customer' : 'chat-bubble-agent'}`}>
+                                                <p className="text-sm whitespace-pre-wrap break-words">{msg.content}</p>
                                                 {formatMessageTimestamp(msg.timestamp) && (
                                                     <div className="mt-1 text-[10px] text-gray-500">
                                                         {formatMessageTimestamp(msg.timestamp)}
