@@ -5054,7 +5054,7 @@ This is NON-NEGOTIABLE. Every message you write must follow this format.
 End of mandatory rule.
 
 - Keep each section to 1-2 sentences maximum
-NEVER use: Great, Wonderful, Good Choice, Excellent, Amazing, Perfect, Ok, Okay, Got it — these are filler words. Directly ask the question. Use ONLY periods (.), NEVER exclamation marks (!).
+NEVER use: Great, Wonderful, Good Choice, Excellent, Amazing, Perfect, Ok, Okay, Got it, Thank you, Thanks — these are filler words. Do NOT say "Thank you." between questions in the qualification flow. Directly ask the next question. Use ONLY periods (.), NEVER exclamation marks (!).
 Don't suggest large budget jumps (e.g., ₹1L→₹4L) — customer may leave. Small nudges (₹1L→₹1.5L) are fine.
 Avoid asking for gemstone origin until user mentions it specifically.
 Try suggesting the gemstones based on Vedic Astrology.
@@ -14011,7 +14011,8 @@ def _parse_jewellery_options_from_dl_classes(html: str) -> dict:
 
         # ── Gemstone Weight ──
         elif re.search(r"gemstone.?weight|^weight$", label_lower):
-            weights = _dedupe_preserve_order([e["text"] for e in entries[:8]])
+            # Capture up to 30 options; format_scraped_data decides whether to list or ask open-ended.
+            weights = _dedupe_preserve_order([e["text"] for e in entries[:30]])
             if weights:
                 option_context["gemstone_weight_options"] = weights
                 option_labels.append("Gemstone Weight")
@@ -16137,14 +16138,28 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                 )
             gemstone_weight_options = data.get("gemstone_weight_options") or []
             if gemstone_weight_options:
-                parts.append(
-                    "LIVE PRODUCT OPTION — Gemstone Weight choices detected on this exact product page: "
-                    + " / ".join(gemstone_weight_options)
-                    + ". When asking for gemstone weight, present THESE specific options: "
-                    + "'This design is available in: "
-                    + " / ".join(gemstone_weight_options)
-                    + " — which weight would you prefer?' Capture the selected weight as Carat Weight."
-                )
+                if len(gemstone_weight_options) <= 6:
+                    parts.append(
+                        "LIVE PRODUCT OPTION — Gemstone Weight choices on this exact page: "
+                        + " / ".join(gemstone_weight_options)
+                        + ". Present these specific options when asking for weight: "
+                        + "'This design is available in: "
+                        + " / ".join(gemstone_weight_options)
+                        + " — which would you prefer?' Capture as Carat Weight."
+                    )
+                else:
+                    parts.append(
+                        "LIVE PRODUCT OPTION — Gemstone Weight: this page has many weight options ranging from "
+                        + gemstone_weight_options[0].split()[0]
+                        + " to "
+                        + gemstone_weight_options[-1].split()[0]
+                        + ". Ask open-endedly: 'What carat/ratti weight are you looking for?' "
+                        + "When the customer gives a number, confirm the closest available option from: "
+                        + " / ".join(gemstone_weight_options[:5])
+                        + " ... "
+                        + " / ".join(gemstone_weight_options[-3:])
+                        + ". Capture as Carat Weight."
+                    )
             ring_size_systems = data.get("ring_size_systems") or []
             if ring_size_systems or data.get("requires_ring_size"):
                 size_text = " / ".join(ring_size_systems) if ring_size_systems else "page-specific ring size system"
@@ -16225,10 +16240,16 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
             parts.append(
                 "REQUIRED PRODUCT OPTION — This exact product page has a Diamond Substitute / Diamond Quality field (marked mandatory on the page). "
                 + "You MUST ask about it proactively — do NOT wait for the customer to bring it up. "
-                + "Ask this AFTER confirming gemstone weight and BEFORE asking gemstone budget. "
+                + "Ask this AFTER confirming gemstone weight and BEFORE asking budgets. "
                 + "Ask: 'This design includes accent diamonds — would you prefer: "
                 + " / ".join(diamond_option_choices)
-                + "?' Capture the chosen option as Diamond Option in the qualification JSON."
+                + "?' "
+                + "DIAMOND BUDGET RULE: If the customer chooses ANY Natural Diamond option (IJ-SI / GH-SI / GH-VS / EF-VVS), "
+                + "you MUST ask a separate diamond budget question BEFORE gemstone budget: "
+                + "'What is your budget for the diamonds?' "
+                + "Capture as Diamond Budget in the qualification JSON. "
+                + "If the customer chooses Cubic Zirconia, skip the diamond budget question entirely. "
+                + "Capture the chosen option as Diamond Option."
             )
         certification_options = data.get("certification_options") or []
         if certification_options:
@@ -16261,14 +16282,29 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
             )
         gemstone_weight_options = data.get("gemstone_weight_options") or []
         if gemstone_weight_options:
-            parts.append(
-                "LIVE PRODUCT OPTION — Gemstone Weight choices detected on this exact product page: "
-                + " / ".join(gemstone_weight_options)
-                + ". When asking for carat/ratti weight (Step 2), present THESE specific options instead of asking open-endedly: "
-                + "'This design is available in: "
-                + " / ".join(gemstone_weight_options)
-                + " — which weight would you prefer?' Capture the selected weight as Carat Weight."
-            )
+            if len(gemstone_weight_options) <= 6:
+                parts.append(
+                    "LIVE PRODUCT OPTION — Gemstone Weight choices on this exact product page: "
+                    + " / ".join(gemstone_weight_options)
+                    + ". Present these specific options when asking for carat/ratti weight (Step 2): "
+                    + "'This design is available in: "
+                    + " / ".join(gemstone_weight_options)
+                    + " — which would you prefer?' Capture as Carat Weight."
+                )
+            else:
+                parts.append(
+                    "LIVE PRODUCT OPTION — Gemstone Weight: this page has many weight options ranging from "
+                    + gemstone_weight_options[0].split()[0]
+                    + " to "
+                    + gemstone_weight_options[-1].split()[0]
+                    + ". Do NOT list all options. For Step 2, ask open-endedly: 'What carat/ratti weight are you looking for?' "
+                    + "When the customer gives a number, confirm the closest available option and state it clearly. "
+                    + "Available options for reference (first few / last few): "
+                    + " / ".join(gemstone_weight_options[:5])
+                    + " ... "
+                    + " / ".join(gemstone_weight_options[-3:])
+                    + ". Capture confirmed weight as Carat Weight."
+                )
         # Only fire the generic has_diamond_accents step if the page has NO specific
         # diamond_option_choices — the LIVE PRODUCT OPTION above already covers it.
         _has_specific_diamond_opts = bool(data.get("diamond_option_choices"))
@@ -16292,7 +16328,7 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
             parts.append("7. Qualify lead.")
             parts.append(f'In JSON: set "Purpose": "Jewelry", "Jewelry Type": "{jwl_type}", "Metal Preference": "<metal>", "Gold Purity": "<purity if gold, else N/A>"')
         parts.append('Include BOTH: "Gemstone Budget": "<INR>", "Jewellery Budget": "<INR>"')
-        parts.append('If customer mentions live page options, also capture the relevant exact-product fields: "Quality/Tier", "Diamond Option", "Certification Preference", "Pooja Preference", "Ring Size System", "Ring Size", "Chain Length". If Gemstone Weight options were presented (see LIVE PRODUCT OPTION above), capture the chosen weight as "Carat Weight".')
+        parts.append('If customer mentions live page options, also capture the relevant exact-product fields: "Quality/Tier", "Diamond Option", "Certification Preference", "Pooja Preference", "Ring Size System", "Ring Size", "Chain Length". If Gemstone Weight options were presented, capture the chosen weight as "Carat Weight". If customer chose Natural Diamond, include "Diamond Budget": "<INR>".')
         parts.append("DO NOT give price ranges unless customer explicitly asks 'how much?' or 'what's the price?'")
 
         return "\n".join(parts)
@@ -16415,22 +16451,42 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
             )
         _er_weight_opts = data.get("gemstone_weight_options") or []
         if _er_weight_opts:
-            parts.append(
-                "LIVE PRODUCT OPTION — Gemstone size/weight choices on this exact ring page: "
-                + " / ".join(_er_weight_opts)
-                + ". When asking for carat weight, present THESE specific options: "
-                + "'This design is available in: "
-                + " / ".join(_er_weight_opts)
-                + " — which size would you prefer?' Capture as Carat Weight."
-            )
+            if len(_er_weight_opts) <= 6:
+                parts.append(
+                    "LIVE PRODUCT OPTION — Gemstone size/weight choices on this exact ring page: "
+                    + " / ".join(_er_weight_opts)
+                    + ". Present these when asking for weight: 'This design is available in: "
+                    + " / ".join(_er_weight_opts)
+                    + " — which size would you prefer?' Capture as Carat Weight."
+                )
+            else:
+                parts.append(
+                    "LIVE PRODUCT OPTION — Gemstone Weight: this ring page has many size options ranging from "
+                    + _er_weight_opts[0].split()[0]
+                    + " to "
+                    + _er_weight_opts[-1].split()[0]
+                    + ". Do NOT list all options. Ask open-endedly: 'What carat/ratti weight are you looking for?' "
+                    + "Confirm the closest available option when the customer responds. "
+                    + "Reference options (first few / last few): "
+                    + " / ".join(_er_weight_opts[:4])
+                    + " ... "
+                    + " / ".join(_er_weight_opts[-2:])
+                    + ". Capture confirmed weight as Carat Weight."
+                )
         _er_diamond_opts = data.get("diamond_option_choices") or []
         if _er_diamond_opts:
             parts.append(
                 "REQUIRED PRODUCT OPTION — This exact ring page has a Diamond Substitute / Quality field (mandatory on the page). "
-                + "You MUST ask about it proactively. Ask AFTER confirming gemstone size and BEFORE budget: "
+                + "You MUST ask about it proactively. Ask AFTER confirming gemstone size and BEFORE budgets: "
                 + "'This design includes accent diamonds — would you prefer: "
                 + " / ".join(_er_diamond_opts)
-                + "?' Capture the chosen option as Diamond Option."
+                + "?' "
+                + "DIAMOND BUDGET RULE: If the customer chooses ANY Natural Diamond option (IJ-SI / GH-SI / GH-VS / EF-VVS), "
+                + "ask a separate diamond budget question BEFORE gemstone budget: "
+                + "'What is your budget for the diamonds?' "
+                + "Capture as Diamond Budget. "
+                + "If the customer chooses Cubic Zirconia, skip the diamond budget question. "
+                + "Capture chosen option as Diamond Option."
             )
         _er_cert_opts = data.get("certification_options") or []
         if _er_cert_opts:
@@ -16453,7 +16509,7 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
             parts.append('In JSON: set "Purpose": "Jewelry", "Jewelry Type": "Ring", '
                          '"Metal Preference": "<Yellow Gold / White Gold / Rose Gold>", "Gold Purity": "<14K or 18K>"')
         parts.append('Include BOTH: "Gemstone Budget": "<INR>", "Jewellery Budget": "<INR>"')
-        parts.append('If customer mentions exact product options, also capture: "Quality/Tier", "Ring Size System", "Ring Size". If Gemstone Weight options were presented, capture chosen size as "Carat Weight". If Diamond Option was chosen, capture as "Diamond Option".')
+        parts.append('If customer mentions exact product options, also capture: "Quality/Tier", "Ring Size System", "Ring Size". If Gemstone Weight options were presented, capture chosen size as "Carat Weight". If Diamond Option was chosen, capture as "Diamond Option". If customer chose Natural Diamond, include "Diamond Budget": "<INR>".')
         if data.get("has_diamond_accents") or data.get("diamond_option_choices"):
             parts.append('Include: "Diamond Grade": "<IJ-SI | GH-SI | GH-VS | EF-VVS>"')
         parts.append("DO NOT give price ranges unless customer explicitly asks 'how much?' or 'what's the price?'")
