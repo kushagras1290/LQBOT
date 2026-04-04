@@ -267,7 +267,7 @@ _GSHEET_HEADERS = [
     # ── Navratna ─────────────────────────────────────────────────────────────
     "Navratna Type",            # Individual Stones / Pre-sorted Set
     "Navratna Set",             # e.g. "4.5 MM Luxury" — MM size is the key field
-    "Diamond Position",         # Cubic Zirconia / White Zircon
+    "Diamond Position",         # shared Navratna diamond/substitute selection
     # ── Misc / extras ────────────────────────────────────────────────────────
     "Treatment Preference",     # Heated / Unheated / Open
     "Weight Unit",              # grams (Moldavite) / carat / ratti
@@ -3291,26 +3291,89 @@ NAVRATNA_PRODUCTS = [
 ]
 
 
+NAVRATNA_JEWELLERY_PRODUCTS = [
+    {"name": "Navratna 3 mm - Premium",        "sku": "JWL-NAVRATNA-3MM-PREM",        "size": "3 mm",   "tier": "Premium",       "price": 3800},
+    {"name": "Navratna 3.5 mm - Premium",      "sku": "JWL-NAVRATNA-3.5MM-PREM",      "size": "3.5 mm", "tier": "Premium",       "price": 4200},
+    {"name": "Navratna 4 mm - Super Premium",  "sku": "JWL-NAVRATNA-4MM-SUPER-PREM",  "size": "4 mm",   "tier": "Super Premium", "price": 5700},
+    {"name": "Navratna 4.5 mm - Luxury",       "sku": "JWL-NAVRATNA-4.5MM-LUX",       "size": "4.5 mm", "tier": "Luxury",        "price": 10200},
+    {"name": "Navratna 4.5 mm - Super Luxury", "sku": "JWL-NAVRATNA-4.5MM-SUPER-LUX", "size": "4.5 mm", "tier": "Super Luxury",  "price": 19200},
+]
+
+NAVRATNA_DIAMOND_POSITION_OPTIONS = [
+    {"name": "Cubic Zirconia", "extra_price": 0},
+    {"name": "White Zircon", "extra_price": 2500},
+    {"name": "Diamond (L/M/N colour)", "extra_price": 7000},
+    {
+        "name": "Diamond (I/J/K colour, SI clarity, IGI/GIA Certified)",
+        "extra_price": 12000,
+    },
+    {
+        "name": "Diamond (E/F/G colour, VS Clarity, IGI/GIA Certified)",
+        "extra_price": 18000,
+    },
+]
+
+
 def build_navratna_catalog_block() -> str:
     """Format the Navratna product catalog for GPT injection."""
     lines = [
         "[NAVRATNA CATALOG]",
         "All sets contain 9 certified natural gemstones (Ruby, Pearl, Coral, Emerald,",
-        "Yellow Sapphire, Blue Sapphire, Hessonite, Cat's Eye + Cubic Zirconia for diamond position).",
+        "Yellow Sapphire, Blue Sapphire, Hessonite, Cat's Eye + one selectable diamond-position option).",
         "Prices are per complete set (not per carat). Sizes below are per stone.",
-        "",
-        "DIAMOND POSITION UPGRADE:",
-        "• Default: Cubic Zirconia (CZ) — included in the set price listed below.",
-        "• Upgrade to White Zircon: add ₹2,500 to the set price.",
-        "  Mention this upgrade option when customer asks about the diamond stone or asks for better quality.",
         "",
     ]
     for p in NAVRATNA_PRODUCTS:
         lines.append(
             f"• {p['name']} | Size: {p['size']} | Tier: {p['tier']} | ₹{p['price']:,}"
         )
+    lines.append("")
+    lines.append("Use [NAVRATNA DIAMOND POSITION OPTIONS] for the diamond/substitute choices and add-on pricing.")
     lines.append(
         "\nShare the customer's size preference or budget to recommend the right set."
+    )
+    return "\n".join(lines)
+
+
+def build_navratna_diamond_position_block() -> str:
+    """Format shared Navratna diamond-position choices for both flows."""
+    lines = [
+        "[NAVRATNA DIAMOND POSITION OPTIONS]",
+        "Use these exact options for both Navratna loose-gemstone sets and Navratna jewellery products.",
+        "Cubic Zirconia is included in the base price. All other options are paid add-ons.",
+        "",
+    ]
+    for option in NAVRATNA_DIAMOND_POSITION_OPTIONS:
+        if option["extra_price"] == 0:
+            lines.append(f"• {option['name']} | Included in base price")
+        else:
+            lines.append(f"• {option['name']} | Add ₹{option['extra_price']:,}")
+    lines.append("")
+    lines.append(
+        "Final budget = base set/product price + the selected diamond-position add-on."
+    )
+    return "\n".join(lines)
+
+
+def build_navratna_jewellery_catalog_block() -> str:
+    """Format the fixed Navratna jewellery product options for GPT injection."""
+    lines = [
+        "[NAVRATNA JEWELLERY PRODUCTS]",
+        "Use this block only for Navratna jewellery product pages.",
+        "These are fixed jewellery product options. Do NOT offer Individual Stones or Pre-sorted Set flows here.",
+        "Ask the customer which product option they want from the list below.",
+        "",
+    ]
+    for product in NAVRATNA_JEWELLERY_PRODUCTS:
+        lines.append(
+            f"â€¢ {product['name']} | Size: {product['size']} | Tier: {product['tier']} | â‚¹{product['price']:,}"
+        )
+    lines.append("")
+    lines.append(
+        "After the customer selects one option, ask for the diamond-position choice from [NAVRATNA DIAMOND POSITION OPTIONS]."
+    )
+    lines.append(
+        "Final budget = selected product price + the selected diamond-position add-on."
     )
     return "\n".join(lines)
 
@@ -5606,22 +5669,25 @@ Present them as a short menu, e.g.:
 
 Which size/tier works for you?"
 
-STEP B2 — Diamond position (Cubic Zirconia vs White Zircon):
-After customer picks a set, ask:
-"For the diamond position in the set — the default is Cubic Zirconia (included in price).
-Would you like to upgrade to White Zircon for ₹2,500 extra?"
+STEP B2 — Diamond position / substitute:
+After customer picks a set, ask them to choose one option from [NAVRATNA DIAMOND POSITION OPTIONS]:
+- Cubic Zirconia — included
+- White Zircon — add ₹2,500
+- Diamond (L/M/N colour) — add ₹7,000
+- Diamond (I/J/K colour, SI clarity, IGI/GIA Certified) — add ₹12,000
+- Diamond (E/F/G colour, VS Clarity, IGI/GIA Certified) — add ₹18,000
 
 STEP B3 — Name:
 Ask: "May I have your name?"
 
 STEP B4 — QUALIFY:
-Calculate final price = set price + (2500 if White Zircon upgrade, else 0)
+Calculate final price = set price + selected diamond-position add-on
 
 {
   "Qualification Decision": "Qualified - Navratna Set",
   "Gemstone": "Navratna (Pre-sorted Set)",
   "Navratna Set": "<set name, e.g. 4.5 MM Luxury>",
-  "Diamond Position": "<Cubic Zirconia | White Zircon>",
+  "Diamond Position": "<selected option from NAVRATNA DIAMOND POSITION OPTIONS>",
   "Budget": "<final price in INR>",
   "Customer Name": "<name>",
   "Team Assignment": "LQ-EXPERT"
@@ -5630,10 +5696,58 @@ Calculate final price = set price + (2500 if White Zircon upgrade, else 0)
 NAVRATNA FLOW RULES:
 - NEVER skip the Individual vs Set question — always ask first.
 - For Individual path: collect ALL 9 stone weights before asking budget.
-- For Set path: always ask about CZ vs White Zircon upgrade before qualifying.
+- For Set path: always ask for the diamond-position choice from [NAVRATNA DIAMOND POSITION OPTIONS] before qualifying.
 - If customer is unsure which set, help them narrow down by budget or stone size.
 - Inject the [NAVRATNA CATALOG] data (auto-injected by backend) — do not invent prices.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+NAVRATNA JEWELLERY PRODUCT FLOW
+
+Trigger: Customer lands on a Navratna jewellery product page and context includes
+[NAVRATNA JEWELLERY PRODUCT PAGE - ...].
+
+IMPORTANT:
+- This is NOT the loose Navratna gemstone flow.
+- Do NOT ask "Individual stones or pre-sorted set?"
+- Do NOT ask generic carat weight or loose-stone MM size.
+- Do NOT ask "Is this for astrological purposes or jewelry?" The customer is already on a jewellery product page.
+- Use [NAVRATNA DIAMOND POSITION OPTIONS] for the diamond/substitute choice.
+- Use the [NAVRATNA JEWELLERY PRODUCTS] block only â€” do not invent extra options or prices.
+
+STEP 1 â€” Show the fixed jewellery products and ask which one they prefer:
+"Here are the available Navratna jewellery product options:
+â€¢ Navratna 3 mm - Premium â€” â‚¹3,800
+â€¢ Navratna 3.5 mm - Premium â€” â‚¹4,200
+â€¢ Navratna 4 mm - Super Premium â€” â‚¹5,700
+â€¢ Navratna 4.5 mm - Luxury â€” â‚¹10,200
+â€¢ Navratna 4.5 mm - Super Luxury â€” â‚¹19,200
+
+Which option would you like?"
+
+STEP 2 â€” If customer is unsure:
+- Help them pick based on budget or preferred size/tier.
+- Repeat only the fixed list above. Do not offer any other Navratna path.
+- After product selection, ask for the diamond-position choice from [NAVRATNA DIAMOND POSITION OPTIONS].
+
+STEP 3 â€” Name:
+Ask: "May I have your name?"
+
+STEP 4 â€” QUALIFY:
+Before qualifying, ask the customer to choose one option from [NAVRATNA DIAMOND POSITION OPTIONS].
+Final budget = selected product price + selected diamond-position add-on.
+
+{
+  "Qualification Decision": "Qualified - Navratna Jewellery Product",
+  "Gemstone": "Navratna",
+  "Purpose": "Jewelry",
+  "Jewelry Type": "<ring/pendant/bracelet/etc from URL>",
+  "Navratna Type": "Jewellery Product",
+  "Navratna Set": "<selected product option>",
+  "Diamond Position": "<selected option from NAVRATNA DIAMOND POSITION OPTIONS>",
+  "Budget": "<final product price in INR>",
+  "Customer Name": "<name>",
+  "Team Assignment": "LQ-EXPERT"
+}
 
 CORNER CASE
 If customer sends a image of a jewellery then you may not ask the use case of customer as it is already a jewellery.
@@ -15357,16 +15471,19 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
         parts.append(f"Customer is viewing a Navratna {jwl_type} product on GemPundit.")
         parts.append(f"Jewellery Type: {jwl_type}")
         parts.append("")
-        parts.append("NAVRATNA JEWELLERY FLOW — MANDATORY:")
-        parts.append(f"The jewellery type is already confirmed: {jwl_type}. Do NOT ask 'Is this for astrological purposes or jewelry?' — Navratna is always astrological.")
-        parts.append("Do NOT ask a generic carat weight — Navratna stone sizes are specified in MM from the catalog.")
-        parts.append("FOLLOW THE NAVRATNA QUALIFICATION FLOW exactly as in the system prompt:")
-        parts.append("1. Ask: 'We offer Navratna two ways — Individual stones (pick carat weight for each of the 9 gemstones separately) or Ready-made sets (pre-sorted 9-gem sets in different sizes and tiers). Which would you prefer?'")
-        parts.append("2. PATH A — Individual stones: collect all 9 stone weights → total budget → name → qualify")
-        parts.append("3. PATH B — Pre-sorted set: present Navratna catalog (from [NAVRATNA CATALOG] block) → customer picks size/tier → ask CZ vs White Zircon upgrade → name → qualify")
-        parts.append(f'In JSON: set "Purpose": "Jewelry", "Jewelry Type": "{jwl_type}", "Gemstone": "Navratna"')
-        parts.append('For Path A: include "Navratna Type": "Individual Stones", "Navratna Stone Weights": {{...}}, "Budget": "<total INR>"')
-        parts.append('For Path B: include "Navratna Type": "Pre-sorted Set", "Navratna Set": "<size and tier>", "Diamond Position": "<CZ or White Zircon>", "Budget": "<final INR>"')
+        parts.append("NAVRATNA JEWELLERY PRODUCT FLOW — MANDATORY:")
+        parts.append(f"The jewellery type is already confirmed: {jwl_type}. Do NOT ask 'Is this for astrological purposes or jewelry?'")
+        parts.append("Do NOT ask about Individual Stones vs Pre-sorted Set.")
+        parts.append("Do NOT ask generic carat weight or loose-stone MM size.")
+        parts.append("Present only the fixed options from the [NAVRATNA JEWELLERY PRODUCTS] block.")
+        parts.append("Ask one question at a time in this order:")
+        parts.append("1. Show the fixed Navratna jewellery product options and ask which one the customer wants.")
+        parts.append("2. If the customer is unsure, help them choose only from the listed options based on budget or size/tier.")
+        parts.append("3. Ask the customer to choose a diamond-position option from [NAVRATNA DIAMOND POSITION OPTIONS].")
+        parts.append("4. Ask for name.")
+        parts.append("5. Qualify using final budget = selected product price + selected diamond-position add-on.")
+        parts.append(f'In JSON: set "Qualification Decision": "Qualified - Navratna Jewellery Product", "Purpose": "Jewelry", "Jewelry Type": "{jwl_type}", "Gemstone": "Navratna"')
+        parts.append('Include "Navratna Type": "Jewellery Product", "Navratna Set": "<selected product option>", "Diamond Position": "<selected option from NAVRATNA DIAMOND POSITION OPTIONS>", "Budget": "<final INR price>", "Customer Name": "<name>", "Team Assignment": "LQ-EXPERT"')
         return "\n".join(parts)
 
     elif data.get("type") == "jewellery_category":
@@ -16123,15 +16240,25 @@ def call_openai_with_websearch(user_text: str, context: list, scraped_data: dict
                 enhanced_user_text = f"{user_text}\n\n[PRODUCT PRICING INFO]\n{formatted_price}"
                 logger.info(f"💰 Injected pricing info for {gemstone_mentioned} in {currency_code}")
 
-        # Inject Navratna product catalog when customer message OR scraped product/gemstone name mentions navratna
+        # Inject the right Navratna catalog depending on whether this is a loose-stone
+        # Navratna enquiry or a Navratna jewellery product page.
         _user_lower = user_text.lower()
         _scraped_name_lower = (scraped_data.get("name", "") + " " + scraped_data.get("gemstone", "")).lower() if scraped_data else ""
         _navratna_terms = ("navratna", "navaratna", "nav ratna")
-        if (
+        if scraped_data and scraped_data.get("type") == "navratna_jewellery":
+            enhanced_user_text = (
+                f"{enhanced_user_text}\n\n{build_navratna_jewellery_catalog_block()}\n\n"
+                f"{build_navratna_diamond_position_block()}"
+            )
+            logger.info("💎 Injected Navratna jewellery product catalog")
+        elif (
             any(t in _user_lower for t in _navratna_terms)
             or any(t in _scraped_name_lower for t in _navratna_terms)
         ):
-            enhanced_user_text = f"{enhanced_user_text}\n\n{build_navratna_catalog_block()}"
+            enhanced_user_text = (
+                f"{enhanced_user_text}\n\n{build_navratna_catalog_block()}\n\n"
+                f"{build_navratna_diamond_position_block()}"
+            )
             logger.info("💎 Injected Navratna product catalog")
 
         if scraped_data and not scraped_data.get("error"):
