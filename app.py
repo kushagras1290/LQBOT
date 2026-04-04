@@ -3678,6 +3678,28 @@ def classify_special_product_family(product_name: str = "", extra_text: str = ""
             "specific_product_followup_question": "May I have your name?",
         }
 
+    # Jewellery check BEFORE "set" — prevents "Pave Set Ring" from matching the set
+    # pattern on the word "set" (a diamond-setting technique, not a gemstone set).
+    # Uses product_name only to avoid false positives from URL slugs.
+    _jewellery_pattern = re.compile(
+        r"\b(ring|rings|pendant|pendants|bracelet|bracelets|necklace|necklaces"
+        r"|earring|earrings|brooch|brooches|jewel(?:le?ry)|bangle|bangles|anklet|anklets)\b",
+        re.I,
+    )
+    if _jewellery_pattern.search(product_name):
+        _type_match = _jewellery_pattern.search(product_name)
+        jewellery_type_label = _type_match.group(1).rstrip("s").capitalize() if _type_match else "Jewellery"
+        return {
+            "product_family": "jewellery",
+            "product_family_label": jewellery_type_label,
+            "skip_use_case_question": True,
+            "available_product_forms": ["Jewellery"],
+            "allowed_jewelry_types": [jewellery_type_label],
+            "specific_product_followup_question": "May I have your name?",
+        }
+
+    # Gemstone "set" — a group of loose stones sold together (e.g. "Ruby Calibre Set").
+    # Only reached here if the product name has no jewellery keyword.
     if re.search(r"\bset\b", normalized):
         return {
             "product_family": "set",
@@ -3697,26 +3719,6 @@ def classify_special_product_family(product_name: str = "", extra_text: str = ""
             "skip_use_case_question": True,
             "available_product_forms": ["Loose Gemstone Only"],
             "allowed_jewelry_types": [],
-            "specific_product_followup_question": "May I have your name?",
-        }
-
-    # Jewellery products: product name contains a jewellery type keyword.
-    # Use only the product_name portion to avoid false positives from extra_text.
-    _jewellery_pattern = re.compile(
-        r"\b(ring|rings|pendant|pendants|bracelet|bracelets|necklace|necklaces"
-        r"|earring|earrings|brooch|brooches|jewel(?:le?ry)|bangle|bangles|anklet|anklets)\b",
-        re.I,
-    )
-    if _jewellery_pattern.search(product_name):
-        # Determine the jewellery type from the product name for better context
-        _type_match = _jewellery_pattern.search(product_name)
-        jewellery_type_label = _type_match.group(1).rstrip("s").capitalize() if _type_match else "Jewellery"
-        return {
-            "product_family": "jewellery",
-            "product_family_label": jewellery_type_label,
-            "skip_use_case_question": True,   # Customer is already buying jewellery
-            "available_product_forms": ["Jewellery"],
-            "allowed_jewelry_types": [jewellery_type_label],
             "specific_product_followup_question": "May I have your name?",
         }
 
@@ -13960,10 +13962,19 @@ def parse_product(html: str, url: str, phone: str = None) -> dict:
                     except (ValueError, TypeError):
                         pass
 
-        # Check if price is per carat
-        if re.search(r'per\s+carat|/\s*carat|per\s+ct', page_text, re.I):
+        # Check if price is per carat — but NEVER for jewellery products.
+        # Jewellery pages (rings, pendants, etc.) show "per carat" text inside the
+        # quality-tier selector for the gemstone component, but the product itself
+        # has a total price. Marking it as per-carat would make the bot quote e.g.
+        # "₹118,095 per carat" for an engagement ring, which is wrong.
+        if out.get("product_family") != "jewellery" and re.search(
+            r'per\s+carat|/\s*carat|per\s+ct', page_text, re.I
+        ):
             is_per_carat = True
             logger.info("📊 Price is per carat")
+        elif out.get("product_family") == "jewellery":
+            is_per_carat = False
+            logger.info("💍 Jewellery product — is_per_carat forced False (total price)")
 
         if usd_price:
             out["price_extracted"] = True
@@ -15125,6 +15136,10 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                     parts.append("6. Then ask for name")
             else:
                 parts.append("Note: This is the TOTAL PRICE for this specific product (is_per_carat_price: FALSE)")
+                if product_family == "jewellery":
+                    parts.append("⚠️ JEWELLERY PRICING NOTE: This price is for the displayed default configuration.")
+                    parts.append("   Actual total varies based on gemstone quality tier, carat weight selection, diamond quality, and metal purity.")
+                    parts.append("   Do NOT state this as the definitive price — present it as 'starting from approximately' or 'around'.")
                 parts.append("")
                 parts.append("RESPONSE TO CUSTOMER:")
                 parts.append("1. Confirm the product details (gemstone, weight, origin)")
@@ -15141,11 +15156,11 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                     parts.append("   If NO to purchase: follow pair flow — carat weight → budget → earrings/loose (step 4) → name (step 5) → qualify")
                 elif product_family == "jewellery":
                     _jwl_type = data.get("product_family_label", "Jewellery")
-                    parts.append(f"4. If YES: the product total price {currency_symbol}{price:,.2f} = Jewellery Budget (already known). Still ask: carat weight → gemstone budget → name.")
+                    parts.append(f"4. If YES: treat the displayed price as approximate Jewellery Budget reference. Still ask: carat weight → gemstone budget → name.")
                     parts.append(f"   Ask: 'What carat weight are you looking for?' → then 'What's your budget for the gemstone?' → then name")
                     parts.append(f"   JEWELLERY RULE: Do NOT ask 'Is this for astrological purposes or jewelry?'")
                     parts.append(f'   Set "Purpose": "Jewelry", "Jewelry Type": "{_jwl_type}", "Metal Preference": "Not specified"')
-                    parts.append(f'   JSON: "Gemstone Budget": "<customer-provided INR>", "Jewellery Budget": "{currency_symbol}{price:,.2f} ({currency})"')
+                    parts.append(f'   JSON: "Gemstone Budget": "<customer-provided INR>", "Jewellery Budget": "<customer-confirmed INR or {currency_symbol}{price:,.2f} if confirmed>"')
                     parts.append(f"   If NO to purchase: ask gemstone (if not in product name) → carat weight → gemstone budget → jewellery budget → name")
                 elif skip_use_case_question:
                     parts.append("4. If YES: ask for name directly — do NOT ask 'Is this for astrological purposes or jewelry?'")
