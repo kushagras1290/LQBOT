@@ -16223,9 +16223,12 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
         diamond_option_choices = data.get("diamond_option_choices") or []
         if diamond_option_choices:
             parts.append(
-                "LIVE PRODUCT OPTION — This exact product page also has Diamond Substitute / Diamond Quality choices: "
+                "REQUIRED PRODUCT OPTION — This exact product page has a Diamond Substitute / Diamond Quality field (marked mandatory on the page). "
+                + "You MUST ask about it proactively — do NOT wait for the customer to bring it up. "
+                + "Ask this AFTER confirming gemstone weight and BEFORE asking gemstone budget. "
+                + "Ask: 'This design includes accent diamonds — would you prefer: "
                 + " / ".join(diamond_option_choices)
-                + ". If the customer asks for the diamond version or wants to keep this exact design, ask which option they want and capture it as Diamond Option."
+                + "?' Capture the chosen option as Diamond Option in the qualification JSON."
             )
         certification_options = data.get("certification_options") or []
         if certification_options:
@@ -16423,10 +16426,11 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
         _er_diamond_opts = data.get("diamond_option_choices") or []
         if _er_diamond_opts:
             parts.append(
-                "LIVE PRODUCT OPTION — Diamond substitute / quality choices on this exact ring page: "
+                "REQUIRED PRODUCT OPTION — This exact ring page has a Diamond Substitute / Quality field (mandatory on the page). "
+                + "You MUST ask about it proactively. Ask AFTER confirming gemstone size and BEFORE budget: "
+                + "'This design includes accent diamonds — would you prefer: "
                 + " / ".join(_er_diamond_opts)
-                + ". Ask: 'Would you like the accent diamonds as Cubic Zirconia (included in base price) or Natural Diamonds? If Natural, which grade?' "
-                + "Capture as Diamond Option."
+                + "?' Capture the chosen option as Diamond Option."
             )
         _er_cert_opts = data.get("certification_options") or []
         if _er_cert_opts:
