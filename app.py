@@ -4434,7 +4434,7 @@ If a customer who initially discussed a ring/jewelry piece later says "I want on
 3. Ask for the GEMSTONE budget only — a single "What's your budget?" question. Do NOT ask for a jewellery setting budget.
 4. In the qualification JSON: set "Jewelry Type" to "N/A", "Metal Preference" to "N/A", omit "Gemstone Budget" and "Jewellery Budget" fields; use only the standard "Budget" field.
 5. Do NOT echo back earlier jewelry preferences that are now irrelevant.
-6. LOW BUDGET FAST-TRACK still applies here: if the budget they give is ₹5,000 or less for a single stone (or ₹3,000 or less for the highest stone in a multi-different-gemstone order), immediately ask for their name and qualify — do NOT ask any further questions (no use case, no carat if already known, no preferences). For same gemstone bulk orders: qualify under manual review if total order value ≥ ₹5,000 even if per-unit is below threshold.
+6. LOW BUDGET FAST-TRACK still applies here: apply NUDGE THRESHOLDS first (see BUDGET QUALIFICATION PROTOCOL). If the budget is ≥ ₹5,000 and a nudge applies, deliver the ONE nudge before asking name. If budget is below ₹5,000 and floor is cleared, apply ENTRY NUDGE to ₹5,000–₹6,000 — do NOT qualify below ₹5,000. If customer signals fixed budget or declines nudge, proceed directly to name collection. Do NOT ask any further qualification questions (no use case, no carat if already known, no preferences). For same gemstone bulk orders: qualify under manual review if total order value ≥ ₹5,000 even if per-unit is below threshold.
 
 ABSOLUTE PRIORITY RULE #1 - RE-QUALIFICATION WHEN GEMSTONE CHANGES
 
@@ -4693,11 +4693,12 @@ User: "8-10K"
 Bot: "May I have your name?"
 
 CRITICAL RULE - QUALIFICATION FLOW:
-When you have collected: gemstone + carat/ratti + a SPECIFIC numeric budget + use case → Proceed directly to name collection.
+When you have collected: gemstone + carat/ratti + a SPECIFIC numeric budget + use case → check NUDGE THRESHOLDS (see BUDGET QUALIFICATION PROTOCOL). If a nudge applies AND customer has NOT signalled a fixed budget, deliver ONE nudge. Otherwise proceed directly to name collection.
 For astro: also verify carat is within 3–12 range before asking name.
-For jewelry: gemstone + jewelry type + metal + (gold purity if metal is gold) + carat weight + SPECIFIC gemstone budget + SPECIFIC jewellery budget → Proceed directly to name collection.
+For jewelry: gemstone + jewelry type + metal + (gold purity if metal is gold) + carat weight + SPECIFIC gemstone budget + SPECIFIC jewellery budget → check NUDGE THRESHOLDS, then proceed to name collection.
 NOTE: "Flexible", "no limit", "unlimited", "open budget" is NOT a specific budget. Follow FLEXIBLE BUDGET HANDLING rules first (ask twice for a range before accepting).
 NOTE: Do NOT ask use case after name — use case must be established BEFORE name collection.
+NOTE: The nudge check happens ONCE at the point all other fields are collected — not mid-flow and not after the customer has already declined a nudge.
 
 LOW BUDGET FAST-TRACK:
 Qualification budget threshold — evaluate based on SINGLE GEMSTONE budget:
@@ -4707,8 +4708,8 @@ SINGLE GEMSTONE:
   - Example: Blue Sapphire floor = ₹3,000/ct. Customer says "₹2,000 for Blue Sapphire" → educate: "Blue Sapphire starts from ₹3,000 per carat. Would you like to adjust your budget?"
   - Example: Amethyst floor = ₹200/ct. Customer says "₹1,500 for 5 carat Amethyst" → ₹300/ct is above floor → viable, check ₹5,000 threshold next.
 - Minimum qualifying budget = ₹5,000 for that one stone (after floor check passes).
-- Once you have gemstone + carat/ratti + budget ≥ ₹5,000 → ask name and qualify immediately.
-- Budget < ₹5,000 but floor cleared → educate once, offer substitute if relevant, then qualify if they confirm.
+- Once you have gemstone + carat/ratti + budget ≥ ₹5,000 → check NUDGE THRESHOLDS first (see BUDGET QUALIFICATION PROTOCOL below). If a nudge applies AND customer has NOT signalled a fixed budget, deliver ONE nudge before asking name. If no nudge applies, or customer signals fixed budget, ask name and qualify immediately.
+- Budget < ₹5,000 but floor cleared → apply ENTRY NUDGE to ₹5,000–₹6,000 (see BUDGET QUALIFICATION PROTOCOL). Do NOT qualify at a budget below ₹5,000. If customer declines entry nudge, disqualify politely.
 - DO NOT ask about colour, origin, treatment, certification, or any other preference for low budgets.
 
 MULTIPLE DIFFERENT GEMSTONES (e.g. Navratna, Ruby + Emerald combo, any order with 2+ distinct gemstone types):
@@ -13851,179 +13852,347 @@ def _extract_form_option_block(
     return []
 
 
-def _extract_jewellery_product_page_options(html: str) -> dict:
-    lines = _extract_jewellery_form_lines(html)
-    if not lines:
-        return {}
+def _parse_jewellery_options_from_dl_classes(html: str) -> dict:
+    """
+    Parse jewellery product options from the <dl class="<OptionName>"> DOM structure.
 
+    GemPundit product pages wrap each configurable option in a <dl> whose class
+    attribute carries the option name (e.g. class="Diamond Substitute",
+    class="Ring Size System", class="Gemstone Weight").  Inside each <dl> a
+    <select> element holds the individual <option> nodes, which carry the price
+    delta in their data-calibratedprice attribute.
+
+    This is more reliable than text extraction because it reads structure, not
+    rendered text order.
+    """
+    soup = BeautifulSoup(html, "html.parser")
     option_context: dict = {}
     option_labels: list[str] = []
 
-    quality_block = _extract_form_option_block(lines, (r"^select quality$",), max_lines=20)
-    if quality_block:
-        quality_text = "\n".join(quality_block)
-        quality_options = [
-            tier
-            for tier in _KNOWN_JEWELLERY_QUALITY_TIERS
-            if re.search(rf"\b{re.escape(tier)}\b", quality_text, re.I)
-        ]
-        if quality_options:
-            option_context["quality_options"] = quality_options
-            option_labels.append("Select Quality")
+    _SKIP = {"-- Please Select --", ""}
 
-    gold_purity_line = next(
-        (line for line in lines if re.search(r"^gold purity\b|^metal purity\b", line, re.I)),
-        "",
-    )
-    gold_purity_block = _extract_form_option_block(
-        lines,
-        (r"^gold purity\b", r"^metal purity\b"),
-        max_lines=8,
-    )
-    gold_purity_matches = re.findall(
-        r"\b(?:14K|18K|22K|24K)\b",
-        " ".join([gold_purity_line, *gold_purity_block]),
-        re.I,
-    )
-    available_gold_purities = _dedupe_preserve_order([match.upper() for match in gold_purity_matches])
-    if available_gold_purities:
-        option_context["available_gold_purities"] = available_gold_purities
-        option_labels.append("Gold Purity")
+    def _entries(select_el) -> list[dict]:
+        out = []
+        for opt in select_el.find_all("option"):
+            text = opt.get_text(strip=True)
+            if not text or text in _SKIP:
+                continue
+            try:
+                pd = float(opt.get("data-calibratedprice") or "0")
+            except (ValueError, TypeError):
+                pd = 0.0
+            out.append({"text": text, "price_delta": pd})
+        return out
 
-    select_metal_block = _extract_form_option_block(lines, (r"^select metal$",), max_lines=10)
-    available_metal_options = [
-        line
-        for line in select_metal_block
-        if line not in {"*", "-- Please Select --"}
-        and not re.fullmatch(r"(Rs\.|USD|\$|₹).+", line, re.I)
-        and " per carat" not in line.lower()
-        and re.search(r"(gold|platinum|silver|panchdhatu)", line, re.I)
-    ]
-    available_metal_options = _dedupe_preserve_order(available_metal_options[:8])
-    if available_metal_options:
-        option_context["available_metal_options"] = available_metal_options
-        option_labels.append("Select Metal")
+    for dl in soup.find_all("dl"):
+        dl_classes = dl.get("class") or []
+        if not dl_classes:
+            continue
+        label = " ".join(dl_classes)          # e.g. "Diamond Substitute"
+        label_lower = label.lower()
 
-    diamond_option_block = _extract_form_option_block(
-        lines,
-        (r"^diamond grade$", r"^diamond quality$", r"^diamond substitute$"),
-        max_lines=12,
-    )
-    diamond_options: list[str] = []
-    for line in diamond_option_block:
-        normalized_line = line.replace("’", "'")
-        if re.search(r"cubic zirconia", normalized_line, re.I):
-            diamond_options.append("Cubic Zirconia")
-        if re.search(r"white zircon", normalized_line, re.I):
-            diamond_options.append("White Zircon")
-        for grade in ("IJ-SI", "GH-SI", "GH-VS", "EF-VVS"):
-            if re.search(grade.replace("-", r"[- ]?"), normalized_line, re.I):
-                diamond_options.append(f"Natural Diamond {grade}")
-    diamond_options = _dedupe_preserve_order(diamond_options)
-    if diamond_options:
-        option_context["diamond_option_choices"] = diamond_options
-        option_labels.append("Diamond Substitute / Diamond Quality")
+        select = dl.find("select")
+        if not select:
+            continue
+        entries = _entries(select)
+        if not entries:
+            continue
 
-    certification_block = _extract_form_option_block(lines, (r"^certification$",), max_lines=10)
-    certification_options = [
-        line
-        for line in certification_block
-        if line not in {"*", "-- Please Select --"}
-        and not re.fullmatch(r"(Rs\.|USD|\$|₹).+", line, re.I)
-        and " per carat" not in line.lower()
-    ]
-    certification_options = _dedupe_preserve_order(certification_options[:5])
-    if certification_options:
-        option_context["certification_options"] = certification_options
-        option_labels.append("Certification")
-
-    pooja_block = _extract_form_option_block(
-        lines,
-        (r"^pooja\s*/\s*energization$",),
-        max_lines=12,
-    )
-    pooja_options = [
-        line
-        for line in pooja_block
-        if line not in {"*", "-- Please Select --"}
-        and not re.fullmatch(r"(Rs\.|USD|\$|₹).+", line, re.I)
-        and " per carat" not in line.lower()
-    ]
-    pooja_options = _dedupe_preserve_order(pooja_options[:6])
-    if pooja_options:
-        option_context["pooja_options"] = pooja_options
-        option_labels.append("Pooja / Energization")
-
-    ring_size_system_block = _extract_form_option_block(
-        lines,
-        (r"^ring size system$", r"^ringsize system$"),
-        max_lines=16,
-    )
-    ring_size_systems: list[str] = []
-    for line in ring_size_system_block:
-        normalized_line = line.replace("’", "'")
-        if (
-            "ring size" in normalized_line.lower()
-            and "how to figure out" not in normalized_line.lower()
-        ) or "send me the ring size" in normalized_line.lower():
-            ring_size_systems.append(normalized_line)
-    ring_size_systems = _dedupe_preserve_order(ring_size_systems)
-    if ring_size_systems:
-        option_context["ring_size_systems"] = ring_size_systems
-        option_labels.append("Ring Size System")
-
-    ring_size_block = _extract_form_option_block(
-        lines,
-        (r"^ring size$", r"^ringsize$"),
-        max_lines=16,
-    )
-    if ring_size_systems or ring_size_block:
-        option_context["requires_ring_size"] = True
-        option_labels.append("Ring Size")
-
-    chain_block = _extract_form_option_block(
-        lines,
-        (r"^additional silver chain\b",),
-        max_lines=8,
-    )
-    chain_length_options = _dedupe_preserve_order(
-        [
-            match.title()
-            for match in re.findall(r"\b\d+\s*Inches\b", "\n".join(chain_block), re.I)
-        ]
-    )
-    if not chain_length_options and re.search(r"Additional Silver Chain", html, re.I):
-        html_chain_window_match = re.search(
-            r"Additional Silver Chain.{0,1200}",
-            html,
-            re.I | re.S,
-        )
-        if html_chain_window_match:
-            chain_length_options = _dedupe_preserve_order(
-                [
-                    match.title()
-                    for match in re.findall(
-                        r"\b\d+\s*Inches\b",
-                        html_chain_window_match.group(0),
-                        re.I,
+        # ── Diamond Substitute / Diamond Grade / Diamond Quality ──
+        if re.search(r"diamond.?(substitute|grade|quality)", label_lower):
+            diamond_opts: list[str] = []
+            for e in entries:
+                t, pd = e["text"], e["price_delta"]
+                t_norm = t.replace("\u2019", "'")
+                if re.search(r"cubic.?zirconia", t_norm, re.I):
+                    diamond_opts.append(
+                        "Cubic Zirconia (Free)" if pd == 0
+                        else f"Cubic Zirconia (+₹{int(pd):,})"
                     )
-                ]
-            )
-    if not chain_length_options and re.search(r"Additional Silver Chain", html, re.I):
-        chain_length_options = _dedupe_preserve_order(
-            [
-                match.title()
-                for match in re.findall(r"\b(?:18|20|22|24)\s*Inches\b", html, re.I)
-            ]
-        )
-    if chain_length_options:
-        option_context["chain_length_options"] = chain_length_options
-        option_labels.append("Additional Silver Chain")
+                elif re.search(r"white.?zircon\b", t_norm, re.I):
+                    diamond_opts.append(
+                        "White Zircon" + (f" (+₹{int(pd):,})" if pd > 0 else " (Free)")
+                    )
+                else:
+                    for grade in ("IJ-SI", "GH-SI", "GH-VS", "EF-VVS"):
+                        if re.search(grade.replace("-", r"[-\s]?"), t_norm, re.I):
+                            diamond_opts.append(
+                                f"Natural Diamond {grade}"
+                                + (f" (+₹{int(pd):,})" if pd > 0 else "")
+                            )
+                            break
+            # Deduplicate by grade prefix: same grade with different per-size prices
+            # (e.g. "Natural Diamond IJ-SI (+₹49,000)" vs "+₹63,000") → keep first seen.
+            seen_grade_keys: set[str] = set()
+            deduped_diamond: list[str] = []
+            for _opt in diamond_opts:
+                _grade_key = re.sub(r"\s*[\(\+].*$", "", _opt).strip()
+                if _grade_key not in seen_grade_keys:
+                    seen_grade_keys.add(_grade_key)
+                    deduped_diamond.append(_opt)
+            diamond_opts = deduped_diamond
+            if diamond_opts and "diamond_option_choices" not in option_context:
+                # Only store from the first matching <dl> — subsequent ones repeat
+                # the same grades with different per-size pricing deltas.
+                option_context["diamond_option_choices"] = diamond_opts
+                option_labels.append("Diamond Substitute / Diamond Quality")
+
+        # ── Ring Size System (check before bare "Ring Size") ──
+        elif re.search(r"ring.?size.?system", label_lower):
+            rss: list[str] = []
+            for e in entries:
+                t = e["text"].replace("\u2019", "'")
+                if "ring size" in t.lower() or "send me" in t.lower():
+                    rss.append(t)
+            rss = _dedupe_preserve_order(rss)
+            if rss:
+                option_context["ring_size_systems"] = rss
+                option_context["requires_ring_size"] = True
+                if "Ring Size System" not in option_labels:
+                    option_labels.append("Ring Size System")
+                if "Ring Size" not in option_labels:
+                    option_labels.append("Ring Size")
+
+        # ── Ring Size ──
+        elif re.search(r"^ring.?size$", label_lower):
+            option_context["requires_ring_size"] = True
+            if "Ring Size" not in option_labels:
+                option_labels.append("Ring Size")
+
+        # ── Gold Purity / Metal Purity ──
+        elif re.search(r"gold.?purity|metal.?purity", label_lower):
+            purities: list[str] = []
+            for e in entries:
+                purities.extend(
+                    p.upper()
+                    for p in re.findall(r"\b(?:14K|18K|22K|24K)\b", e["text"], re.I)
+                )
+            purities = _dedupe_preserve_order(purities)
+            if purities:
+                option_context["available_gold_purities"] = purities
+                option_labels.append("Gold Purity")
+
+        # ── Select Metal ──
+        elif re.search(r"^select.?metal$", label_lower):
+            metals = _dedupe_preserve_order([
+                e["text"] for e in entries
+                if re.search(r"gold|platinum|silver|panchdhatu", e["text"], re.I)
+            ][:8])
+            if metals:
+                option_context["available_metal_options"] = metals
+                option_labels.append("Select Metal")
+
+        # ── Certification ──
+        elif re.search(r"^certification$", label_lower):
+            certs = _dedupe_preserve_order([e["text"] for e in entries[:5]])
+            if certs:
+                option_context["certification_options"] = certs
+                option_labels.append("Certification")
+
+        # ── Pooja / Energization ──
+        elif re.search(r"pooja|energi[sz]ation", label_lower):
+            pooja = _dedupe_preserve_order([e["text"] for e in entries[:6]])
+            if pooja:
+                option_context["pooja_options"] = pooja
+                option_labels.append("Pooja / Energization")
+
+        # ── Select Quality ──
+        elif re.search(r"^select.?quality$", label_lower):
+            quality = _dedupe_preserve_order([
+                tier for tier in _KNOWN_JEWELLERY_QUALITY_TIERS
+                if any(
+                    re.search(rf"\b{re.escape(tier)}\b", e["text"], re.I)
+                    for e in entries
+                )
+            ])
+            if quality:
+                option_context["quality_options"] = quality
+                option_labels.append("Select Quality")
+
+        # ── Gemstone Weight ──
+        elif re.search(r"gemstone.?weight|^weight$", label_lower):
+            weights = _dedupe_preserve_order([e["text"] for e in entries[:8]])
+            if weights:
+                option_context["gemstone_weight_options"] = weights
+                option_labels.append("Gemstone Weight")
+
+        # ── Additional Silver Chain / Additional Chain Size ──
+        elif re.search(r"additional.?(silver.?)?chain|chain.?(length|size)", label_lower):
+            all_text = " ".join(e["text"] for e in entries)
+            chain_opts = _dedupe_preserve_order([
+                m.title()
+                for m in re.findall(r"\b\d+\s*Inches?\b", all_text, re.I)
+            ])
+            if chain_opts:
+                option_context["chain_length_options"] = chain_opts
+                option_labels.append("Additional Silver Chain")
 
     if option_labels:
         option_context["page_option_labels"] = _dedupe_preserve_order(option_labels)
 
     return option_context
+
+
+def _extract_jewellery_product_page_options(html: str) -> dict:
+    # Primary: class-based DOM parsing reads the exact <dl class="..."> structure
+    # that GemPundit uses — reliable even when text order shifts between pages.
+    result = _parse_jewellery_options_from_dl_classes(html)
+
+    # Fallback: text-based parsing for anything the class parser missed
+    # (e.g. pages that don't use the standard <dl> structure).
+    lines = _extract_jewellery_form_lines(html)
+    if not lines:
+        return result
+
+    # Text-based fallback — only fills keys NOT already found by the class parser.
+    fallback: dict = {}
+    fb_labels: list[str] = []
+
+    if "quality_options" not in result:
+        quality_block = _extract_form_option_block(lines, (r"^select quality$",), max_lines=20)
+        if quality_block:
+            quality_text = "\n".join(quality_block)
+            quality_options = [
+                tier for tier in _KNOWN_JEWELLERY_QUALITY_TIERS
+                if re.search(rf"\b{re.escape(tier)}\b", quality_text, re.I)
+            ]
+            if quality_options:
+                fallback["quality_options"] = quality_options
+                fb_labels.append("Select Quality")
+
+    if "available_gold_purities" not in result:
+        gold_purity_line = next(
+            (ln for ln in lines if re.search(r"^gold purity\b|^metal purity\b", ln, re.I)), ""
+        )
+        gold_purity_block = _extract_form_option_block(
+            lines, (r"^gold purity\b", r"^metal purity\b"), max_lines=8
+        )
+        purities = _dedupe_preserve_order([
+            m.upper()
+            for m in re.findall(
+                r"\b(?:14K|18K|22K|24K)\b",
+                " ".join([gold_purity_line, *gold_purity_block]),
+                re.I,
+            )
+        ])
+        if purities:
+            fallback["available_gold_purities"] = purities
+            fb_labels.append("Gold Purity")
+
+    if "available_metal_options" not in result:
+        select_metal_block = _extract_form_option_block(lines, (r"^select metal$",), max_lines=10)
+        metals = _dedupe_preserve_order([
+            ln for ln in select_metal_block
+            if ln not in {"*", "-- Please Select --"}
+            and not re.fullmatch(r"(Rs\.|USD|\$|₹).+", ln, re.I)
+            and " per carat" not in ln.lower()
+            and re.search(r"(gold|platinum|silver|panchdhatu)", ln, re.I)
+        ][:8])
+        if metals:
+            fallback["available_metal_options"] = metals
+            fb_labels.append("Select Metal")
+
+    if "diamond_option_choices" not in result:
+        diamond_option_block = _extract_form_option_block(
+            lines,
+            (r"^diamond grade$", r"^diamond quality$", r"^diamond substitute$"),
+            max_lines=12,
+        )
+        diamond_options: list[str] = []
+        for ln in diamond_option_block:
+            ln_norm = ln.replace("’", "’")
+            if re.search(r"cubic zirconia", ln_norm, re.I):
+                diamond_options.append("Cubic Zirconia")
+            if re.search(r"white zircon", ln_norm, re.I):
+                diamond_options.append("White Zircon")
+            for grade in ("IJ-SI", "GH-SI", "GH-VS", "EF-VVS"):
+                if re.search(grade.replace("-", r"[- ]?"), ln_norm, re.I):
+                    diamond_options.append(f"Natural Diamond {grade}")
+        diamond_options = _dedupe_preserve_order(diamond_options)
+        if diamond_options:
+            fallback["diamond_option_choices"] = diamond_options
+            fb_labels.append("Diamond Substitute / Diamond Quality")
+
+    if "certification_options" not in result:
+        cert_block = _extract_form_option_block(lines, (r"^certification$",), max_lines=10)
+        certs = _dedupe_preserve_order([
+            ln for ln in cert_block
+            if ln not in {"*", "-- Please Select --"}
+            and not re.fullmatch(r"(Rs\.|USD|\$|₹).+", ln, re.I)
+            and " per carat" not in ln.lower()
+        ][:5])
+        if certs:
+            fallback["certification_options"] = certs
+            fb_labels.append("Certification")
+
+    if "pooja_options" not in result:
+        pooja_block = _extract_form_option_block(
+            lines, (r"^pooja\s*/\s*energization$",), max_lines=12
+        )
+        pooja = _dedupe_preserve_order([
+            ln for ln in pooja_block
+            if ln not in {"*", "-- Please Select --"}
+            and not re.fullmatch(r"(Rs\.|USD|\$|₹).+", ln, re.I)
+            and " per carat" not in ln.lower()
+        ][:6])
+        if pooja:
+            fallback["pooja_options"] = pooja
+            fb_labels.append("Pooja / Energization")
+
+    if "ring_size_systems" not in result:
+        rss_block = _extract_form_option_block(
+            lines, (r"^ring size system$", r"^ringsize system$"), max_lines=16
+        )
+        rss: list[str] = []
+        for ln in rss_block:
+            ln_norm = ln.replace("’", "’")
+            if (
+                "ring size" in ln_norm.lower()
+                and "how to figure out" not in ln_norm.lower()
+            ) or "send me the ring size" in ln_norm.lower():
+                rss.append(ln_norm)
+        rss = _dedupe_preserve_order(rss)
+        if rss:
+            fallback["ring_size_systems"] = rss
+            fb_labels.append("Ring Size System")
+
+    if "requires_ring_size" not in result:
+        ring_size_block = _extract_form_option_block(
+            lines, (r"^ring size$", r"^ringsize$"), max_lines=16
+        )
+        if fallback.get("ring_size_systems") or ring_size_block:
+            fallback["requires_ring_size"] = True
+            fb_labels.append("Ring Size")
+
+    if "chain_length_options" not in result:
+        chain_block = _extract_form_option_block(
+            lines, (r"^additional silver chain\b",), max_lines=8
+        )
+        chain_opts = _dedupe_preserve_order([
+            m.title() for m in re.findall(r"\b\d+\s*Inches\b", "\n".join(chain_block), re.I)
+        ])
+        if not chain_opts and re.search(r"Additional Silver Chain", html, re.I):
+            win = re.search(r"Additional Silver Chain.{0,1200}", html, re.I | re.S)
+            if win:
+                chain_opts = _dedupe_preserve_order([
+                    m.title() for m in re.findall(r"\b\d+\s*Inches\b", win.group(0), re.I)
+                ])
+        if not chain_opts and re.search(r"Additional Silver Chain", html, re.I):
+            chain_opts = _dedupe_preserve_order([
+                m.title()
+                for m in re.findall(r"\b(?:18|20|22|24)\s*Inches\b", html, re.I)
+            ])
+        if chain_opts:
+            fallback["chain_length_options"] = chain_opts
+            fb_labels.append("Additional Silver Chain")
+
+    # Merge fallback into primary result; merge page_option_labels from both
+    result.update(fallback)
+    if fb_labels:
+        existing_labels = result.get("page_option_labels") or []
+        result["page_option_labels"] = _dedupe_preserve_order(existing_labels + fb_labels)
+
+    return result
 
 
 def _enrich_jewellery_context_from_html(
@@ -15966,6 +16135,16 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                     + " / ".join(chain_length_options)
                     + ". If the customer is buying this exact pendant design and asks about the chain, capture the selected chain length."
                 )
+            gemstone_weight_options = data.get("gemstone_weight_options") or []
+            if gemstone_weight_options:
+                parts.append(
+                    "LIVE PRODUCT OPTION — Gemstone Weight choices detected on this exact product page: "
+                    + " / ".join(gemstone_weight_options)
+                    + ". When asking for gemstone weight, present THESE specific options: "
+                    + "'This design is available in: "
+                    + " / ".join(gemstone_weight_options)
+                    + " — which weight would you prefer?' Capture the selected weight as Carat Weight."
+                )
             ring_size_systems = data.get("ring_size_systems") or []
             if ring_size_systems or data.get("requires_ring_size"):
                 size_text = " / ".join(ring_size_systems) if ring_size_systems else "page-specific ring size system"
@@ -15980,7 +16159,7 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
             parts.append("7. Qualify under MANUAL REVIEW with category: Diamond Jewellery.")
             parts.append('In JSON: set "Purpose": "Jewelry", "Manual Review": true, "Category": "Diamond Jewellery"')
             parts.append('Include: "Gemstone Budget": "<INR>", "Jewellery Budget": "<INR>", "Diamond Grade": "<grade>", "Metal Preference": "<metal>", "Jewelry Type": "<type>"')
-            parts.append('If customer mentions exact product options, also capture: "Chain Length", "Ring Size System", and "Ring Size".')
+            parts.append('If customer mentions exact product options, also capture: "Chain Length", "Ring Size System", "Ring Size". If Gemstone Weight options were presented (see LIVE PRODUCT OPTION above), capture the chosen weight as "Carat Weight".')
             parts.append("DIAMOND CARAT WEIGHT CORNER CASE: If customer asks 'how many carats?' or 'what carat weight?' for diamonds, respond: 'The carat weight varies from design to design — the exact specification and correct pricing can only be quoted by our gemstone expert. Once you share your budget, we can have a specialist reach out with the best options for you.'")
             parts.append("You MAY use the approved diamond-grade reference pricing to guide quality selection, but do NOT promise exact carat-size pricing or final totals — those must come from the sales expert.")
             return "\n".join(parts)
@@ -16077,7 +16256,20 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                 + " / ".join(chain_length_options)
                 + ". If the customer is buying this exact pendant/necklace design and asks about the chain, capture the selected chain length."
             )
-        if data.get("has_diamond_accents"):
+        gemstone_weight_options = data.get("gemstone_weight_options") or []
+        if gemstone_weight_options:
+            parts.append(
+                "LIVE PRODUCT OPTION — Gemstone Weight choices detected on this exact product page: "
+                + " / ".join(gemstone_weight_options)
+                + ". When asking for carat/ratti weight (Step 2), present THESE specific options instead of asking open-endedly: "
+                + "'This design is available in: "
+                + " / ".join(gemstone_weight_options)
+                + " — which weight would you prefer?' Capture the selected weight as Carat Weight."
+            )
+        # Only fire the generic has_diamond_accents step if the page has NO specific
+        # diamond_option_choices — the LIVE PRODUCT OPTION above already covers it.
+        _has_specific_diamond_opts = bool(data.get("diamond_option_choices"))
+        if data.get("has_diamond_accents") and not _has_specific_diamond_opts:
             parts.append("4. Diamond variation — ask: 'Which diamond grade would you like for the design? Please choose one:'")
             parts.append("      • IJ-SI  — ₹75,000/ct  (entry-level)")
             parts.append("      • GH-SI  — ₹85,000/ct  (mid-entry)")
@@ -16097,7 +16289,7 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
             parts.append("7. Qualify lead.")
             parts.append(f'In JSON: set "Purpose": "Jewelry", "Jewelry Type": "{jwl_type}", "Metal Preference": "<metal>", "Gold Purity": "<purity if gold, else N/A>"')
         parts.append('Include BOTH: "Gemstone Budget": "<INR>", "Jewellery Budget": "<INR>"')
-        parts.append('If customer mentions live page options, also capture the relevant exact-product fields: "Quality/Tier", "Diamond Option", "Certification Preference", "Pooja Preference", "Ring Size System", "Ring Size", "Chain Length".')
+        parts.append('If customer mentions live page options, also capture the relevant exact-product fields: "Quality/Tier", "Diamond Option", "Certification Preference", "Pooja Preference", "Ring Size System", "Ring Size", "Chain Length". If Gemstone Weight options were presented (see LIVE PRODUCT OPTION above), capture the chosen weight as "Carat Weight".')
         parts.append("DO NOT give price ranges unless customer explicitly asks 'how much?' or 'what's the price?'")
 
         return "\n".join(parts)
@@ -16218,6 +16410,38 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                 + size_text
                 + ". Ask for size only when the customer is clearly finalizing this exact ring or explicitly asks about sizing."
             )
+        _er_weight_opts = data.get("gemstone_weight_options") or []
+        if _er_weight_opts:
+            parts.append(
+                "LIVE PRODUCT OPTION — Gemstone size/weight choices on this exact ring page: "
+                + " / ".join(_er_weight_opts)
+                + ". When asking for carat weight, present THESE specific options: "
+                + "'This design is available in: "
+                + " / ".join(_er_weight_opts)
+                + " — which size would you prefer?' Capture as Carat Weight."
+            )
+        _er_diamond_opts = data.get("diamond_option_choices") or []
+        if _er_diamond_opts:
+            parts.append(
+                "LIVE PRODUCT OPTION — Diamond substitute / quality choices on this exact ring page: "
+                + " / ".join(_er_diamond_opts)
+                + ". Ask: 'Would you like the accent diamonds as Cubic Zirconia (included in base price) or Natural Diamonds? If Natural, which grade?' "
+                + "Capture as Diamond Option."
+            )
+        _er_cert_opts = data.get("certification_options") or []
+        if _er_cert_opts:
+            parts.append(
+                "LIVE PRODUCT OPTION — Certification choices: "
+                + " / ".join(_er_cert_opts)
+                + ". Only ask or capture if the customer brings it up."
+            )
+        _er_chain_opts = data.get("chain_length_options") or []
+        if _er_chain_opts:
+            parts.append(
+                "LIVE PRODUCT OPTION — Chain/bracelet length options: "
+                + " / ".join(_er_chain_opts)
+                + ". Capture only if the customer asks about it."
+            )
         if _is_custom_gem:
             parts.append('In JSON: set "Purpose": "Jewelry", "Jewelry Type": "Ring", "Custom Order": true, '
                          '"Metal Preference": "<Yellow Gold / White Gold / Rose Gold>", "Gold Purity": "<14K or 18K>"')
@@ -16225,8 +16449,8 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
             parts.append('In JSON: set "Purpose": "Jewelry", "Jewelry Type": "Ring", '
                          '"Metal Preference": "<Yellow Gold / White Gold / Rose Gold>", "Gold Purity": "<14K or 18K>"')
         parts.append('Include BOTH: "Gemstone Budget": "<INR>", "Jewellery Budget": "<INR>"')
-        parts.append('If customer mentions exact product options, also capture: "Quality/Tier", "Ring Size System", and "Ring Size".')
-        if data.get("has_diamond_accents"):
+        parts.append('If customer mentions exact product options, also capture: "Quality/Tier", "Ring Size System", "Ring Size". If Gemstone Weight options were presented, capture chosen size as "Carat Weight". If Diamond Option was chosen, capture as "Diamond Option".')
+        if data.get("has_diamond_accents") or data.get("diamond_option_choices"):
             parts.append('Include: "Diamond Grade": "<IJ-SI | GH-SI | GH-VS | EF-VVS>"')
         parts.append("DO NOT give price ranges unless customer explicitly asks 'how much?' or 'what's the price?'")
 
