@@ -3421,16 +3421,16 @@ def build_navratna_jewellery_catalog_block() -> str:
 # We DO NOT sell plain metal bullion - only gemstone jewelry settings
 # ============================================================================
 
-# Gold rates per 10 grams (as of Mar 27, 2026) - FOR GEMSTONE JEWELRY
+# Gold rates per 10 grams (as of Apr 4, 2026) - FOR GEMSTONE JEWELRY
 GOLD_RATES_PER_10G = {
-    "14K": 86865,
-    "18K": 110556,
-    "22K": 133529,
-    "24K": 143580
+    "14K": 91633,
+    "18K": 116624,
+    "22K": 140857,
+    "24K": 151460
 }
 
-# Platinum rate per 10 grams (as of Mar 27, 2026) - FOR GEMSTONE JEWELRY
-PLATINUM_RATE_PER_10G = 72950
+# Platinum rate per 10 grams (as of Apr 4, 2026) - FOR GEMSTONE JEWELRY
+PLATINUM_RATE_PER_10G = 71860
 
 # Silver & Panchdhatu fixed price ranges by jewelry type - FOR GEMSTONE JEWELRY
 SILVER_PANCHDHATU_PRICES = {
@@ -6293,16 +6293,16 @@ Bot: "We specialize in gemstone jewelry. All our jewelry pieces are designed to 
 
 Which gemstone are you interested in setting?"
 
-**GEMSTONE JEWELRY RATES (as of Feb 27, 2026):**
+**GEMSTONE JEWELRY RATES (as of Apr 4, 2026):**
 
-**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY (as of Mar 27, 2026):**
-- 14K Gold: ₹86,865
-- 18K Gold: ₹1,10,556
-- 22K Gold: ₹1,33,529
-- 24K Gold: ₹1,43,580
+**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY (as of Apr 4, 2026):**
+- 14K Gold: ₹91,633
+- 18K Gold: ₹1,16,624
+- 22K Gold: ₹1,40,857
+- 24K Gold: ₹1,51,460
 
 **PLATINUM RATE (per 10 grams):**
-- Platinum: ₹72,950
+- Platinum: ₹71,860
 
 **SILVER & PANCHDHATU PRICE RANGES:**
 - Rings: ₹1,800 - ₹3,500
