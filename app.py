@@ -568,6 +568,30 @@ def extract_urls_from_conversation(context: list) -> list:
     return urls
 
 
+def get_latest_gempundit_url_from_context(context: list, max_user_messages: int = 8) -> str | None:
+    """
+    Return the most recent GemPundit URL shared by the user in recent history.
+    This lets follow-up turns continue using the same product/category context
+    even when the current message only contains an answer like "5 carat".
+    """
+    if not context:
+        return None
+
+    recent_user_messages = [msg for msg in context if msg.get("role") == "user"][-max_user_messages:]
+    for msg in reversed(recent_user_messages):
+        content = msg.get("content", "")
+        if not isinstance(content, str) or not content:
+            continue
+
+        content = strip_whatsapp_formatting_from_urls(content)
+        for url in reversed(URL_RE.findall(content)):
+            cleaned_url = url.rstrip('.,;:!?)\\/')
+            if is_gempundit_url(cleaned_url):
+                return cleaned_url
+
+    return None
+
+
 def save_image_to_disk(image_bytes: bytes, phone: str) -> str:
     """
     Save image bytes to disk and return the filename
@@ -18399,7 +18423,28 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
                 else:
                     enhanced_text = f"{text}\n\n[COMPETITOR LINK DETECTED]\nCompetitor: {competitor_name}\n\nINSTRUCTION: Customer sent a competitor link.\n1. Ask directly: 'Which gemstone are you interested in?'\n2. Wait for response\n3. Then: 'Ok, [gemstone]. What carat weight are you looking for?'\n4. Continue qualification: budget, use case, name\n5. DO NOT mention competitor name or ask for screenshot"
                 break  # Only process one competitor link
-    
+
+    # Follow-up replies like "5 carat" lose the original URL payload unless we
+    # rehydrate the latest GemPundit link from recent history. Re-inject it so
+    # downstream flow rules still know about product type, metal, purity, etc.
+    reused_context_url = None
+    reused_context_data = None
+    if not urls and not scraped_data_list:
+        recent_gp_url = get_latest_gempundit_url_from_context(context)
+        if recent_gp_url:
+            logger.info(f"🔁 Rehydrating recent GemPundit URL context: {recent_gp_url}")
+            context_scraped_data = scrape_url(recent_gp_url, phone=phone)
+            if context_scraped_data and not context_scraped_data.get("error"):
+                scraped_data_list.append(context_scraped_data)
+                reused_context_url = recent_gp_url
+                reused_context_data = context_scraped_data
+                logger.info(
+                    "📦 Rehydrated context data: type=%s, gemstone=%s, metal=%s",
+                    context_scraped_data.get("type", "unknown"),
+                    context_scraped_data.get("gemstone", "unknown"),
+                    context_scraped_data.get("metal_preference", "unknown"),
+                )
+
     # If we scraped multiple GemPundit products, format them all
     if scraped_data_list:
         formatted_products = []
@@ -18413,6 +18458,36 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
             enhanced_text = f"{text}\n\n[MULTIPLE PRODUCTS DETECTED - {len(scraped_data_list)} products]\n\n" + "\n\n".join(formatted_products)
         else:
             enhanced_text = f"{text}\n\n{formatted_products[0]}"
+            if reused_context_url:
+                active_context_lines = [
+                    "",
+                    "[ACTIVE GEMPUNDIT URL CONTEXT FROM EARLIER IN THIS CONVERSATION]",
+                    f"Continue using the details from: {reused_context_url}",
+                    "Unless the customer explicitly changes a field, treat the scraped product/jewellery details as still active.",
+                ]
+                if reused_context_data:
+                    if reused_context_data.get("type") == "engagement_rings_category":
+                        active_context_lines.append("Active Flow Type: Engagement Ring")
+                    elif reused_context_data.get("jewellery_type"):
+                        active_context_lines.append(
+                            f"Active Jewellery Type: {reused_context_data.get('jewellery_type')}"
+                        )
+                    if reused_context_data.get("gemstone"):
+                        active_context_lines.append(
+                            f"Active Gemstone: {reused_context_data.get('gemstone')}"
+                        )
+                    if reused_context_data.get("metal_preference"):
+                        active_context_lines.append(
+                            f"Metal Preference already known: {reused_context_data.get('metal_preference')}."
+                        )
+                        active_context_lines.append(
+                            "Do NOT ask the metal or gold type again unless the customer explicitly changes it."
+                        )
+                    if reused_context_data.get("gold_purity"):
+                        active_context_lines.append(
+                            f"Gold Purity already known: {reused_context_data.get('gold_purity')}. Do NOT ask again."
+                        )
+                enhanced_text += "\n".join(active_context_lines)
     
     # Add first message context WITHOUT overwriting enhanced_text
     if is_first_message:
