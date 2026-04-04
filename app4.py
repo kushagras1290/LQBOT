@@ -3144,16 +3144,16 @@ def build_navratna_catalog_block() -> str:
 # We DO NOT sell plain metal bullion - only gemstone jewelry settings
 # ============================================================================
 
-# Gold rates per 10 grams (as of Apr 3, 2026) - FOR GEMSTONE JEWELRY
+# Gold rates per 10 grams (as of Apr 4, 2026) - FOR GEMSTONE JEWELRY
 GOLD_RATES_PER_10G = {
-    "14K": 91627,
-    "18K": 116616,
-    "22K": 140848,
-    "24K": 151450
+    "14K": 91633,
+    "18K": 116624,
+    "22K": 140857,
+    "24K": 151460
 }
 
-# Platinum rate per 10 grams (as of Apr 3, 2026) - FOR GEMSTONE JEWELRY
-PLATINUM_RATE_PER_10G = 71930
+# Platinum rate per 10 grams (as of Apr 4, 2026) - FOR GEMSTONE JEWELRY
+PLATINUM_RATE_PER_10G = 71860
 
 # Silver & Panchdhatu fixed price ranges by jewelry type - FOR GEMSTONE JEWELRY
 SILVER_PANCHDHATU_PRICES = {
@@ -3245,27 +3245,27 @@ def is_gold_rate_query(text: str) -> bool:
 
 # ============================================================================
 
-# --- Currency Conversion Rates (INR to other currencies, Apr 3, 2026 rate sheet) ---
+# --- Currency Conversion Rates (INR to other currencies, Apr 4, 2026 rate sheet) ---
 INR_TO_CURRENCY = {
-    "AFN": 0.75, "ALL": 0.94, "DZD": 1.6528, "ARS": 17.6504, "AMD": 4.30,
-    "AUD": 0.0178, "AZN": 0.019, "BHD": 0.0048, "BDT": 1.5552, "BYN": 366.2168,
-    "BYR": 366.2168, "BOB": 0.041, "BAM": 0.022, "BRL": 0.0648, "BGN": 0.021,
-    "CAD": 0.0172, "KHR": 49.3, "XAF": 7.0134, "CLP": 11.0398, "CNY": 0.087,
-    "COP": 47.4978, "CRC": 6.0544, "HRK": 0.093, "DKK": 0.0798, "DOP": 0.7626,
-    "EGP": 0.6058, "EUR": 0.0108, "GEL": 0.0342, "GHS": 0.1354, "HKD": 0.0988,
-    "HUF": 4.0344, "ISK": 1.66, "IDR": 212.1626, "IRR": 518, "IQD": 15.8,
-    "ILS": 0.048, "JPY": 1.9716, "JOD": 0.008, "KES": 1.6336, "KWD": 0.0038,
-    "KZT": 6.3066, "LAK": 244, "LBP": 1127.373, "MYR": 0.0492, "MXN": 0.2178,
-    "MAD": 0.1156, "MMK": 23.67, "NPR": 1.8558, "NZD": 0.0212, "NGN": 17.2118,
-    "NOK": 0.1202, "OMR": 0.0048, "PKR": 3.39, "PAB": 0.0126, "PEN": 0.0424,
-    "PHP": 0.7304, "PLN": 0.0452, "QAR": 0.044, "RON": 0.0546, "RUB": 0.9772,
-    "SAR": 0.0474, "RSD": 1.15, "SGD": 0.016, "ZAR": 0.2016, "KRW": 18.2036,
-    "LKR": 3.45, "SEK": 0.1142, "CHF": 0.0098, "TWD": 0.3958, "THB": 0.3928,
-    "TRY": 0.5552, "UGX": 45.27, "UAH": 0.5476, "AED": 0.0464, "GBP": 0.0094,
-    "USD": 0.0126, "UYU": 0.4898, "VES": 0.41, "VND": 328.5488, "ZMW": 0.20,
-    "ZWL": 3.23, "INR": 1.0, "CZK": 0.2594, "GTQ": 0.0984, "NIC": 0.4682,
-    "PYG": 82.6688, "TND": 0.0364, "UZS": 154.3518, "MGA": 53.3854,
-    "MUR": 0.5932, "XOF": 7.0134, "AOA": 11.6436
+    "AFN": 0.75, "ALL": 0.94, "DZD": 1.6556, "ARS": 17.1836, "AMD": 4.30,
+    "AUD": 0.0178, "AZN": 0.019, "BHD": 0.0048, "BDT": 1.5324, "BYN": 367.3868,
+    "BYR": 367.3868, "BOB": 0.041, "BAM": 0.022, "BRL": 0.0638, "BGN": 0.021,
+    "CAD": 0.0172, "KHR": 49.3, "XAF": 7.0284, "CLP": 11.3326, "CNY": 0.087,
+    "COP": 45.3798, "CRC": 5.8338, "HRK": 0.093, "DKK": 0.0802, "DOP": 0.7526,
+    "EGP": 0.6686, "EUR": 0.0108, "GEL": 0.0336, "GHS": 0.1364, "HKD": 0.0968,
+    "HUF": 4.1204, "ISK": 1.66, "IDR": 210.2232, "IRR": 518, "IQD": 15.8,
+    "ILS": 0.048, "JPY": 1.9716, "JOD": 0.0088, "KES": 1.618, "KWD": 0.0038,
+    "KZT": 5.8792, "LAK": 244, "LBP": 1105.6932, "MYR": 0.0498, "MXN": 0.2212,
+    "MAD": 0.1168, "MMK": 23.67, "NPR": 1.8766, "NZD": 0.0216, "NGN": 17.084,
+    "NOK": 0.1206, "OMR": 0.0048, "PKR": 3.39, "PAB": 0.0124, "PEN": 0.0432,
+    "PHP": 0.7484, "PLN": 0.0458, "QAR": 0.044, "RON": 0.0548, "RUB": 0.9928,
+    "SAR": 0.0464, "RSD": 1.15, "SGD": 0.0158, "ZAR": 0.2096, "KRW": 18.7346,
+    "LKR": 3.45, "SEK": 0.118, "CHF": 0.0098, "TWD": 0.3956, "THB": 0.4042,
+    "TRY": 0.5502, "UGX": 45.27, "UAH": 0.5444, "AED": 0.0454, "GBP": 0.0094,
+    "USD": 0.0124, "UYU": 0.5068, "VES": 0.41, "VND": 325.7566, "ZMW": 0.20,
+    "ZWL": 3.23, "INR": 1.0, "CZK": 0.2628, "GTQ": 0.0962, "NIC": 0.4592,
+    "PYG": 81.2092, "TND": 0.0364, "UZS": 150.7106, "MGA": 52.198,
+    "MUR": 0.5862, "XOF": 7.0284, "AOA": 11.3978
 }
 
 # --- Gemstone alternatives for budget-conscious customers ---
