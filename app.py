@@ -19374,20 +19374,37 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
                             )
                         else:
                             # Check whether the customer already shared a specific
-                            # product URL — if so, GPT already has it in context and
-                            # will naturally tell them to place the order. No override.
-                            _has_product_url = any(
-                                classify_gempundit_url(u) and
-                                classify_gempundit_url(u)[0] == "product"
-                                for u in extract_urls_from_conversation(context)
+                            # product URL — if so, send them directly to that product
+                            # instead of routing to an expert or showing a category list.
+                            _conv_urls = extract_urls_from_conversation(context)
+                            _product_url = next(
+                                (
+                                    u for u in _conv_urls
+                                    if classify_gempundit_url(u) and
+                                    classify_gempundit_url(u)[0] == "product"
+                                ),
+                                None,
                             )
+                            _has_product_url = _product_url is not None
                             if _has_product_url:
-                                # GPT already has the product URL in context and its
-                                # reply naturally references it. Do NOT override — just
-                                # log and let the qualified-lead flow handle the rest.
+                                # GPT routed to expert, but for a low-budget customer
+                                # with a specific product already chosen, direct ordering
+                                # is faster and more helpful. Override the GPT reply.
+                                _direct_reply = _fetch_gpt_listing_message(
+                                    _product_url,
+                                    lead_data.get("Gemstone", ""),
+                                )
+                                if not _direct_reply:
+                                    _direct_reply = (
+                                        f"You can place the order directly from here:\n"
+                                        f"{_product_url}\n\n"
+                                        f"Feel free to reach out if you need any help."
+                                    )
+                                cleaned_reply = _direct_reply
+                                bot_reply = _direct_reply
                                 logger.info(
-                                    f"🛒 Product URL in context for {phone} (₹{budget_inr:,.0f}) "
-                                    f"— letting GPT reply stand (no override)"
+                                    f"🛒 Low-budget product URL direct order override for "
+                                    f"{phone} (₹{budget_inr:,.0f}): {_product_url}"
                                 )
                             else:
                                 # Category / no URL — build a filtered listing URL
