@@ -3292,11 +3292,11 @@ NAVRATNA_PRODUCTS = [
 
 
 NAVRATNA_JEWELLERY_PRODUCTS = [
-    {"name": "Navratna 3 mm - Premium",        "sku": "JWL-NAVRATNA-3MM-PREM",        "size": "3 mm",   "tier": "Premium",       "price": 3800},
-    {"name": "Navratna 3.5 mm - Premium",      "sku": "JWL-NAVRATNA-3.5MM-PREM",      "size": "3.5 mm", "tier": "Premium",       "price": 4200},
-    {"name": "Navratna 4 mm - Super Premium",  "sku": "JWL-NAVRATNA-4MM-SUPER-PREM",  "size": "4 mm",   "tier": "Super Premium", "price": 5700},
-    {"name": "Navratna 4.5 mm - Luxury",       "sku": "JWL-NAVRATNA-4.5MM-LUX",       "size": "4.5 mm", "tier": "Luxury",        "price": 10200},
-    {"name": "Navratna 4.5 mm - Super Luxury", "sku": "JWL-NAVRATNA-4.5MM-SUPER-LUX", "size": "4.5 mm", "tier": "Super Luxury",  "price": 19200},
+    {"name": "Navratna 3 mm Premium",        "sku": "JWL-NAVRATNA-3MM-PREM",        "size": "3 mm",   "tier": "Premium"},
+    {"name": "Navratna 3.5 mm Premium",      "sku": "JWL-NAVRATNA-3.5MM-PREM",      "size": "3.5 mm", "tier": "Premium"},
+    {"name": "Navratna 4 mm Super Premium",  "sku": "JWL-NAVRATNA-4MM-SUPER-PREM",  "size": "4 mm",   "tier": "Super Premium"},
+    {"name": "Navratna 4.5 mm Luxury",       "sku": "JWL-NAVRATNA-4.5MM-LUX",       "size": "4.5 mm", "tier": "Luxury"},
+    {"name": "Navratna 4.5 mm Super Luxury", "sku": "JWL-NAVRATNA-4.5MM-SUPER-LUX", "size": "4.5 mm", "tier": "Super Luxury"},
 ]
 
 NAVRATNA_DIAMOND_POSITION_OPTIONS = [
@@ -3361,19 +3361,19 @@ def build_navratna_jewellery_catalog_block() -> str:
         "[NAVRATNA JEWELLERY PRODUCTS]",
         "Use this block only for Navratna jewellery product pages.",
         "These are fixed jewellery product options. Do NOT offer Individual Stones or Pre-sorted Set flows here.",
+        "Default language for this flow is English unless the customer clearly prefers another language.",
+        "Do NOT mention price while listing these options because prices vary by product.",
         "Ask the customer which product option they want from the list below.",
         "",
     ]
     for product in NAVRATNA_JEWELLERY_PRODUCTS:
-        lines.append(
-            f"â€¢ {product['name']} | Size: {product['size']} | Tier: {product['tier']} | â‚¹{product['price']:,}"
-        )
+        lines.append(product["name"])
     lines.append("")
     lines.append(
         "After the customer selects one option, ask for the diamond-position choice from [NAVRATNA DIAMOND POSITION OPTIONS]."
     )
     lines.append(
-        "Final budget = selected product price + the selected diamond-position add-on."
+        "Do NOT infer or quote the jewellery price from the option name. Ask the customer for budget if price is not already known."
     )
     return "\n".join(lines)
 
@@ -5563,7 +5563,15 @@ If customer says:
 - "Can you do diamonds or not?"
 - Or any similar insistence on diamonds
 
-Then respond: "We can arrange natural diamonds on special request. What carat weight and budget range are you considering?"
+Then respond: "We can arrange natural diamonds on special request. Which diamond quality are you looking for? Please choose one: IJ-SI / GH-SI / GH-VS / EF-VVS."
+
+If customer says they don't know the quality:
+- Briefly guide them using the correct reference pricing:
+  IJ-SI  = ₹75,000/ct  (entry-level)
+  GH-SI  = ₹85,000/ct  (mid-entry)
+  GH-VS  = ₹1,05,000/ct (mid-range)
+  EF-VVS = ₹1,20,000/ct (premium)
+- Then ask which quality they would prefer.
 
 If customer says "Okay", "Yes", "Sure", "Good", "Fine" or provides carat/budget after your alternative suggestion:
 - This means they ACCEPTED the alternative (White Zircon/White Sapphire)
@@ -5572,6 +5580,7 @@ If customer says "Okay", "Yes", "Sure", "Good", "Fine" or provides carat/budget 
 - Ask: "Which one would you prefer - White Zircon or White Sapphire?"
 
 STEP 3 - QUALIFY AS SPECIAL DIAMOND REQUEST:
+- Ask for diamond quality first (IJ-SI / GH-SI / GH-VS / EF-VVS)
 - Ask for carat weight
 - Ask for budget range
 - Ask for name
@@ -5590,7 +5599,8 @@ EXAMPLES:
 User: "I want diamond" → [Step 1 response]
 User: "White sapphire" → Continue white sapphire qualification
 User: "3 carat, 40000" → "Which one — White Zircon or White Sapphire?"
-User: "No, I specifically want diamond" → "We can arrange natural diamonds on special request. What carat weight and budget?"
+User: "No, I specifically want diamond" → "We can arrange natural diamonds on special request. Which diamond quality are you looking for? (IJ-SI / GH-SI / GH-VS / EF-VVS)"
+User: "I don't know quality" → "We have IJ-SI — ₹75,000/ct, GH-SI — ₹85,000/ct, GH-VS — ₹1,05,000/ct, EF-VVS — ₹1,20,000/ct. Which quality would you prefer?"
 User: "Do you have lab grown diamonds?" → [Step 1 response] (natural only)
 
 Difference Zircon vs Sapphire: White Zircon has more brilliance/fire. White Sapphire is more durable.
@@ -5706,6 +5716,24 @@ NAVRATNA JEWELLERY PRODUCT FLOW
 Trigger: Customer lands on a Navratna jewellery product page and context includes
 [NAVRATNA JEWELLERY PRODUCT PAGE - ...].
 
+CRITICAL OVERRIDE:
+- Default language for Navratna jewellery is English unless the customer clearly prefers another language.
+- Do NOT mention prices while listing Navratna jewellery options. Prices vary by product.
+- Ask in this style:
+  "These Navratna ring options are available.
+
+  Navratna 3 mm Premium
+  Navratna 3.5 mm Premium
+  Navratna 4 mm Super Premium
+  Navratna 4.5 mm Luxury
+  Navratna 4.5 mm Super Luxury
+
+  Which option would you like?"
+- After option selection, ask for the diamond-position choice from [NAVRATNA DIAMOND POSITION OPTIONS].
+- Ask for budget if price is not already known from the conversation or screenshot.
+- Do NOT infer a fixed jewellery price from the option name.
+- Ignore any older priced Navratna jewellery example below. This override is the active rule.
+
 IMPORTANT:
 - This is NOT the loose Navratna gemstone flow.
 - Do NOT ask "Individual stones or pre-sorted set?"
@@ -5734,7 +5762,8 @@ Ask: "May I have your name?"
 
 STEP 4 â€” QUALIFY:
 Before qualifying, ask the customer to choose one option from [NAVRATNA DIAMOND POSITION OPTIONS].
-Final budget = selected product price + selected diamond-position add-on.
+Ask for budget if price is not already known from the conversation or screenshot.
+Do NOT infer a fixed jewellery price from the option name.
 
 {
   "Qualification Decision": "Qualified - Navratna Jewellery Product",
@@ -5744,7 +5773,7 @@ Final budget = selected product price + selected diamond-position add-on.
   "Navratna Type": "Jewellery Product",
   "Navratna Set": "<selected product option>",
   "Diamond Position": "<selected option from NAVRATNA DIAMOND POSITION OPTIONS>",
-  "Budget": "<final product price in INR>",
+  "Budget": "<customer budget or known page price>",
   "Customer Name": "<name>",
   "Team Assignment": "LQ-EXPERT"
 }
@@ -7130,7 +7159,7 @@ Shall I suggest options for these?"
 User: "No I want diamond only"
 Bot: "We can arrange natural diamonds on special request.
 
-What budget range are you considering?"
+Which diamond quality would you prefer? (IJ-SI / GH-SI / GH-VS / EF-VVS)"
 
 DO NOT skip the alternative suggestion step!
 
@@ -7184,7 +7213,7 @@ I can suggest White Zircon or White Sapphire options?"
 User: "No, I want diamond only"
 You: "We can arrange natural diamonds on special request.
 
-What budget range are you considering for a 4 carat diamond?"
+Which diamond quality would you prefer for a 4 carat diamond? (IJ-SI / GH-SI / GH-VS / EF-VVS)"
 
 Even in custom designs, ALWAYS suggest alternatives before special request!
 
@@ -13604,6 +13633,26 @@ def _build_jewellery_product_as_category(url: str) -> dict:
         r"|earring|earrings|brooch|brooches|bangle|bangles|anklet|anklets)\b",
         re.I,
     )
+    def _extract_slug_metal_context(product_slug: str) -> dict:
+        metal_context: dict = {}
+        purity_match = re.search(r"\b(14k|18k|22k|24k)\b", product_slug, re.I)
+        if purity_match:
+            metal_context["gold_purity"] = purity_match.group(1).upper()
+
+        metal_patterns = (
+            (r"rose-gold", "Rose Gold"),
+            (r"white-gold", "White Gold"),
+            (r"yellow-gold", "Yellow Gold"),
+            (r"\bplatinum\b", "Platinum"),
+            (r"\bsilver\b", "Silver"),
+            (r"\bgold\b", "Gold"),
+        )
+        for pattern, metal_name in metal_patterns:
+            if re.search(pattern, product_slug, re.I):
+                metal_context["metal_preference"] = metal_name
+                break
+        return metal_context
+
     result: dict = {"type": "jewellery_category"}
 
     slug_match = re.search(r"/products/([^/?#]+)", url, re.I)
@@ -13612,6 +13661,7 @@ def _build_jewellery_product_as_category(url: str) -> dict:
         return result
 
     slug = slug_match.group(1).lower()
+    result.update(_extract_slug_metal_context(slug))
     jwl_match = _SLUG_JWL_RE.search(slug)
     if not jwl_match:
         result["jewellery_type"] = "jewellery"
@@ -15218,8 +15268,8 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
             parts.append("DIAMOND JEWELLERY FLOW — MANDATORY:")
             parts.append("This is a diamond jewellery product. Do NOT ask 'Is this for astrological purposes or jewelry?' — skip entirely.")
             parts.append("Follow this EXACT order for any fields not already known from the product page:")
-            parts.append("  1. Diamond Grade — if not known, ask: 'Which diamond grade would you prefer? (IJ-SI / GH-SI / GH-VS / EF-VVS)'")
-            parts.append("     Grade tiers for reference (do NOT quote exact per-carat rates): IJ-SI = entry, GH-SI = mid-entry, GH-VS = mid-range, EF-VVS = premium.")
+            parts.append("  1. Diamond Grade — if not known, ask: 'Which diamond quality would you prefer? (IJ-SI / GH-SI / GH-VS / EF-VVS)'")
+            parts.append("     If customer is unsure, guide with the correct reference pricing: IJ-SI = ₹75,000/ct, GH-SI = ₹85,000/ct, GH-VS = ₹1,05,000/ct, EF-VVS = ₹1,20,000/ct.")
             parts.append("  2. Metal — if not known, ask: 'Which metal would you like? (14K Yellow Gold / 18K Yellow Gold / 14K Rose Gold / 18K Rose Gold / 14K White Gold / 18K White Gold / Platinum)'")
             parts.append("     METAL CONSTRAINT: Only these 7 metals are standard. Any other metal (Silver, 22K Gold, etc.) = custom order, price will vary.")
             parts.append("  3. Jewellery type — if not known from product name, ask: 'What type of jewellery are you looking for? (Ring / Pendant / Earrings)'")
@@ -15230,7 +15280,7 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
             parts.append('In JSON: set "Purpose": "Jewelry", "Manual Review": true, "Category": "Diamond Jewellery"')
             parts.append('Include: "Gemstone Budget": "<INR>", "Jewellery Budget": "<INR>", "Diamond Grade": "<grade>", "Metal Preference": "<metal>"')
             parts.append("DIAMOND CARAT WEIGHT CORNER CASE: If customer asks 'how many carats?' or 'what carat weight?' for diamonds, respond: 'The carat weight varies from design to design — the exact specification and correct pricing can only be quoted by our gemstone expert. Share your budget and we'll have a specialist reach out.'")
-            parts.append("DO NOT give specific per-carat price rates — always defer to the sales expert for exact diamond pricing.")
+            parts.append("You MAY use the approved diamond-grade reference pricing to guide quality selection, but do NOT promise exact carat-size pricing or final totals — those must come from the sales expert.")
 
         parts.append("")
 
@@ -15467,6 +15517,7 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
 
     elif data.get("type") == "navratna_jewellery":
         jwl_type = data.get("jewellery_type", "jewellery").capitalize()
+        jwl_type_label = data.get("jewellery_type", "jewellery").lower()
         parts = [f"[NAVRATNA JEWELLERY PRODUCT PAGE - {jwl_type.upper()}]"]
         parts.append(f"Customer is viewing a Navratna {jwl_type} product on GemPundit.")
         parts.append(f"Jewellery Type: {jwl_type}")
@@ -15476,14 +15527,25 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
         parts.append("Do NOT ask about Individual Stones vs Pre-sorted Set.")
         parts.append("Do NOT ask generic carat weight or loose-stone MM size.")
         parts.append("Present only the fixed options from the [NAVRATNA JEWELLERY PRODUCTS] block.")
+        parts.append("Default to English for this flow unless the customer clearly prefers another language.")
+        parts.append("Do NOT mention prices while listing these options because prices vary by product.")
         parts.append("Ask one question at a time in this order:")
-        parts.append("1. Show the fixed Navratna jewellery product options and ask which one the customer wants.")
+        parts.append(
+            f'1. Ask in this style with line breaks: "These Navratna {jwl_type_label} options are available.\\n\\n'
+            'Navratna 3 mm Premium\\n\\n'
+            'Navratna 3.5 mm Premium\\n\\n'
+            'Navratna 4 mm Super Premium\\n\\n'
+            'Navratna 4.5 mm Luxury\\n\\n'
+            'Navratna 4.5 mm Super Luxury\\n\\n'
+            'Which option would you like?"'
+        )
         parts.append("2. If the customer is unsure, help them choose only from the listed options based on budget or size/tier.")
         parts.append("3. Ask the customer to choose a diamond-position option from [NAVRATNA DIAMOND POSITION OPTIONS].")
-        parts.append("4. Ask for name.")
-        parts.append("5. Qualify using final budget = selected product price + selected diamond-position add-on.")
+        parts.append("4. Ask for budget if price is not already known from the conversation or screenshot.")
+        parts.append("5. Ask for name.")
+        parts.append("6. Qualify. Do NOT infer or quote a base jewellery price from the option name.")
         parts.append(f'In JSON: set "Qualification Decision": "Qualified - Navratna Jewellery Product", "Purpose": "Jewelry", "Jewelry Type": "{jwl_type}", "Gemstone": "Navratna"')
-        parts.append('Include "Navratna Type": "Jewellery Product", "Navratna Set": "<selected product option>", "Diamond Position": "<selected option from NAVRATNA DIAMOND POSITION OPTIONS>", "Budget": "<final INR price>", "Customer Name": "<name>", "Team Assignment": "LQ-EXPERT"')
+        parts.append('Include "Navratna Type": "Jewellery Product", "Navratna Set": "<selected product option>", "Diamond Position": "<selected option from NAVRATNA DIAMOND POSITION OPTIONS>", "Budget": "<customer budget or known page price>", "Customer Name": "<name>", "Team Assignment": "LQ-EXPERT"')
         return "\n".join(parts)
 
     elif data.get("type") == "jewellery_category":
@@ -15500,8 +15562,8 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
             parts.append("Do NOT ask 'Is this for astrological purposes or jewelry?' — skip entirely.")
             parts.append("Follow this EXACT order, one question at a time:")
             parts.append("1. Jewellery item — ask: 'What jewellery item are you looking for? (Ring / Pendant / Earrings)'")
-            parts.append("2. Diamond Grade — ask: 'Which diamond grade are you looking for? (IJ-SI / GH-SI / GH-VS / EF-VVS)'")
-            parts.append("   Grade tiers for reference (do NOT quote exact per-carat rates to customer): IJ-SI = entry, GH-SI = mid-entry, GH-VS = mid-range, EF-VVS = premium.")
+            parts.append("2. Diamond Grade — ask: 'Which diamond quality would you prefer? (IJ-SI / GH-SI / GH-VS / EF-VVS)'")
+            parts.append("   If customer is unsure, guide with the correct reference pricing: IJ-SI = ₹75,000/ct, GH-SI = ₹85,000/ct, GH-VS = ₹1,05,000/ct, EF-VVS = ₹1,20,000/ct.")
             parts.append("3. Metal — ask: 'Which metal would you like? (14K Yellow Gold / 18K Yellow Gold / 14K Rose Gold / 18K Rose Gold / 14K White Gold / 18K White Gold / Platinum)'")
             parts.append("   METAL CONSTRAINT: Only these 7 metals are available as standard options. If customer asks for any other metal (e.g. Silver, 22K Gold, Panchdhatu), inform them it can be done as a custom order and the price will vary accordingly.")
             parts.append("4. Diamond budget — ask: 'What is your tentative budget for the diamond(s)?'")
@@ -15511,7 +15573,7 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
             parts.append('In JSON: set "Purpose": "Jewelry", "Manual Review": true, "Category": "Diamond Jewellery"')
             parts.append('Include: "Gemstone Budget": "<INR>", "Jewellery Budget": "<INR>", "Diamond Grade": "<grade>", "Metal Preference": "<metal>", "Jewelry Type": "<type>"')
             parts.append("DIAMOND CARAT WEIGHT CORNER CASE: If customer asks 'how many carats?' or 'what carat weight?' for diamonds, respond: 'The carat weight varies from design to design — the exact specification and correct pricing can only be quoted by our gemstone expert. Once you share your budget, we can have a specialist reach out with the best options for you.'")
-            parts.append("DO NOT give specific per-carat price rates — always defer to the sales expert for exact diamond pricing.")
+            parts.append("You MAY use the approved diamond-grade reference pricing to guide quality selection, but do NOT promise exact carat-size pricing or final totals — those must come from the sales expert.")
             return "\n".join(parts)
 
         # --- Standard jewellery category flow ---
@@ -15529,10 +15591,24 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
             parts.append(f"1. Gemstone — KNOWN: {data['gemstone']}. Do NOT ask again.")
         else:
             parts.append("1. Gemstone — UNKNOWN. Ask: 'Which gemstone would you like for your jewellery?'")
+        parts.append("SPECIAL RULE — if customer selects Diamond as the gemstone on this jewellery category page, switch immediately to this order:")
+        parts.append("   1. Diamond quality — ask: 'Which diamond quality would you prefer? (IJ-SI / GH-SI / GH-VS / EF-VVS)'")
+        parts.append("   2. If customer is unsure, use the correct reference pricing to guide them: IJ-SI = ₹75,000/ct, GH-SI = ₹85,000/ct, GH-VS = ₹1,05,000/ct, EF-VVS = ₹1,20,000/ct.")
+        parts.append("   3. Then continue with metal → gold purity if gold → gemstone budget → jewellery budget → name.")
         parts.append("2. Carat weight — ask: 'What carat weight of the gemstone are you looking for?'")
-        parts.append("3. Metal — ask: 'What metal would you prefer? (Gold / Silver / Platinum)'")
-        parts.append("   - If customer says Gold: immediately follow up: 'What gold purity would you prefer? (14K / 18K / 22K)'")
-        parts.append("   - Skip metal question if already known from context.")
+        metal_preference = data.get("metal_preference", "")
+        gold_purity = data.get("gold_purity", "")
+        metal_is_gold = "gold" in metal_preference.lower() if metal_preference else False
+        if metal_preference:
+            parts.append(f"3. Metal — KNOWN from product context: {metal_preference}. Do NOT ask again.")
+            if metal_is_gold and gold_purity:
+                parts.append(f"   - Gold purity is also KNOWN: {gold_purity}. Do NOT ask again.")
+            elif metal_is_gold:
+                parts.append("   - Gold purity is still missing. Ask only: 'What gold purity would you prefer? (14K / 18K / 22K)'")
+        else:
+            parts.append("3. Metal — ask: 'What metal would you prefer? (Gold / Silver / Platinum)'")
+            parts.append("   - If customer says Gold: immediately follow up: 'What gold purity would you prefer? (14K / 18K / 22K)'")
+            parts.append("   - Skip metal question if already known from context.")
         if data.get("has_diamond_accents"):
             parts.append("4. Diamond variation — ask: 'Which diamond grade would you like for the design? Please choose one:'")
             parts.append("      • IJ-SI  — ₹75,000/ct  (entry-level)")
@@ -15559,6 +15635,9 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
 
     elif data.get("type") == "engagement_rings_category":
         gemstone = data.get("gemstone", "")
+        metal_preference = data.get("metal_preference", "")
+        gold_purity = data.get("gold_purity", "")
+        gold_type_known = metal_preference in {"Yellow Gold", "White Gold", "Rose Gold"}
         _STANDARD_ER_GEMS = ["blue sapphire", "emerald", "yellow sapphire", "tanzanite"]
         _gem_lower = gemstone.lower() if gemstone else ""
         _is_standard_gem = any(g in _gem_lower for g in _STANDARD_ER_GEMS)
@@ -15588,9 +15667,21 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
             parts.append("   If customer says YES → proceed with custom flow below.")
             parts.append("   If customer prefers a standard gemstone → update gemstone and continue.")
 
-        parts.append("3. Metal is Gold. Ask the customer to choose gold type AND purity:")
-        parts.append("   Gold Type: Yellow Gold / White Gold / Rose Gold")
-        parts.append("   Gold Purity: 14K / 18K")
+        if gold_type_known:
+            parts.append(f"3. Metal is KNOWN from the product context: {metal_preference}. Do NOT ask again.")
+            if gold_purity:
+                parts.append(f"   Gold Purity is also KNOWN: {gold_purity}. Do NOT ask again.")
+            else:
+                parts.append("   Gold Purity is still missing. Ask ONLY: 'And what purity? (14K / 18K)'")
+        else:
+            parts.append("3. Metal is Gold.")
+            if gold_purity:
+                parts.append(f"   Gold Purity is already KNOWN: {gold_purity}. Do NOT ask again.")
+                parts.append("   Ask ONLY the gold type: 'Which gold type would you prefer? (Yellow Gold / White Gold / Rose Gold)'")
+            else:
+                parts.append("   Ask the customer to choose gold type AND purity:")
+                parts.append("   Gold Type: Yellow Gold / White Gold / Rose Gold")
+                parts.append("   Gold Purity: 14K / 18K")
         parts.append("")
         parts.append("Follow this EXACT order for missing fields:")
         if _is_custom_gem:
@@ -15600,8 +15691,18 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
         else:
             parts.append(f"  a. Gemstone — KNOWN: {gemstone}.")
         parts.append("  b. Carat weight — ask: 'What carat weight of the gemstone are you looking for?'")
-        parts.append("  c. Gold Type — ask: 'Which gold type would you prefer? (Yellow Gold / White Gold / Rose Gold)'")
-        parts.append("  d. Gold Purity — ask: 'And what purity? (14K / 18K)'")
+        if gold_type_known:
+            parts.append(f"  c. Gold Type — KNOWN from product context: {metal_preference}. Do NOT ask again.")
+            if gold_purity:
+                parts.append(f"  d. Gold Purity — KNOWN from product context: {gold_purity}. Do NOT ask again.")
+            else:
+                parts.append("  d. Gold Purity — ask: 'And what purity? (14K / 18K)'")
+        else:
+            parts.append("  c. Gold Type — ask: 'Which gold type would you prefer? (Yellow Gold / White Gold / Rose Gold)'")
+            if gold_purity:
+                parts.append(f"  d. Gold Purity — KNOWN from product context: {gold_purity}. Do NOT ask again.")
+            else:
+                parts.append("  d. Gold Purity — ask: 'And what purity? (14K / 18K)'")
         if data.get("has_diamond_accents"):
             parts.append("  e. Diamond variation — ask: 'Which diamond grade would you like for the ring design? Please choose one:'")
             parts.append("        • IJ-SI  — ₹75,000/ct  (entry-level)")
@@ -16996,8 +17097,8 @@ When you receive [JEWELLERY CATEGORY PAGE - DIAMOND] or a diamond jewellery prod
 - Do NOT ask 'Is this for astrological purposes or jewelry?' — skip entirely.
 - Follow this EXACT order: jewellery item (ring/pendant/earrings) → diamond grade (IJ-SI / GH-SI / GH-VS / EF-VVS) → metal → diamond budget → metal/making budget → name
 - AVAILABLE METALS — standard options only: 14K Yellow Gold / 18K Yellow Gold / 14K Rose Gold / 18K Rose Gold / 14K White Gold / 18K White Gold / Platinum. Any other metal requested = custom order (inform customer price will vary).
-- DIAMOND GRADES for reference (do NOT quote exact per-carat rates to customer): IJ-SI = entry tier, GH-SI = mid-entry, GH-VS = mid-range, EF-VVS = premium.
-- CARAT WEIGHT CORNER CASE: If customer asks how many carats / what carat weight for diamonds — respond: "The carat weight varies from design to design. The exact specification and correct pricing can only be quoted by our gemstone expert — share your budget and we'll connect you with a specialist." Do NOT give specific per-carat price rates.
+- DIAMOND GRADES: ask quality first (IJ-SI / GH-SI / GH-VS / EF-VVS). If customer is unsure, use the correct reference pricing to guide them: IJ-SI = ₹75,000/ct, GH-SI = ₹85,000/ct, GH-VS = ₹1,05,000/ct, EF-VVS = ₹1,20,000/ct.
+- CARAT WEIGHT CORNER CASE: If customer asks how many carats / what carat weight for diamonds — respond: "The carat weight varies from design to design. The exact specification and correct pricing can only be quoted by our gemstone expert — share your budget and we'll connect you with a specialist." You MAY use the approved diamond-grade reference pricing to guide quality selection, but do NOT promise exact carat-size pricing or final totals.
 - Qualify under MANUAL REVIEW with category: Diamond Jewellery.
 - In JSON: set "Purpose": "Jewelry", "Manual Review": true, "Category": "Diamond Jewellery"
 - Include "Gemstone Budget" (diamond budget), "Jewellery Budget" (metal/making budget), "Diamond Grade", "Metal Preference", "Jewelry Type" as separate fields.
@@ -17007,6 +17108,9 @@ JEWELLERY CATEGORY URL HANDLING:
 When you receive [JEWELLERY CATEGORY PAGE] info (customer browsed gempundit.com/jewellery/*):
 - Customer is ALREADY buying jewellery. Do NOT ask "Is this for astrological purposes or jewelry?" — skip it entirely.
 - Follow this exact order for missing fields: gemstone (if unknown) → carat weight → metal preference → gold purity (if gold) → gemstone budget → jewellery budget → name
+- SPECIAL RULE: if customer chooses Diamond as the gemstone on a general jewellery category page, ask diamond quality first: IJ-SI / GH-SI / GH-VS / EF-VVS.
+- If customer is unsure about diamond quality, use the correct reference pricing to guide them: IJ-SI = ₹75,000/ct, GH-SI = ₹85,000/ct, GH-VS = ₹1,05,000/ct, EF-VVS = ₹1,20,000/ct.
+- After diamond quality is known, continue with metal preference → gold purity if gold → gemstone budget → jewellery budget → name.
 - Do NOT ask for carat weight before gemstone if gemstone is unknown
 - After carat weight, ask: "What metal would you prefer? (Gold / Silver / Platinum)"
 - If customer says Gold: ask: "What gold purity? (14K / 18K / 22K)"
@@ -17027,11 +17131,13 @@ GEMSTONE HANDLING:
 - Gemstone is one of the 4 standard: proceed with normal flow.
 - Gemstone is anything else (e.g. Ruby, Amethyst): say "We have ready engagement ring designs in Blue Sapphire, Emerald, Yellow Sapphire, and Tanzanite. [Gemstone] can be done as a custom order — both the gemstone price and ring making cost will vary. Would you like to proceed with a custom order?" — if YES, qualify with "Custom Order": true; if they switch to a standard gem, proceed normally.
 
-METAL: Gold only — ask gold type AND purity as two separate questions.
+METAL: Gold only — ask gold type AND purity as two separate questions when they are NOT already inferable from the product URL.
 - Gold Type: Yellow Gold / White Gold / Rose Gold
 - Gold Purity: 14K / 18K
 
-- Follow this EXACT order: gemstone (nudge to standard 4 if unknown/custom) → carat weight → gold type → gold purity → gemstone budget → jewellery budget → name
+- If the product URL already includes the gold type (for example, "rose-gold" / "white-gold" / "yellow-gold"), do NOT ask gold type again.
+- If the product URL also includes purity (for example, "14k" / "18k"), do NOT ask purity again.
+- Follow this EXACT order: gemstone (nudge to standard 4 if unknown/custom) → carat weight → gold type if unknown → gold purity if still unknown → gemstone budget → jewellery budget → name
 - Ask budgets as two separate consecutive questions — NEVER bundle into one.
 - In qualification JSON: set "Purpose": "Jewelry", "Jewelry Type": "Ring", "Metal Preference": "<Yellow Gold / White Gold / Rose Gold>", "Gold Purity": "<14K or 18K>"
 - For custom gemstone orders also set: "Custom Order": true
