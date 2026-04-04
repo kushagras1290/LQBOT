@@ -3326,14 +3326,20 @@ NAVRATNA_JEWELLERY_PRODUCTS = [
 NAVRATNA_DIAMOND_POSITION_OPTIONS = [
     {"name": "Cubic Zirconia", "extra_price": 0},
     {"name": "White Zircon", "extra_price": 2500},
-    {"name": "Diamond (L/M/N colour)", "extra_price": 7000},
+    {
+        "name": "Diamond (L/M/N colour)",
+        "extra_price": None,
+        "price_note": "Price varies by design",
+    },
     {
         "name": "Diamond (I/J/K colour, SI clarity, IGI/GIA Certified)",
-        "extra_price": 12000,
+        "extra_price": None,
+        "price_note": "Price varies by design",
     },
     {
         "name": "Diamond (E/F/G colour, VS Clarity, IGI/GIA Certified)",
-        "extra_price": 18000,
+        "extra_price": None,
+        "price_note": "Price varies by design",
     },
 ]
 
@@ -3352,7 +3358,7 @@ def build_navratna_catalog_block() -> str:
             f"• {p['name']} | Size: {p['size']} | Tier: {p['tier']} | ₹{p['price']:,}"
         )
     lines.append("")
-    lines.append("Use [NAVRATNA DIAMOND POSITION OPTIONS] for the diamond/substitute choices and add-on pricing.")
+    lines.append("Use [NAVRATNA DIAMOND POSITION OPTIONS] for the diamond/substitute choices.")
     lines.append(
         "\nShare the customer's size preference or budget to recommend the right set."
     )
@@ -3364,17 +3370,25 @@ def build_navratna_diamond_position_block() -> str:
     lines = [
         "[NAVRATNA DIAMOND POSITION OPTIONS]",
         "Use these exact options for both Navratna loose-gemstone sets and Navratna jewellery products.",
-        "Cubic Zirconia is included in the base price. All other options are paid add-ons.",
+        "Cubic Zirconia is included in the base price.",
+        "White Zircon has a fixed add-on price.",
+        "For diamond options, do NOT quote a fixed add-on price because pricing varies by design.",
         "",
     ]
     for option in NAVRATNA_DIAMOND_POSITION_OPTIONS:
         if option["extra_price"] == 0:
             lines.append(f"• {option['name']} | Included in base price")
+        elif option["extra_price"] is None:
+            lines.append(f"• {option['name']} | {option['price_note']}")
         else:
             lines.append(f"• {option['name']} | Add ₹{option['extra_price']:,}")
     lines.append("")
+    lines.append("Use fixed add-on pricing only where it is explicitly stated in this block.")
     lines.append(
-        "Final budget = base set/product price + the selected diamond-position add-on."
+        "If the customer selects a diamond option, do NOT calculate or quote a fixed final price from this block."
+    )
+    lines.append(
+        "For diamond options, tell the customer pricing varies by design and ask for budget if the final price is not already known."
     )
     return "\n".join(lines)
 
@@ -5707,22 +5721,24 @@ STEP B2 — Diamond position / substitute:
 After customer picks a set, ask them to choose one option from [NAVRATNA DIAMOND POSITION OPTIONS]:
 - Cubic Zirconia — included
 - White Zircon — add ₹2,500
-- Diamond (L/M/N colour) — add ₹7,000
-- Diamond (I/J/K colour, SI clarity, IGI/GIA Certified) — add ₹12,000
-- Diamond (E/F/G colour, VS Clarity, IGI/GIA Certified) — add ₹18,000
+- Diamond (L/M/N colour) — price varies by design
+- Diamond (I/J/K colour, SI clarity, IGI/GIA Certified) — price varies by design
+- Diamond (E/F/G colour, VS Clarity, IGI/GIA Certified) — price varies by design
 
 STEP B3 — Name:
 Ask: "May I have your name?"
 
 STEP B4 — QUALIFY:
-Calculate final price = set price + selected diamond-position add-on
+For Cubic Zirconia / White Zircon, use the fixed pricing from the selected set plus the stated add-on.
+For diamond options, do NOT calculate or quote a fixed final price from this flow because diamond pricing varies by design.
+If a diamond option is selected and final pricing is not already known, ask for the customer's budget.
 
 {
   "Qualification Decision": "Qualified - Navratna Set",
   "Gemstone": "Navratna (Pre-sorted Set)",
   "Navratna Set": "<set name, e.g. 4.5 MM Luxury>",
   "Diamond Position": "<selected option from NAVRATNA DIAMOND POSITION OPTIONS>",
-  "Budget": "<final price in INR>",
+  "Budget": "<fixed final price if known, otherwise customer budget / discussed price>",
   "Customer Name": "<name>",
   "Team Assignment": "LQ-EXPERT"
 }
@@ -5788,6 +5804,7 @@ STEP 4 â€” QUALIFY:
 Before qualifying, ask the customer to choose one option from [NAVRATNA DIAMOND POSITION OPTIONS].
 Ask for budget if price is not already known from the conversation or screenshot.
 Do NOT infer a fixed jewellery price from the option name.
+If the customer selects a diamond option, do NOT quote a fixed diamond upgrade price because it varies by design.
 
 {
   "Qualification Decision": "Qualified - Navratna Jewellery Product",
