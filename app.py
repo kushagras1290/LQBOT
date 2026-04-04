@@ -13453,6 +13453,84 @@ def is_product_url(url: str) -> bool:
     return "gempundit.com/products/" in url.lower()
 
 
+_JEWELLERY_PRODUCT_URL_RE = re.compile(
+    r"gempundit\.com/products/[^?#]*"
+    r"\b(ring|rings|pendant|pendants|bracelet|bracelets|necklace|necklaces"
+    r"|earring|earrings|brooch|brooches|bangle|bangles|anklet|anklets)\b",
+    re.I,
+)
+
+
+def is_jewellery_product_url(url: str) -> bool:
+    """True when a /products/ URL slug contains a jewellery-type keyword."""
+    return bool(_JEWELLERY_PRODUCT_URL_RE.search(url))
+
+
+def _build_jewellery_product_as_category(url: str) -> dict:
+    """
+    Derive a context dict from a jewellery product URL slug — no HTTP request.
+    Routes to the correct flow:
+      - engagement ring products   → engagement_rings_category flow
+      - diamond jewellery products → diamond jewellery flow (grade question)
+      - all other jewellery        → standard jewellery category flow
+    """
+    _SLUG_JWL_RE = re.compile(
+        r"\b(ring|rings|pendant|pendants|bracelet|bracelets|necklace|necklaces"
+        r"|earring|earrings|brooch|brooches|bangle|bangles|anklet|anklets)\b",
+        re.I,
+    )
+    result: dict = {"type": "jewellery_category"}
+
+    slug_match = re.search(r"/products/([^/?#]+)", url, re.I)
+    if not slug_match:
+        result["jewellery_type"] = "jewellery"
+        return result
+
+    slug = slug_match.group(1).lower()
+    jwl_match = _SLUG_JWL_RE.search(slug)
+    if not jwl_match:
+        result["jewellery_type"] = "jewellery"
+        return result
+
+    result["jewellery_type"] = jwl_match.group(1)  # e.g. "ring", "earrings"
+
+    # Extract gemstone from the slug prefix (everything before the jewellery keyword).
+    # Strip trailing hyphens, "-in" preposition fragments, and "-engagement" so that
+    # "blue-sapphire-engagement-ring" yields gemstone "Blue Sapphire", not "Blue Sapphire Engagement".
+    gemstone_part = slug[: jwl_match.start()].rstrip("-")
+    gemstone_part = re.sub(r"-in$", "", gemstone_part).strip("-")
+    gemstone_part = re.sub(r"-?engagement$", "", gemstone_part).strip("-")
+    if gemstone_part:
+        result["gemstone"] = gemstone_part.replace("-", " ").title()
+
+    # --- Navratna jewellery product URLs → navratna qualification flow ---
+    # Detected by "navratna" anywhere in the slug.  Override gemstone to the clean
+    # label and use a dedicated type so format_scraped_data() emits the navratna
+    # context block (Individual stones / Pre-sorted set flow) instead of the
+    # generic jewellery category instructions.
+    if "navratna" in slug:
+        result["type"] = "navratna_jewellery"
+        result["gemstone"] = "Navratna"
+        return result
+
+    # --- Engagement ring product URLs → engagement_rings_category flow ---
+    # "engagement" anywhere in the slug + ring jewellery type = engagement ring product.
+    if "engagement" in slug and result["jewellery_type"] in ("ring", "rings"):
+        result["type"] = "engagement_rings_category"
+        del result["jewellery_type"]  # engagement_rings_category doesn't use this key
+        return result
+
+    # --- Diamond jewellery product URLs → diamond jewellery flow ---
+    # Override jewellery_type to "diamond" so format_scraped_data() triggers the
+    # diamond-specific branch (IJ-SI / GH-VS / EF-VVS grade question).
+    # Use "in" not "==" — design name prefixes in slugs (e.g. "charm-flora-diamond-ring")
+    # produce gemstone strings like "Charm Flora Diamond", not bare "Diamond".
+    if "diamond" in result.get("gemstone", "").lower():
+        result["jewellery_type"] = "diamond"
+
+    return result
+
+
 def is_category_url(url: str) -> bool:
     return "gempundit.com/gemstones/" in url.lower()
 
@@ -14830,6 +14908,19 @@ def scrape_url(url: str, phone: str = None) -> dict:
         if not is_gempundit_url(url):
             return {"error": "Not a GemPundit URL"}
 
+        # Jewellery product URLs — skip HTTP entirely.  JavaScript-heavy product
+        # pages cause rendering errors and the scrape isn't needed: treat them
+        # the same as a jewellery category page so the bot follows the category flow.
+        if is_jewellery_product_url(url):
+            result = _build_jewellery_product_as_category(url)
+            logger.info(
+                "💍 Jewellery product URL — skipping scrape, using category flow: "
+                "type=%s, gemstone=%s",
+                result.get("jewellery_type", "unknown"),
+                result.get("gemstone", "none"),
+            )
+            return result
+
         # GemPundit's nginx returns 404 for /products/<slug>.json — the Shopify
         # JSON API is disabled on their server.  Go straight to HTML scraping.
 
@@ -15238,6 +15329,24 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
             parts.append("4. Ask only the next missing field in that order.")
             parts.append("5. DO NOT give price ranges unless customer explicitly asks 'how much?' or 'what's the price?'")
 
+        return "\n".join(parts)
+
+    elif data.get("type") == "navratna_jewellery":
+        jwl_type = data.get("jewellery_type", "jewellery").capitalize()
+        parts = [f"[NAVRATNA JEWELLERY PRODUCT PAGE - {jwl_type.upper()}]"]
+        parts.append(f"Customer is viewing a Navratna {jwl_type} product on GemPundit.")
+        parts.append(f"Jewellery Type: {jwl_type}")
+        parts.append("")
+        parts.append("NAVRATNA JEWELLERY FLOW — MANDATORY:")
+        parts.append(f"The jewellery type is already confirmed: {jwl_type}. Do NOT ask 'Is this for astrological purposes or jewelry?' — Navratna is always astrological.")
+        parts.append("Do NOT ask a generic carat weight — Navratna stone sizes are specified in MM from the catalog.")
+        parts.append("FOLLOW THE NAVRATNA QUALIFICATION FLOW exactly as in the system prompt:")
+        parts.append("1. Ask: 'We offer Navratna two ways — Individual stones (pick carat weight for each of the 9 gemstones separately) or Ready-made sets (pre-sorted 9-gem sets in different sizes and tiers). Which would you prefer?'")
+        parts.append("2. PATH A — Individual stones: collect all 9 stone weights → total budget → name → qualify")
+        parts.append("3. PATH B — Pre-sorted set: present Navratna catalog (from [NAVRATNA CATALOG] block) → customer picks size/tier → ask CZ vs White Zircon upgrade → name → qualify")
+        parts.append(f'In JSON: set "Purpose": "Jewelry", "Jewelry Type": "{jwl_type}", "Gemstone": "Navratna"')
+        parts.append('For Path A: include "Navratna Type": "Individual Stones", "Navratna Stone Weights": {{...}}, "Budget": "<total INR>"')
+        parts.append('For Path B: include "Navratna Type": "Pre-sorted Set", "Navratna Set": "<size and tier>", "Diamond Position": "<CZ or White Zircon>", "Budget": "<final INR>"')
         return "\n".join(parts)
 
     elif data.get("type") == "jewellery_category":
