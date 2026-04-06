@@ -4470,7 +4470,7 @@ PRODUCT PAGE PRICE RULE (see full details in PRODUCT PAGE SCREENSHOTS section be
 If conversation contains [Product Page Screenshot] with "Price:" AND is_per_carat_price is FALSE, NEVER ask for budget.
 If the screenshot contains "Pricing Table", "Starting Price", or is_per_carat_price is TRUE, then it is per-carat/slab pricing and you MUST ask: carat weight â†’ budget â†’ use case â†’ name.
 Ask use case → name. Price shown = customer's budget. Convert to INR for JSON "Budget" field.
-If Product Name contains "Pair", skip generic use case and ask whether they want a loose gemstone pair or earrings.
+If Product Name contains "Pair", skip generic use case and ask "Would you like it as a loose gemstone pair or as earrings?" If earrings: Purpose=Jewelry. If loose pair: ask purpose (Astrological/Investment/Collection) before asking name.
 If Product Name contains "Layout", "Set", or "Carving/Carved", skip the generic use-case question for that product.
 
 BUDGET LOOP PREVENTION — CRITICAL:
@@ -5862,6 +5862,17 @@ is_per_carat_price: TRUE
 When you see [Product Page Screenshot] with Website: GemPundit:
 - NEVER mention product details, price, weight, origin, or any specifications to the customer
 
+If Price is "Call for Price" (priced on request — no fixed price available):
+- Do NOT ask "Have you shortlisted this product?"
+- Say ONCE (only in your FIRST reply after the screenshot): "This piece is priced on request — our expert will reach out with the exact price."
+- ⚠️ If the customer has ALREADY replied (e.g. with a carat, budget, or any answer), do NOT repeat this statement. Continue the flow naturally.
+- Then collect: carat weight → budget → use case → name → qualify
+
+If is_per_carat_price is TRUE (per-carat rate — customer is browsing a quality tier, not a fixed item):
+- DO NOT ask "Have you shortlisted this product?"
+- Go directly to category flow: ask "What carat weight are you looking for?" → budget → use case → name → qualify
+- The per-carat rate is NOT the customer's budget — carat weight and budget are both unknown
+
 If is_per_carat_price is FALSE (fixed total price — customer viewed a specific item):
 - Ask: "Have you shortlisted this product?"
 - If YES → ask use case FIRST. Then:
@@ -5871,18 +5882,13 @@ If is_per_carat_price is FALSE (fixed total price — customer viewed a specific
 - If NO → standard flow: carat → budget → use case → name → qualify
 - Include: "Budget": "₹[converted]", "Budget Source": "Product page price" (only if customer said YES)
 
-If is_per_carat_price is TRUE (per-carat rate — customer is browsing a quality tier, not a fixed item):
-- DO NOT ask "Have you shortlisted this product?"
-- Go directly to category flow: ask "What carat weight are you looking for?" → budget → use case → name → qualify
-- The per-carat rate is NOT the customer's budget — carat weight and budget are both unknown
-
 **EXAMPLE CONVERSATION — Customer says YES:**
 SPECIAL PRODUCT PAGE TYPES:
 - If Product Name includes "Pair": do NOT ask generic "astrological or jewelry?" for that specific product
-- Pair products have only one jewelry option: Earrings
 - For pair products, ask: "Would you like it as a loose gemstone pair or as earrings?"
-- If they choose earrings, set "Purpose": "Jewelry", "Jewelry Type": "Earrings", and "Metal Preference": "Not specified"
-- If they choose loose pair, set "Jewelry Type": "N/A" and "Metal Preference": "N/A"
+- If they choose EARRINGS: Purpose is implicitly Jewelry — do NOT ask use case. Set "Purpose": "Jewelry", "Jewelry Type": "Earrings", "Metal Preference": "Not specified". Ask name → qualify.
+- If they choose LOOSE PAIR: Purpose is unknown — ask: "Is this for astrological purposes, investment, or collection?" Wait for answer. Set "Purpose" accordingly: "Astrological" / "Investment" / "Collection" / "Both (Astrological + Jewelry)". Set "Jewelry Type": "N/A", "Metal Preference": "N/A". Ask name → qualify.
+- If customer says YES but requests a DIFFERENT carat weight: treat as NO — pivot to: carat → budget → earrings/loose → (if loose: purpose) → name → qualify.
 - If Product Name includes "Layout", "Set", or "Carving/Carved": no ready jewelry option is available for that product
 - For layouts, sets, and carved gemstone products, skip the generic use-case question entirely
 - If they want that specific layout/set/carved product, ask for name directly and set "Jewelry Type": "N/A" and "Metal Preference": "N/A"
@@ -16286,9 +16292,9 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                 parts.append("")
                 parts.append("RESPONSE TO CUSTOMER:")
                 parts.append("1. NEVER mention product name, weight, origin, or SKU to the customer")
-                parts.append("2. Tell them directly: 'This product is coming soon and isn't available yet.")
-                parts.append("   Our expert will keep you updated on availability and pricing once it launches.'")
-                parts.append("3. Then immediately begin collecting details in this order:")
+                parts.append("2. Say ONCE (only in your FIRST reply after the URL): 'This product is coming soon and isn't available yet. Our expert will keep you updated on availability and pricing once it launches.'")
+                parts.append("   ⚠️ If the customer has ALREADY replied (e.g. with a carat, budget, or any response), do NOT repeat this statement. Continue the flow naturally.")
+                parts.append("3. Immediately begin collecting details in this order:")
                 if product_family == "pair":
                     parts.append("   carat weight per stone → budget → 'Would you like a loose gemstone pair or as earrings?' → name → qualify")
                     parts.append("   PAIR RULE: Do NOT ask 'Is this for astrological purposes or jewelry?' — ask earrings/loose instead")
@@ -16311,9 +16317,9 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                 parts.append("")
                 parts.append("RESPONSE TO CUSTOMER:")
                 parts.append("1. NEVER mention product name, weight, origin, or SKU to the customer")
-                parts.append("2. Tell them directly: 'This piece is priced on request —")
-                parts.append("   our expert will reach out with the exact price.'")
-                parts.append("3. Then immediately begin collecting details in this order:")
+                parts.append("2. Say ONCE (only in your FIRST reply after the URL): 'This piece is priced on request — our expert will reach out with the exact price.'")
+                parts.append("   ⚠️ If the customer has ALREADY replied (e.g. with a carat, budget, or any response), do NOT repeat this statement. Continue the flow naturally.")
+                parts.append("3. Immediately begin collecting details in this order:")
                 if product_family == "pair":
                     parts.append("   carat weight per stone → budget → 'Would you like a loose gemstone pair or as earrings?' → name → qualify")
                     parts.append("   PAIR RULE: Do NOT ask 'Is this for astrological purposes or jewelry?' — ask earrings/loose instead")
@@ -17233,9 +17239,10 @@ def apply_product_page_safety_filter(output_text: str, messages: list, phone: st
             ]
         )
 
+        # Only intercept if bot is misbehaving at the START (asking budget before carat, or showing shortlist question)
+        # Do NOT replace mid-flow valid questions (use-case after carat+budget is correct behaviour)
         if special_availability_type and not has_shortlist_question and not has_carat_question and (
             has_budget_question
-            or has_generic_use_case_question
             or has_specific_product_question
         ):
             if special_availability_type == "coming_soon":
