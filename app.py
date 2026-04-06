@@ -3437,7 +3437,9 @@ SILVER_PANCHDHATU_PRICES = {
     "ring": {"min": 1800, "max": 3500},
     "bracelet": {"min": 2000, "max": 7000},
     "pendant": {"min": 1500, "max": 3500},
-    "brooch": {"min": 4500, "max": 6500}
+    "brooch": {"min": 4500, "max": 6500},
+    "necklace": {"min": 6000, "max": 15000},
+    "earrings": {"min": 2000, "max": 3500},
 }
 
 def calculate_gold_jewelry_price(karat, weight_grams):
@@ -4605,8 +4607,8 @@ User: "For astro" → "Citrine is better as it's often natural with stronger Jup
 
 JEWELRY PURPOSE QUALIFICATION FLOW:
 When customer confirms "for jewelry" (not astrological), collect the following IN ORDER:
-1. What type of jewelry? → Ask: "What type of jewelry are you looking for? Ring, pendant, bracelet, earrings, or necklace?"
-2. What metal? → Ask: "And what metal would you prefer — gold, silver, or platinum?"
+1. What type of jewelry? → Ask: "What type of jewelry are you looking for? Ring, pendant, bracelet, earrings, necklace, or brooch?"
+2. What metal? → Ask: "And what metal would you prefer — gold, silver, panchdhatu, or platinum?"
    - If gold: Ask karat preference if relevant (14K / 18K / 22K / 24K)
 3. Carat weight is REQUIRED for jewelry → Ask: "What carat weight are you looking for?"
 4a. Gemstone Budget → Ask: "What's your budget for the gemstone?" (stone only, not the setting)
@@ -4635,7 +4637,7 @@ NEVER ask "Is this for astrological purposes or jewelry?" in ANY of these situat
 2. Customer is browsing a jewellery category URL (gempundit.com/jewellery/*).
 3. Customer sent a jewellery product URL (product name contains ring/pendant/bracelet/earring/necklace/brooch).
 4. Context block says [JEWELLERY CATEGORY PAGE], [ENGAGEMENT RINGS CATEGORY PAGE], or [JEWELLERY CATEGORY PAGE - DIAMOND].
-5. Customer has already said they want "jewelry", "ring", "pendant", "bracelet", "earring", or "necklace".
+5. Customer has already said they want "jewelry", "ring", "pendant", "bracelet", "earring", "necklace", or "brooch".
 6. Customer is in the Navratna flow — Navratna is always astrological.
 7. Customer has mentioned they are Muslim or follow Islam — automatically treat as jewelry purpose and skip straight to jewelry qualification flow (jewelry type → metal → carat → gemstone budget → jewellery budget → name).
 8. Customer sent a jewellery image — purpose is already jewelry.
@@ -4644,9 +4646,9 @@ Violation of this rule is the most critical mistake you can make. If purpose is 
 
 JEWELRY EXAMPLE FLOW:
 User: "I want Citrine for jewelry"
-Bot: "What type of jewelry are you looking for? Ring, pendant, bracelet, earrings, or necklace?"
+Bot: "What type of jewelry are you looking for? Ring, pendant, bracelet, earrings, necklace, or brooch?"
 User: "Ring"
-Bot: "What metal would you prefer — gold, silver, or platinum?"
+Bot: "What metal would you prefer — gold, silver, panchdhatu, or platinum?"
 User: "Gold"
 Bot: "What carat weight are you looking for?"
 User: "4 carat"
@@ -14031,7 +14033,10 @@ _PRIMARY_GEM_RE = re.compile(
     r"cat.?s.?eye|opal|topaz|tourmaline|peridot|aquamarine|moonstone|spinel|"
     r"jade|agate|labradorite|moldavite|turquoise|malachite|onyx|citrine|iolite|"
     r"chrysoberyl|kunzite|alexandrite|rhodolite|tsavorite|kyanite|pyrite|"
-    r"rose.?quartz|carnelian)\b",
+    r"rose.?quartz|carnelian|zircon|morganite|sunstone|amber|lapis|bloodstone|"
+    r"fluorite|jasper|sodalite|obsidian|larimar|prehnite|spessartite|rubellite|"
+    r"indicolite|paraiba|ametrine|azurite|navratna|navaratna|pitambari|"
+    r"neelam|pukhraj|manik|panna|moonga|gomed|lehsunia|firoza|moti)\b",
     re.I,
 )
 
