@@ -3388,7 +3388,7 @@ def build_navratna_diamond_position_block() -> str:
         "If the customer selects a diamond option, do NOT calculate or quote a fixed final price from this block."
     )
     lines.append(
-        "For diamond options, tell the customer pricing varies by design and ask for budget if the final price is not already known."
+        "For diamond options, if the product page showed fixed upgrade prices per grade AND the customer selected one, treat that selection as their confirmed diamond budget — do NOT ask for budget again. Only ask for budget when no fixed upgrade price was available."
     )
     return "\n".join(lines)
 
@@ -16200,7 +16200,7 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
             parts.append("  2. Metal — if not known, ask: 'Which metal would you like? (14K Yellow Gold / 18K Yellow Gold / 14K Rose Gold / 18K Rose Gold / 14K White Gold / 18K White Gold / Platinum)'")
             parts.append("     METAL CONSTRAINT: Only these 7 metals are standard. Any other metal (Silver, 22K Gold, etc.) = custom order, price will vary.")
             parts.append("  3. Jewellery type — if not known from product name, ask: 'What type of jewellery are you looking for? (Ring / Pendant / Earrings)'")
-            parts.append("  4. Diamond budget — ask: 'What is your tentative budget for the diamond(s)?'")
+            parts.append("  4. Diamond budget — SKIP if the customer already confirmed a diamond grade that had a stated upgrade price (e.g. they selected 'IJ-SI: +₹76,500'). That selection IS their confirmed diamond budget — do NOT ask again. Only ask 'What is your tentative budget for the diamond(s)?' if no fixed upgrade price was shown on the product page.")
             parts.append("  5. Metal/making budget — ask: 'And what is your tentative budget for the metal and making?'")
             parts.append("  6. Name — ask: 'May I have your name?'")
             parts.append("  7. Qualify under MANUAL REVIEW with category: Diamond Jewellery.")
