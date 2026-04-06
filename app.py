@@ -4616,7 +4616,10 @@ When customer confirms "for jewelry" (not astrological), collect the following I
 5. Name → collect name
 
 JEWELRY BUDGET RULE — MANDATORY:
-For ANY jewellery purpose (whether customer said "for jewellery", browsed a jewellery URL, or sent a jewellery product URL):
+This rule ONLY activates when jewellery purpose is established — customer said "for jewellery" / "for a ring" / etc., OR they are on a jewellery URL / jewellery product page.
+It does NOT apply by default to gemstone product or category pages — only when the customer explicitly states a jewellery use case.
+
+When jewellery purpose IS established (for any reason):
 - ALWAYS collect TWO separate budgets, one after the other (one question at a time):
   - "Gemstone Budget" — the stone alone
   - "Jewellery Budget" — the complete piece (stone + setting + making)
