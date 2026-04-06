@@ -1404,7 +1404,7 @@ PRODUCT_PRICES = {
         "max_price_per_carat": "7000+",
         "notes": "South Sea / Tahitian / Basra origins higher"
     },
-    "BASRA": {
+    "BASRA PEARL": {
         "min_price_per_carat": 17500,
         "max_price_per_carat": "80000+"
     },
@@ -3421,16 +3421,16 @@ def build_navratna_jewellery_catalog_block() -> str:
 # We DO NOT sell plain metal bullion - only gemstone jewelry settings
 # ============================================================================
 
-# Gold rates per 10 grams (as of Apr 4, 2026) - FOR GEMSTONE JEWELRY
+# Gold rates per 10 grams (as of Apr 6, 2026) - FOR GEMSTONE JEWELRY
 GOLD_RATES_PER_10G = {
-    "14K": 91633,
-    "18K": 116624,
-    "22K": 140857,
-    "24K": 151460
+    "14K": 91476,
+    "18K": 116424,
+    "22K": 140616,
+    "24K": 151200
 }
 
-# Platinum rate per 10 grams (as of Apr 4, 2026) - FOR GEMSTONE JEWELRY
-PLATINUM_RATE_PER_10G = 71860
+# Platinum rate per 10 grams (as of Apr 6, 2026) - FOR GEMSTONE JEWELRY
+PLATINUM_RATE_PER_10G = 72700
 
 # Silver & Panchdhatu fixed price ranges by jewelry type - FOR GEMSTONE JEWELRY
 SILVER_PANCHDHATU_PRICES = {
@@ -3828,37 +3828,11 @@ def classify_special_product_family(product_name: str = "", extra_text: str = ""
 
 def get_product_price_info(gemstone_name, currency_code="INR"):
     """Get product pricing information with currency conversion"""
-    gemstone_upper = gemstone_name.upper().strip()
+    gemstone_upper = resolve_canonical_gemstone_name(gemstone_name)
+    if not gemstone_upper:
+        return None
 
-    # Normalize Hindi/colloquial names to standard English names
-    gemstone_normalization_map = {
-        'BERUJ': 'AQUAMARINE',
-        'FEROZA': 'TURQUOISE',
-        'FIROZA': 'TURQUOISE',
-        'NEELI': 'IOLITE',
-        'SUNELA': 'CITRINE',
-        'JAMUNIA': 'AMETHYST'
-    }
-
-    if gemstone_upper in gemstone_normalization_map:
-        gemstone_upper = gemstone_normalization_map[gemstone_upper]
-
-    # Try exact match first
-    if gemstone_upper in PRODUCT_PRICES:
-        product = PRODUCT_PRICES[gemstone_upper]
-    else:
-        # Try partial match
-        found = None
-        for key in PRODUCT_PRICES.keys():
-            if gemstone_upper in key or key in gemstone_upper:
-                found = key
-                break
-        
-        if not found:
-            return None
-        
-        product = PRODUCT_PRICES[found]
-        gemstone_upper = found
+    product = PRODUCT_PRICES[gemstone_upper]
     
     min_price = product["min_price_per_carat"]
     max_price = product["max_price_per_carat"]
@@ -4178,20 +4152,10 @@ def get_gemstone_alternatives(gemstone_name, currency_code="INR"):
     Get affordable alternative gemstones when budget doesn't match requested gemstone.
     Returns formatted suggestion text with alternatives and pricing.
     """
-    gemstone_upper = gemstone_name.upper().strip()
-
-    # Normalize Hindi/colloquial names to standard English names
-    gemstone_normalization_map = {
-        'BERUJ': 'AQUAMARINE',
-        'FEROZA': 'TURQUOISE',
-        'FIROZA': 'TURQUOISE',
-        'NEELI': 'IOLITE',
-        'SUNELA': 'CITRINE',
-        'JAMUNIA': 'AMETHYST'
-    }
-
-    if gemstone_upper in gemstone_normalization_map:
-        gemstone_upper = gemstone_normalization_map[gemstone_upper]
+    gemstone_upper = (
+        resolve_canonical_gemstone_name(gemstone_name)
+        or gemstone_name.upper().strip()
+    )
 
     # Try exact match first
     if gemstone_upper in GEMSTONE_ALTERNATIVES:
@@ -6294,16 +6258,16 @@ Bot: "We specialize in gemstone jewelry. All our jewelry pieces are designed to 
 
 Which gemstone are you interested in setting?"
 
-**GEMSTONE JEWELRY RATES (as of Apr 4, 2026):**
+**GEMSTONE JEWELRY RATES (as of Apr 6, 2026):**
 
-**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY (as of Apr 4, 2026):**
-- 14K Gold: ₹91,633
-- 18K Gold: ₹1,16,624
-- 22K Gold: ₹1,40,857
-- 24K Gold: ₹1,51,460
+**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY (as of Apr 6, 2026):**
+- 14K Gold: ₹91,476
+- 18K Gold: ₹1,16,424
+- 22K Gold: ₹1,40,616
+- 24K Gold: ₹1,51,200
 
 **PLATINUM RATE (per 10 grams):**
-- Platinum: ₹71,860
+- Platinum: ₹72,700
 
 **SILVER & PANCHDHATU PRICE RANGES:**
 - Rings: ₹1,800 - ₹3,500
@@ -6947,8 +6911,8 @@ RULES FOR THE NUDGE:
 6. If customer already said "that's my budget", "fixed budget", "max", "can't go higher" — do NOT nudge at all.
 
 NUDGE THRESHOLDS (when to nudge):
-- Below ₹5,000 (but per-carat floor IS cleared): suggest ₹5,000–₹6,000 ("At this range you unlock our minimum quality tier for certified stones.")
-  → This is the ENTRY nudge — its only purpose is to bring the customer to the qualifying threshold. If they say no, educate briefly and disqualify.
+- Below ₹5,000 (but per-carat floor IS cleared): suggest ₹5,000–₹6,000. Sound like a helpful salesperson — talk about what they'd GET at that range (better stone, certification, colour), NOT about thresholds or minimums. Never mention "minimum qualifying" or "minimum quality tier" to the customer.
+  → This is the ENTRY nudge — its only purpose is to bring the customer to the qualifying threshold. If they say no, politely wrap up without mentioning any internal threshold. Disqualify.
 - ₹5,000 – ₹12,000: suggest ~₹15,000–₹18,000 ("At this range you can get a certified stone with noticeably better colour and clarity.")
 - ₹12,000 – ₹25,000: suggest ~₹30,000–₹35,000 ("At this range natural unheated origin becomes accessible.")
 - ₹25,000 – ₹50,000: suggest ~₹60,000–₹70,000 ("At this range you get access to high-quality certified stones with better colour and clarity.")
@@ -6977,15 +6941,14 @@ Bot: "May I have your name?"
 
 EXAMPLE — sub-₹5,000 budget (entry nudge — push to qualifying tier):
 Customer: "My budget is ₹3,500 for an Amethyst"
-Bot: "At ₹5,000–₹6,000, you'd unlock our minimum certified quality tier for Amethyst. Would that work for you?"
+Bot: "For a good quality certified Amethyst, ₹5,000–₹6,000 is where you'd really start to see a nice stone. Could you stretch a bit to that range?"
 Customer: "No, I only have 3,500"
-Bot: "Our minimum for a quality-certified gemstone starts at ₹5,000. Unfortunately we won't be able to help at ₹3,500.
-Thank you for reaching out. Have a great day."
+Bot: "Understood. At that budget it'd be difficult for us to source something worth your money. Thank you for reaching out. Have a great day."
 → Disqualify. JSON: "Qualification Decision": "Disqualified", "Disqualification Reason": "Budget below minimum qualifying threshold after nudge"
 
 EXAMPLE — sub-₹5,000 budget (customer agrees to entry nudge):
 Customer: "My budget is ₹3,500 for an Amethyst"
-Bot: "At ₹5,000–₹6,000, you'd unlock our minimum certified quality tier for Amethyst. Would that work for you?"
+Bot: "For a good quality certified Amethyst, ₹5,000–₹6,000 is where you'd really start to see a nice stone. Could you stretch a bit to that range?"
 Customer: "Okay, I can do 5,000"
 Bot: "May I have your name?"
 → Qualify. JSON Budget: "5000"
@@ -10330,7 +10293,411 @@ _GEMSTONE_SLUG_MAP = {
 }
 
 
-def get_gemstone_url_slug(name: str) -> str:
+_RESEARCHED_GEMSTONE_ALIASES = {
+    "AMETHYST": {
+        "JAMUNIA",
+        "KATELA",
+    },
+    "AQUAMARINE (BERUJ)": {
+        "BERUJ",
+        "BLUE BERYL",
+    },
+    "BLUE SAPPHIRE (NEELAM)": {
+        "NEELAM",
+        "NILAM",
+        "NEELAMANI",
+        "SHYAM MANI",
+        "INDRANEEL",
+        "INDRANEELAM",
+    },
+    "BLOODSTONE": {
+        "HELIOTROPE",
+    },
+    "CARNELIAN": {
+        "CORNELIAN",
+    },
+    "CHRYSOBERYL CATS EYE": {
+        "CHRYSOBERYL CAT'S EYE",
+        "CYMOPHANE",
+        "PRECIOUS CAT'S EYE",
+        "ORIENTAL CAT'S EYE",
+    },
+    "CATS EYE (LEHSUNIA)": {
+        "LEHSUNIA",
+        "LEHSUNIYA",
+        "VAIDURYA",
+        "VAIDOORYAM",
+        "CEYLON LEHSUNIA",
+        "SRI LANKAN LEHSUNIA",
+    },
+    "CITRINE": {
+        "SUNELA",
+    },
+    "EMERALD (PANNA)": {
+        "PANNA",
+        "PAANNA",
+        "ZAMRUD",
+        "ZAMARUD",
+        "PACHU",
+    },
+    "GREEN AMETHYST": {
+        "PRASIOLITE",
+        "PRAZIOLITE",
+    },
+    "HESSONITE (GOMED)": {
+        "GOMED",
+        "GOMEDH",
+        "GOMEDHAK",
+        "GOMETHAKAM",
+        "CINNAMON STONE",
+        "ESSONITE",
+        "HESSONITE GARNET",
+    },
+    "IOLITE": {
+        "CORDIERITE",
+        "DICHROITE",
+        "WATER SAPPHIRE",
+        "NEELI",
+        "KAKA NILI",
+    },
+    "PADPARADSCHA SAPPHIRE": {
+        "PADPARADSCHAH SAPPHIRE",
+        "PADPARADSCHAH",
+    },
+    "PEARL (MOTI)": {
+        "MOTI",
+        "MUKTA",
+    },
+    "PITMABARI NEELAM": {
+        "PITAMBARI NEELAM",
+        "PITAMBARI",
+        "NEELAMBARI",
+    },
+    "RED CORAL (MOONGA)": {
+        "MOONGA",
+        "PRAVAL",
+        "PRABAL",
+        "PRAVALA",
+        "PAGADAM",
+        "POVALE",
+    },
+    "RUBY (MANIK)": {
+        "MANIK",
+        "MANIKYA",
+        "YAQOOT",
+    },
+    "BURMESE RUBY": {
+        "BURMESE MANIK",
+        "BURMA MANIK",
+        "BURMA MANIKYA",
+    },
+    "MOGOK RUBY": {
+        "MOGOK MANIK",
+        "MOGOK MANIKYA",
+    },
+    "COLOMBIAN EMERALD": {
+        "COLOMBIAN PANNA",
+        "COLOMBIAN ZAMRUD",
+        "COLOMBIAN ZAMARUD",
+    },
+    "ZAMBIAN EMERALD": {
+        "ZAMBIAN PANNA",
+        "ZAMBIAN ZAMRUD",
+        "ZAMBIAN ZAMARUD",
+    },
+    "PANJSHIR EMERALD": {
+        "PANJSHIR PANNA",
+        "PANJSHIRI PANNA",
+        "PANJSHIR ZAMRUD",
+    },
+    "TURQUOISE (FIROZA)": {
+        "FIROZA",
+        "FEROZA",
+    },
+    "PERSIAN TURQUOISE": {
+        "PERSIAN FIROZA",
+        "PERSIAN FEROZA",
+        "NISHAPURI FIROZA",
+        "NISHAPURI FEROZA",
+        "NISHAPURI TURQUOISE",
+        "NISHAPUR FIROZA",
+        "NISHAPUR FEROZA",
+        "NISHAPUR TURQUOISE",
+        "NEYSHABUR FIROZA",
+        "NEYSHABUR FEROZA",
+        "NEYSHABUR TURQUOISE",
+        "NAYSHABUR FIROZA",
+        "NAYSHABUR FEROZA",
+        "NAYSHABUR TURQUOISE",
+    },
+    "IRANIAN FEROZA": {
+        "IRANIAN FIROZA",
+        "IRANI FIROZA",
+        "IRANI FEROZA",
+        "IRANI TURQUOISE",
+    },
+    "YELLOW SAPPHIRE (PUKHRAJ)": {
+        "PUKHRAJ",
+        "PUKRAJ",
+        "POKHRAJ",
+        "PUSHKARAJ",
+        "KANAK PUSHYARAGAM",
+        "PEET PUKHRAJ",
+        "PUSHPARAGAM",
+    },
+    "CEYLON YELLOW SAPPHIRE": {
+        "CEYLON PUKHRAJ",
+        "CEYLON PUSHKARAJ",
+        "SRI LANKAN PUKHRAJ",
+        "SRI LANKA PUKHRAJ",
+    },
+    "WHITE SAPPHIRE": {
+        "SAFED PUKHRAJ",
+        "SHWET PUKHRAJ",
+        "SHVET PUKHRAJ",
+        "WHITE PUKHRAJ",
+    },
+    "CEYLON WHITE SAPPHIRE": {
+        "CEYLON SAFED PUKHRAJ",
+        "CEYLON WHITE PUKHRAJ",
+        "CEYLON SHWET PUKHRAJ",
+        "SRI LANKAN SAFED PUKHRAJ",
+        "SRI LANKA SAFED PUKHRAJ",
+    },
+    "BLUE SAPPHIRE - THAILAND": {
+        "THAI NEELAM",
+        "THAILAND NEELAM",
+    },
+    "CEYLON BLUE SAPPHIRE": {
+        "CEYLON NEELAM",
+        "SRI LANKAN NEELAM",
+        "SRI LANKA NEELAM",
+    },
+    "KASHMIR BLUE SAPPHIRE": {
+        "KASHMIR NEELAM",
+    },
+    "HESSONITE - SRI LANKA": {
+        "CEYLON GOMED",
+        "SRI LANKAN GOMED",
+        "SRI LANKA GOMED",
+        "SILONI GOMED",
+        "SILONI GOMEDH",
+    },
+    "HESSONITE - AFRICA": {
+        "AFRICAN GOMED",
+        "AFRICA GOMED",
+    },
+    "NATURAL PEARLS": {
+        "BASRA MOTI",
+        "BASRA MUKTA",
+        "BASRA PEARL",
+    },
+    "SOUTH SEA PEARLS": {
+        "SOUTH SEA MOTI",
+        "SOUTH SEA MUKTA",
+    },
+    "TAHITIAN PEARLS": {
+        "TAHITIAN MOTI",
+        "TAHITIAN MUKTA",
+    },
+    "JAPANESE RED CORAL": {
+        "JAPANESE MOONGA",
+        "JAPANESE PRAVAL",
+        "JAPANESE PRABAL",
+    },
+    "RED CORAL": {
+        "ITALIAN MOONGA",
+        "ITALIAN PRAVAL",
+        "ITALIAN RED CORAL",
+    },
+    "BLUE TOURMALINE": {
+        "INDICOLITE",
+        "INDIGOLITE",
+    },
+    "GREEN TOURMALINE": {
+        "VERDELITE",
+        "VERDALITE",
+    },
+}
+
+_GEMSTONE_PHRASE_VARIANTS = {
+    "CATS EYE": {"CAT'S EYE", "CATSEYE"},
+    "CAT'S EYE": {"CATS EYE", "CATSEYE"},
+    "CORN FLOWER": {"CORNFLOWER"},
+    "CORNFLOWER": {"CORN FLOWER"},
+    "GREY": {"GRAY"},
+    "GRAY": {"GREY"},
+    "BICOLOR": {"BI COLOR"},
+    "BI COLOR": {"BICOLOR"},
+    "COLOR CHANGE": {"COLOUR CHANGE"},
+    "COLOUR CHANGE": {"COLOR CHANGE"},
+}
+
+_GEMSTONE_ORIGIN_VARIANTS = {
+    "CEYLON": {"SRI LANKA", "SRI LANKAN"},
+    "SRI LANKA": {"CEYLON", "SRI LANKAN"},
+    "MYANMAR": {"BURMA", "BURMESE"},
+    "BURMA": {"MYANMAR", "BURMESE"},
+    "PERSIAN": {"IRANIAN"},
+    "IRANIAN": {"PERSIAN"},
+}
+
+
+def _normalize_gemstone_lookup_text(value: str) -> str:
+    """Normalize gemstone names for exact lookup and alias generation."""
+    normalized = re.sub(r"[’`]", "'", str(value or "").upper())
+    normalized = normalized.replace("&", " AND ").replace("/", " ")
+    normalized = re.sub(r"\s+", " ", normalized)
+    return normalized.strip()
+
+
+def _compact_gemstone_lookup_text(value: str) -> str:
+    """Compact a gemstone name so spacing and punctuation variants still resolve."""
+    return re.sub(r"[^A-Z0-9]+", "", _normalize_gemstone_lookup_text(value))
+
+
+def _slug_from_gemstone_name(name: str) -> str:
+    """Convert a gemstone name to its Gempundit URL slug."""
+    if not name:
+        return ""
+
+    raw_upper = name.strip().upper()
+    if raw_upper in _GEMSTONE_SLUG_MAP:
+        return _GEMSTONE_SLUG_MAP[raw_upper]
+
+    clean = re.sub(r"\s*\([^)]*\)", "", name.strip()).strip()
+    clean = clean.split(",")[0].strip()
+
+    clean_upper = clean.upper()
+    if clean_upper in _GEMSTONE_SLUG_MAP:
+        return _GEMSTONE_SLUG_MAP[clean_upper]
+
+    return clean.lower().replace(" ", "-")
+
+
+def _generate_gemstone_alias_variants(name: str) -> set[str]:
+    """Generate safe naming variants for a canonical gemstone key."""
+    canonical = _normalize_gemstone_lookup_text(name)
+    variants = {canonical}
+
+    without_parens = re.sub(r"\s*\(([^)]+)\)", r" \1", canonical).strip()
+    if without_parens and without_parens != canonical:
+        variants.add(without_parens)
+
+    hyphen_as_space = canonical.replace("-", " ")
+    if hyphen_as_space != canonical:
+        variants.add(hyphen_as_space)
+
+    if " - " in canonical:
+        left, right = canonical.split(" - ", 1)
+        variants.add(f"{right} {left}")
+
+    variants.update(_RESEARCHED_GEMSTONE_ALIASES.get(canonical, set()))
+
+    def apply_rules(values: set[str], rules: dict[str, set[str]]) -> set[str]:
+        generated: set[str] = set()
+        for value in values:
+            for source, replacements in rules.items():
+                if source not in value:
+                    continue
+                for replacement in replacements:
+                    generated.add(value.replace(source, replacement))
+        return generated
+
+    for _ in range(2):
+        variants.update(apply_rules(variants, _GEMSTONE_PHRASE_VARIANTS))
+        variants.update(apply_rules(variants, _GEMSTONE_ORIGIN_VARIANTS))
+
+    return variants
+
+
+def _build_global_gemstone_alias_maps() -> tuple[dict[str, str], dict[str, str]]:
+    """Build exact and compact alias maps for every gemstone in PRODUCT_PRICES."""
+    alias_map: dict[str, str] = {}
+    compact_map: dict[str, str] = {}
+
+    def register(alias: str, canonical: str) -> None:
+        normalized = _normalize_gemstone_lookup_text(alias)
+        if not normalized:
+            return
+        alias_map.setdefault(normalized, canonical)
+        compact_map.setdefault(_compact_gemstone_lookup_text(normalized), canonical)
+
+    canonical_by_slug: dict[str, list[str]] = {}
+    for canonical in PRODUCT_PRICES:
+        register(canonical, canonical)
+        canonical_by_slug.setdefault(_slug_from_gemstone_name(canonical), []).append(canonical)
+
+    for canonical, aliases in _RESEARCHED_GEMSTONE_ALIASES.items():
+        if canonical not in PRODUCT_PRICES:
+            continue
+        for alias in aliases:
+            register(alias, canonical)
+
+    unique_slug_targets = {
+        slug: names[0]
+        for slug, names in canonical_by_slug.items()
+        if len(names) == 1
+    }
+    for alias, slug in _GEMSTONE_SLUG_MAP.items():
+        canonical = unique_slug_targets.get(slug)
+        if canonical and alias not in PRODUCT_PRICES:
+            register(alias, canonical)
+
+    for canonical in PRODUCT_PRICES:
+        for alias in _generate_gemstone_alias_variants(canonical):
+            register(alias, canonical)
+
+    return alias_map, compact_map
+
+
+GLOBAL_GEMSTONE_ALIAS_MAP, GLOBAL_GEMSTONE_COMPACT_ALIAS_MAP = (
+    _build_global_gemstone_alias_maps()
+)
+GLOBAL_GEMSTONE_MATCH_KEYS = sorted(
+    GLOBAL_GEMSTONE_ALIAS_MAP.keys(),
+    key=len,
+    reverse=True,
+)
+
+
+def resolve_canonical_gemstone_name(name: str) -> str | None:
+    """Resolve a user-provided gemstone alias to the canonical PRODUCT_PRICES key."""
+    if not name:
+        return None
+
+    normalized = _normalize_gemstone_lookup_text(name)
+    if normalized in GLOBAL_GEMSTONE_ALIAS_MAP:
+        return GLOBAL_GEMSTONE_ALIAS_MAP[normalized]
+
+    compact = _compact_gemstone_lookup_text(name)
+    if compact in GLOBAL_GEMSTONE_COMPACT_ALIAS_MAP:
+        return GLOBAL_GEMSTONE_COMPACT_ALIAS_MAP[compact]
+
+    cleaned = re.sub(r"\s*\([^)]*\)", "", normalized).strip()
+    if cleaned in GLOBAL_GEMSTONE_ALIAS_MAP:
+        return GLOBAL_GEMSTONE_ALIAS_MAP[cleaned]
+
+    for alias in GLOBAL_GEMSTONE_MATCH_KEYS:
+        if normalized in alias or alias in normalized:
+            return GLOBAL_GEMSTONE_ALIAS_MAP[alias]
+
+    return None
+
+
+def find_canonical_gemstone_in_text(text: str) -> str | None:
+    """Find the most specific canonical gemstone referenced inside free-form text."""
+    normalized = _normalize_gemstone_lookup_text(text)
+    if not normalized:
+        return None
+
+    for alias in GLOBAL_GEMSTONE_MATCH_KEYS:
+        if alias in normalized:
+            return GLOBAL_GEMSTONE_ALIAS_MAP[alias]
+    return None
+
+
+def _legacy_get_gemstone_url_slug(name: str) -> str:
     """Convert a gemstone name to its Gempundit URL slug.
 
     Handles:
@@ -10359,6 +10726,12 @@ def get_gemstone_url_slug(name: str) -> str:
 
     # 3. Fallback: lowercase + hyphens
     return clean.lower().replace(" ", "-")
+
+
+def get_gemstone_url_slug(name: str) -> str:
+    """Convert a gemstone name or alias to its Gempundit URL slug."""
+    canonical = resolve_canonical_gemstone_name(name) or name
+    return _slug_from_gemstone_name(canonical)
 
 
 def parse_carat_range_for_url(carat_str: str) -> tuple:
@@ -11007,20 +11380,20 @@ def extract_gemstone_for_validation(lead_data: dict) -> str:
     Extract gemstone name from lead JSON.
     """
     if lead_data.get("Gemstone"):
-        return str(lead_data.get("Gemstone")).strip()
+        gemstone = str(lead_data.get("Gemstone")).strip()
+        return resolve_canonical_gemstone_name(gemstone) or gemstone
 
     combo = str(lead_data.get("Gemstone and Carat Weight Range Combinations", "") or "").strip()
     if combo:
         # Usually format: "Amethyst, 3-5 carat"
-        return combo.split(",")[0].strip()
+        gemstone = combo.split(",")[0].strip()
+        return resolve_canonical_gemstone_name(gemstone) or gemstone
 
     summary = str(lead_data.get("Conversation Summary", "") or "").strip()
     if summary:
-        # Try matching known gemstone list against summary text
-        summary_upper = summary.upper()
-        for gem in sorted(PRODUCT_PRICES.keys(), key=len, reverse=True):
-            if gem in summary_upper:
-                return gem
+        gemstone = find_canonical_gemstone_in_text(summary)
+        if gemstone:
+            return gemstone
     return ""
 
 
@@ -16986,11 +17359,7 @@ def build_local_test_fallback_reply(
             content = entry.get("content", "")
             if not isinstance(content, str):
                 continue
-            content_upper = content.upper()
-            for gemstone in sorted(PRODUCT_PRICES.keys(), key=len, reverse=True):
-                if gemstone in content_upper:
-                    gemstone_mentioned = gemstone
-                    break
+            gemstone_mentioned = find_canonical_gemstone_in_text(content)
             if gemstone_mentioned:
                 break
 
@@ -17078,20 +17447,14 @@ def call_openai_with_websearch(user_text: str, context: list, scraped_data: dict
         if scraped_data and not scraped_data.get("error"):
             scraped_gemstone = (scraped_data.get("gemstone") or scraped_data.get("name") or "").upper().strip()
             if scraped_gemstone:
-                if scraped_gemstone in PRODUCT_PRICES:
-                    gemstone_mentioned = scraped_gemstone
-                else:
-                    for key in sorted(PRODUCT_PRICES.keys(), key=len, reverse=True):
-                        if key in scraped_gemstone or scraped_gemstone in key:
-                            gemstone_mentioned = key
-                            break
+                gemstone_mentioned = (
+                    resolve_canonical_gemstone_name(scraped_gemstone)
+                    or find_canonical_gemstone_in_text(scraped_gemstone)
+                )
 
         # Priority 2: gemstone from user's text
         if not gemstone_mentioned:
-            for gemstone in sorted(PRODUCT_PRICES.keys(), key=len, reverse=True):
-                if gemstone.lower() in original_user_text.lower():
-                    gemstone_mentioned = gemstone
-                    break
+            gemstone_mentioned = find_canonical_gemstone_in_text(original_user_text)
 
         if not is_openai_configured:
             local_reply = build_local_test_fallback_reply(
@@ -18961,6 +19324,15 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
     # Greeting is already in history from webhook handler, so we just check if it's the only message
     is_first_message = (len(context) == 1 and context[0].get("role") == "assistant" and "I'm Ananya from GemPundit" in context[0].get("content", ""))
     logger.info(f"🔍 Processing message with {len(context)} historical messages in context (is_first_message: {is_first_message})")
+
+    # Save incoming user message to Supabase immediately — before AI reply is generated.
+    # This ensures the message is persisted even if the AI call fails or is slow.
+    try:
+        _incoming_entry = _build_history_entry("user", text, timestamp=customer_message_timestamp)
+        save_history(phone, context + [_incoming_entry])
+        logger.info(f"💾 Incoming message saved to Supabase immediately for {phone}")
+    except Exception as _pre_save_err:
+        logger.error(f"Failed to pre-save incoming message for {phone}: {_pre_save_err}")
     
     # ============================================================================
     # GREETING ALREADY IN HISTORY (saved immediately in webhook handler)
