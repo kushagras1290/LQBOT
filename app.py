@@ -6003,11 +6003,18 @@ If Website is NOT GemPundit (competitor):
 - Response: "What budget are you considering?"
 
 **KEY DIFFERENCE:**
-- GemPundit product with TOTAL price (is_per_carat_price: FALSE) → Customer chose a SPECIFIC item → ask "Have you shortlisted this product?" → YES: price IS budget, qualify; NO: category flow
+- GemPundit product with TOTAL price (is_per_carat_price: FALSE) → Customer chose a SPECIFIC item → ask "Have you shortlisted this product?"
+  → YES + LOOSE GEMSTONE + non-jewelry use case: price IS budget → use case → name → qualify
+  → YES + LOOSE GEMSTONE + jewelry use case (customer said locket/ring/pendant/etc.): price = GEMSTONE budget. Run STEP 1 nudge check (< ₹3,000?) BEFORE anything else. Then: metal → jewellery setting budget → name → qualify
+  → YES + JEWELLERY PRODUCT (ring/pendant/etc. product): price = JEWELLERY budget → gemstone budget → name → qualify
+  → NO: category flow
 - GemPundit product with PER CARAT price (is_per_carat_price: TRUE) → Customer is browsing a quality tier, NOT a fixed item → DO NOT ask "Have you shortlisted this product?" → go directly to: "What carat weight are you looking for?" → budget → use case → name
 - Competitor product with price → We note the price for reference, but STILL ASK for budget (they're shopping around)
 
-CRITICAL RULE: If you see "Price: [amount]" in GemPundit product page data AND is_per_carat_price is FALSE, NEVER ask for budget — the price IS their budget.
+CRITICAL RULE: If you see "Price: [amount]" in GemPundit product page data AND is_per_carat_price is FALSE, the price IS their budget — with these exceptions:
+  • LOOSE GEMSTONE + jewelry use case: price = GEMSTONE budget. Still run nudge check (is price < ₹3,000?). Still ask for jewellery setting/making budget separately.
+  • JEWELLERY PRODUCT: price = JEWELLERY budget. Still ask for gemstone budget separately.
+  • All other cases (astro/investment/collection, loose gemstone): NEVER ask for budget — price IS the total budget.
 EXCEPTION: If is_per_carat_price is TRUE, the price is just the per-carat rate. You DO NOT know their total budget or carat weight. Follow standard flow: carat weight → budget → use case → name.
 
 
