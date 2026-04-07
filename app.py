@@ -5926,9 +5926,17 @@ If is_per_carat_price is FALSE (fixed total price — customer viewed a specific
   - If purpose is NOT yet known → ask use case FIRST.
   Then:
   - If ASTRO: check carat against 3–12 range BEFORE asking name. If out of range, ask body weight and recalculate. Only then ask name.
-  - If JEWELRY: Gemstone budget = product price (already known). Do NOT ask for gemstone budget again. Proceed strictly in this order: jewelry type (if not known) → metal → gold purity (if gold) → jewellery setting/making budget → name.
-    NUDGE CHECK ON PRODUCT PRICE: After product price is known and use case = jewelry, check if product price < ₹3,000. If yes → try to push toward a better stone by discussing carat weight and overall budget — frame as what they gain (better colour, certification, clarity). NEVER mention ₹3,000 or any internal threshold. If customer agrees → updated budget is Gemstone Budget. If customer declines → disqualify (send self-serve URL). If product price ≥ ₹3,000 → no nudge, proceed directly.
-    IMPORTANT: jewellery setting/making budget is asked AFTER metal is confirmed — never before. Never re-ask gemstone budget.
+  - If JEWELRY: Gemstone budget = product price (already known). Do NOT ask for gemstone budget as a question. Follow this EXACT sequence in order — do NOT skip or reorder steps:
+    STEP 1 — NUDGE CHECK (do this BEFORE asking anything else):
+      • Product price < ₹3,000 → nudge immediately. Discuss carat weight and overall budget to push toward a better stone. Frame as what they gain (better colour, certification, clarity). NEVER mention ₹3,000 or any threshold.
+        - Customer agrees → new amount = Gemstone Budget. Proceed to Step 2.
+        - Customer declines → disqualify. Send self-serve URL. STOP.
+      • Product price ≥ ₹3,000 → no nudge. Proceed to Step 2 directly.
+    STEP 2 — Ask: jewelry type (if not already known from "locket"/"ring"/etc.)
+    STEP 3 — Ask: metal preference (gold / silver / panchdhatu / platinum)
+    STEP 4 — Ask: gold purity (14K / 18K / 22K) — only if metal = gold
+    STEP 5 — Ask: jewellery setting/making budget
+    STEP 6 — Ask: name → qualify
   - If INVESTMENT/COLLECTION: ask name directly. Price = budget.
 - "I WANT THE PRODUCT" / "SAME PRODUCT" RESPONSE: If customer answers the carat question with "I want the product", "this one", "same", "yahi chahiye", or any equivalent — they are confirming the shortlisted product's carat. Do NOT re-ask carat. Treat carat as the product's carat weight and move to the next unknown field.
 - If NO → standard flow: carat → budget → use case → name → qualify
@@ -18128,11 +18136,17 @@ AFTER USER SENDS A TOTAL PRICE PRODUCT URL:
 2. If YES and product is a JEWELLERY item (ring/pendant/bracelet/etc.) → Carat weight → Gemstone budget → (Jewellery budget = product price, already known) → Name (skip use case; set Purpose: Jewelry)
 3. If YES and product is a LOOSE GEMSTONE:
    - If use case = ASTROLOGICAL / INVESTMENT / COLLECTION (or not yet known): Use case → Name. Product price = gemstone budget.
-   - If use case = JEWELRY (customer said "for ring", "for locket", "for pendant", etc.): Product price = GEMSTONE budget.
-     NUDGE CHECK (product price vs ₹3,000):
-     → If product price < ₹3,000: DO NOT accept it directly. Try to push the customer toward a better stone by discussing carat weight and overall budget — frame it as what they'd gain (better colour, certification, clarity) at a slightly higher range. NEVER mention ₹3,000 or any threshold. If customer agrees → update gemstone budget. If customer declines → disqualify (send self-serve URL).
-     → If product price ≥ ₹3,000: no nudge. Accept product price as gemstone budget immediately.
-     After gemstone budget is confirmed (nudged or original): Ask jewellery setting/making budget → Name. Product price = Gemstone Budget in JSON.
+   - If use case = JEWELRY (customer said "for ring", "for locket", "for pendant", etc.): Product price = GEMSTONE budget. Follow this EXACT sequence:
+     STEP 1 — NUDGE CHECK first, before anything else:
+       • Product price < ₹3,000 → nudge immediately using carat weight and overall budget discussion. Frame as what they gain. NEVER mention ₹3,000.
+         Accepts → new amount = Gemstone Budget. Go to Step 2.
+         Declines → disqualify + self-serve URL. STOP.
+       • Product price ≥ ₹3,000 → skip nudge. Go to Step 2.
+     STEP 2 — Ask: jewelry type (skip if already known)
+     STEP 3 — Ask: metal
+     STEP 4 — Ask: gold purity (if gold)
+     STEP 5 — Ask: jewellery setting/making budget
+     STEP 6 — Ask: name → qualify
 4. If NO → For jewellery products: Carat → Gemstone budget → Jewellery budget → Name (skip use case). For loose gemstones: Carat → Budget → Use case → Name. If loose gemstone + jewelry use case: Carat → Gemstone budget → Jewellery budget → Name.
 
 WHEN CUSTOMER SAYS YES (confirmed this specific product):
