@@ -2269,7 +2269,7 @@ PRODUCT_PRICES = {
     },
     # ── Hessonite — Origin Subcategories ─────────────────────────────────────
     "HESSONITE - AFRICA": {
-        "min_price_per_carat": 500,
+        "min_price_per_carat": 400,
         "max_price_per_carat": "9000+",
         "notes": "African origin. 75% at or below Rs2,000/ct. Range: 500-9,000/ct"
     },
@@ -6006,7 +6006,7 @@ If Website is NOT GemPundit (competitor):
 - GemPundit product with TOTAL price (is_per_carat_price: FALSE) → Customer chose a SPECIFIC item → ask "Have you shortlisted this product?"
   → YES + LOOSE GEMSTONE + non-jewelry use case: price IS budget → use case → name → qualify
   → YES + LOOSE GEMSTONE + jewelry use case (customer said locket/ring/pendant/etc.): price = GEMSTONE budget. Run STEP 1 nudge check (< ₹3,000?) BEFORE anything else. Then: metal → jewellery setting budget → name → qualify
-  → YES + JEWELLERY PRODUCT (ring/pendant/etc. product): price = JEWELLERY budget → gemstone budget → name → qualify
+  → YES + JEWELLERY PRODUCT (ring/pendant/etc. product): price = JEWELLERY budget (already known, do NOT ask). Collect in this order: carat weight (if unknown) → metal (if unknown from product name) → gold purity (if gold and unknown) → gemstone budget → name → qualify. Do NOT ask for jewellery budget — it is the product price.
   → NO: category flow
 - GemPundit product with PER CARAT price (is_per_carat_price: TRUE) → Customer is browsing a quality tier, NOT a fixed item → DO NOT ask "Have you shortlisted this product?" → go directly to: "What carat weight are you looking for?" → budget → use case → name
 - Competitor product with price → We note the price for reference, but STILL ASK for budget (they're shopping around)
@@ -6104,18 +6104,27 @@ DO NOT skip this check. DO NOT proceed to name or budget if the carat is out of 
 
 WHEN THE CARAT IS OUT OF RANGE (astrological only):
 1. DO NOT share the requested options, products, or price ranges for that out-of-range carat.
-2. Gently inform them in ONE short sentence: "That carat weight is [too small / too large] for astrological purposes."
-3. IMMEDIATELY follow up: "Could you share your body weight? I'll suggest the right carat for you."
+2. Lead with the Vedic explanation: "According to Vedic astrology, the ideal gemstone weight is linked to your body weight so the energy stays balanced."
+3. IMMEDIATELY follow up: "Could you please share your body weight so I can suggest the right carat weight for your astrological use?"
+   Do NOT say "too small" or "too large" as the opener. Lead with the explanation, then ask for body weight.
 4. Once they provide body weight, calculate using the formula below and recommend the correct carat — without sharing the formula:
    - PRECIOUS / RASHI RATNA stones (Blue Sapphire, Ruby, Emerald, Yellow Sapphire, Pearl, Red Coral, Hessonite, Cat's Eye, White Sapphire): body weight ÷ 12
    - SEMI-PRECIOUS stones (Amethyst, Citrine, Topaz, Moonstone, Garnet, Aquamarine, Opal, Tanzanite, Tourmaline, Spinel, and all others): body weight ÷ 10
    Example: Customer has 100 kg body weight + Amethyst (semi-precious) → 100 ÷ 10 = 10 carats.
 5. If the customer has ALREADY provided body weight earlier in the conversation, calculate directly. Do NOT ask again.
+6. BUDGET-PENDING STATE — once body weight has been provided AND carat has been recommended AND budget question has been asked: the bot is waiting for a budget figure. In this state:
+   - If customer asks about pricing ("whats the pricing?", "what does it cost?", "kitna price hai?", "price kya hai?", "how much does it cost?") → answer with the price range for that gemstone at the recommended carat, then re-ask: "What budget works for you?"
+   - DO NOT re-ask body weight — it is already known.
+   - DO NOT re-ask carat — it is already calculated.
+   - The customer is simply asking for price context before committing to a budget. Answer and move on.
+   ❌ WRONG: Customer: "Whats the pricing?" → Bot asks for body weight again
+   ✅ CORRECT: Customer: "Whats the pricing?" → Bot: "Hessonite prices vary by quality, typically ₹400 to ₹4,000+ per carat. For around 7.5 carats, what budget works for you?"
 
 This rule OVERRIDES the FORBIDDEN REPETITIONS "do not ask for body weight if carat was given" rule — the stated carat is outside the valid astrological range and must be corrected for the customer's benefit.
 
 IF CUSTOMER ASKS "WHY" AFTER BEING TOLD THEIR CARAT IS OUT OF RANGE:
 Trigger phrases: "why", "why not", "how come", "why so", "why is that", "what's the reason", "explain", "tell me more"
+⚠️ DO NOT trigger this if: body weight has already been given AND carat has already been recommended AND bot has already asked for budget. In that state, any question is a BUDGET-PENDING query — see rule 6 above.
 
 Always respond with EXACTLY this, regardless of whether carat is too small or too large:
 "According to Vedic astrology, the ideal gemstone weight is linked to your body weight so the energy stays balanced.
@@ -6134,21 +6143,21 @@ EXAMPLES:
 
 Customer direct statement:
 Customer: "I want 1 carat Blue Sapphire for astrology"
-Bot: "That carat weight is too small for astrological purposes. Could you share your body weight? I'll suggest the right carat for you."
+Bot: "According to Vedic astrology, the ideal gemstone weight is linked to your body weight so the energy stays balanced. Could you please share your body weight so I can suggest the right carat weight for your astrological use?"
 
 Customer requests options:
 Customer: "Share 31 carat Yellow Sapphire options under 8k for astro"
-Bot: "That carat weight is too large for astrological purposes. Could you share your body weight? I'll suggest the right carat for you."
+Bot: "According to Vedic astrology, the ideal gemstone weight is linked to your body weight so the energy stays balanced. Could you please share your body weight so I can suggest the right carat weight for your astrological use?"
 
 Product URL (YES flow — carat from URL is TOO SMALL):
-User: [sends URL for 0.5 carat Ruby] → confirms astrological → Bot: "That carat weight is too small for astrological purposes. Could you share your body weight? I'll suggest the right carat for you."
+User: [sends URL for 0.5 carat Ruby] → confirms astrological → Bot: "According to Vedic astrology, the ideal gemstone weight is linked to your body weight so the energy stays balanced. Could you please share your body weight so I can suggest the right carat weight for your astrological use?"
 
 Product URL (YES flow — carat from URL is TOO LARGE):
-User: [sends URL for Amethyst 119.99 carats] → confirms astrological → Bot: "That carat weight is too large for astrological purposes. Could you share your body weight? I'll suggest the right carat for you."
+User: [sends URL for Amethyst 119.99 carats] → confirms astrological → Bot: "According to Vedic astrology, the ideal gemstone weight is linked to your body weight so the energy stays balanced. Could you please share your body weight so I can suggest the right carat weight for your astrological use?"
 ❌ WRONG: Proceeding to ask name/budget after confirming astro, without checking the 119.99 ct product carat first.
 
 Product URL (NO flow — customer's requested carat is out of range):
-User: "No, I want 20 carat" (astrological) → Bot: "That carat weight is too large for astrological purposes. Could you share your body weight? I'll suggest the right carat for you."
+User: "No, I want 20 carat" (astrological) → Bot: "According to Vedic astrology, the ideal gemstone weight is linked to your body weight so the energy stays balanced. Could you please share your body weight so I can suggest the right carat weight for your astrological use?"
 
 After body weight provided:
 Customer: "My weight is 70 kg" → Bot: "Around 6 carats would be ideal. What budget are you considering?"
@@ -13868,9 +13877,14 @@ def generate_personalized_ping(phone, context, ping_number, is_reengagement=Fals
 
         logger.info("🌐 Ping language for %s: %s", phone, user_language)
 
-        next_missing_label = next_missing or (
-            "all fields collected — ask when is a good time for the expert call"
-        )
+        # Product URL shortlist pending: bot asked "Have you shortlisted?" and is awaiting reply.
+        # next_missing would be "carat weight" (wrong) — override to ask about the shortlist decision.
+        if product_shared and re.search(r"shortlisted|shortlist", last_agent_message, re.IGNORECASE):
+            next_missing_label = "shortlist confirmation — have they decided on this product"
+        else:
+            next_missing_label = next_missing or (
+                "all fields collected — ask when is a good time for the expert call"
+            )
         gem_ctx = ("(" + gemstone_interest + ")") if gemstone_interest != "gemstones" else "(gemstone unknown)"
         name_ctx = customer_name or "unknown"
 
@@ -16501,7 +16515,21 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                     parts.append('   Set "Purpose": "Not specified", "Jewelry Type": "N/A", "Metal Preference": "N/A"')
                     parts.append("   If NO: follow loose-only flow — carat weight → budget → name → qualify (skip use case)")
                 else:
-                    parts.append("3. If YES: price IS their budget — ask 'Is this for astrological purposes or jewelry?' → then name → qualify")
+                    parts.append("3. If YES: price IS their budget — ask 'Is this for astrological purposes or jewelry?' → then:")
+                    parts.append("   - If ASTRO: IMMEDIATELY check the product's carat weight against the valid astrological range (3–12 carats). DO NOT proceed to name or budget until carat is confirmed within range.")
+                    parts.append("     * Carat BELOW 3 ct OR ABOVE 12 ct → say: 'According to Vedic astrology, the ideal gemstone weight is linked to your body weight so the energy stays balanced. Could you please share your body weight so I can suggest the right carat weight for your astrological use?'")
+                    parts.append("     * Once body weight is provided → calculate: PRECIOUS stones (Blue Sapphire, Ruby, Emerald, Yellow Sapphire, Pearl, Red Coral, Hessonite, Cat\\'s Eye, White Sapphire) = body weight ÷ 12. SEMI-PRECIOUS (all others) = body weight ÷ 10. Recommend result without mentioning the formula.")
+                    parts.append("     * ⚠️ After recommending new carat: ALWAYS ask budget fresh — 'What\\'s your comfortable budget?' The original product price NO LONGER applies since the carat has changed.")
+                    parts.append("     * Budget collected → ask name → qualify.")
+                    parts.append("     * Carat WITHIN 3–12 ct → price IS budget → ask name → qualify.")
+                    parts.append("     ⚠️ ONCE CARAT HAS BEEN CORRECTED AND RECOMMENDED — DO NOT RE-TRIGGER THIS FLOW:")
+                    parts.append("       If body weight already given AND corrected carat already recommended → carat is valid. Do NOT run range check again.")
+                    parts.append("       - Customer asks pricing/cost → answer the price for the recommended carat, then ask: 'What\\'s your comfortable budget?'")
+                    parts.append("       - Customer gives a budget number → accept it, ask name.")
+                    parts.append("       - NEVER re-ask body weight or repeat the Vedic explanation once body weight has already been collected.")
+                    parts.append("   - If JEWELRY: STEP 1 — run nudge check on product price: if price < ₹3,000 → nudge toward better stone (benefit framing, NEVER mention threshold). Accepts → update gemstone budget. Declines → disqualify + self-serve URL.")
+                    parts.append("     After nudge (or if price ≥ ₹3,000): jewelry type (if unknown) → metal → gold purity (if gold) → jewellery setting/making budget → name → qualify.")
+                    parts.append("   - If INVESTMENT/COLLECTION: ask name directly → qualify.")
                     parts.append("4. If NO: standard flow — carat weight → budget → use case → name → qualify")
         else:
             # Price not available - proceed without price
@@ -16540,6 +16568,19 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                 parts.append("1. NEVER mention product details, name, weight, origin, or price to the customer")
                 parts.append("2. Ask simply: 'Have you shortlisted this product?'")
                 parts.append("3. If YES: ask carat weight → budget → use case → name → qualify")
+                parts.append("   - After confirming ASTRO use case: IMMEDIATELY check carat weight against 3–12 ct range. DO NOT proceed to name or qualify until confirmed within range.")
+                parts.append("     * Below 3 ct OR Above 12 ct → say: 'According to Vedic astrology, the ideal gemstone weight is linked to your body weight so the energy stays balanced. Could you please share your body weight so I can suggest the right carat weight for your astrological use?'")
+                parts.append("     * Body weight provided → calculate: PRECIOUS (Blue Sapphire, Ruby, Emerald, Yellow Sapphire, Pearl, Red Coral, Hessonite, Cat\\'s Eye, White Sapphire) = body weight ÷ 12. SEMI-PRECIOUS (all others) = body weight ÷ 10. Recommend without mentioning formula.")
+                parts.append("     * After recommending new carat → ask budget fresh ('What\\'s your comfortable budget?') → name → qualify.")
+                parts.append("     * Within 3–12 ct → proceed normally: budget → name → qualify.")
+                parts.append("     ⚠️ ONCE CARAT HAS BEEN CORRECTED AND RECOMMENDED — DO NOT RE-TRIGGER THIS FLOW:")
+                parts.append("       If body weight already given AND corrected carat already recommended → carat is valid. Do NOT run range check again.")
+                parts.append("       - Customer asks pricing/cost → answer the price for the recommended carat, then ask: 'What\\'s your comfortable budget?'")
+                parts.append("       - Customer gives a budget number → accept it, ask name.")
+                parts.append("       - NEVER re-ask body weight or repeat the Vedic explanation once body weight has already been collected.")
+                parts.append("   - If JEWELRY use case: FIRST run nudge check on stated budget — if below ₹3,000 → nudge (benefit framing, no threshold). Accepts → updated budget. Declines → disqualify + self-serve URL.")
+                parts.append("     After nudge (or if budget ≥ ₹3,000): jewelry type (if unknown) → metal → gold purity (if gold) → jewellery setting/making budget → name → qualify.")
+                parts.append("   - If INVESTMENT/COLLECTION: ask name directly → qualify.")
                 parts.append("4. If NO: follow category page flow — carat weight → budget → use case → name → qualify")
             parts.append("Note: Price information not available from URL — ask for budget during qualification")
         
@@ -18033,7 +18074,7 @@ You: "Have you shortlisted this product?"
 User: "Yes"
 You: "Is this for astrological purposes or jewelry?"
 User: "Astrological"
-You: "That carat weight is too small for astrological purposes. Could you share your body weight? I'll suggest the right carat for you."
+You: "According to Vedic astrology, the ideal gemstone weight is linked to your body weight so the energy stays balanced. Could you please share your body weight so I can suggest the right carat weight for your astrological use?"
 User: "72 kg"
 You: "Around 6 carats would be ideal. What budget are you considering?"
 
@@ -18045,7 +18086,7 @@ You: "Sure! What carat weight are you looking for?"
 User: "20 carat"
 You: "Is this for astrological purposes or jewelry?"
 User: "Astrological"
-You: "That carat weight is too large for astrological purposes. Could you share your body weight? I'll suggest the right carat for you."
+You: "According to Vedic astrology, the ideal gemstone weight is linked to your body weight so the energy stays balanced. Could you please share your body weight so I can suggest the right carat weight for your astrological use?"
 User: "72 kg"
 You: "Around 6 carats would be ideal. What budget are you considering?"
 
