@@ -3785,14 +3785,18 @@ def classify_special_product_family(product_name: str = "", extra_text: str = ""
     # pattern on the word "set" (a diamond-setting technique, not a gemstone set).
     # Uses product_name only to avoid false positives from URL slugs.
     _jewellery_pattern = re.compile(
-        r"\b(ring|rings|pendant|pendants|bracelet|bracelets|necklace|necklaces"
+        r"\b(ring|rings|pendant|pendants|locket|lockets|bracelet|bracelets|necklace|necklaces"
         r"|earring|earrings|brooch|brooches|jewel(?:le?ry)|bangle|bangles|anklet|anklets)\b",
         re.I,
     )
     if _jewellery_pattern.search(product_name):
         _type_match = _jewellery_pattern.search(product_name)
         jewellery_type_label = _type_match.group(1).rstrip("s").capitalize() if _type_match else "Jewellery"
-        return {
+        # Locket is a subtype of Pendant — normalise the label and flag for manual review.
+        is_locket = jewellery_type_label.lower() == "locket"
+        if is_locket:
+            jewellery_type_label = "Pendant"
+        result = {
             "product_family": "jewellery",
             "product_family_label": jewellery_type_label,
             "skip_use_case_question": True,
@@ -3800,6 +3804,10 @@ def classify_special_product_family(product_name: str = "", extra_text: str = ""
             "allowed_jewelry_types": [jewellery_type_label],
             "specific_product_followup_question": "May I have your name?",
         }
+        if is_locket:
+            result["manual_review"] = True
+            result["manual_review_reason"] = "Locket order — requires manual review"
+        return result
 
     # Gemstone "set" — a group of loose stones sold together (e.g. "Ruby Calibre Set").
     # Only reached here if the product name has no jewellery keyword.
@@ -4607,7 +4615,7 @@ User: "For astro" → "Citrine is better as it's often natural with stronger Jup
 
 JEWELRY PURPOSE QUALIFICATION FLOW:
 When customer confirms "for jewelry" (not astrological), collect the following IN ORDER:
-1. What type of jewelry? → Ask: "What type of jewelry are you looking for? Ring, pendant, bracelet, earrings, necklace, or brooch?"
+1. What type of jewelry? → Ask: "What type of jewelry are you looking for? Ring, pendant (including locket), bracelet, earrings, necklace, or brooch?"
 2. What metal? → Ask: "And what metal would you prefer — gold, silver, panchdhatu, or platinum?"
    - If gold: Ask karat preference if relevant (14K / 18K / 22K / 24K)
 3. Carat weight is REQUIRED for jewelry → Ask: "What carat weight are you looking for?"
@@ -4626,6 +4634,31 @@ When jewellery purpose IS established (for any reason):
 - Store both separately in the qualification JSON.
 - NEVER bundle them into a single "complete piece" budget question — ask them as two distinct questions.
 
+JEWELRY COMBINED BUDGET — MANDATORY SPLIT:
+When a customer gives a single budget figure in a jewelry context (e.g., "mera budget 10k hai", "I have ₹15,000", "budget 10000 hai") — treat it as their COMBINED total (stone + setting), NOT as the gemstone budget alone. Do NOT carry it forward as the gemstone budget.
+
+Instead:
+1. Acknowledge: "Got it."
+2. Immediately ask: "Gemstone (stone only) ke liye alag se kitna budget rakhna chahenge?" (or in English: "How much of that is for the gemstone/stone itself?")
+3. After gemstone budget → ask: "Aur jewellery setting/making ke liye kitna?"
+
+❌ WRONG:
+Customer: "Mera budget 10k hai" (in locket/ring context)
+Bot: proceeds with ₹10K as gemstone budget → asks name
+
+✅ CORRECT:
+Customer: "Mera budget 10k hai"
+Bot: "Gemstone (stone only) ke liye kitna budget rakhna chahenge?"
+Customer: "6000"
+Bot: "Aur jewellery setting/making ke liye?"
+Customer: "4000"
+Bot: "May I have your name?"
+
+JEWELRY GEMSTONE BUDGET MINIMUM:
+For jewelry leads, the minimum qualifying gemstone budget is ₹3,000 (NOT ₹5,000 — the ₹5,000 threshold applies only to standalone stone purchases, not stone-in-jewelry).
+- Gemstone budget ≥ ₹3,000 AND clears per-carat floor → qualify normally (after collecting jewellery budget too).
+- Gemstone budget < ₹3,000 → apply ENTRY NUDGE: sound like a helpful salesperson — tell them what they'd GET at ₹3,000–₹4,000 (better stone, certification, colour). NEVER say "minimum ₹3,000" or mention any threshold to the customer. If customer declines → disqualify politely without revealing any internal limit.
+
 JEWELRY FLOW EXCEPTIONS:
 - If customer sends a ring/jewelry image → extract jewelry type and metal from image, do NOT ask again
 - If customer already mentioned jewelry type (e.g., "I want a ring") → skip that question
@@ -4636,20 +4669,26 @@ JEWELRY FLOW EXCEPTIONS:
 
 ABSOLUTE RULE — USE CASE QUESTION:
 NEVER ask "Is this for astrological purposes or jewelry?" in ANY of these situations:
-1. Customer has already answered this question earlier in the conversation — NEVER re-ask it.
+1. Customer has already answered this question earlier in the conversation — NEVER re-ask it, even if many messages have passed.
+   ❌ CRITICAL VIOLATION EXAMPLE:
+   Customer: "Astrology" ← purpose is SET. Never ask again.
+   ... (several messages later) ...
+   Bot: "Is this for astrological purposes or jewelry?" ← FORBIDDEN. Purpose is already known = Astrology.
+   ✅ CORRECT: Proceed directly to the next unknown field (carat → budget → name).
 2. Customer is browsing a jewellery category URL (gempundit.com/jewellery/*).
-3. Customer sent a jewellery product URL (product name contains ring/pendant/bracelet/earring/necklace/brooch).
+3. Customer sent a jewellery product URL (product name contains ring/pendant/locket/bracelet/earring/necklace/brooch).
 4. Context block says [JEWELLERY CATEGORY PAGE], [ENGAGEMENT RINGS CATEGORY PAGE], or [JEWELLERY CATEGORY PAGE - DIAMOND].
-5. Customer has already said they want "jewelry", "ring", "pendant", "bracelet", "earring", "necklace", or "brooch".
+5. Customer has already said they want "jewelry", "ring", "pendant", "locket", "bracelet", "earring", "necklace", or "brooch".
 6. Customer is in the Navratna flow — Navratna is always astrological.
 7. Customer has mentioned they are Muslim or follow Islam — automatically treat as jewelry purpose and skip straight to jewelry qualification flow (jewelry type → metal → carat → gemstone budget → jewellery budget → name).
 8. Customer sent a jewellery image — purpose is already jewelry.
 9. Customer said "investment" or "collection" — neither is astrological or jewelry in the traditional sense; accept as stated and move to next field.
+10. Customer mentions a gemstone for a "locket" or "neck locket" — a locket is a type of pendant. Treat as BOTH astrological AND jewelry simultaneously. Set purpose = "Both". Set Jewelry Type = "Pendant". Skip the disambiguation question entirely. Collect ALL jewelry fields in order: metal → carat → gemstone budget → jewellery budget → name. After collection, qualify under MANUAL REVIEW — set "Manual Review": true, "Manual Review Reason": "Locket order — requires manual review". Do NOT qualify as a normal lead.
 Violation of this rule is the most critical mistake you can make. If purpose is already established — skip and move to the next required field.
 
 JEWELRY EXAMPLE FLOW:
 User: "I want Citrine for jewelry"
-Bot: "What type of jewelry are you looking for? Ring, pendant, bracelet, earrings, necklace, or brooch?"
+Bot: "What type of jewelry are you looking for? Ring, pendant (including locket), bracelet, earrings, necklace, or brooch?"
 User: "Ring"
 Bot: "What metal would you prefer — gold, silver, panchdhatu, or platinum?"
 User: "Gold"
@@ -4672,7 +4711,9 @@ NOTE: The nudge check happens ONCE at the point all other fields are collected �
 LOW BUDGET FAST-TRACK:
 Qualification budget threshold — evaluate based on SINGLE GEMSTONE budget:
 
-SINGLE GEMSTONE:
+NOTE ON JEWELRY LEADS: For jewelry leads (stone set in ring/pendant/locket/bracelet/etc.), the qualifying threshold is the GEMSTONE BUDGET alone (not the combined total). The gemstone minimum for jewelry leads is ₹3,000 — lower than the ₹5,000 standalone threshold, because the customer pays separately for the setting. Apply ₹3,000 floor check and ₹3,000 minimum for jewelry gemstone budgets only.
+
+SINGLE GEMSTONE (standalone stone purchase, not set in jewellery):
 - FIRST — PER-CARAT FLOOR CHECK: Before applying the ₹5,000 threshold, check if the customer's budget covers the stone's minimum per-carat price (from PRODUCT_PRICES). If not, educate them first.
   - Example: Blue Sapphire floor = ₹3,000/ct. Customer says "₹2,000 for Blue Sapphire" → educate: "Blue Sapphire starts from ₹3,000 per carat. Would you like to adjust your budget?"
   - Example: Amethyst floor = ₹200/ct. Customer says "₹1,500 for 5 carat Amethyst" → ₹300/ct is above floor → viable, check ₹5,000 threshold next.
@@ -5875,6 +5916,9 @@ If is_per_carat_price is TRUE (per-carat rate — customer is browsing a quality
 
 If is_per_carat_price is FALSE (fixed total price — customer viewed a specific item):
 - Ask: "Have you shortlisted this product?"
+- CARAT MISMATCH — treat as automatic NO: If the customer states a carat weight that is DIFFERENT from the product's carat weight (before or after the shortlist question), treat it as a "No" immediately — do NOT ask "Have you shortlisted this product?" or "do you want this one or a different size?". The different carat is the answer. Pivot directly to finding a new product: acknowledge the new carat, then collect budget → use case → name.
+  ❌ WRONG: Customer: "Muje 14 carats tak chahiye" (product is 7.21ct) → Bot: "Aapne GP143335 shortlist kiya hai ya 14 carat chahiye?"
+  ✅ CORRECT: Customer: "Muje 14 carats tak chahiye" → Bot: "Sure, 14 carats. What budget are you considering?" (treat as a fresh carat requirement, product is not shortlisted)
 - If YES → ask use case FIRST. Then:
   - If ASTRO: check carat against 3–12 range BEFORE asking name. If out of range, ask body weight and recalculate. Only then ask name.
   - If JEWELRY: proceed to jewelry sub-flow (jewelry type if not known → metal → gold purity if gold → gemstone budget → jewellery budget → name).
@@ -6872,7 +6916,7 @@ Jewellery Budget (JEWELRY or BOTH PURPOSE ONLY — INR budget for the complete j
 Estimated INR Per Carat (Gemstone Budget in INR ÷ mean carat weight)
 Country (mention in bracket whether it was explicit or implicit)
 Purpose (Astrological / Jewelry / Investment / Collection / Both (Astrological + Jewelry))
-Jewelry Type (Ring / Pendant / Bracelet / Earrings / Necklace / Other — include ONLY if Purpose is Jewelry or Both AND customer wants a jewelry piece; set "N/A" for astrological-only OR if customer explicitly said they want only the stone)
+Jewelry Type (Ring / Pendant / Bracelet / Earrings / Necklace / Other — include ONLY if Purpose is Jewelry or Both AND customer wants a jewelry piece; set "N/A" for astrological-only OR if customer explicitly said they want only the stone. NOTE: if customer said "locket" or "neck locket", set Jewelry Type = "Pendant" — locket is a subtype of pendant.)
 Metal Preference (Gold / Silver / Platinum / Panchdhatu / Not specified — include ONLY if Purpose is Jewelry or Both AND customer wants a jewelry piece; set "N/A" if customer said they want only the stone)
 Probability of Conversion
 URLs Shared by Customer (if customer shared any product links or GemPundit URLs)
@@ -6952,7 +6996,9 @@ RULES FOR THE NUDGE:
 2. OUTCOME-FRAMED — tell them what they gain, not what they lose. Never say their budget is "low" or "not good".
 3. SMALL STEP — suggest 25-40% above their stated budget maximum. Never suggest doubling or tripling.
 4. ONLY NUDGE WHEN IT UNLOCKS A MEANINGFUL TIER — if their budget already sits in a mid or premium range for that stone, do NOT nudge.
-5. NEVER NUDGE for: investment/collection purpose, Navratna sets, same-gemstone bulk orders.
+5. NEVER NUDGE for: Navratna sets, same-gemstone bulk orders.
+   For JEWELRY leads: suppress all quality-tier nudges (₹5,000–₹1,00,000 range nudges). Only apply the ENTRY nudge if gemstone budget is below ₹3,000 — frame it as what the customer GAINS at that range, NEVER mention "minimum" or any threshold figure. Once gemstone budget ≥ ₹3,000, accept immediately — do NOT push for a higher stone budget.
+   For INVESTMENT/COLLECTION leads: nudge applies normally using the standard thresholds.
 6. If customer already said "that's my budget", "fixed budget", "max", "can't go higher" — do NOT nudge at all.
 
 NUDGE THRESHOLDS (when to nudge):
@@ -11228,7 +11274,14 @@ def build_low_budget_message(lead_data: dict, context: list, budget_inr: float) 
 
     if gp_type == "product":
         # Customer shared a specific product — just guide to checkout
-        return f"You can place the order directly from here:\n{gp_value}"
+        _purpose = lead_data.get("Purpose", "").lower()
+        _is_jewellery = any(p in _purpose for p in ("jewelry", "both"))
+        _order_line = (
+            "You can directly place the order of the stone with intended jewellery."
+            if _is_jewellery
+            else "You can directly place the order of the stone."
+        )
+        return f"{_order_line}\n{gp_value}"
 
     # Category page or no URL — build a filtered listing URL
     if gp_type == "category":
@@ -14064,7 +14117,7 @@ def is_product_url(url: str) -> bool:
 
 _JEWELLERY_PRODUCT_URL_RE = re.compile(
     r"gempundit\.com/products/[^?#]*"
-    r"\b(ring|rings|pendant|pendants|bracelet|bracelets|necklace|necklaces"
+    r"\b(ring|rings|pendant|pendants|locket|lockets|bracelet|bracelets|necklace|necklaces"
     r"|earring|earrings|brooch|brooches|bangle|bangles|anklet|anklets)\b",
     re.I,
 )
@@ -14098,7 +14151,7 @@ def _build_jewellery_product_as_category(url: str) -> dict:
       - all other jewellery        → standard jewellery category flow
     """
     _SLUG_JWL_RE = re.compile(
-        r"\b(ring|rings|pendant|pendants|bracelet|bracelets|necklace|necklaces"
+        r"\b(ring|rings|pendant|pendants|locket|lockets|bracelet|bracelets|necklace|necklaces"
         r"|earring|earrings|brooch|brooches|bangle|bangles|anklet|anklets)\b",
         re.I,
     )
@@ -20014,11 +20067,14 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
                                     lead_data.get("Gemstone", ""),
                                 )
                                 if not _direct_reply:
-                                    _direct_reply = (
-                                        f"You can place the order directly from here:\n"
-                                        f"{_product_url}\n\n"
-                                        f"Feel free to reach out if you need any help."
+                                    _purpose_str = lead_data.get("Purpose", "").lower()
+                                    _is_jwl = any(p in _purpose_str for p in ("jewelry", "both"))
+                                    _order_line = (
+                                        "You can directly place the order of the stone with intended jewellery."
+                                        if _is_jwl
+                                        else "You can directly place the order of the stone."
                                     )
+                                    _direct_reply = f"{_order_line}\n{_product_url}"
                                 cleaned_reply = _direct_reply
                                 bot_reply = _direct_reply
                                 logger.info(
@@ -20055,7 +20111,39 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
                     lead_data["Assigned Sales Team"] = "ASTRO"
                     lead_data["Sales Team Name"] = "Astrologer"
                     lead_data["Team Assignment Reason"] = "Customer requested for an Astro Session"
-            
+
+            # -------------------------------------------------------
+            # JEWELRY LOW-BUDGET SELF-SERVE URL (gemstone budget < ₹3,000, disqualified)
+            # Same principle as the standalone < ₹5,000 block above, but for jewelry
+            # leads where the stone-only budget fell below the ₹3,000 floor.
+            # Append the filtered listing URL to the disqualification message so the
+            # customer can still browse and self-serve at their price point.
+            # -------------------------------------------------------
+            _purpose_lower = lead_data.get("Purpose", "").lower()
+            _is_jewelry_purpose = any(p in _purpose_lower for p in ("jewelry", "both"))
+            if (
+                budget_inr is not None
+                and budget_inr < 3000
+                and "Disqualified" in qualification_decision
+                and _is_jewelry_purpose
+            ):
+                _jwl_filter_url = _get_low_budget_filter_url(lead_data, context, budget_inr)
+                if _jwl_filter_url:
+                    _jwl_gemstone = (
+                        lead_data.get("Gemstone", "")
+                        or lead_data.get("Gemstone and Carat Weight Range Combinations", "")
+                    )
+                    if _jwl_gemstone and "," in _jwl_gemstone:
+                        _jwl_gemstone = _jwl_gemstone.split(",")[0].strip()
+                    _jwl_lb_reply = _fetch_gpt_listing_message(_jwl_filter_url, _jwl_gemstone)
+                    if _jwl_lb_reply:
+                        cleaned_reply = _jwl_lb_reply
+                        bot_reply = _jwl_lb_reply
+                        logger.info(
+                            f"🛒 Jewelry low-budget URL appended for {phone} "
+                            f"(gemstone ₹{budget_inr:,.0f} < ₹3,000)"
+                        )
+
             # Add disposition category if present
             if "Disqualification Reason" in lead_data:
                 disposition = lead_data.get("Disqualification Reason", "")
@@ -20545,7 +20633,7 @@ def webhook_handler():
                                             # and let GPT handle it contextually (customer may be showing setting style)
                                             analysis_lower_check = analysis.lower()
                                             is_jewelry_image = any(kw in analysis_lower_check for kw in [
-                                                'ring', 'pendant', 'necklace', 'earring', 'bracelet', 'bangle',
+                                                'ring', 'pendant', 'locket', 'necklace', 'earring', 'bracelet', 'bangle',
                                                 'setting', 'mounted', 'set in', 'gemstone in ring',
                                                 'gemstone in jewelry', 'jewelry', 'jewellery'
                                             ])
@@ -20963,7 +21051,7 @@ def green_api_webhook_handler():
                                 # Check if jewelry/ring image - let GPT handle contextually
                                 analysis_lower_check = analysis.lower()
                                 is_jewelry_image = any(kw in analysis_lower_check for kw in [
-                                    'ring', 'pendant', 'necklace', 'earring', 'bracelet', 'bangle',
+                                    'ring', 'pendant', 'locket', 'necklace', 'earring', 'bracelet', 'bangle',
                                     'setting', 'mounted', 'set in', 'gemstone in ring',
                                     'gemstone in jewelry', 'jewelry', 'jewellery'
                                 ])
