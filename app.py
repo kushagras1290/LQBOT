@@ -5919,10 +5919,14 @@ If is_per_carat_price is FALSE (fixed total price — customer viewed a specific
 - CARAT MISMATCH — treat as automatic NO: If the customer states a carat weight that is DIFFERENT from the product's carat weight (before or after the shortlist question), treat it as a "No" immediately — do NOT ask "Have you shortlisted this product?" or "do you want this one or a different size?". The different carat is the answer. Pivot directly to finding a new product: acknowledge the new carat, then collect budget → use case → name.
   ❌ WRONG: Customer: "Muje 14 carats tak chahiye" (product is 7.21ct) → Bot: "Aapne GP143335 shortlist kiya hai ya 14 carat chahiye?"
   ✅ CORRECT: Customer: "Muje 14 carats tak chahiye" → Bot: "Sure, 14 carats. What budget are you considering?" (treat as a fresh carat requirement, product is not shortlisted)
-- If YES → ask use case FIRST. Then:
+- If YES → check if use case is ALREADY KNOWN before asking:
+  - If purpose is already established (customer said "locket", "ring", "for jewelry", "for astro", etc. before or alongside the product URL) → DO NOT ask use case. Proceed directly to the appropriate sub-flow.
+  - If purpose is NOT yet known → ask use case FIRST.
+  Then:
   - If ASTRO: check carat against 3–12 range BEFORE asking name. If out of range, ask body weight and recalculate. Only then ask name.
-  - If JEWELRY: proceed to jewelry sub-flow (jewelry type if not known → metal → gold purity if gold → gemstone budget → jewellery budget → name).
+  - If JEWELRY: Gemstone budget = product price (already known). Do NOT ask for gemstone budget again. Proceed: jewelry type (if not known) → metal → gold purity (if gold) → jewellery setting/making budget → name.
   - If INVESTMENT/COLLECTION: ask name directly. Price = budget.
+- "I WANT THE PRODUCT" / "SAME PRODUCT" RESPONSE: If customer answers the carat question with "I want the product", "this one", "same", "yahi chahiye", or any equivalent — they are confirming the shortlisted product's carat. Do NOT re-ask carat. Treat carat as the product's carat weight and move to the next unknown field.
 - If NO → standard flow: carat → budget → use case → name → qualify
 - Include: "Budget": "₹[converted]", "Budget Source": "Product page price" (only if customer said YES)
 
@@ -20059,22 +20063,19 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
                             )
                             _has_product_url = _product_url is not None
                             if _has_product_url:
-                                # GPT routed to expert, but for a low-budget customer
-                                # with a specific product already chosen, direct ordering
-                                # is faster and more helpful. Override the GPT reply.
-                                _direct_reply = _fetch_gpt_listing_message(
-                                    _product_url,
-                                    lead_data.get("Gemstone", ""),
+                                # Customer already chose a specific product — send the
+                                # direct order message. Do NOT call _fetch_gpt_listing_message
+                                # here; that function phrases listing/category URLs and
+                                # produces "Here are some options..." which is wrong for
+                                # a specific product the customer has already picked.
+                                _purpose_str = lead_data.get("Purpose", "").lower()
+                                _is_jwl = any(p in _purpose_str for p in ("jewelry", "both"))
+                                _order_line = (
+                                    "You can directly place the order of the stone with intended jewellery."
+                                    if _is_jwl
+                                    else "You can directly place the order of the stone."
                                 )
-                                if not _direct_reply:
-                                    _purpose_str = lead_data.get("Purpose", "").lower()
-                                    _is_jwl = any(p in _purpose_str for p in ("jewelry", "both"))
-                                    _order_line = (
-                                        "You can directly place the order of the stone with intended jewellery."
-                                        if _is_jwl
-                                        else "You can directly place the order of the stone."
-                                    )
-                                    _direct_reply = f"{_order_line}\n{_product_url}"
+                                _direct_reply = f"{_order_line}\n{_product_url}"
                                 cleaned_reply = _direct_reply
                                 bot_reply = _direct_reply
                                 logger.info(
