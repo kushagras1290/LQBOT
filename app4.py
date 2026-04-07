@@ -3421,16 +3421,16 @@ def build_navratna_jewellery_catalog_block() -> str:
 # We DO NOT sell plain metal bullion - only gemstone jewelry settings
 # ============================================================================
 
-# Gold rates per 10 grams (as of Apr 6, 2026) - FOR GEMSTONE JEWELRY
+# Gold rates per 10 grams (as of Apr 7, 2026) - FOR GEMSTONE JEWELRY
 GOLD_RATES_PER_10G = {
-    "14K": 91476,
-    "18K": 116424,
-    "22K": 140616,
-    "24K": 151200
+    "14K": 92111,
+    "18K": 117232,
+    "22K": 141592,
+    "24K": 152250
 }
 
-# Platinum rate per 10 grams (as of Apr 6, 2026) - FOR GEMSTONE JEWELRY
-PLATINUM_RATE_PER_10G = 72700
+# Platinum rate per 10 grams (as of Apr 7, 2026) - FOR GEMSTONE JEWELRY
+PLATINUM_RATE_PER_10G = 72450
 
 # Silver & Panchdhatu fixed price ranges by jewelry type - FOR GEMSTONE JEWELRY
 SILVER_PANCHDHATU_PRICES = {
@@ -6303,16 +6303,16 @@ Bot: "We specialize in gemstone jewelry. All our jewelry pieces are designed to 
 
 Which gemstone are you interested in setting?"
 
-**GEMSTONE JEWELRY RATES (as of Apr 6, 2026):**
+**GEMSTONE JEWELRY RATES (as of Apr 7, 2026):**
 
-**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY (as of Apr 6, 2026):**
-- 14K Gold: ₹91,476
-- 18K Gold: ₹1,16,424
-- 22K Gold: ₹1,40,616
-- 24K Gold: ₹1,51,200
+**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY (as of Apr 7, 2026):**
+- 14K Gold: ₹92,111
+- 18K Gold: ₹1,17,232
+- 22K Gold: ₹1,41,592
+- 24K Gold: ₹1,52,250
 
 **PLATINUM RATE (per 10 grams):**
-- Platinum: ₹72,700
+- Platinum: ₹72,450
 
 **SILVER & PANCHDHATU PRICE RANGES:**
 - Rings: ₹1,800 - ₹3,500
@@ -16425,7 +16425,14 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                     parts.append('   Set "Purpose": "Not specified", "Jewelry Type": "N/A", "Metal Preference": "N/A"')
                     parts.append("   If NO: follow loose-only flow — carat weight → budget → name → qualify (skip use case)")
                 else:
-                    parts.append("3. If YES: price IS their budget — ask 'Is this for astrological purposes or jewelry?' → then name → qualify")
+                    parts.append("3. If YES: price IS their budget — ask 'Is this for astrological purposes or jewelry?'")
+                    parts.append("   - If ASTRO: IMMEDIATELY check the product's carat weight (shown above as 'Weight') against the valid astrological range (3–12 carats).")
+                    parts.append("     * If carat is BELOW 3 ct → say 'This stone is too small for astrological use.' then ask: 'Could you share your body weight? I'll suggest the right carat.'")
+                    parts.append("     * If carat is ABOVE 12 ct → say 'This stone is too large for astrological use.' then ask: 'Could you share your body weight? I'll suggest the right carat.'")
+                    parts.append("     * If carat is WITHIN 3–12 ct → ask for name → qualify")
+                    parts.append("     DO NOT ask for name or proceed to qualify until the carat is confirmed within range.")
+                    parts.append("   - If JEWELRY: proceed to jewelry sub-flow (type → metal → gold purity if gold → gemstone budget → jewellery budget → name → qualify)")
+                    parts.append("   - If INVESTMENT/COLLECTION: ask name directly → qualify")
                     parts.append("4. If NO: standard flow — carat weight → budget → use case → name → qualify")
         else:
             # Price not available - proceed without price
@@ -16464,6 +16471,11 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                 parts.append("1. NEVER mention product details, name, weight, origin, or price to the customer")
                 parts.append("2. Ask simply: 'Have you shortlisted this product?'")
                 parts.append("3. If YES: ask carat weight → budget → use case → name → qualify")
+                parts.append("   - After confirming ASTRO use case: IMMEDIATELY check the carat weight against the valid astrological range (3–12 carats).")
+                parts.append("     * Below 3 ct → say 'Too small for astrological use.' then ask body weight to recalculate.")
+                parts.append("     * Above 12 ct → say 'Too large for astrological use.' then ask body weight to recalculate.")
+                parts.append("     * Within 3–12 ct → ask name → qualify.")
+                parts.append("     DO NOT ask for name until carat is confirmed within range.")
                 parts.append("4. If NO: follow category page flow — carat weight → budget → use case → name → qualify")
             parts.append("Note: Price information not available from URL — ask for budget during qualification")
         
@@ -23787,5 +23799,3 @@ if __name__ == "__main__":
     logger.info("✅ Follow-up checker thread started (checks every hour)")
     
     app.run(host="0.0.0.0", port=PORT, debug=False)
-
-#end
