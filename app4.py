@@ -3421,16 +3421,16 @@ def build_navratna_jewellery_catalog_block() -> str:
 # We DO NOT sell plain metal bullion - only gemstone jewelry settings
 # ============================================================================
 
-# Gold rates per 10 grams (as of Apr 7, 2026) - FOR GEMSTONE JEWELRY
+# Gold rates per 10 grams (as of Apr 13, 2026) - FOR GEMSTONE JEWELRY
 GOLD_RATES_PER_10G = {
-    "14K": 92111,
-    "18K": 117232,
-    "22K": 141592,
-    "24K": 152250
+    "14K": 92940,
+    "18K": 118287,
+    "22K": 142866,
+    "24K": 153620
 }
 
-# Platinum rate per 10 grams (as of Apr 7, 2026) - FOR GEMSTONE JEWELRY
-PLATINUM_RATE_PER_10G = 72450
+# Platinum rate per 10 grams (as of Apr 13, 2026) - FOR GEMSTONE JEWELRY
+PLATINUM_RATE_PER_10G = 75000
 
 # Silver & Panchdhatu fixed price ranges by jewelry type - FOR GEMSTONE JEWELRY
 SILVER_PANCHDHATU_PRICES = {
@@ -6097,8 +6097,8 @@ Valid range: 3 carats to 12 carats (≈ 3.3 ratti to 13.2 ratti)
 
 PRODUCT URL FLOW — SPECIAL RULE (MOST IMPORTANT):
 When a customer sends a GemPundit product URL and then confirms "astrological" as their purpose, you MUST check the product's carat weight against the valid range (3–12 ct) BEFORE doing anything else — BEFORE asking for budget, BEFORE asking for name, BEFORE any other step.
-- If the product carat is below 3 ct → immediately use the Vedic explanation (see WHEN THE CARAT IS OUT OF RANGE) and ask for body weight.
-- If the product carat is above 12 ct → immediately use the Vedic explanation (see WHEN THE CARAT IS OUT OF RANGE) and ask for body weight.
+- If the product carat is below 3 ct → immediately say it's too small and ask for body weight.
+- If the product carat is above 12 ct → immediately say it's too large and ask for body weight.
 - Only if the product carat is within 3–12 ct → continue the normal qualification flow.
 DO NOT skip this check. DO NOT proceed to name or budget if the carat is out of range.
 
@@ -13512,6 +13512,57 @@ def extract_json_blocks(text):
     return json_blocks, cleaned_text
 
 
+_SUPABASE_DUPLICATE_KEY_CODE = "23505"
+_SUPABASE_INSERT_MAX_RETRIES = 20  # handle up to 20 consecutive sequence gaps
+
+
+def _supabase_insert_with_sequence_retry(table_name: str, payload: dict) -> None:
+    """Insert a row, retrying on primary-key sequence-drift conflicts (PostgreSQL error 23505).
+
+    When the PostgreSQL id sequence falls behind the actual max id (e.g. after bulk
+    imports), every auto-generated id collides with an existing row.  Each failed
+    INSERT advances the sequence by one, so retrying eventually walks past the gap.
+    The sequence is never reset here — only consumed forward.
+
+    Raises the original exception if the error is unrelated to duplicate keys, or
+    after exhausting all retries (which would indicate a very large drift and should
+    be resolved by running:
+        SELECT setval(pg_get_serial_sequence('<table>', 'id'), MAX(id)) FROM <table>;
+    in the Supabase SQL editor).
+    """
+    for attempt in range(1, _SUPABASE_INSERT_MAX_RETRIES + 1):
+        try:
+            supabase.table(table_name).insert(payload).execute()
+            if attempt > 1:
+                logger.info(
+                    f"✅ Supabase INSERT into {table_name} succeeded on attempt {attempt} "
+                    f"after sequence-drift retry"
+                )
+            return
+        except Exception as exc:
+            err_str = str(exc)
+            is_dup_key = (
+                _SUPABASE_DUPLICATE_KEY_CODE in err_str
+                or "duplicate key value" in err_str.lower()
+            )
+            if is_dup_key and attempt < _SUPABASE_INSERT_MAX_RETRIES:
+                logger.warning(
+                    f"⚠️ Supabase sequence drift: INSERT into {table_name} hit duplicate "
+                    f"key on attempt {attempt}/{_SUPABASE_INSERT_MAX_RETRIES}. "
+                    f"Retrying (sequence advances automatically)."
+                )
+                continue
+            # Non-dup-key error, or retries exhausted — surface the exception
+            if is_dup_key:
+                logger.error(
+                    f"❌ Supabase sequence drift unresolved after {_SUPABASE_INSERT_MAX_RETRIES} "
+                    f"retries for {table_name}. Manual fix: run "
+                    f"SELECT setval(pg_get_serial_sequence('{table_name}', 'id'), MAX(id)) "
+                    f"FROM {table_name}; in the Supabase SQL editor."
+                )
+            raise
+
+
 def log_lead(phone, data):
     """Save/update structured lead info for the current active lead."""
     phone_normalized = str(phone).strip()
@@ -13540,12 +13591,12 @@ def log_lead(phone, data):
                 }).eq("id", existing_row["id"]).execute()
                 logger.info(f"🧾 Lead UPDATED in Supabase for {phone}: {json.dumps(data, ensure_ascii=False)}")
             else:
-                supabase.table("leads").insert({
+                _supabase_insert_with_sequence_retry("leads", {
                     "phone": phone_normalized,
                     "timestamp": now,
                     "lead_data": data,
-                    "lead_type": "qualified"
-                }).execute()
+                    "lead_type": "qualified",
+                })
                 if existing_row and _lead_record_is_closed(existing_row):
                     logger.info(f"🧾 Lead CREATED in Supabase for {phone} after closed lead completion")
                 else:
@@ -13597,12 +13648,12 @@ def log_disqualified_lead(phone, data):
                 }).eq("id", existing_row["id"]).execute()
                 logger.info(f"🚫 Disqualified lead UPDATED in Supabase for {phone}")
             else:
-                supabase.table("leads").insert({
+                _supabase_insert_with_sequence_retry("leads", {
                     "phone": phone_normalized,
                     "timestamp": now,
                     "lead_data": data,
-                    "lead_type": "disqualified"
-                }).execute()
+                    "lead_type": "disqualified",
+                })
                 if existing_row and _lead_record_is_closed(existing_row):
                     logger.info(f"🚫 Disqualified lead CREATED in Supabase for {phone} after closed lead completion")
                 else:
@@ -18576,15 +18627,12 @@ EXAMPLES OF HOW TO HANDLE:
         except Exception as e:
             error_msg = str(e)
             logger.error(f"❌ OpenAI API call failed: {error_msg}")
-            
-            fallback_reply = build_scraped_data_fallback_reply(scraped_data)
-            if fallback_reply:
-                logger.info("🧪 Using local scraped-data fallback reply after OpenAI API failure")
-                return {"output_text": fallback_reply}
-
-            # On any API error, return None — caller will silently drop the message
+            # Do NOT fall back to a static reply on API failure (credit exhaustion, rate limits,
+            # network errors, etc.). Sending a static category string on every failed call
+            # creates an infinite loop — the customer keeps replying, credits stay exhausted,
+            # fallback fires again. Silence is the correct behaviour: the caller drops None.
             if "model" in error_msg.lower() or "not found" in error_msg.lower():
-                logger.error(f"Invalid model {OPENAI_MODEL}! Check OPENAI_MODEL env var!")
+                logger.error(f"Invalid model {OPENAI_MODEL}! Check OPENAI_MODEL env var.")
             return {"output_text": None}
 
         output_text = resp.choices[0].message.content if resp.choices else ""
@@ -18834,7 +18882,13 @@ def schedule_followup_pings(phone):
                 if phone_copy in qualified_leads:
                     logger.info(f"🚫 Skipping ping for {phone_copy} - lead already qualified/disqualified")
                     return
-                
+
+                # Cross-worker safety: check Supabase in case lead was created in a different worker
+                if is_lead_already_processed(phone_copy):
+                    logger.info(f"🚫 Ping #{ping_num} skipped for {phone_copy} - lead exists in Supabase (cross-worker)")
+                    qualified_leads.add(phone_copy)  # Sync in-memory state
+                    return
+
                 # Check if user responded recently by checking file queue
                 ready, msg_count = check_merge_queue_ready(phone_copy)
                 if msg_count > 0:
@@ -19146,10 +19200,11 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
                 disqualified_leads.pop(phone, None)
                 # Continue processing as new lead
 
-            # Stop responding if lead has ANY qualification decision (Qualified, Support Ticket, Astro Session, Budget Escalation, Disqualified)
-            # Only exceptions: Manual Review (needs human follow-up) and Closed (treated as new lead above)
-            elif qualification_decision and "Manual Review" not in qualification_decision:
-                # Check for EXCEPTIONS - allow response even if qualified
+            # Stop responding once ANY lead record exists (Qualified, Disqualified, Manual Review, etc.)
+            # Closed leads are handled above — they continue as a new lead.
+            # Only exceptions: new product URL or gemstone change (re-qualification).
+            elif qualification_decision:
+                # Check for EXCEPTIONS - allow response even if lead already created
                 text_lower = text.lower()
 
                 # Exception 1: New product URL (customer changed product)
@@ -19405,16 +19460,57 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
                 elif recent_gemstone_change:
                     logger.info(f"✅ Qualified lead {phone} recently changed gemstone - allowing re-qualification")
                 else:
-                    # No exceptions - stop responding
-                    logger.info(f"🚫 Lead {phone} already processed - ignoring new messages (decision: {qualification_decision})")
-                    qualified_leads.add(phone)  # Mark in-memory
+                    # No exceptions — stop responding once lead exists
+                    logger.info(f"🚫 Lead {phone} already created ({qualification_decision}) - blocking reply")
+                    qualified_leads.add(phone)  # Sync in-memory
                     return
-            else:
-                logger.info(f"✅ Lead {phone} is {qualification_decision} - allowing responses (customer might change mind)")
     except Exception as e:
         logger.error(f"Error checking lead qualification status: {e}")
 
     context = load_history(phone)
+
+    # ── LONG-GAP SESSION BREAK ────────────────────────────────────────────────
+    # If the customer returns after a long gap (>= 3 days) with a greeting or
+    # short fresh-start message, inject a session-break note at the END of the
+    # stored history so GPT does not continue from the old pending question.
+    _LONG_GAP_DAYS = 3
+    _GREETING_PATTERNS = [
+        "hello", "hi", "hey", "helo", "hii", "hiii", "namaste",
+        "good morning", "good afternoon", "good evening", "gm", "ge", "ga",
+        "ola", "salam", "assalam", "namaskar",
+    ]
+    try:
+        if context:
+            _last_customer_ts_str = _last_customer_history_timestamp(context)
+            if _last_customer_ts_str:
+                _last_ts = _parse_timestamp(_last_customer_ts_str)
+                if _last_ts:
+                    _gap_days = (_utc_now() - _last_ts).total_seconds() / 86400
+                    _msg_lower = text.strip().lower()
+                    _is_greeting = (
+                        any(_msg_lower == pat or _msg_lower.startswith(pat + " ") for pat in _GREETING_PATTERNS)
+                        or len(text.strip()) <= 6  # very short message like "Hi" or "Hello"
+                    )
+                    if _gap_days >= _LONG_GAP_DAYS and _is_greeting:
+                        _gap_str = f"{int(_gap_days)} days"
+                        context.append({
+                            "role": "assistant",
+                            "content": (
+                                f"[SESSION_BREAK: Customer is returning after {_gap_str} of inactivity. "
+                                f"This is a NEW session — do NOT continue from the previous conversation or "
+                                f"ask about previously discussed products. Greet naturally and ask which "
+                                f"gemstone they are interested in today.]"
+                            ),
+                            "timestamp": _utc_now_iso(),
+                        })
+                        logger.info(
+                            f"🔄 Long-gap session break injected for {phone} "
+                            f"({_gap_str} since last message, greeting: '{text.strip()}')"
+                        )
+    except Exception as _gap_err:
+        logger.error(f"Long-gap detection error for {phone}: {_gap_err}")
+    # ── END LONG-GAP SESSION BREAK ────────────────────────────────────────────
+
     # Check if first message (context will have greeting if we just sent it in webhook)
     # Greeting is already in history from webhook handler, so we just check if it's the only message
     is_first_message = (len(context) == 1 and context[0].get("role") == "assistant" and "I'm Ananya from GemPundit" in context[0].get("content", ""))
@@ -19686,7 +19782,7 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
                 formatted_products.append(data.get("message", ""))
             else:
                 formatted_products.append(f"[PRODUCT {idx}]\n{format_scraped_data(data, country_info.get('currency_code', 'USD'))}")
-        
+
         if len(scraped_data_list) > 1:
             enhanced_text = f"{text}\n\n[MULTIPLE PRODUCTS DETECTED - {len(scraped_data_list)} products]\n\n" + "\n\n".join(formatted_products)
         else:
@@ -20078,7 +20174,7 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
                     # (don't know which stone, want guidance) should be pushed
                     # toward the paid astro session instead of product links.
                     # -------------------------------------------------------
-                    if budget_inr is not None and budget_inr < 5000 and "Qualified" in qualification_decision:
+                    if budget_inr is not None and budget_inr < 5000 and "Disqualified" not in qualification_decision and "Qualified" in qualification_decision:
                         # Detect consultation-seeking intent from customer messages.
                         # Only triggers when customer explicitly asked for guidance /
                         # session — NOT when they simply said "for astrological use"
@@ -20316,7 +20412,12 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
     # Only schedule pings if no qualification JSON was generated this turn
     # If json_blocks exist, lead was qualified/disqualified - no pings needed
     if not json_blocks:
-        schedule_followup_pings(phone)
+        # Guard: skip ping scheduling if a lead already exists (handles Manual Review
+        # leads that are still allowed to respond, and cross-worker race conditions)
+        if phone in qualified_leads or is_lead_already_processed(phone):
+            logger.info(f"🚫 Skipping ping scheduling for {phone} - lead already exists (post-lead reply guard)")
+        else:
+            schedule_followup_pings(phone)
     else:
         logger.info(f"🚫 Skipping ping scheduling for {phone} - qualification JSON was generated")
 
@@ -23357,20 +23458,50 @@ def api_get_leads():
     page = int(request.args.get('page', 1))
     per_page = int(request.args.get('per_page', 15))
     include_dq = request.args.get('include_disqualified', 'false').lower() == 'true'
-    
+
     leads = parse_leads_jsonl(LEAD_LOG)
-    if include_dq: leads.extend(parse_leads_jsonl(DISQUALIFIED_LEAD_LOG))
-    
-    formatted = [dashboard_format_lead(l, i) for i, l in enumerate(leads, 1)]
+    dq_leads = parse_leads_jsonl(DISQUALIFIED_LEAD_LOG)
+    all_records = leads + dq_leads
+
+    display_records = leads if not include_dq else all_records
+
+    # Build per-phone record groups (using all records — qualified + disqualified) so that
+    # _select_dashboard_phone_lead_record has the full picture when deciding which row is
+    # the "live" representative for a phone.
+    _phone_record_groups: dict[str, list] = {}
+    for rec in all_records:
+        phone_key = str(
+            rec.get("phone", rec.get("lead_data", {}).get("Customer Phone", ""))
+        ).strip().lstrip("+")
+        if phone_key:
+            _phone_record_groups.setdefault(phone_key, []).append(rec)
+
+    # Phones that have a *newer* active (non-closed) lead than their latest closed lead.
+    # These phones should not appear in the Closed tab — their old closed row is superseded.
+    _phones_with_newer_active_lead: set[str] = {
+        phone_key
+        for phone_key, recs in _phone_record_groups.items()
+        if _select_dashboard_phone_lead_record(recs) is not None
+    }
+
+    formatted = [dashboard_format_lead(l, i) for i, l in enumerate(display_records, 1)]
     if state_filter:
         formatted = [l for l in formatted if l['state'] == state_filter]
+        if state_filter == 'Closed':
+            # Suppress closed rows for phones that have been re-qualified with a newer
+            # active lead — the old Closed record is no longer the representative row.
+            formatted = [
+                l for l in formatted
+                if str(l.get('phone', '')).strip().lstrip('+') not in _phones_with_newer_active_lead
+            ]
     else:
         # "All Leads" view — exclude Closed leads (they have their own tab)
         formatted = [l for l in formatted if l['state'] != 'Closed']
+
     if team_filter and team_filter != 'all-teams': formatted = [l for l in formatted if team_filter in l.get('team', '')]
     if search: formatted = [l for l in formatted if search in l['phone'].lower() or search in l['name'].lower() or search in l['lead_id'].lower() or search in l.get('gemstone', '').lower()]
     formatted.sort(key=lambda x: x.get('created_iso', ''), reverse=(sort_order == 'desc'))
-    
+
     total = len(formatted)
     start, end = (page - 1) * per_page, page * per_page
     return jsonify({"leads": formatted[start:end], "total": total, "page": page, "per_page": per_page, "total_pages": (total + per_page - 1) // per_page})
@@ -23379,15 +23510,45 @@ def api_get_leads():
 def api_get_stats():
     leads = parse_leads_jsonl(LEAD_LOG)
     dq = parse_leads_jsonl(DISQUALIFIED_LEAD_LOG)
-    state_counts = {}
-    for l in leads:
-        s = dashboard_determine_state(l)
-        state_counts[s] = state_counts.get(s, 0) + 1
-    state_counts["Disqualified"] = len(dq)
+    all_records = leads + dq
+
+    # Build per-phone representative records so that re-qualified phones are counted
+    # under their current state (e.g., Qualified), not their old Closed row.
+    _phone_record_groups: dict[str, list] = {}
+    for rec in all_records:
+        phone_key = str(
+            rec.get("phone", rec.get("lead_data", {}).get("Customer Phone", ""))
+        ).strip().lstrip("+")
+        if phone_key:
+            _phone_record_groups.setdefault(phone_key, []).append(rec)
+
+    state_counts: dict[str, int] = {}
     today = datetime.date.today()
-    today_count = sum(1 for l in leads if l.get("timestamp", "")[:10] == str(today))
+    today_count = 0
+    for phone_key, recs in _phone_record_groups.items():
+        # Pick the representative record for this phone (active lead if newer than closed,
+        # else the latest closed record).
+        representative = _select_dashboard_phone_lead_record(recs)
+        if representative is None:
+            # All records are closed or the active lead is older than the closed one —
+            # use the latest closed record for counting.
+            sorted_recs = sorted(recs, key=_lead_record_sort_timestamp, reverse=True)
+            representative = next(
+                (r for r in sorted_recs if _lead_record_is_closed(r)), sorted_recs[0]
+            )
+        s = dashboard_determine_state(representative)
+        state_counts[s] = state_counts.get(s, 0) + 1
+        if representative.get("timestamp", "")[:10] == str(today):
+            today_count += 1
+
     closed_count = state_counts.get("Closed", 0)
-    return jsonify({"total_qualified": len(leads) - closed_count, "total_disqualified": len(dq), "today_leads": today_count, "by_state": state_counts})
+    total_qualified = sum(v for k, v in state_counts.items() if k not in ("Closed", "Disqualified"))
+    return jsonify({
+        "total_qualified": total_qualified,
+        "total_disqualified": state_counts.get("Disqualified", 0),
+        "today_leads": today_count,
+        "by_state": state_counts,
+    })
 
 @app.route('/api/lead/raw/<phone>')
 def api_get_raw_lead(phone):
@@ -23951,3 +24112,5 @@ if __name__ == "__main__":
     logger.info("✅ Follow-up checker thread started (checks every hour)")
     
     app.run(host="0.0.0.0", port=PORT, debug=False)
+
+#end
