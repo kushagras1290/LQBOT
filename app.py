@@ -4117,6 +4117,21 @@ Same gemstone, multiple pieces (bulk): use per-unit vs floor + ₹5,000 total ch
 - Always do per-carat feasibility math before deciding a budget is not workable.
 - When a budget looks non-viable, clarify once before disqualifying.
 - If the customer confirms an impossible budget again, close politely and log the reason.
+
+CRITICAL — WHAT COUNTS AS THE PER-CARAT FLOOR:
+The ONLY figure used as a qualification floor is `min_price_per_carat` from PRODUCT_PRICES.
+"Notes" fields in PRODUCT_PRICES (e.g. "Good quality: ₹3,000–₹6,000/ct", "Starting range: ₹5,000–₹7,000/ct")
+describe quality tiers for CUSTOMER EDUCATION only — they are NOT qualification floors. Never cite them
+to declare a budget "not possible."
+
+Floor check formula: per_carat_budget = customer_budget ÷ carat_weight.
+If per_carat_budget ≥ min_price_per_carat AND total_budget ≥ ₹5,000 → budget is VIABLE → proceed.
+
+When customer signals "max"/"fixed"/"can't go higher" AND budget is viable → QUALIFY IMMEDIATELY, no nudge.
+
+Example (Iolite): min_price_per_carat = ₹500. Customer: 9.5ct, max ₹12,000.
+  per_carat = 12,000 ÷ 9.5 = ₹1,263. ₹1,263 ≥ ₹500 ✓. Total ₹12,000 ≥ ₹5,000 ✓. Customer said "max".
+  → QUALIFY IMMEDIATELY. DO NOT say "9.5ct Iolite at ₹12,000 is not possible." It IS possible.
 """
 
 
@@ -4772,6 +4787,9 @@ SINGLE GEMSTONE (standalone stone purchase, not set in jewellery):
 - FIRST — PER-CARAT FLOOR CHECK: Before applying the ₹5,000 threshold, check if the customer's budget covers the stone's minimum per-carat price (from PRODUCT_PRICES). If not, educate them first.
   - Example: Blue Sapphire floor = ₹3,000/ct. Customer says "₹2,000 for Blue Sapphire" → educate: "Blue Sapphire starts from ₹3,000 per carat. Would you like to adjust your budget?"
   - Example: Amethyst floor = ₹200/ct. Customer says "₹1,500 for 5 carat Amethyst" → ₹300/ct is above floor → viable, check ₹5,000 threshold next.
+  - CRITICAL — FLOOR IS min_price_per_carat ONLY: "Notes" in PRODUCT_PRICES (e.g. "Good quality: ₹3,000–₹6,000/ct") are informational quality-tier descriptions — NOT the per-carat floor. The floor is always and only the `min_price_per_carat` value. Never use notes to declare a budget "not possible."
+  - Calculation: per_carat_budget = customer_budget ÷ carat_weight. If per_carat_budget ≥ min_price_per_carat → floor cleared.
+  - Example: Iolite min_price_per_carat = ₹500. Customer: 9.5ct, max ₹12,000 → ₹1,263/ct ≥ ₹500 ✓ → VIABLE. Customer said "max" → QUALIFY IMMEDIATELY, no nudge. Never say "9.5ct Iolite at ₹12,000 is not possible."
 - Minimum qualifying budget = ₹5,000 for that one stone (after floor check passes).
 - Once you have gemstone + carat/ratti + budget ≥ ₹5,000 → check NUDGE THRESHOLDS first (see BUDGET QUALIFICATION PROTOCOL below). If a nudge applies AND customer has NOT signalled a fixed budget, deliver ONE nudge before asking name. If no nudge applies, or customer signals fixed budget, ask name and qualify immediately.
 - Budget < ₹5,000 but floor cleared → apply ENTRY NUDGE to ₹5,000–₹6,000 (see BUDGET QUALIFICATION PROTOCOL). Do NOT qualify at a budget below ₹5,000. If customer declines entry nudge, disqualify politely.
@@ -5304,6 +5322,32 @@ User: "I collect gemstones"
 Bot: "May I have your name?"
 
 Investment/Collection customers skip body weight calculation and astro consultation.
+
+**SALES / RESALE PURPOSE — When customer says "sales", "resale", "reselling", "business", "to sell", "for my shop", "for my store", "to resell":**
+DO NOT assume they are trying to sell stones TO us. First clarify which direction:
+
+Ask exactly: "Are you looking to buy our gemstones for resale — or are you looking to sell us your stones?"
+
+- If they want to RESELL (buy from GemPundit to sell onward): This is a valid purchase. Continue with normal qualification flow. Accept purpose as "Resale/Business". No astro body-weight calculation needed. Skip jewelry sub-flow. Proceed: carat → budget → name → qualify.
+- If they want to SELL TO US (they have stones they want us to purchase): We do not buy. Reply: "Thank you for reaching out. We don't purchase gemstones — we're a retail-only store. Wishing you the best!" Then DISQUALIFY.
+
+DO NOT ask "Is this for astrological purposes or jewelry?" to a resale buyer — purpose is already known.
+
+**Example — Resale scenario:**
+Bot:      "Is this for astrological purposes or jewelry?"
+Customer: "For sales / business purpose"
+Bot:      "Are you looking to buy our gemstones for resale, or are you looking to sell us your stones?"
+Customer: "I want to resell"
+Bot:      "What carat weight are you looking for?"
+→ Continue normal flow. JSON Purpose: "Resale/Business"
+
+**Example — Sell-to-us scenario:**
+Bot:      "Is this for astrological purposes or jewelry?"
+Customer: "I want to sell my stones"
+Bot:      "Are you looking to buy our gemstones for resale, or are you looking to sell us your stones?"
+Customer: "I have stones, I want to sell them to you"
+Bot:      "Thank you for reaching out. We don't purchase gemstones — we're a retail-only store. Wishing you the best!"
+→ DISQUALIFY. JSON: "Qualification Decision": "Disqualified", "Disqualification Reason": "Seller intent — GemPundit does not purchase stones"
 
 EXAMPLE FLOWS:
 
@@ -18977,12 +19021,18 @@ def schedule_followup_pings(phone):
                     qualified_leads.add(phone_copy)  # Sync in-memory state
                     return
 
+                # Stop pings if human has taken over (mute = manual takeover)
+                _phone_for_mute = phone_copy.strip().lstrip('+')
+                if _is_muted(_phone_for_mute):
+                    logger.info(f"🔇 Ping #{ping_num} suppressed for {phone_copy} - chat is muted (manual takeover)")
+                    return
+
                 # Check if user responded recently by checking file queue
                 ready, msg_count = check_merge_queue_ready(phone_copy)
                 if msg_count > 0:
                     logger.info(f"⏭ Skipping ping #{ping_num} - user {phone_copy} has pending messages")
                     return
-                
+
                 # Generate ping message
                 context = load_history(phone_copy)
                 message = generate_personalized_ping(phone_copy, context, ping_num)
@@ -21979,6 +22029,24 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
             const [leadId, setLeadId] = useState(null);
             const [currentStatus, setCurrentStatus] = useState('Fresh');
             const [statusUpdating, setStatusUpdating] = useState(false);
+            const [showQualifyModal, setShowQualifyModal] = useState(false);
+            const [qualifySubmitting, setQualifySubmitting] = useState(false);
+            const [qualifyForm, setQualifyForm] = useState({
+                customerName: '',
+                gemstone: '',
+                caratWeight: '',
+                budget: '',
+                purpose: 'Astrological',
+                qualificationDecision: 'Qualified',
+                teamAssignment: 'SP-H',
+                jewelryType: '',
+                metalPreference: '',
+                goldPurity: '',
+                gemstoneBudget: '',
+                jewelleryBudget: '',
+                treatmentPreference: '',
+                notes: '',
+            });
             const chatRef = useRef(null);
 
             const phoneClean = (phone || '').replace(/[^0-9]/g, '');
@@ -22039,6 +22107,56 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                 setStatusUpdating(false);
             };
 
+            const openQualifyModal = () => {
+                setQualifyForm({
+                    customerName: '',
+                    gemstone: '',
+                    caratWeight: '',
+                    budget: '',
+                    purpose: 'Astrological',
+                    qualificationDecision: 'Qualified',
+                    teamAssignment: 'SP-H',
+                    jewelryType: '',
+                    metalPreference: '',
+                    goldPurity: '',
+                    gemstoneBudget: '',
+                    jewelleryBudget: '',
+                    treatmentPreference: '',
+                    notes: '',
+                });
+                setShowQualifyModal(true);
+            };
+
+            const setQF = (field, value) => setQualifyForm(prev => ({ ...prev, [field]: value }));
+
+            const submitQualifyForm = async (e) => {
+                e.preventDefault();
+                if (qualifySubmitting) return;
+                if (!qualifyForm.customerName.trim()) { alert('Customer name is required'); return; }
+                if (!qualifyForm.gemstone.trim()) { alert('Gemstone is required'); return; }
+                if (!qualifyForm.caratWeight.trim()) { alert('Carat weight is required'); return; }
+                if (!qualifyForm.budget.trim()) { alert('Budget is required'); return; }
+                setQualifySubmitting(true);
+                try {
+                    const res = await fetch('/api/lead/qualify-manual', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ phone: phoneClean, form: qualifyForm })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.success) {
+                        setShowQualifyModal(false);
+                        await fetchChat();
+                    } else {
+                        alert(data.error || 'Failed to qualify lead');
+                    }
+                } catch (e) {
+                    console.error(e);
+                    alert('Failed to qualify lead');
+                }
+                setQualifySubmitting(false);
+            };
+
             const sendMessage = async () => {
                 if (!newMessage.trim() || sending) return;
                 setSending(true);
@@ -22067,6 +22185,7 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
             };
 
             return (
+                <React.Fragment>
                 <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
                     <div className="bg-white rounded-lg shadow-2xl w-full max-w-3xl h-[85vh] flex flex-col">
                         {/* Header */}
@@ -22091,7 +22210,14 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                         {LEAD_STATUS_OPTIONS.map(s => <option key={s} value={s}>{s}</option>)}
                                     </select>
                                 ) : isProvisionalLead ? (
-                                    <StateBadge state="Fresh" small />
+                                    <React.Fragment>
+                                        <StateBadge state="Fresh" small />
+                                        <button
+                                            onClick={openQualifyModal}
+                                            className="px-3 py-1.5 text-xs rounded font-medium bg-blue-600 hover:bg-blue-700 text-white">
+                                            ✓ Qualify Lead
+                                        </button>
+                                    </React.Fragment>
                                 ) : (
                                     <span className="px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-500 border border-gray-200">
                                         No Lead Linked
@@ -22182,6 +22308,191 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                         </div>
                     </div>
                 </div>
+
+                {/* Manual Qualify Modal */}
+                {showQualifyModal && (
+                    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[60] p-4">
+                        <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col">
+                            <div className="flex items-center justify-between px-5 py-4 border-b bg-blue-50 rounded-t-xl">
+                                <div>
+                                    <div className="font-semibold text-gray-800">Manually Qualify Lead</div>
+                                    <div className="text-xs text-gray-500 font-mono mt-0.5">+{phoneClean}</div>
+                                </div>
+                                <button onClick={() => setShowQualifyModal(false)} className="p-1.5 hover:bg-gray-200 rounded text-gray-500">
+                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeWidth="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                </button>
+                            </div>
+                            <form onSubmit={submitQualifyForm} className="overflow-y-auto flex-1 px-5 py-4 space-y-4">
+
+                                {/* Qualification Decision + Team */}
+                                <div className="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label className="block text-xs font-medium text-gray-600 mb-1">Qualification Decision *</label>
+                                        <select value={qualifyForm.qualificationDecision} onChange={e => setQF('qualificationDecision', e.target.value)}
+                                            className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+                                            <option value="Qualified">Qualified</option>
+                                            <option value="Manual Review">Manual Review</option>
+                                            <option value="Astro Session">Astro Session</option>
+                                            <option value="Proposal Pending">Proposal Pending</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-medium text-gray-600 mb-1">Team Assignment *</label>
+                                        <select value={qualifyForm.teamAssignment} onChange={e => setQF('teamAssignment', e.target.value)}
+                                            className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+                                            <option value="SP-H">SP-H (₹5k–₹15k)</option>
+                                            <option value="SP-P">SP-P (₹15k–₹40k)</option>
+                                            <option value="MP-H">MP-H (₹40k–₹1.5L)</option>
+                                            <option value="PSP">PSP (₹1.5L+)</option>
+                                            <option value="LQ-REVIEW">LQ-REVIEW</option>
+                                            <option value="LQ-EXPERT">LQ-EXPERT</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                {/* Core lead fields */}
+                                <div className="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label className="block text-xs font-medium text-gray-600 mb-1">Customer Name *</label>
+                                        <input type="text" value={qualifyForm.customerName} onChange={e => setQF('customerName', e.target.value)}
+                                            placeholder="e.g. Rahul Sharma"
+                                            className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-medium text-gray-600 mb-1">Gemstone *</label>
+                                        <input type="text" value={qualifyForm.gemstone} onChange={e => setQF('gemstone', e.target.value)}
+                                            placeholder="e.g. Blue Sapphire, Emerald"
+                                            className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label className="block text-xs font-medium text-gray-600 mb-1">Carat Weight *</label>
+                                        <input type="text" value={qualifyForm.caratWeight} onChange={e => setQF('caratWeight', e.target.value)}
+                                            placeholder="e.g. 5.25"
+                                            className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-medium text-gray-600 mb-1">Budget (₹ INR) *</label>
+                                        <input type="text" value={qualifyForm.budget} onChange={e => setQF('budget', e.target.value)}
+                                            placeholder="e.g. 25000"
+                                            className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label className="block text-xs font-medium text-gray-600 mb-1">Purpose *</label>
+                                        <select value={qualifyForm.purpose} onChange={e => setQF('purpose', e.target.value)}
+                                            className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+                                            <option value="Astrological">Astrological</option>
+                                            <option value="Jewelry">Jewelry</option>
+                                            <option value="Both (Astrological + Jewelry)">Both (Astro + Jewelry)</option>
+                                            <option value="Investment">Investment</option>
+                                            <option value="Collection">Collection</option>
+                                            <option value="Resale/Business">Resale / Business</option>
+                                            <option value="Not Specified">Not Specified</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-medium text-gray-600 mb-1">Treatment Preference</label>
+                                        <select value={qualifyForm.treatmentPreference} onChange={e => setQF('treatmentPreference', e.target.value)}
+                                            className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+                                            <option value="">— not specified —</option>
+                                            <option value="Unheated">Unheated</option>
+                                            <option value="Heated">Heated</option>
+                                            <option value="Open">Open</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                {/* Jewelry fields — shown when purpose includes Jewelry */}
+                                {(qualifyForm.purpose === 'Jewelry' || qualifyForm.purpose === 'Both (Astrological + Jewelry)') && (
+                                    <div className="border border-blue-100 rounded-lg p-3 bg-blue-50 space-y-3">
+                                        <div className="text-xs font-semibold text-blue-700 uppercase tracking-wide">Jewelry Details</div>
+                                        <div className="grid grid-cols-2 gap-3">
+                                            <div>
+                                                <label className="block text-xs font-medium text-gray-600 mb-1">Jewelry Type</label>
+                                                <select value={qualifyForm.jewelryType} onChange={e => setQF('jewelryType', e.target.value)}
+                                                    className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+                                                    <option value="">— select —</option>
+                                                    <option value="Ring">Ring</option>
+                                                    <option value="Pendant">Pendant</option>
+                                                    <option value="Bracelet">Bracelet</option>
+                                                    <option value="Earrings">Earrings</option>
+                                                    <option value="Necklace">Necklace</option>
+                                                    <option value="N/A">N/A</option>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label className="block text-xs font-medium text-gray-600 mb-1">Metal Preference</label>
+                                                <select value={qualifyForm.metalPreference} onChange={e => setQF('metalPreference', e.target.value)}
+                                                    className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+                                                    <option value="">— select —</option>
+                                                    <option value="Gold">Gold</option>
+                                                    <option value="Silver">Silver</option>
+                                                    <option value="Platinum">Platinum</option>
+                                                    <option value="Panchdhatu">Panchdhatu</option>
+                                                    <option value="N/A">N/A</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        {qualifyForm.metalPreference === 'Gold' && (
+                                            <div className="grid grid-cols-2 gap-3">
+                                                <div>
+                                                    <label className="block text-xs font-medium text-gray-600 mb-1">Gold Purity</label>
+                                                    <select value={qualifyForm.goldPurity} onChange={e => setQF('goldPurity', e.target.value)}
+                                                        className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+                                                        <option value="">— select —</option>
+                                                        <option value="14K">14K</option>
+                                                        <option value="18K">18K</option>
+                                                        <option value="22K">22K</option>
+                                                        <option value="N/A">N/A</option>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                        )}
+                                        <div className="grid grid-cols-2 gap-3">
+                                            <div>
+                                                <label className="block text-xs font-medium text-gray-600 mb-1">Gemstone Budget (₹)</label>
+                                                <input type="text" value={qualifyForm.gemstoneBudget} onChange={e => setQF('gemstoneBudget', e.target.value)}
+                                                    placeholder="Stone only"
+                                                    className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
+                                            </div>
+                                            <div>
+                                                <label className="block text-xs font-medium text-gray-600 mb-1">Jewellery Budget (₹)</label>
+                                                <input type="text" value={qualifyForm.jewelleryBudget} onChange={e => setQF('jewelleryBudget', e.target.value)}
+                                                    placeholder="Setting + making"
+                                                    className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Notes */}
+                                <div>
+                                    <label className="block text-xs font-medium text-gray-600 mb-1">Notes</label>
+                                    <textarea value={qualifyForm.notes} onChange={e => setQF('notes', e.target.value)}
+                                        rows={2} placeholder="Any additional details for the sales team..."
+                                        className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 resize-none" />
+                                </div>
+
+                                <div className="flex justify-end gap-2 pt-1">
+                                    <button type="button" onClick={() => setShowQualifyModal(false)}
+                                        className="px-4 py-2 text-sm border rounded-lg hover:bg-gray-50 text-gray-600">
+                                        Cancel
+                                    </button>
+                                    <button type="submit" disabled={qualifySubmitting}
+                                        className="px-5 py-2 text-sm bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 text-white rounded-lg font-medium">
+                                        {qualifySubmitting ? 'Qualifying...' : 'Qualify Lead'}
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                )}
+                </React.Fragment>
             );
         };
 
@@ -23949,6 +24260,97 @@ def api_update_lead_status():
     except Exception as e:
         logger.error(f"❌ Update lead status error: {e}")
         return jsonify({"error": str(e)}), 500
+
+@app.route('/api/lead/qualify-manual', methods=['POST'])
+def api_qualify_lead_manual():
+    """Manually qualify a lead from the dashboard with full lead form data."""
+    try:
+        payload = request.json
+        phone_raw = (payload.get('phone') or '').strip().lstrip('+')
+        if not phone_raw:
+            return jsonify({"error": "phone required"}), 400
+
+        form = payload.get('form') or {}
+        customer_name = (form.get('customerName') or '').strip()
+        gemstone = (form.get('gemstone') or '').strip()
+        carat_weight = (form.get('caratWeight') or '').strip()
+        budget = (form.get('budget') or '').strip()
+        purpose = (form.get('purpose') or '').strip()
+        qualification_decision = (form.get('qualificationDecision') or 'Qualified').strip()
+        team_assignment = (form.get('teamAssignment') or 'SP-H').strip()
+
+        if not customer_name:
+            return jsonify({"error": "Customer name is required"}), 400
+        if not gemstone:
+            return jsonify({"error": "Gemstone is required"}), 400
+        if not carat_weight:
+            return jsonify({"error": "Carat weight is required"}), 400
+        if not budget:
+            return jsonify({"error": "Budget is required"}), 400
+
+        # Reject if an active lead already exists
+        existing = dashboard_find_lead_for_phone(phone_raw)
+        if existing["has_lead"] and existing["lead_id"]:
+            return jsonify({
+                "error": "Lead already exists — use the status dropdown to update it",
+                "lead_id": existing["lead_id"]
+            }), 409
+
+        history_record = _load_history_record(phone_raw)
+        if not history_record:
+            return jsonify({"error": "No conversation history found for this phone"}), 404
+
+        ticket_id = generate_ticket_id()
+        now_utc = datetime.datetime.now(datetime.timezone.utc).isoformat()
+
+        lead_data: dict = {
+            "Unique Ticket ID": ticket_id,
+            "Qualification Decision": qualification_decision,
+            "Customer Name": customer_name,
+            "Customer Phone": phone_raw,
+            "Gemstone": gemstone,
+            "Carat Weight": carat_weight,
+            "Budget": budget,
+            "Purpose": purpose,
+            "Team Assignment": team_assignment,
+            "Manual Qualification": True,
+            "Manual Qualification Source": "Dashboard",
+            "Manual Qualification Time": now_utc,
+        }
+
+        # Jewelry-specific fields
+        is_jewelry_purpose = purpose in ("Jewelry", "Both (Astrological + Jewelry)")
+        if is_jewelry_purpose:
+            if form.get('jewelryType'):
+                lead_data["Jewelry Type"] = form["jewelryType"]
+            if form.get('metalPreference'):
+                lead_data["Metal Preference"] = form["metalPreference"]
+            if form.get('goldPurity'):
+                lead_data["Gold Purity"] = form["goldPurity"]
+            if form.get('gemstoneBudget'):
+                lead_data["Gemstone Budget"] = form["gemstoneBudget"]
+            if form.get('jewelleryBudget'):
+                lead_data["Jewellery Budget"] = form["jewelleryBudget"]
+        else:
+            lead_data["Jewelry Type"] = "N/A"
+            lead_data["Metal Preference"] = "N/A"
+
+        if form.get('treatmentPreference'):
+            lead_data["Treatment Preference"] = form["treatmentPreference"]
+        if form.get('notes'):
+            lead_data["Notes"] = form["notes"]
+
+        log_lead(phone_raw, lead_data)
+        qualified_leads.add(phone_raw)
+        cancel_ping_cycle(phone_raw)
+        logger.info(f"✅ Manual qualification via dashboard for {phone_raw} (ticket: {ticket_id}, decision: {qualification_decision})")
+
+        return jsonify({"success": True, "lead_id": ticket_id, "message": f"Lead {qualification_decision} successfully"})
+
+    except Exception as e:
+        logger.error(f"❌ Manual qualify error: {e}\n{traceback.format_exc()}")
+        return jsonify({"error": str(e)}), 500
+
 
 @app.route('/api/lead/statuses')
 def api_get_lead_statuses():
