@@ -947,13 +947,21 @@ def detect_support_ticket_intent(text: str) -> bool:
 
 def detect_selling_intent(text: str) -> bool:
     """
-    Detect if customer wants to SELL gemstones to us
+    Detect if customer wants to SELL gemstones to us.
+    Intentionally narrow — catches explicit sell offers without false-positiving
+    on genuine buyers who say "my gemstone requirement" or "I own a ring".
     """
     selling_keywords = [
-        'want to sell', 'wanna sell', 'i own', 'my gemstone',
-        'sell my', 'buy from me', 'purchase from me', 'i am selling'
+        'want to sell', 'wanna sell', 'looking to sell',
+        'sell my', 'selling my', 'sell our', 'selling our',
+        'sell gems', 'sell gemstone', 'sell stones', 'sell stone',
+        'sell ruby', 'sell emerald', 'sell sapphire', 'sell diamond',
+        'buy from me', 'purchase from me',
+        'i am selling', "i'm selling", 'we are selling', "we're selling",
+        'i have gems to sell', 'i have stones to sell',
+        'i have a gemstone to sell', 'i have gemstones to sell',
     ]
-    
+
     text_lower = text.lower()
     return any(keyword in text_lower for keyword in selling_keywords)
 
@@ -971,6 +979,51 @@ def detect_supplier_response(text: str) -> bool:
     
     text_lower = text.lower().strip()
     return any(keyword in text_lower for keyword in supplier_keywords)
+
+
+# Semi-precious stones that have a 0.5ct minimum in our inventory.
+# Precious/Rashi Ratna stones are intentionally excluded — they have no inventory minimum.
+_SEMI_PRECIOUS_STONE_NAMES: frozenset[str] = frozenset([
+    'amethyst', 'citrine', 'topaz', 'yellow topaz', 'blue topaz',
+    'swiss blue topaz', 'sky blue topaz', 'london blue topaz',
+    'aquamarine', 'beruj', 'garnet', 'moonstone', 'peridot',
+    'opal', 'iolite', 'spinel',
+    'turquoise', 'feroza', 'labradorite', 'prehnite', 'carnelian',
+    'sunstone', 'chalcedony', 'chrysoprase', 'malachite',
+    'zircon', 'kunzite', 'morganite', 'rhodolite',
+])
+
+_SEMI_PRECIOUS_MIN_CARAT: float = 0.5
+
+
+def detect_low_carat_semi_precious(text: str, context: list) -> tuple[bool, str | None]:
+    """
+    Returns (True, stone_name) when a semi-precious stone is requested below the 0.5 ct
+    inventory minimum. Returns (False, None) otherwise.
+
+    Checks the current message first; falls back to the last six conversation turns so that
+    a follow-up message like "0.3 carat" (without repeating the stone name) is still caught
+    when the stone is already established in context.
+    """
+    weight_info = extract_weight_info(text)
+    if weight_info['carat'] is None:
+        return False, None
+    if weight_info['carat'] >= _SEMI_PRECIOUS_MIN_CARAT:
+        return False, None
+
+    # Build a combined search string from current message + recent history
+    recent_content = ' '.join(
+        msg['content'].lower()
+        for msg in context[-6:]
+        if isinstance(msg.get('content'), str)
+    )
+    combined = text.lower() + ' ' + recent_content
+
+    for stone in _SEMI_PRECIOUS_STONE_NAMES:
+        if stone in combined:
+            return True, stone.title()
+
+    return False, None
 
 
 def detect_sarcasm(text: str) -> bool:
@@ -6083,6 +6136,34 @@ Bot: "Is this for astrological purposes or jewelry?"
 
 Basra pearl is a precious pearl, not semi precious.
 IMPORTANT: Do NOT mention body weight or calculations to customer. Do not say "Based on your body weight" or explain how you calculated. Just state the recommended carat.
+
+⚠️ SEMI-PRECIOUS STONE — MINIMUM CARAT WEIGHT (0.5 ct):
+Our inventory of semi-precious stones starts at 0.5 carats. We do NOT stock semi-precious gemstones below this weight.
+
+SEMI-PRECIOUS stones this applies to: Amethyst, Citrine, Yellow Topaz, Blue Topaz, Swiss Blue Topaz, Sky Blue Topaz, Aquamarine, Garnet, Moonstone, Peridot, Opal, Iolite, Spinel, Turquoise, and all other non-rashi-ratna stones.
+NOTE: Tourmaline and Tanzanite are NOT subject to this minimum — they are available below 0.5 carats. Do NOT apply this rule to them.
+
+If customer requests weight BELOW 0.5 carats for a semi-precious stone:
+1. Inform them clearly: "We don't carry [stone name] below 0.5 carats."
+2. Immediately ask: "What weight above 0.5 carats are you looking for?"
+3. Continue qualification: budget → use case → name. Do NOT disqualify.
+
+PRECIOUS / RASHI RATNA stones (Blue Sapphire, Ruby, Emerald, Yellow Sapphire, Pearl, Red Coral, Hessonite, Cat's Eye, White Sapphire):
+- No minimum carat restriction from inventory applies. A 0.3ct Ruby is available.
+- Apply ASTROLOGICAL CARAT RANGE VALIDATION (3–12ct) if purpose is astrological. Otherwise proceed normally.
+
+Examples:
+Customer: "I want 0.25 carat Amethyst"
+Bot: "We don't carry Amethyst below 0.5 carats.
+
+What weight above 0.5 carats are you looking for?"
+
+Customer: "0.3 ct Citrine for jewelry"
+Bot: "We don't carry Citrine below 0.5 carats.
+
+What weight are you considering?"
+
+Customer: "0.25 carat Ruby for astro" → Ruby is a PRECIOUS stone — do NOT apply this rule. Apply ASTROLOGICAL CARAT RANGE VALIDATION instead.
 
 ⚠️ ASTROLOGICAL CARAT RANGE VALIDATION — CRITICAL:
 This rule applies whenever a carat weight is determined for an ASTROLOGICAL purpose — regardless of HOW the carat was obtained:
@@ -12932,27 +13013,34 @@ def download_whatsapp_media(media_id: str, download_url: str = None) -> bytes:
         return None
 
 
-def transcribe_audio(audio_bytes: bytes) -> str:
-    """Transcribe audio using OpenAI Whisper"""
+def transcribe_audio(audio_bytes: bytes) -> str | None:
+    """Transcribe audio using OpenAI gpt-4o-mini-transcribe (whisper-1 deprecated April 2025)."""
+    temp_path = _log_path(f"temp_audio_{uuid.uuid4()}.ogg")
     try:
-        temp_path = _log_path(f"temp_audio_{uuid.uuid4()}.ogg")
         with open(temp_path, "wb") as f:
             f.write(audio_bytes)
-        
+
         with open(temp_path, "rb") as f:
-            transcript = client.audio.transcriptions.create(
-                model="whisper-1",
-                file=f
+            response = client.audio.transcriptions.create(
+                model="gpt-4o-mini-transcribe",
+                file=f,
             )
-        
-        os.remove(temp_path)
-        
-        text = transcript.text.strip()
-        logger.info(f"🎤 Transcribed audio: {text[:100]}...")
+
+        # SDK may return an object with .text or a plain string depending on version
+        text = response.text.strip() if hasattr(response, "text") else str(response).strip()
+        if not text:
+            return None
+        logger.info(f"🎤 Transcribed audio ({len(text)} chars): {text[:100]}...")
         return text
     except Exception as e:
         logger.error(f"transcribe_audio() error: {e}\n{traceback.format_exc()}")
         return None
+    finally:
+        try:
+            if os.path.exists(temp_path):
+                os.remove(temp_path)
+        except Exception:
+            pass
 
 
 
@@ -19585,7 +19673,7 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
     # 2. Customer wants to sell - Static decline + immediate disqualification
     if detect_selling_intent(text):
         logger.info(f"💰 SELLING INTENT detected for {phone}: {text[:100]}")
-        selling_response = "Thank you for reaching out.\n\nWe're a gemstone retailer and don't purchase gemstones from individuals.\n\nFor selling gemstones, please reach out to procurement@gempundit.com with your gemstone details and they'll assist you."
+        selling_response = "Thank you for reaching out. We don't purchase gemstones — we're a retail-only store. Wishing you the best!"
         send_whatsapp_text(phone, selling_response)
 
         # Save to conversation history so context is preserved
@@ -19662,11 +19750,25 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
         disqualified_leads[phone] = True
         return
     
-    # 3. Sarcasm detection - Ask for real budget
-    # 3. Sarcasm detection - REMOVED
+    # 3. Semi-precious stone below minimum carat weight (0.5 ct)
+    _low_carat, _low_carat_stone = detect_low_carat_semi_precious(text, context)
+    if _low_carat:
+        _stone_label = _low_carat_stone or "this gemstone"
+        low_carat_reply = (
+            f"We don't carry {_stone_label} below 0.5 carats.\n\n"
+            "What weight above 0.5 carats are you looking for?"
+        )
+        logger.info(f"⚖️ LOW CARAT semi-precious blocked for {phone}: {_stone_label} at {text[:80]}")
+        context.append({"role": "user", "content": text})
+        context.append({"role": "assistant", "content": low_carat_reply})
+        save_history(phone, context)
+        send_whatsapp_text(phone, low_carat_reply)
+        return
+
+    # 4. Sarcasm detection - REMOVED
     # GPT can detect sarcasm naturally and handle appropriately
-    
-    # 4. Weight extraction (ratti/carat) - REMOVED
+
+    # 5. Weight extraction (ratti/carat) - REMOVED
     # GPT can understand "7 ratti" or "5 carat" naturally without regex
     
     # 5. Budget extraction
