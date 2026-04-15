@@ -3476,14 +3476,14 @@ def build_navratna_jewellery_catalog_block() -> str:
 
 # Gold rates per 10 grams (as of Apr 15, 2026) - FOR GEMSTONE JEWELRY
 GOLD_RATES_PER_10G = {
-    "14K": 94767,
-    "18K": 120612,
-    "22K": 145675,
-    "24K": 156640
+    "14K": 94809,
+    "18K": 120666,
+    "22K": 145740,
+    "24K": 156710
 }
 
-# Platinum rate per 10 grams (as of Apr 15, 2026) - FOR GEMSTONE JEWELRY
-PLATINUM_RATE_PER_10G = 74750
+# Platinum rate per 10 grams (as of Apr 16, 2026) - FOR GEMSTONE JEWELRY
+PLATINUM_RATE_PER_10G = 76220
 
 # Silver & Panchdhatu fixed price ranges by jewelry type - FOR GEMSTONE JEWELRY
 SILVER_PANCHDHATU_PRICES = {
@@ -6504,16 +6504,16 @@ Bot: "We specialize in gemstone jewelry. All our jewelry pieces are designed to 
 
 Which gemstone are you interested in setting?"
 
-**GEMSTONE JEWELRY RATES (as of Apr 15, 2026):**
+**GEMSTONE JEWELRY RATES (as of Apr 16, 2026):**
 
-**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY (as of Apr 15, 2026):**
-- 14K Gold: ₹94,767
-- 18K Gold: ₹1,20,612
-- 22K Gold: ₹1,45,675
-- 24K Gold: ₹1,56,640
+**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY (as of Apr 16, 2026):**
+- 14K Gold: ₹94,809
+- 18K Gold: ₹1,20,666
+- 22K Gold: ₹1,45,740
+- 24K Gold: ₹1,56,710
 
 **PLATINUM RATE (per 10 grams):**
-- Platinum: ₹74,750
+- Platinum: ₹76,220
 
 **SILVER & PANCHDHATU PRICE RANGES:**
 - Rings: ₹1,800 - ₹3,500
@@ -6536,10 +6536,10 @@ REMEMBER: We only sell gemstone jewelry. If they ask for plain metal, redirect t
 **Example - Gold Jewelry:**
 User: "How much for a 22K gold ring?"
 Bot: "Our current gold pricing for gemstone jewelry:
-- 14K Gold: ₹94,767 per 10g
-- 18K Gold: ₹1,20,612 per 10g
-- 22K Gold: ₹1,45,675 per 10g
-- 24K Gold: ₹1,56,640 per 10g
+- 14K Gold: ₹94,809 per 10g
+- 18K Gold: ₹1,20,666 per 10g
+- 22K Gold: ₹1,45,740 per 10g
+- 24K Gold: ₹1,56,710 per 10g
 
 Final making and other costing can only be shared by our sales agent.
 
@@ -6547,7 +6547,7 @@ Which gemstone are you looking to set in the ring?"
 
 **Example - Platinum Jewelry:**
 User: "Platinum ring price?"
-Bot: "Our current platinum rate for gemstone jewelry is ₹74,750 per 10g.
+Bot: "Our current platinum rate for gemstone jewelry is ₹76,220 per 10g.
 
 Final making and other costing can only be shared by our sales agent.
 
@@ -8615,6 +8615,7 @@ user_country_codes = {}
 ping_scheduled = {}
 user_business_hours_notified = set()  # Track who has been notified about business hours
 disqualified_leads = {}  # Track disqualified leads for re-engagement
+reengagement_pinged: set = set()  # Phones that have received ≥1 long-term re-engagement ping
 combine_window = 10  # 10 seconds
 combine_max_msgs = 15
 ping_schedule = [3*60, 8*60, 15*60]  # Short-term: 3min, 8min, 15min
@@ -15390,6 +15391,21 @@ def parse_product(html: str, url: str, phone: str = None) -> dict:
         "Please share your contact details and our Padparadscha expert will call you to share the exact price."
     )
 
+    # Detect out-of-stock products — check HTML elements first (button text, badges),
+    # then fall back to visible page text. Runs before price extraction so the caller
+    # receives a clean is_out_of_stock flag regardless of whether a price is shown.
+    _oos_button = soup.find(
+        lambda tag: tag.name in ("button", "span", "div")
+        and re.search(r"sold[\s_-]*out|out[\s_-]*of[\s_-]*stock", tag.get_text(" ", strip=True), re.I)
+    )
+    _oos_text = re.search(
+        r"\b(sold[\s_-]*out|out[\s_-]*of[\s_-]*stock|currently\s+unavailable)\b",
+        page_text, re.I
+    )
+    if _oos_button or _oos_text:
+        out["is_out_of_stock"] = True
+        logger.info(f"🚫 Out-of-stock detected for: {out.get('name', url[:80])}")
+
     if re.search(r"\bcoming\s+soon\b", page_text, re.I):
         out["price"] = "Coming Soon"
         out["is_coming_soon"] = True
@@ -16568,6 +16584,50 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
             if scraped_price and scraped_price != "Call for Price":
                 parts.append(f'   "Budget": "{price_label}"')
             parts.append('   "Notes": "Customer originally selected a sample product (AAA Quality listing)"')
+            return "\n".join(parts)
+
+        # --- OUT OF STOCK HANDLING ---
+        if data.get("is_out_of_stock"):
+            gemstone_name = data.get("gemstone", "this gemstone")
+            parts.append("⚠️ OUT OF STOCK PRODUCT")
+            parts.append("")
+            parts.append("MANDATORY RESPONSE INSTRUCTIONS:")
+            parts.append(
+                f"In your FIRST reply only, say (adapt tone naturally): "
+                f"'This specific {gemstone_name} is currently out of stock. "
+                f"Let me help you find a similar option that meets your needs.'"
+            )
+            parts.append("DO NOT stop after the out-of-stock notice. Immediately continue with the standard qualification flow.")
+            parts.append("DO NOT ask for budget if a price was scraped from the product URL — treat the scraped price as the customer's reference budget.")
+            parts.append("DO NOT split into multiple messages. ONE reply only for the first response.")
+            parts.append("")
+            parts.append("QUALIFICATION FLOW — proceed in this order after the out-of-stock notice:")
+            if product_family == "pair":
+                parts.append("  carat weight per stone → budget → 'Would you like a loose gemstone pair or as earrings?' → name → qualify")
+                parts.append('  Set "Purpose": based on response')
+            elif product_family == "jewellery":
+                _jwl_type = data.get("product_family_label", "Jewellery")
+                parts.append(f"  carat weight → gemstone budget → {_jwl_type} budget → name → qualify")
+                parts.append('  Set "Purpose": "Jewelry"')
+            elif skip_use_case_question:
+                parts.append("  carat weight → budget → name → qualify (do NOT ask use case)")
+            else:
+                parts.append("  carat weight → use case ('Is this for astrological purposes or jewelry?') → budget → name → qualify")
+            scraped_price = data.get("price")
+            currency_symbol = data.get("currency_symbol", "₹")
+            is_per_carat = data.get("is_per_carat_price", False)
+            if scraped_price and scraped_price not in ("Call for Price", "Coming Soon"):
+                price_label = f"{currency_symbol}{scraped_price} {'per carat' if is_per_carat else 'total'}"
+                parts.append("")
+                parts.append(f"REFERENCE BUDGET (from out-of-stock product price): {price_label}")
+                parts.append(f'⚠️ Use this as the customer\'s budget. Set "Budget" in JSON to "{price_label}".')
+            parts.append("")
+            parts.append("IN THE QUALIFICATION JSON, include:")
+            parts.append('   "Out of Stock": true')
+            parts.append(f'   "Original Product": "{data.get("name", "")}"')
+            parts.append('   "Notes": "Customer originally selected an out-of-stock product — redirected to category flow"')
+            # Do NOT early-return — fall through so price/details are still shown below
+            # (we return here to keep context tight, category flow is driven by GPT from the instructions above)
             return "\n".join(parts)
 
         # Handle pricing based on type
@@ -17905,6 +17965,14 @@ When a product shows "Coming Soon" or scraped data indicates "is_coming_soon" OR
 - If YES, also note the product URL and route to LQ-REVIEW team after qualification
 - DO NOT give them options upfront — just ask if they want to speak to an executive
 
+When scraped data indicates "is_out_of_stock" OR image analysis shows "[Out of Stock Product]":
+- In your FIRST reply only: inform the customer this specific product is currently out of stock
+- IMMEDIATELY continue the qualification flow — treat it exactly like a category-browse (no product in hand)
+- DO NOT stop the conversation; DO NOT say "check back later" and end there
+- Collect: carat weight → use case (astrological or jewelry?) → budget → name → qualify
+- If the out-of-stock product had a scraped price, use that price as the customer's reference budget (do NOT ask for budget again)
+- In the qualification JSON include: "Out of Stock": true, "Original Product": "<product name>"
+
 💰 BUDGET-FRIENDLY ALTERNATIVES:
 - If [BUDGET_ALTERNATIVES] is present, use it before suggesting a budget increase.
 - Do not say "not possible" if a relevant alternative block was injected.
@@ -18945,10 +19013,12 @@ def schedule_reengagement_pings(phone):
                     logger.info(f"🚫 Re-engagement ping #{ping_num} cancelled - {phone_copy} reactivated during generation")
                     return
                 
-                # Send ping
+                # Send ping and record that this phone has now been re-engaged.
+                # Any reply from this customer must be handled by a human — bot will not auto-respond.
                 send_whatsapp_text(phone_copy, message)
+                reengagement_pinged.add(phone_copy)
                 logger.info(f"🔄 Sent re-engagement ping #{ping_num} ({delay//3600}hrs) to {phone_copy}")
-                
+
             except Exception as e:
                 logger.error(f"Re-engagement ping error for {phone_copy}: {e}")
         
@@ -19124,6 +19194,8 @@ def schedule_followup_pings(phone):
                         }
 
                         logger.info(f"🔎 MANUAL REVIEW flagged for {phone_copy} - NO RESPONSE TO PINGS")
+                        # Begin long-term re-engagement sequence (2h → 6h → 12h → 24h → 48h)
+                        schedule_reengagement_pings(phone_copy)
                     else:
                         logger.info(f"✅ User {phone_copy} responded before manual review flagging")
                         
@@ -19288,6 +19360,7 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
         last_sent_time.pop(phone, None)
         qualified_leads.discard(phone)
         disqualified_leads.pop(phone, None)
+        reengagement_pinged.discard(phone)
         user_responded_after_ping.discard(phone)
         user_country_codes.pop(phone, None)
         user_business_hours_notified.discard(phone)
@@ -19684,12 +19757,54 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
     # This prevents duplicate greeting entries
     # ============================================================================
     
-    # Check if disqualified customer is responding - RE-ACTIVATE them
+    # Check if disqualified customer is responding
     if phone in disqualified_leads:
-        logger.info(f"🔄 DISQUALIFIED customer {phone} responded! Re-activating...")
-        disqualified_leads.pop(phone, None)
-        qualified_leads.discard(phone)
-        # Customer can now be re-qualified based on new conversation
+        if phone in reengagement_pinged:
+            # Customer replied to a long-term re-engagement ping.
+            # Bot must NOT respond — human agent must handle this reply.
+            # Log as a manual-review reengagement response and mute the bot for this chat.
+            logger.info(f"🔄 REENGAGEMENT REPLY from {phone} — routing to Manual Review (bot silenced)")
+            cancel_ping_cycle(phone)
+            disqualified_leads.pop(phone, None)
+            # Mute so the mute-check at webhook level suppresses all subsequent bot replies
+            phone_clean = phone.strip().lstrip("+")
+            muted_chats[phone_clean] = {
+                "muted_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                "reason": "Reengagement reply — awaiting human response"
+            }
+            _write_mute_flag(
+                phone_clean,
+                muted_chats[phone_clean]["muted_at"],
+                muted_chats[phone_clean]["reason"]
+            )
+            # Log the reengagement reply as a manual review lead so the team can see it
+            context = load_history(phone)
+            country_info_ree = user_country_codes.get(phone, extract_country_code(phone))
+            ree_data = {
+                "Unique Ticket ID": generate_ticket_id(),
+                "Qualification Decision": "Manual Review",
+                "Review Reason": "Customer responded to re-engagement ping — awaiting human reply",
+                "Customer Phone": phone,
+                "User Phone Country": country_info_ree.get("country", "Unknown"),
+                "User Currency": country_info_ree.get("currency_code", "USD"),
+                "Conversation Summary": (
+                    f"Customer re-engaged after long-term re-engagement ping. "
+                    f"Last message: {text[:200]}"
+                ),
+                "Timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            }
+            urls = extract_urls_from_conversation(context)
+            if urls:
+                ree_data["URLs Shared by Customer"] = urls
+            log_lead(phone, ree_data)
+            qualified_leads.add(phone)
+            return  # Do not process further — human takes over
+        else:
+            # Normal disqualified customer re-engagement (not from a reengagement ping)
+            logger.info(f"🔄 DISQUALIFIED customer {phone} responded! Re-activating...")
+            disqualified_leads.pop(phone, None)
+            qualified_leads.discard(phone)
+            # Customer can now be re-qualified based on new conversation
     
     if phone not in user_country_codes:
         country_info = extract_country_code(phone)
@@ -20680,6 +20795,7 @@ def reset_test_phone_state(phone):
     last_sent_time.pop(phone_normalized, None)
     qualified_leads.discard(phone_normalized)
     disqualified_leads.pop(phone_normalized, None)
+    reengagement_pinged.discard(phone_normalized)
     user_responded_after_ping.discard(phone_normalized)
     user_country_codes.pop(phone_normalized, None)
     user_business_hours_notified.discard(phone_normalized)
@@ -25185,6 +25301,7 @@ def _delete_phone_data(phone_raw: str) -> dict:
         last_sent_time.pop(phone_variant, None)
         qualified_leads.discard(phone_variant)
         disqualified_leads.pop(phone_variant, None)
+        reengagement_pinged.discard(phone_variant)
         user_responded_after_ping.discard(phone_variant)
         user_country_codes.pop(phone_variant, None)
         user_business_hours_notified.discard(phone_variant)
