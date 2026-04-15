@@ -8631,6 +8631,11 @@ pending_confirmations = {}  # Track pending gemstone confirmations: {phone: {"ge
 
 muted_chats = {}  # Track chats where bot should not respond (manual takeover)
 
+# Tracks phones where bot already issued ONE irrelevant-content warning.
+# On the next off-topic message the bot will disqualify immediately (1-chance rule).
+# Reset when a lead is logged (any outcome) or phone is deleted.
+issued_bad_query_warning: set = set()
+
 processing_phones = {}  # Track phones actively being processed: {phone: True} - prevents race condition
 # merge_active removed - using merge_threads[phone].is_alive() check instead (more reliable)
 
@@ -13747,6 +13752,10 @@ def log_lead(phone, data):
 
     _invalidate_cached_lead_records()
 
+    # Clear bad-query warning flag — conversation reached a lead outcome
+    issued_bad_query_warning.discard(phone_normalized.lstrip('+'))
+    issued_bad_query_warning.discard(phone_normalized)
+
     # Mirror to Google Sheet (non-blocking, errors suppressed inside)
     lead_type_label = data.get("Qualification Decision", "qualified")
     append_lead_to_gsheet(phone_normalized, data, lead_type_label)
@@ -13802,6 +13811,10 @@ def log_disqualified_lead(phone, data):
         logger.info(f"🚫 Disqualified lead logged to file for {phone}")
 
     _invalidate_cached_lead_records()
+
+    # Clear bad-query warning flag — conversation reached a lead outcome
+    issued_bad_query_warning.discard(phone_normalized.lstrip('+'))
+    issued_bad_query_warning.discard(phone_normalized)
 
     # Mirror to Google Sheet (non-blocking, errors suppressed inside)
     lead_type_label = data.get("Qualification Decision", "disqualified")
@@ -19282,6 +19295,7 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
         pending_confirmations.pop(phone, None)
         conversation_state_db.pop(phone, None)
         ping_scheduled.pop(phone, None)
+        issued_bad_query_warning.discard(phone)
 
         # ================================================================
         # 6. CLEAR FILE-BASED STATE
@@ -19848,7 +19862,7 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
     # GPT can extract names naturally from context without hints
 
     # Business hours info is provided to GPT in the prompt - GPT will handle it naturally
-    
+
     enhanced_text = text  # Initialize enhanced_text
     urls, skus = extract_urls_and_skus(text)
     
@@ -19993,6 +20007,23 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
     # Pass first scraped data for backward compatibility (all data is already in enhanced_text)
     scraped_data_for_call = scraped_data_list[0] if scraped_data_list and not scraped_data_list[0].get("error") else None
 
+    # ── BAD QUERY 2nd-CHANCE ENFORCEMENT ────────────────────────────────────
+    # If this phone already received one irrelevant-content warning, tell GPT
+    # explicitly so it disqualifies on the next off-topic message instead of
+    # giving yet another soft redirect.
+    if phone in issued_bad_query_warning:
+        enhanced_text = (
+            f"[SYSTEM NOTE — BAD QUERY WARNING ALREADY ISSUED]\n"
+            f"This customer was already politely redirected once for sending irrelevant/off-topic content. "
+            f"If the current message is STILL off-topic, unclear, or unrelated to gemstones/jewelry, "
+            f"respond with 'Thank you for your time. Have a great day.' and DISQUALIFY immediately with "
+            f"JSON: {{\"Qualification Decision\": \"Disqualified\", \"Disqualification Reason\": "
+            f"\"Persistent off-topic / irrelevant content after warning\"}}. "
+            f"Do NOT redirect again — disqualify.\n\n"
+            + enhanced_text
+        )
+        logger.info(f"⚠️ Bad query 2nd-chance warning injected for {phone}")
+
     # Extract pending image base64 BEFORE the GPT call so it can be passed as vision input
     current_image_b64 = None
     if phone in pending_images:
@@ -20040,7 +20071,27 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
             logger.error(f"Cleaned (first 300): {cleaned_reply[:300]}")
     else:
         logger.info(f"ℹ️ No JSON blocks found in GPT response")
-        
+
+        # ── BAD QUERY WARNING DETECTION ──────────────────────────────────────
+        # If the bot just issued an irrelevant-content redirect (no JSON = no
+        # lead outcome yet), record that the 1st warning has been given so the
+        # next message triggers immediate disqualification.
+        _reply_lower_bq = cleaned_reply.lower()
+        _bad_query_warning_phrases = [
+            "specialize in gemstones and jewelry",
+            "specialize in gemstones and jewellery",
+            "we only deal in gemstones",
+            "we only specialize in gemstones",
+            "appreciate you reaching out, but we specialize",
+            "appreciate you reaching out but we specialize",
+            "if you have any questions about gemstones",
+        ]
+        _is_bad_query_redirect = any(p in _reply_lower_bq for p in _bad_query_warning_phrases)
+        if _is_bad_query_redirect and phone not in issued_bad_query_warning:
+            issued_bad_query_warning.add(phone)
+            logger.info(f"🚩 Bad query warning #1 issued to {phone} — next irrelevant message = auto-disqualify")
+        # ─────────────────────────────────────────────────────────────────────
+
         # FALLBACK DETECTION: GPT response indicates qualification/disqualification
         # but forgot to include valid JSON.
         reply_lower = cleaned_reply.lower()
@@ -22334,6 +22385,8 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                             <option value="Manual Review">Manual Review</option>
                                             <option value="Astro Session">Astro Session</option>
                                             <option value="Proposal Pending">Proposal Pending</option>
+                                            <option value="Disqualified">Disqualified</option>
+                                            <option value="Closed">Closed</option>
                                         </select>
                                     </div>
                                     <div>
@@ -22497,6 +22550,30 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
         };
 
         // Live Chats Panel Component
+        const CHAT_FILTERS = [
+            { id: 'all',           label: 'All',           icon: '💬', color: 'blue'   },
+            { id: 'muted',         label: 'Muted',         icon: '🔇', color: 'red'    },
+            { id: 'fresh',         label: 'Fresh',         icon: '🌱', color: 'green'  },
+            { id: 'qualified',     label: 'Qualified',     icon: '✅', color: 'emerald'},
+            { id: 'manual_review', label: 'Manual Review', icon: '👀', color: 'orange' },
+            { id: 'astro_session', label: 'Astro Session', icon: '🔮', color: 'purple' },
+            { id: 'disqualified',  label: 'Disqualified',  icon: '✗',  color: 'rose'   },
+            { id: 'closed',        label: 'Closed',        icon: '🔒', color: 'gray'   },
+            { id: 'show_all',      label: 'Show All',      icon: '⊕',  color: 'slate'  },
+        ];
+
+        const FILTER_BADGE_CLASSES = {
+            blue:    'bg-blue-200 text-blue-900',
+            red:     'bg-red-200 text-red-900',
+            green:   'bg-green-200 text-green-900',
+            emerald: 'bg-emerald-200 text-emerald-900',
+            orange:  'bg-orange-200 text-orange-900',
+            purple:  'bg-purple-200 text-purple-900',
+            rose:    'bg-rose-200 text-rose-900',
+            gray:    'bg-gray-300 text-gray-800',
+            slate:   'bg-slate-300 text-slate-800',
+        };
+
         const LiveChatsPanel = () => {
             const [chats, setChats] = useState([]);
             const [loading, setLoading] = useState(true);
@@ -22505,8 +22582,8 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
             const [page, setPage] = useState(1);
             const [totalPages, setTotalPages] = useState(1);
             const [total, setTotal] = useState(0);
-            const [mutedCount, setMutedCount] = useState(0);
-            const [mutedOnly, setMutedOnly] = useState(false);
+            const [counts, setCounts] = useState({});
+            const [chatFilter, setChatFilter] = useState('all');
             const [selectedPhone, setSelectedPhone] = useState(null);
             const [showChat, setShowChat] = useState(false);
 
@@ -22517,7 +22594,7 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                         page: page.toString(),
                         per_page: '20',
                         order: sortOrder,
-                        muted_only: mutedOnly.toString(),
+                        filter: chatFilter,
                     });
                     if (search) params.append('search', search);
 
@@ -22526,17 +22603,17 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                     setChats(data.chats || []);
                     setTotalPages(data.total_pages || 1);
                     setTotal(data.total || 0);
-                    setMutedCount(data.muted_count || 0);
+                    setCounts(data.counts || {});
                 } catch (e) { console.error(e); }
                 setLoading(false);
-            }, [page, sortOrder, search, mutedOnly]);
+            }, [page, sortOrder, search, chatFilter]);
 
             useEffect(() => { fetchChats(); }, [fetchChats]);
             useEffect(() => {
                 const intervalId = setInterval(fetchChats, 30000);
                 return () => clearInterval(intervalId);
             }, [fetchChats]);
-            useEffect(() => { setPage(1); }, [search, mutedOnly]);
+            useEffect(() => { setPage(1); }, [search, chatFilter]);
 
             const handleMuteToggle = async (phone, currentlyMuted) => {
                 try {
@@ -22567,16 +22644,12 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
             return (
                 <div className="flex-1 flex flex-col overflow-hidden">
                     {/* Top Bar */}
-                    <div className="bg-white border-b border-gray-200 px-4 py-3">
-                        <div className="flex items-center justify-between gap-4">
+                    <div className="bg-white border-b border-gray-200 px-4 pt-3 pb-0">
+                        {/* Title + controls row */}
+                        <div className="flex items-center justify-between gap-4 pb-3">
                             <div className="flex items-center gap-3">
                                 <span className="text-lg font-semibold text-gray-800">💬 Live Chats</span>
                                 <span className="text-sm text-gray-400">({total})</span>
-                                {mutedCount > 0 && (
-                                    <span className="px-2 py-0.5 bg-red-100 text-red-700 text-xs rounded font-medium">
-                                        🔇 {mutedCount} muted
-                                    </span>
-                                )}
                             </div>
 
                             <div className="flex items-center gap-3">
@@ -22594,13 +22667,6 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                     />
                                 </div>
 
-                                {/* Muted Only Toggle */}
-                                <button 
-                                    onClick={() => setMutedOnly(!mutedOnly)}
-                                    className={`px-3 py-1.5 text-xs rounded font-medium border ${mutedOnly ? 'bg-red-500 text-white border-red-500' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'}`}>
-                                    {mutedOnly ? '🔇 Muted Only' : 'Show All'}
-                                </button>
-
                                 {/* Sort */}
                                 <select value={sortOrder} onChange={e => setSortOrder(e.target.value)}
                                     className="px-3 py-1.5 border border-gray-200 rounded text-sm bg-white">
@@ -22616,6 +22682,34 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                     </svg>
                                 </button>
                             </div>
+                        </div>
+
+                        {/* Filter Dropdown row */}
+                        <div className="flex items-center gap-3 pb-2.5">
+                            <label className="text-xs font-medium text-gray-500 whitespace-nowrap">Filter by:</label>
+                            <div className="relative">
+                                <select
+                                    value={chatFilter}
+                                    onChange={e => { setChatFilter(e.target.value); setPage(1); }}
+                                    className="appearance-none pl-3 pr-8 py-1.5 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-400 cursor-pointer font-medium text-gray-700 min-w-[200px]">
+                                    {CHAT_FILTERS.map(f => (
+                                        <option key={f.id} value={f.id}>
+                                            {f.icon} {f.label}{counts[f.id] !== undefined ? `  (${counts[f.id]})` : ''}
+                                        </option>
+                                    ))}
+                                </select>
+                                <svg className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeWidth="2" d="M19 9l-7 7-7-7"/>
+                                </svg>
+                            </div>
+                            {/* Active filter badge */}
+                            {counts[chatFilter] !== undefined && (
+                                <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                                    FILTER_BADGE_CLASSES[CHAT_FILTERS.find(f => f.id === chatFilter)?.color || 'blue']
+                                }`}>
+                                    {counts[chatFilter]} chats
+                                </span>
+                            )}
                         </div>
                     </div>
 
@@ -22644,8 +22738,8 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                     <tr><td colSpan={7} className="px-4 py-12 text-center text-gray-400">No active chats found</td></tr>
                                 ) : (
                                     chats.map((chat, idx) => (
-                                        <tr key={chat.phone_clean + idx} 
-                                            className={`table-row cursor-pointer transition ${chat.is_muted ? 'bg-red-50' : ''}`}
+                                        <tr key={chat.phone_clean + idx}
+                                            className={`table-row cursor-pointer transition ${chat.is_muted ? 'bg-red-50' : chat.lead_status === 'Closed' ? 'bg-gray-50 opacity-75' : ''}`}
                                             onClick={() => { setSelectedPhone(chat.phone_clean); setShowChat(true); }}>
                                             <td className="px-4 py-2.5">
                                                 <span className="font-mono text-xs text-gray-700">+{chat.phone_clean}</span>
@@ -22659,8 +22753,12 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                                 </span>
                                             </td>
                                             <td className="px-4 py-2.5">
-                                                {chat.has_lead ? (
-                                                    <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-xs rounded">✓ Lead</span>
+                                                {chat.lead_status === 'Closed' ? (
+                                                    <span className="px-2 py-0.5 bg-gray-200 text-gray-600 text-xs rounded font-medium">✓ Closed</span>
+                                                ) : chat.lead_status === 'Disqualified' ? (
+                                                    <span className="px-2 py-0.5 bg-red-100 text-red-600 text-xs rounded font-medium">✗ Disqualified</span>
+                                                ) : chat.has_lead ? (
+                                                    <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-xs rounded">✓ {chat.lead_status || 'Lead'}</span>
                                                 ) : chat.is_provisional_lead ? (
                                                     <StateBadge state="Fresh" small />
                                                 ) : (
@@ -24340,7 +24438,10 @@ def api_qualify_lead_manual():
         if form.get('notes'):
             lead_data["Notes"] = form["notes"]
 
-        log_lead(phone_raw, lead_data)
+        if qualification_decision == "Disqualified":
+            log_disqualified_lead(phone_raw, lead_data)
+        else:
+            log_lead(phone_raw, lead_data)
         qualified_leads.add(phone_raw)
         cancel_ping_cycle(phone_raw)
         logger.info(f"✅ Manual qualification via dashboard for {phone_raw} (ticket: {ticket_id}, decision: {qualification_decision})")
@@ -24396,12 +24497,16 @@ def api_get_muted_chats():
 
 @app.route('/api/live-chats')
 def api_get_live_chats():
-    """Get only LIVE leads - excludes Closed and Disqualified"""
+    """Get live chats with category filtering."""
     search = request.args.get('search', '').lower()
     sort_order = request.args.get('order', 'desc')
     page = int(request.args.get('page', 1))
     per_page = int(request.args.get('per_page', 20))
-    muted_only = request.args.get('muted_only', 'false').lower() == 'true'
+    # chat_filter: all | muted | fresh | closed | show_all
+    # Legacy muted_only=true maps to filter=muted
+    chat_filter = request.args.get('filter', 'all')
+    if request.args.get('muted_only', 'false').lower() == 'true':
+        chat_filter = 'muted'
     
     try:
         # Load all conversation history rows
@@ -24489,16 +24594,48 @@ def api_get_live_chats():
                 "is_provisional_lead": is_provisional_lead,
             }
 
-            if muted_only and not is_muted:
-                continue
+            # Apply search across all categories
             if search and search not in phone.lower() and search not in last_customer_msg.lower():
                 continue
 
-            if lead_status == "Closed":
-                continue
-
             chats.append(chat_data)
-        
+
+        # Compute per-category counts (over all search-matched chats, before filter)
+        def _status_is(status: str | None, value: str) -> bool:
+            return (status or "").strip() == value
+
+        counts = {
+            "all":           sum(1 for c in chats if c["lead_status"] not in ("Closed", "Disqualified")),
+            "muted":         sum(1 for c in chats if c["is_muted"]),
+            "fresh":         sum(1 for c in chats if c["is_provisional_lead"]),
+            "qualified":     sum(1 for c in chats if _status_is(c["lead_status"], "Qualified")),
+            "manual_review": sum(1 for c in chats if _status_is(c["lead_status"], "Manual Review")),
+            "astro_session": sum(1 for c in chats if _status_is(c["lead_status"], "Astro Session")),
+            "disqualified":  sum(1 for c in chats if _status_is(c["lead_status"], "Disqualified")),
+            "closed":        sum(1 for c in chats if _status_is(c["lead_status"], "Closed")),
+            "show_all":      len(chats),
+        }
+
+        # Apply category filter
+        _STATUS_FILTER_MAP: dict[str, str] = {
+            "qualified":     "Qualified",
+            "manual_review": "Manual Review",
+            "astro_session": "Astro Session",
+            "disqualified":  "Disqualified",
+            "closed":        "Closed",
+        }
+        if chat_filter == 'muted':
+            chats = [c for c in chats if c["is_muted"]]
+        elif chat_filter == 'fresh':
+            chats = [c for c in chats if c["is_provisional_lead"]]
+        elif chat_filter == 'show_all':
+            pass  # include everything
+        elif chat_filter in _STATUS_FILTER_MAP:
+            target_status = _STATUS_FILTER_MAP[chat_filter]
+            chats = [c for c in chats if _status_is(c["lead_status"], target_status)]
+        else:  # 'all' — default: exclude Closed and Disqualified
+            chats = [c for c in chats if c["lead_status"] not in ("Closed", "Disqualified")]
+
         # Sort by last message time
         def sort_key(c):
             t = c.get("last_message_time", "")
@@ -24506,19 +24643,20 @@ def api_get_live_chats():
                 return datetime.datetime.fromisoformat(t.replace('Z', '+00:00'))
             except:
                 return datetime.datetime.min
-        
+
         chats.sort(key=sort_key, reverse=(sort_order == 'desc'))
-        
+
         total = len(chats)
         start, end = (page - 1) * per_page, page * per_page
-        
+
         return jsonify({
             "chats": chats[start:end],
             "total": total,
             "page": page,
             "per_page": per_page,
             "total_pages": (total + per_page - 1) // per_page if total > 0 else 0,
-            "muted_count": sum(1 for c in chats if c["is_muted"])
+            "muted_count": counts["muted"],
+            "counts": counts,
         })
     except Exception as e:
         logger.error(f"❌ Live chats API error: {e}")
@@ -24554,6 +24692,558 @@ def api_get_chat_by_phone(phone):
         })
     except Exception as e:
         return jsonify({"error": str(e), "messages": []}), 500
+
+# ============================================================================
+# ADMIN DELETE PAGE
+# ============================================================================
+
+@app.route('/delete')
+def admin_delete_page():
+    """Admin page — browse all chats, select entries, delete data."""
+    return '''<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GemPundit — Data Cleanup</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 min-h-screen flex flex-col">
+
+<!-- Header -->
+<div class="bg-red-700 text-white px-6 py-4 flex items-center justify-between shadow">
+  <div>
+    <h1 class="text-lg font-bold">🗑️ Data Cleanup</h1>
+    <p class="text-red-200 text-xs mt-0.5">Select entries and delete all associated data — Supabase, leads, history, images, mute flags</p>
+  </div>
+  <a href="/" class="text-red-200 hover:text-white text-sm underline">← Dashboard</a>
+</div>
+
+<!-- Controls -->
+<div class="bg-white border-b px-5 py-3 flex flex-wrap items-center gap-3">
+  <!-- Search -->
+  <div class="relative">
+    <svg class="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+    </svg>
+    <input id="searchInput" type="text" placeholder="Search phone or message…"
+      oninput="onSearchChange()"
+      class="pl-8 pr-3 py-1.5 border border-gray-300 rounded-lg text-sm w-56 focus:outline-none focus:ring-2 focus:ring-red-400" />
+  </div>
+
+  <!-- Filter -->
+  <div class="relative">
+    <select id="filterSelect" onchange="loadChats(1)" class="pl-3 pr-7 py-1.5 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-red-400 min-w-[180px]">
+      <option value="show_all">⊕ Show All</option>
+      <option value="all">💬 All Active</option>
+      <option value="muted">🔇 Muted</option>
+      <option value="fresh">🌱 Fresh</option>
+      <option value="qualified">✅ Qualified</option>
+      <option value="manual_review">👀 Manual Review</option>
+      <option value="astro_session">🔮 Astro Session</option>
+      <option value="disqualified">✗ Disqualified</option>
+      <option value="closed">🔒 Closed</option>
+    </select>
+  </div>
+
+  <!-- Sort -->
+  <select id="sortSelect" onchange="loadChats(1)" class="pl-3 pr-7 py-1.5 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-red-400">
+    <option value="desc">Newest First</option>
+    <option value="asc">Oldest First</option>
+  </select>
+
+  <!-- Refresh -->
+  <button onclick="loadChats(currentPage)" class="p-1.5 border border-gray-300 rounded-lg hover:bg-gray-50">
+    <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+    </svg>
+  </button>
+
+  <div class="flex-1"></div>
+
+  <!-- Selection info + Delete -->
+  <span id="selectionLabel" class="text-sm text-gray-500 hidden"></span>
+  <button id="deleteBtn" onclick="deleteSelected()" disabled
+    class="px-4 py-1.5 bg-red-600 hover:bg-red-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white text-sm rounded-lg font-semibold transition-colors hidden">
+    Delete Selected
+  </button>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="hidden fixed top-4 right-4 z-50 px-4 py-3 rounded-lg shadow-lg text-sm font-medium max-w-sm"></div>
+
+<!-- Table -->
+<div class="flex-1 overflow-auto px-5 py-4">
+  <div class="bg-white rounded-xl shadow overflow-hidden">
+    <table class="w-full text-sm">
+      <thead class="bg-gray-50 border-b sticky top-0">
+        <tr class="text-xs font-semibold text-gray-500 uppercase tracking-wider">
+          <th class="px-4 py-3 w-10">
+            <input type="checkbox" id="selectAll" onchange="toggleSelectAll()" class="rounded border-gray-300 w-4 h-4" />
+          </th>
+          <th class="px-4 py-3 text-left">Phone</th>
+          <th class="px-4 py-3 text-left">Last Active</th>
+          <th class="px-4 py-3 text-left">Msgs</th>
+          <th class="px-4 py-3 text-left">Last Message</th>
+          <th class="px-4 py-3 text-left">Status</th>
+          <th class="px-4 py-3 text-left">Lead</th>
+        </tr>
+      </thead>
+      <tbody id="chatBody" class="divide-y divide-gray-100 bg-white">
+        <tr><td colspan="7" class="px-4 py-10 text-center text-gray-400">Loading…</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pagination -->
+  <div id="pagination" class="flex items-center justify-between mt-3 text-xs text-gray-500"></div>
+</div>
+
+<script>
+let currentPage = 1;
+let totalPages = 1;
+let allChats = [];
+let selected = new Set();
+let searchTimer = null;
+
+function onSearchChange() {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => loadChats(1), 350);
+}
+
+async function loadChats(page) {
+  currentPage = page;
+  const search = document.getElementById('searchInput').value.trim();
+  const filter = document.getElementById('filterSelect').value;
+  const order  = document.getElementById('sortSelect').value;
+  const params = new URLSearchParams({ page, per_page: 25, filter, order });
+  if (search) params.append('search', search);
+
+  document.getElementById('chatBody').innerHTML =
+    '<tr><td colspan="7" class="px-4 py-10 text-center text-gray-400">Loading…</td></tr>';
+
+  try {
+    const res  = await fetch('/api/live-chats?' + params);
+    const data = await res.json();
+    allChats   = data.chats || [];
+    totalPages = data.total_pages || 1;
+    renderTable(allChats);
+    renderPagination(page, totalPages, data.total || 0);
+  } catch(e) { showToast('Failed to load chats: ' + e.message, 'error'); }
+}
+
+function renderTable(chats) {
+  const body = document.getElementById('chatBody');
+  if (!chats.length) {
+    body.innerHTML = '<tr><td colspan="7" class="px-4 py-10 text-center text-gray-400">No chats found</td></tr>';
+    return;
+  }
+  body.innerHTML = chats.map(c => {
+    const checked = selected.has(c.phone_clean) ? 'checked' : '';
+    const rowBg   = c.is_muted ? 'bg-red-50' : c.lead_status === 'Closed' ? 'bg-gray-50 opacity-75' : '';
+    const statusBadge = c.is_muted
+      ? '<span class="px-2 py-0.5 bg-red-100 text-red-700 text-xs rounded">🔇 Muted</span>'
+      : '<span class="px-2 py-0.5 bg-green-100 text-green-700 text-xs rounded">🤖 Active</span>';
+    const leadBadge = leadBadgeHtml(c);
+    const ago = timeAgo(c.last_message_time);
+    return `<tr class="hover:bg-gray-50 cursor-pointer ${rowBg}" onclick="toggleRow('${c.phone_clean}')">
+      <td class="px-4 py-2.5" onclick="event.stopPropagation()">
+        <input type="checkbox" class="row-cb rounded border-gray-300 w-4 h-4" data-phone="${c.phone_clean}"
+          ${checked} onchange="onRowCheck('${c.phone_clean}', this.checked)" />
+      </td>
+      <td class="px-4 py-2.5 font-mono text-xs text-gray-700">+${c.phone_clean}</td>
+      <td class="px-4 py-2.5 text-xs text-gray-500 whitespace-nowrap">${ago}</td>
+      <td class="px-4 py-2.5 text-xs text-gray-500">${c.message_count}</td>
+      <td class="px-4 py-2.5 text-xs text-gray-500 max-w-xs truncate">${escHtml(c.last_customer_msg || '—')}</td>
+      <td class="px-4 py-2.5">${statusBadge}</td>
+      <td class="px-4 py-2.5">${leadBadge}</td>
+    </tr>`;
+  }).join('');
+  updateSelectionUI();
+  syncCheckboxes();
+}
+
+function leadBadgeHtml(c) {
+  const s = c.lead_status || '';
+  if (s === 'Closed')        return '<span class="px-2 py-0.5 bg-gray-200 text-gray-600 text-xs rounded">🔒 Closed</span>';
+  if (s === 'Disqualified')  return '<span class="px-2 py-0.5 bg-red-100 text-red-600 text-xs rounded">✗ Disqualified</span>';
+  if (s === 'Qualified')     return '<span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 text-xs rounded">✅ Qualified</span>';
+  if (s === 'Manual Review') return '<span class="px-2 py-0.5 bg-orange-100 text-orange-700 text-xs rounded">👀 Manual Review</span>';
+  if (s === 'Astro Session') return '<span class="px-2 py-0.5 bg-purple-100 text-purple-700 text-xs rounded">🔮 Astro Session</span>';
+  if (c.has_lead)            return `<span class="px-2 py-0.5 bg-blue-100 text-blue-700 text-xs rounded">✓ ${escHtml(s || 'Lead')}</span>`;
+  if (c.is_provisional_lead) return '<span class="px-2 py-0.5 bg-green-100 text-green-700 text-xs rounded">🌱 Fresh</span>';
+  return '<span class="px-2 py-0.5 bg-gray-100 text-gray-400 text-xs rounded">No Lead</span>';
+}
+
+function renderPagination(page, total, count) {
+  const el = document.getElementById('pagination');
+  el.innerHTML = `
+    <span>${count} total</span>
+    <div class="flex items-center gap-1">
+      <button onclick="loadChats(${page-1})" ${page<=1?'disabled':''} class="px-2 py-1 border rounded hover:bg-gray-50 disabled:opacity-40">←</button>
+      <span class="px-3 py-1 border rounded bg-red-50 text-red-700 font-medium">${page}</span>
+      <button onclick="loadChats(${page+1})" ${page>=total?'disabled':''} class="px-2 py-1 border rounded hover:bg-gray-50 disabled:opacity-40">→</button>
+    </div>`;
+}
+
+function toggleRow(phone) {
+  if (selected.has(phone)) selected.delete(phone); else selected.add(phone);
+  syncCheckboxes();
+  updateSelectionUI();
+}
+
+function onRowCheck(phone, checked) {
+  if (checked) selected.add(phone); else selected.delete(phone);
+  updateSelectionUI();
+}
+
+function toggleSelectAll() {
+  const all = document.getElementById('selectAll').checked;
+  allChats.forEach(c => { if (all) selected.add(c.phone_clean); else selected.delete(c.phone_clean); });
+  syncCheckboxes();
+  updateSelectionUI();
+}
+
+function syncCheckboxes() {
+  document.querySelectorAll('.row-cb').forEach(cb => {
+    cb.checked = selected.has(cb.dataset.phone);
+  });
+  const allOnPage = allChats.every(c => selected.has(c.phone_clean));
+  document.getElementById('selectAll').checked = allChats.length > 0 && allOnPage;
+  document.getElementById('selectAll').indeterminate = !allOnPage && allChats.some(c => selected.has(c.phone_clean));
+}
+
+function updateSelectionUI() {
+  const n = selected.size;
+  const lbl = document.getElementById('selectionLabel');
+  const btn = document.getElementById('deleteBtn');
+  if (n === 0) { lbl.classList.add('hidden'); btn.classList.add('hidden'); btn.disabled = true; }
+  else {
+    lbl.textContent = `${n} selected`;
+    lbl.classList.remove('hidden');
+    btn.textContent = `Delete ${n} entry${n>1?'s':''}`;
+    btn.classList.remove('hidden');
+    btn.disabled = false;
+  }
+}
+
+async function deleteSelected() {
+  if (selected.size === 0) return;
+  const n = selected.size;
+  if (!confirm(`Permanently delete ALL data for ${n} phone number${n>1?'s':''}?\\n\\nThis includes chat history, leads, images, mute flags, and in-memory state.\\n\\nThis cannot be undone.`)) return;
+
+  const btn = document.getElementById('deleteBtn');
+  btn.textContent = 'Deleting…';
+  btn.disabled = true;
+
+  try {
+    const res  = await fetch('/api/admin/delete-phones-batch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phones: [...selected] })
+    });
+    const data = await res.json();
+    if (!res.ok) { showToast(data.error || 'Delete failed', 'error'); btn.disabled = false; btn.textContent = `Delete ${n} entries`; return; }
+
+    const failed = data.results?.filter(r => !r.success) || [];
+    if (failed.length) {
+      showToast(`${data.deleted}/${data.total} deleted. ${failed.length} failed: ${failed.map(f=>f.phone).join(', ')}`, 'error');
+    } else {
+      showToast(`✓ Deleted ${data.deleted} entry${data.deleted>1?'s':''} successfully`, 'success');
+    }
+    selected.clear();
+    await loadChats(currentPage);
+  } catch(e) { showToast('Network error: ' + e.message, 'error'); btn.disabled = false; btn.textContent = `Delete ${n} entries`; }
+}
+
+function timeAgo(iso) {
+  if (!iso) return '—';
+  try {
+    const diff = Date.now() - new Date(iso);
+    const m = Math.floor(diff/60000), h = Math.floor(diff/3600000), d = Math.floor(diff/86400000);
+    if (m < 1) return 'Just now';
+    if (m < 60) return m + 'm ago';
+    if (h < 24) return h + 'h ago';
+    if (d < 7)  return d + 'd ago';
+    return new Date(iso).toLocaleDateString();
+  } catch { return '—'; }
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function showToast(msg, type) {
+  const el = document.getElementById('toast');
+  el.className = `fixed top-4 right-4 z-50 px-4 py-3 rounded-lg shadow-lg text-sm font-medium max-w-sm ${type==='error' ? 'bg-red-600 text-white' : 'bg-green-600 text-white'}`;
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  setTimeout(() => el.classList.add('hidden'), 4000);
+}
+
+// Initial load
+loadChats(1);
+</script>
+</body>
+</html>'''
+
+
+@app.route('/api/admin/delete-preview', methods=['POST'])
+def api_admin_delete_preview():
+    """Preview what data exists for a phone number before deletion."""
+    try:
+        phone_raw = (request.json.get('phone') or '').strip().lstrip('+')
+        if not phone_raw:
+            return jsonify({"error": "phone required"}), 400
+
+        phone_normalized = phone_raw
+        items = []
+        has_data = False
+
+        # Supabase: conversation_history
+        convo_count = 0
+        if supabase:
+            try:
+                for variant in _phone_lookup_variants(phone_raw):
+                    r = supabase.table("conversation_history").select("phone").eq("phone", variant).execute()
+                    if r.data:
+                        convo_count += len(r.data)
+            except Exception:
+                pass
+        else:
+            rec = _load_history_record(phone_raw)
+            convo_count = 1 if rec and rec.get("history") else 0
+        items.append({"label": "Conversation history", "count": convo_count,
+                      "detail": f"{convo_count} record(s)" if convo_count else "none"})
+
+        # Supabase / JSONL: leads
+        lead_count = 0
+        if supabase:
+            try:
+                r = supabase.table("leads").select("id").eq("phone", phone_normalized).execute()
+                lead_count = len(r.data or [])
+                r2 = supabase.table("leads").select("id").eq("phone", '+' + phone_normalized).execute()
+                lead_count += len(r2.data or [])
+            except Exception:
+                pass
+        else:
+            qualified = [l for l in parse_leads_jsonl(LEAD_LOG)
+                         if str(l.get("phone", "")).strip().lstrip('+') == phone_raw]
+            disqualified = [l for l in parse_leads_jsonl(DISQUALIFIED_LEAD_LOG)
+                            if str(l.get("phone", "")).strip().lstrip('+') == phone_raw]
+            lead_count = len(qualified) + len(disqualified)
+        items.append({"label": "Lead records", "count": lead_count,
+                      "detail": f"{lead_count} record(s)" if lead_count else "none"})
+
+        # Images on disk
+        image_count = 0
+        if os.path.exists(IMAGES_DIR):
+            image_count = sum(1 for f in os.listdir(IMAGES_DIR) if f.startswith(f"{phone_raw}_"))
+        items.append({"label": "Customer images", "count": image_count,
+                      "detail": f"{image_count} file(s)" if image_count else "none"})
+
+        # Mute flag
+        mute_exists = _is_muted(phone_raw)
+        items.append({"label": "Mute flag", "count": 1 if mute_exists else 0,
+                      "detail": "present" if mute_exists else "none"})
+
+        # Merge queue file
+        merge_file = get_merge_file_path(phone_normalized)
+        merge_exists = os.path.exists(merge_file)
+        # Also check with + prefix
+        merge_file2 = get_merge_file_path('+' + phone_raw)
+        merge_exists = merge_exists or os.path.exists(merge_file2)
+        items.append({"label": "Pending merge queue", "count": 1 if merge_exists else 0,
+                      "detail": "present" if merge_exists else "none"})
+
+        # In-memory state
+        in_mem_keys = [phone_normalized, '+' + phone_raw]
+        mem_flags = []
+        for k in in_mem_keys:
+            if k in qualified_leads: mem_flags.append("qualified")
+            if k in disqualified_leads: mem_flags.append("disqualified")
+            if k in ping_scheduled: mem_flags.append("ping scheduled")
+        if mem_flags:
+            items.append({"label": "In-memory state", "count": len(mem_flags),
+                          "detail": ", ".join(set(mem_flags))})
+
+        has_data = any(i["count"] > 0 for i in items)
+        return jsonify({"has_data": has_data, "items": items})
+
+    except Exception as e:
+        logger.error(f"❌ Delete preview error: {e}\n{traceback.format_exc()}")
+        return jsonify({"error": str(e)}), 500
+
+
+def _delete_phone_data(phone_raw: str) -> dict:
+    """
+    Core delete logic for a single phone number.
+    Returns {"success": True, "summary": "..."} or raises on unexpected error.
+    """
+    phone_normalized = phone_raw
+    phone_with_plus = '+' + phone_raw
+    summary_parts: list[str] = []
+
+    # 1 — Supabase: leads
+    if supabase:
+        for phone_variant in [phone_normalized, phone_with_plus]:
+            try:
+                r = supabase.table("leads").delete().eq("phone", phone_variant).execute()
+                deleted = len(r.data or [])
+                if deleted:
+                    summary_parts.append(f"{deleted} Supabase lead(s)")
+            except Exception as e:
+                logger.error(f"Supabase leads delete error for {phone_variant}: {e}")
+
+    # 2 — Supabase: conversation_history
+    if supabase:
+        for variant in _phone_lookup_variants(phone_raw):
+            try:
+                r = supabase.table("conversation_history").delete().eq("phone", variant).execute()
+                deleted = len(r.data or [])
+                if deleted:
+                    summary_parts.append(f"{deleted} Supabase conversation(s)")
+            except Exception as e:
+                logger.error(f"Supabase conversation delete error for {variant}: {e}")
+
+    # 3 — Supabase: muted_chats
+    if supabase:
+        for phone_variant in [phone_normalized, phone_with_plus]:
+            try:
+                supabase.table("muted_chats").delete().eq("phone", phone_variant).execute()
+            except Exception as e:
+                logger.error(f"Supabase muted_chats delete error: {e}")
+
+    # 4 — JSONL: leads.jsonl
+    for log_path in [LEAD_LOG, DISQUALIFIED_LEAD_LOG]:
+        try:
+            if os.path.exists(log_path):
+                before = [json.loads(l) for l in open(log_path, encoding="utf-8") if l.strip()]
+                after = [r for r in before
+                         if str(r.get("phone", "")).strip().lstrip('+') != phone_raw]
+                with open(log_path, "w", encoding="utf-8") as f:
+                    for r in after:
+                        f.write(json.dumps(r, ensure_ascii=False) + "\n")
+                removed = len(before) - len(after)
+                if removed:
+                    summary_parts.append(f"{removed} file lead(s)")
+        except Exception as e:
+            logger.error(f"JSONL delete error for {log_path}: {e}")
+
+    # 5 — CSV: history.csv (file-only fallback)
+    if not supabase:
+        try:
+            if os.path.exists(HISTORY_CSV):
+                df = pd.read_csv(HISTORY_CSV, dtype=str)
+                mask = df["phone"].str.strip().str.lstrip('+') != phone_raw
+                removed = int((~mask).sum())
+                df[mask].to_csv(HISTORY_CSV, index=False)
+                if removed:
+                    summary_parts.append(f"{removed} history row(s)")
+        except Exception as e:
+            logger.error(f"History CSV delete error: {e}")
+    else:
+        # Clear history via save_history (writes empty list)
+        save_history(phone_normalized, [])
+        save_history(phone_with_plus, [])
+
+    # 6 — Images on disk
+    img_deleted = 0
+    if os.path.exists(IMAGES_DIR):
+        for filename in list(os.listdir(IMAGES_DIR)):
+            if filename.startswith(f"{phone_raw}_"):
+                try:
+                    os.remove(os.path.join(IMAGES_DIR, filename))
+                    img_deleted += 1
+                except Exception as e:
+                    logger.error(f"Image delete error: {e}")
+    if img_deleted:
+        summary_parts.append(f"{img_deleted} image(s)")
+
+    # 7 — File-based mute flag
+    _delete_mute_flag(phone_raw)
+    _delete_mute_flag(phone_with_plus)
+
+    # 8 — Merge queue files
+    for phone_variant in [phone_normalized, phone_with_plus]:
+        mf = get_merge_file_path(phone_variant)
+        if os.path.exists(mf):
+            try:
+                os.remove(mf)
+            except Exception as e:
+                logger.error(f"Merge file delete error: {e}")
+
+    # 9 — Ping state files
+    for phone_variant in [phone_normalized, phone_with_plus]:
+        clear_ping_scheduled_file(phone_variant)
+
+    # 10 — In-memory state
+    for phone_variant in [phone_normalized, phone_with_plus]:
+        pending_messages.pop(phone_variant, None)
+        last_msg_time.pop(phone_variant, None)
+        merge_threads.pop(phone_variant, None)
+        last_sent_time.pop(phone_variant, None)
+        qualified_leads.discard(phone_variant)
+        disqualified_leads.pop(phone_variant, None)
+        user_responded_after_ping.discard(phone_variant)
+        user_country_codes.pop(phone_variant, None)
+        user_business_hours_notified.discard(phone_variant)
+        processed_media_ids.pop(phone_variant, None)
+        pending_confirmations.pop(phone_variant, None)
+        conversation_state_db.pop(phone_variant, None)
+        ping_scheduled.pop(phone_variant, None)
+        issued_bad_query_warning.discard(phone_variant)
+
+    cancel_ping_cycle(phone_normalized)
+    cancel_ping_cycle(phone_with_plus)
+    _invalidate_cached_lead_records()
+
+    summary = ("Deleted: " + ", ".join(summary_parts) + ".") if summary_parts else "No persistent data found — in-memory state cleared."
+    logger.info(f"🗑️ Admin delete complete for {phone_raw}: {summary}")
+    return {"success": True, "summary": summary}
+
+
+@app.route('/api/admin/delete-phone', methods=['POST'])
+def api_admin_delete_phone():
+    """Delete all data for a single phone number."""
+    try:
+        phone_raw = (request.json.get('phone') or '').strip().lstrip('+')
+        if not phone_raw:
+            return jsonify({"error": "phone required"}), 400
+        result = _delete_phone_data(phone_raw)
+        return jsonify(result)
+    except Exception as e:
+        logger.error(f"❌ Admin delete error: {e}\n{traceback.format_exc()}")
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route('/api/admin/delete-phones-batch', methods=['POST'])
+def api_admin_delete_phones_batch():
+    """Delete all data for a list of phone numbers in one request."""
+    try:
+        phones_raw: list = request.json.get('phones') or []
+        if not phones_raw:
+            return jsonify({"error": "phones list required"}), 400
+
+        results: list[dict] = []
+        for phone in phones_raw:
+            phone_clean = str(phone).strip().lstrip('+')
+            if not phone_clean:
+                continue
+            try:
+                result = _delete_phone_data(phone_clean)
+                results.append({"phone": phone_clean, **result})
+            except Exception as e:
+                results.append({"phone": phone_clean, "success": False, "summary": str(e)})
+
+        deleted = sum(1 for r in results if r.get("success"))
+        logger.info(f"🗑️ Batch delete: {deleted}/{len(results)} phones deleted")
+        return jsonify({"success": True, "deleted": deleted, "total": len(results), "results": results})
+
+    except Exception as e:
+        logger.error(f"❌ Batch delete error: {e}\n{traceback.format_exc()}")
+        return jsonify({"error": str(e)}), 500
+
 
 # ============================================================================
 # END DASHBOARD CODE
