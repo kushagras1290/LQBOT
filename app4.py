@@ -3474,16 +3474,16 @@ def build_navratna_jewellery_catalog_block() -> str:
 # We DO NOT sell plain metal bullion - only gemstone jewelry settings
 # ============================================================================
 
-# Gold rates per 10 grams (as of Apr 13, 2026) - FOR GEMSTONE JEWELRY
+# Gold rates per 10 grams (as of Apr 15, 2026) - FOR GEMSTONE JEWELRY
 GOLD_RATES_PER_10G = {
-    "14K": 92940,
-    "18K": 118287,
-    "22K": 142866,
-    "24K": 153620
+    "14K": 94767,
+    "18K": 120612,
+    "22K": 145675,
+    "24K": 156640
 }
 
-# Platinum rate per 10 grams (as of Apr 13, 2026) - FOR GEMSTONE JEWELRY
-PLATINUM_RATE_PER_10G = 75000
+# Platinum rate per 10 grams (as of Apr 15, 2026) - FOR GEMSTONE JEWELRY
+PLATINUM_RATE_PER_10G = 74750
 
 # Silver & Panchdhatu fixed price ranges by jewelry type - FOR GEMSTONE JEWELRY
 SILVER_PANCHDHATU_PRICES = {
@@ -4117,6 +4117,21 @@ Same gemstone, multiple pieces (bulk): use per-unit vs floor + ₹5,000 total ch
 - Always do per-carat feasibility math before deciding a budget is not workable.
 - When a budget looks non-viable, clarify once before disqualifying.
 - If the customer confirms an impossible budget again, close politely and log the reason.
+
+CRITICAL — WHAT COUNTS AS THE PER-CARAT FLOOR:
+The ONLY figure used as a qualification floor is `min_price_per_carat` from PRODUCT_PRICES.
+"Notes" fields in PRODUCT_PRICES (e.g. "Good quality: ₹3,000–₹6,000/ct", "Starting range: ₹5,000–₹7,000/ct")
+describe quality tiers for CUSTOMER EDUCATION only — they are NOT qualification floors. Never cite them
+to declare a budget "not possible."
+
+Floor check formula: per_carat_budget = customer_budget ÷ carat_weight.
+If per_carat_budget ≥ min_price_per_carat AND total_budget ≥ ₹5,000 → budget is VIABLE → proceed.
+
+When customer signals "max"/"fixed"/"can't go higher" AND budget is viable → QUALIFY IMMEDIATELY, no nudge.
+
+Example (Iolite): min_price_per_carat = ₹500. Customer: 9.5ct, max ₹12,000.
+  per_carat = 12,000 ÷ 9.5 = ₹1,263. ₹1,263 ≥ ₹500 ✓. Total ₹12,000 ≥ ₹5,000 ✓. Customer said "max".
+  → QUALIFY IMMEDIATELY. DO NOT say "9.5ct Iolite at ₹12,000 is not possible." It IS possible.
 """
 
 
@@ -4772,6 +4787,9 @@ SINGLE GEMSTONE (standalone stone purchase, not set in jewellery):
 - FIRST — PER-CARAT FLOOR CHECK: Before applying the ₹5,000 threshold, check if the customer's budget covers the stone's minimum per-carat price (from PRODUCT_PRICES). If not, educate them first.
   - Example: Blue Sapphire floor = ₹3,000/ct. Customer says "₹2,000 for Blue Sapphire" → educate: "Blue Sapphire starts from ₹3,000 per carat. Would you like to adjust your budget?"
   - Example: Amethyst floor = ₹200/ct. Customer says "₹1,500 for 5 carat Amethyst" → ₹300/ct is above floor → viable, check ₹5,000 threshold next.
+  - CRITICAL — FLOOR IS min_price_per_carat ONLY: "Notes" in PRODUCT_PRICES (e.g. "Good quality: ₹3,000–₹6,000/ct") are informational quality-tier descriptions — NOT the per-carat floor. The floor is always and only the `min_price_per_carat` value. Never use notes to declare a budget "not possible."
+  - Calculation: per_carat_budget = customer_budget ÷ carat_weight. If per_carat_budget ≥ min_price_per_carat → floor cleared.
+  - Example: Iolite min_price_per_carat = ₹500. Customer: 9.5ct, max ₹12,000 → ₹1,263/ct ≥ ₹500 ✓ → VIABLE. Customer said "max" → QUALIFY IMMEDIATELY, no nudge. Never say "9.5ct Iolite at ₹12,000 is not possible."
 - Minimum qualifying budget = ₹5,000 for that one stone (after floor check passes).
 - Once you have gemstone + carat/ratti + budget ≥ ₹5,000 → check NUDGE THRESHOLDS first (see BUDGET QUALIFICATION PROTOCOL below). If a nudge applies AND customer has NOT signalled a fixed budget, deliver ONE nudge before asking name. If no nudge applies, or customer signals fixed budget, ask name and qualify immediately.
 - Budget < ₹5,000 but floor cleared → apply ENTRY NUDGE to ₹5,000–₹6,000 (see BUDGET QUALIFICATION PROTOCOL). Do NOT qualify at a budget below ₹5,000. If customer declines entry nudge, disqualify politely.
@@ -5304,6 +5322,32 @@ User: "I collect gemstones"
 Bot: "May I have your name?"
 
 Investment/Collection customers skip body weight calculation and astro consultation.
+
+**SALES / RESALE PURPOSE — When customer says "sales", "resale", "reselling", "business", "to sell", "for my shop", "for my store", "to resell":**
+DO NOT assume they are trying to sell stones TO us. First clarify which direction:
+
+Ask exactly: "Are you looking to buy our gemstones for resale — or are you looking to sell us your stones?"
+
+- If they want to RESELL (buy from GemPundit to sell onward): This is a valid purchase. Continue with normal qualification flow. Accept purpose as "Resale/Business". No astro body-weight calculation needed. Skip jewelry sub-flow. Proceed: carat → budget → name → qualify.
+- If they want to SELL TO US (they have stones they want us to purchase): We do not buy. Reply: "Thank you for reaching out. We don't purchase gemstones — we're a retail-only store. Wishing you the best!" Then DISQUALIFY.
+
+DO NOT ask "Is this for astrological purposes or jewelry?" to a resale buyer — purpose is already known.
+
+**Example — Resale scenario:**
+Bot:      "Is this for astrological purposes or jewelry?"
+Customer: "For sales / business purpose"
+Bot:      "Are you looking to buy our gemstones for resale, or are you looking to sell us your stones?"
+Customer: "I want to resell"
+Bot:      "What carat weight are you looking for?"
+→ Continue normal flow. JSON Purpose: "Resale/Business"
+
+**Example — Sell-to-us scenario:**
+Bot:      "Is this for astrological purposes or jewelry?"
+Customer: "I want to sell my stones"
+Bot:      "Are you looking to buy our gemstones for resale, or are you looking to sell us your stones?"
+Customer: "I have stones, I want to sell them to you"
+Bot:      "Thank you for reaching out. We don't purchase gemstones — we're a retail-only store. Wishing you the best!"
+→ DISQUALIFY. JSON: "Qualification Decision": "Disqualified", "Disqualification Reason": "Seller intent — GemPundit does not purchase stones"
 
 EXAMPLE FLOWS:
 
@@ -6460,16 +6504,16 @@ Bot: "We specialize in gemstone jewelry. All our jewelry pieces are designed to 
 
 Which gemstone are you interested in setting?"
 
-**GEMSTONE JEWELRY RATES (as of Apr 7, 2026):**
+**GEMSTONE JEWELRY RATES (as of Apr 15, 2026):**
 
-**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY (as of Apr 7, 2026):**
-- 14K Gold: ₹92,111
-- 18K Gold: ₹1,17,232
-- 22K Gold: ₹1,41,592
-- 24K Gold: ₹1,52,250
+**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY (as of Apr 15, 2026):**
+- 14K Gold: ₹94,767
+- 18K Gold: ₹1,20,612
+- 22K Gold: ₹1,45,675
+- 24K Gold: ₹1,56,640
 
 **PLATINUM RATE (per 10 grams):**
-- Platinum: ₹72,450
+- Platinum: ₹74,750
 
 **SILVER & PANCHDHATU PRICE RANGES:**
 - Rings: ₹1,800 - ₹3,500
@@ -6492,10 +6536,10 @@ REMEMBER: We only sell gemstone jewelry. If they ask for plain metal, redirect t
 **Example - Gold Jewelry:**
 User: "How much for a 22K gold ring?"
 Bot: "Our current gold pricing for gemstone jewelry:
-- 14K Gold: ₹92,111 per 10g
-- 18K Gold: ₹1,17,232 per 10g
-- 22K Gold: ₹1,41,592 per 10g
-- 24K Gold: ₹1,52,250 per 10g
+- 14K Gold: ₹94,767 per 10g
+- 18K Gold: ₹1,20,612 per 10g
+- 22K Gold: ₹1,45,675 per 10g
+- 24K Gold: ₹1,56,640 per 10g
 
 Final making and other costing can only be shared by our sales agent.
 
@@ -6503,7 +6547,7 @@ Which gemstone are you looking to set in the ring?"
 
 **Example - Platinum Jewelry:**
 User: "Platinum ring price?"
-Bot: "Our current platinum rate for gemstone jewelry is ₹72,450 per 10g.
+Bot: "Our current platinum rate for gemstone jewelry is ₹74,750 per 10g.
 
 Final making and other costing can only be shared by our sales agent.
 
@@ -8586,6 +8630,11 @@ processed_media_ids = {}  # Changed to dict: {phone: set(media_ids)}
 pending_confirmations = {}  # Track pending gemstone confirmations: {phone: {"gemstone": str, "full_analysis": str}}
 
 muted_chats = {}  # Track chats where bot should not respond (manual takeover)
+
+# Tracks phones where bot already issued ONE irrelevant-content warning.
+# On the next off-topic message the bot will disqualify immediately (1-chance rule).
+# Reset when a lead is logged (any outcome) or phone is deleted.
+issued_bad_query_warning: set = set()
 
 processing_phones = {}  # Track phones actively being processed: {phone: True} - prevents race condition
 # merge_active removed - using merge_threads[phone].is_alive() check instead (more reliable)
@@ -13703,6 +13752,10 @@ def log_lead(phone, data):
 
     _invalidate_cached_lead_records()
 
+    # Clear bad-query warning flag — conversation reached a lead outcome
+    issued_bad_query_warning.discard(phone_normalized.lstrip('+'))
+    issued_bad_query_warning.discard(phone_normalized)
+
     # Mirror to Google Sheet (non-blocking, errors suppressed inside)
     lead_type_label = data.get("Qualification Decision", "qualified")
     append_lead_to_gsheet(phone_normalized, data, lead_type_label)
@@ -13758,6 +13811,10 @@ def log_disqualified_lead(phone, data):
         logger.info(f"🚫 Disqualified lead logged to file for {phone}")
 
     _invalidate_cached_lead_records()
+
+    # Clear bad-query warning flag — conversation reached a lead outcome
+    issued_bad_query_warning.discard(phone_normalized.lstrip('+'))
+    issued_bad_query_warning.discard(phone_normalized)
 
     # Mirror to Google Sheet (non-blocking, errors suppressed inside)
     lead_type_label = data.get("Qualification Decision", "disqualified")
@@ -18977,12 +19034,18 @@ def schedule_followup_pings(phone):
                     qualified_leads.add(phone_copy)  # Sync in-memory state
                     return
 
+                # Stop pings if human has taken over (mute = manual takeover)
+                _phone_for_mute = phone_copy.strip().lstrip('+')
+                if _is_muted(_phone_for_mute):
+                    logger.info(f"🔇 Ping #{ping_num} suppressed for {phone_copy} - chat is muted (manual takeover)")
+                    return
+
                 # Check if user responded recently by checking file queue
                 ready, msg_count = check_merge_queue_ready(phone_copy)
                 if msg_count > 0:
                     logger.info(f"⏭ Skipping ping #{ping_num} - user {phone_copy} has pending messages")
                     return
-                
+
                 # Generate ping message
                 context = load_history(phone_copy)
                 message = generate_personalized_ping(phone_copy, context, ping_num)
@@ -19232,6 +19295,7 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
         pending_confirmations.pop(phone, None)
         conversation_state_db.pop(phone, None)
         ping_scheduled.pop(phone, None)
+        issued_bad_query_warning.discard(phone)
 
         # ================================================================
         # 6. CLEAR FILE-BASED STATE
@@ -19798,7 +19862,7 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
     # GPT can extract names naturally from context without hints
 
     # Business hours info is provided to GPT in the prompt - GPT will handle it naturally
-    
+
     enhanced_text = text  # Initialize enhanced_text
     urls, skus = extract_urls_and_skus(text)
     
@@ -19943,6 +20007,23 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
     # Pass first scraped data for backward compatibility (all data is already in enhanced_text)
     scraped_data_for_call = scraped_data_list[0] if scraped_data_list and not scraped_data_list[0].get("error") else None
 
+    # ── BAD QUERY 2nd-CHANCE ENFORCEMENT ────────────────────────────────────
+    # If this phone already received one irrelevant-content warning, tell GPT
+    # explicitly so it disqualifies on the next off-topic message instead of
+    # giving yet another soft redirect.
+    if phone in issued_bad_query_warning:
+        enhanced_text = (
+            f"[SYSTEM NOTE — BAD QUERY WARNING ALREADY ISSUED]\n"
+            f"This customer was already politely redirected once for sending irrelevant/off-topic content. "
+            f"If the current message is STILL off-topic, unclear, or unrelated to gemstones/jewelry, "
+            f"respond with 'Thank you for your time. Have a great day.' and DISQUALIFY immediately with "
+            f"JSON: {{\"Qualification Decision\": \"Disqualified\", \"Disqualification Reason\": "
+            f"\"Persistent off-topic / irrelevant content after warning\"}}. "
+            f"Do NOT redirect again — disqualify.\n\n"
+            + enhanced_text
+        )
+        logger.info(f"⚠️ Bad query 2nd-chance warning injected for {phone}")
+
     # Extract pending image base64 BEFORE the GPT call so it can be passed as vision input
     current_image_b64 = None
     if phone in pending_images:
@@ -19990,7 +20071,27 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
             logger.error(f"Cleaned (first 300): {cleaned_reply[:300]}")
     else:
         logger.info(f"ℹ️ No JSON blocks found in GPT response")
-        
+
+        # ── BAD QUERY WARNING DETECTION ──────────────────────────────────────
+        # If the bot just issued an irrelevant-content redirect (no JSON = no
+        # lead outcome yet), record that the 1st warning has been given so the
+        # next message triggers immediate disqualification.
+        _reply_lower_bq = cleaned_reply.lower()
+        _bad_query_warning_phrases = [
+            "specialize in gemstones and jewelry",
+            "specialize in gemstones and jewellery",
+            "we only deal in gemstones",
+            "we only specialize in gemstones",
+            "appreciate you reaching out, but we specialize",
+            "appreciate you reaching out but we specialize",
+            "if you have any questions about gemstones",
+        ]
+        _is_bad_query_redirect = any(p in _reply_lower_bq for p in _bad_query_warning_phrases)
+        if _is_bad_query_redirect and phone not in issued_bad_query_warning:
+            issued_bad_query_warning.add(phone)
+            logger.info(f"🚩 Bad query warning #1 issued to {phone} — next irrelevant message = auto-disqualify")
+        # ─────────────────────────────────────────────────────────────────────
+
         # FALLBACK DETECTION: GPT response indicates qualification/disqualification
         # but forgot to include valid JSON.
         reply_lower = cleaned_reply.lower()
@@ -21979,6 +22080,24 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
             const [leadId, setLeadId] = useState(null);
             const [currentStatus, setCurrentStatus] = useState('Fresh');
             const [statusUpdating, setStatusUpdating] = useState(false);
+            const [showQualifyModal, setShowQualifyModal] = useState(false);
+            const [qualifySubmitting, setQualifySubmitting] = useState(false);
+            const [qualifyForm, setQualifyForm] = useState({
+                customerName: '',
+                gemstone: '',
+                caratWeight: '',
+                budget: '',
+                purpose: 'Astrological',
+                qualificationDecision: 'Qualified',
+                teamAssignment: 'SP-H',
+                jewelryType: '',
+                metalPreference: '',
+                goldPurity: '',
+                gemstoneBudget: '',
+                jewelleryBudget: '',
+                treatmentPreference: '',
+                notes: '',
+            });
             const chatRef = useRef(null);
 
             const phoneClean = (phone || '').replace(/[^0-9]/g, '');
@@ -22039,6 +22158,56 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                 setStatusUpdating(false);
             };
 
+            const openQualifyModal = () => {
+                setQualifyForm({
+                    customerName: '',
+                    gemstone: '',
+                    caratWeight: '',
+                    budget: '',
+                    purpose: 'Astrological',
+                    qualificationDecision: 'Qualified',
+                    teamAssignment: 'SP-H',
+                    jewelryType: '',
+                    metalPreference: '',
+                    goldPurity: '',
+                    gemstoneBudget: '',
+                    jewelleryBudget: '',
+                    treatmentPreference: '',
+                    notes: '',
+                });
+                setShowQualifyModal(true);
+            };
+
+            const setQF = (field, value) => setQualifyForm(prev => ({ ...prev, [field]: value }));
+
+            const submitQualifyForm = async (e) => {
+                e.preventDefault();
+                if (qualifySubmitting) return;
+                if (!qualifyForm.customerName.trim()) { alert('Customer name is required'); return; }
+                if (!qualifyForm.gemstone.trim()) { alert('Gemstone is required'); return; }
+                if (!qualifyForm.caratWeight.trim()) { alert('Carat weight is required'); return; }
+                if (!qualifyForm.budget.trim()) { alert('Budget is required'); return; }
+                setQualifySubmitting(true);
+                try {
+                    const res = await fetch('/api/lead/qualify-manual', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ phone: phoneClean, form: qualifyForm })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.success) {
+                        setShowQualifyModal(false);
+                        await fetchChat();
+                    } else {
+                        alert(data.error || 'Failed to qualify lead');
+                    }
+                } catch (e) {
+                    console.error(e);
+                    alert('Failed to qualify lead');
+                }
+                setQualifySubmitting(false);
+            };
+
             const sendMessage = async () => {
                 if (!newMessage.trim() || sending) return;
                 setSending(true);
@@ -22067,6 +22236,7 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
             };
 
             return (
+                <React.Fragment>
                 <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
                     <div className="bg-white rounded-lg shadow-2xl w-full max-w-3xl h-[85vh] flex flex-col">
                         {/* Header */}
@@ -22091,7 +22261,14 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                         {LEAD_STATUS_OPTIONS.map(s => <option key={s} value={s}>{s}</option>)}
                                     </select>
                                 ) : isProvisionalLead ? (
-                                    <StateBadge state="Fresh" small />
+                                    <React.Fragment>
+                                        <StateBadge state="Fresh" small />
+                                        <button
+                                            onClick={openQualifyModal}
+                                            className="px-3 py-1.5 text-xs rounded font-medium bg-blue-600 hover:bg-blue-700 text-white">
+                                            ✓ Qualify Lead
+                                        </button>
+                                    </React.Fragment>
                                 ) : (
                                     <span className="px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-500 border border-gray-200">
                                         No Lead Linked
@@ -22182,10 +22359,221 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                         </div>
                     </div>
                 </div>
+
+                {/* Manual Qualify Modal */}
+                {showQualifyModal && (
+                    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[60] p-4">
+                        <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col">
+                            <div className="flex items-center justify-between px-5 py-4 border-b bg-blue-50 rounded-t-xl">
+                                <div>
+                                    <div className="font-semibold text-gray-800">Manually Qualify Lead</div>
+                                    <div className="text-xs text-gray-500 font-mono mt-0.5">+{phoneClean}</div>
+                                </div>
+                                <button onClick={() => setShowQualifyModal(false)} className="p-1.5 hover:bg-gray-200 rounded text-gray-500">
+                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeWidth="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                </button>
+                            </div>
+                            <form onSubmit={submitQualifyForm} className="overflow-y-auto flex-1 px-5 py-4 space-y-4">
+
+                                {/* Qualification Decision + Team */}
+                                <div className="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label className="block text-xs font-medium text-gray-600 mb-1">Qualification Decision *</label>
+                                        <select value={qualifyForm.qualificationDecision} onChange={e => setQF('qualificationDecision', e.target.value)}
+                                            className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+                                            <option value="Qualified">Qualified</option>
+                                            <option value="Manual Review">Manual Review</option>
+                                            <option value="Astro Session">Astro Session</option>
+                                            <option value="Proposal Pending">Proposal Pending</option>
+                                            <option value="Disqualified">Disqualified</option>
+                                            <option value="Closed">Closed</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-medium text-gray-600 mb-1">Team Assignment *</label>
+                                        <select value={qualifyForm.teamAssignment} onChange={e => setQF('teamAssignment', e.target.value)}
+                                            className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+                                            <option value="SP-H">SP-H (₹5k–₹15k)</option>
+                                            <option value="SP-P">SP-P (₹15k–₹40k)</option>
+                                            <option value="MP-H">MP-H (₹40k–₹1.5L)</option>
+                                            <option value="PSP">PSP (₹1.5L+)</option>
+                                            <option value="LQ-REVIEW">LQ-REVIEW</option>
+                                            <option value="LQ-EXPERT">LQ-EXPERT</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                {/* Core lead fields */}
+                                <div className="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label className="block text-xs font-medium text-gray-600 mb-1">Customer Name *</label>
+                                        <input type="text" value={qualifyForm.customerName} onChange={e => setQF('customerName', e.target.value)}
+                                            placeholder="e.g. Rahul Sharma"
+                                            className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-medium text-gray-600 mb-1">Gemstone *</label>
+                                        <input type="text" value={qualifyForm.gemstone} onChange={e => setQF('gemstone', e.target.value)}
+                                            placeholder="e.g. Blue Sapphire, Emerald"
+                                            className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label className="block text-xs font-medium text-gray-600 mb-1">Carat Weight *</label>
+                                        <input type="text" value={qualifyForm.caratWeight} onChange={e => setQF('caratWeight', e.target.value)}
+                                            placeholder="e.g. 5.25"
+                                            className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-medium text-gray-600 mb-1">Budget (₹ INR) *</label>
+                                        <input type="text" value={qualifyForm.budget} onChange={e => setQF('budget', e.target.value)}
+                                            placeholder="e.g. 25000"
+                                            className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label className="block text-xs font-medium text-gray-600 mb-1">Purpose *</label>
+                                        <select value={qualifyForm.purpose} onChange={e => setQF('purpose', e.target.value)}
+                                            className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+                                            <option value="Astrological">Astrological</option>
+                                            <option value="Jewelry">Jewelry</option>
+                                            <option value="Both (Astrological + Jewelry)">Both (Astro + Jewelry)</option>
+                                            <option value="Investment">Investment</option>
+                                            <option value="Collection">Collection</option>
+                                            <option value="Resale/Business">Resale / Business</option>
+                                            <option value="Not Specified">Not Specified</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-medium text-gray-600 mb-1">Treatment Preference</label>
+                                        <select value={qualifyForm.treatmentPreference} onChange={e => setQF('treatmentPreference', e.target.value)}
+                                            className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+                                            <option value="">— not specified —</option>
+                                            <option value="Unheated">Unheated</option>
+                                            <option value="Heated">Heated</option>
+                                            <option value="Open">Open</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                {/* Jewelry fields — shown when purpose includes Jewelry */}
+                                {(qualifyForm.purpose === 'Jewelry' || qualifyForm.purpose === 'Both (Astrological + Jewelry)') && (
+                                    <div className="border border-blue-100 rounded-lg p-3 bg-blue-50 space-y-3">
+                                        <div className="text-xs font-semibold text-blue-700 uppercase tracking-wide">Jewelry Details</div>
+                                        <div className="grid grid-cols-2 gap-3">
+                                            <div>
+                                                <label className="block text-xs font-medium text-gray-600 mb-1">Jewelry Type</label>
+                                                <select value={qualifyForm.jewelryType} onChange={e => setQF('jewelryType', e.target.value)}
+                                                    className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+                                                    <option value="">— select —</option>
+                                                    <option value="Ring">Ring</option>
+                                                    <option value="Pendant">Pendant</option>
+                                                    <option value="Bracelet">Bracelet</option>
+                                                    <option value="Earrings">Earrings</option>
+                                                    <option value="Necklace">Necklace</option>
+                                                    <option value="N/A">N/A</option>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label className="block text-xs font-medium text-gray-600 mb-1">Metal Preference</label>
+                                                <select value={qualifyForm.metalPreference} onChange={e => setQF('metalPreference', e.target.value)}
+                                                    className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+                                                    <option value="">— select —</option>
+                                                    <option value="Gold">Gold</option>
+                                                    <option value="Silver">Silver</option>
+                                                    <option value="Platinum">Platinum</option>
+                                                    <option value="Panchdhatu">Panchdhatu</option>
+                                                    <option value="N/A">N/A</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        {qualifyForm.metalPreference === 'Gold' && (
+                                            <div className="grid grid-cols-2 gap-3">
+                                                <div>
+                                                    <label className="block text-xs font-medium text-gray-600 mb-1">Gold Purity</label>
+                                                    <select value={qualifyForm.goldPurity} onChange={e => setQF('goldPurity', e.target.value)}
+                                                        className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+                                                        <option value="">— select —</option>
+                                                        <option value="14K">14K</option>
+                                                        <option value="18K">18K</option>
+                                                        <option value="22K">22K</option>
+                                                        <option value="N/A">N/A</option>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                        )}
+                                        <div className="grid grid-cols-2 gap-3">
+                                            <div>
+                                                <label className="block text-xs font-medium text-gray-600 mb-1">Gemstone Budget (₹)</label>
+                                                <input type="text" value={qualifyForm.gemstoneBudget} onChange={e => setQF('gemstoneBudget', e.target.value)}
+                                                    placeholder="Stone only"
+                                                    className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
+                                            </div>
+                                            <div>
+                                                <label className="block text-xs font-medium text-gray-600 mb-1">Jewellery Budget (₹)</label>
+                                                <input type="text" value={qualifyForm.jewelleryBudget} onChange={e => setQF('jewelleryBudget', e.target.value)}
+                                                    placeholder="Setting + making"
+                                                    className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Notes */}
+                                <div>
+                                    <label className="block text-xs font-medium text-gray-600 mb-1">Notes</label>
+                                    <textarea value={qualifyForm.notes} onChange={e => setQF('notes', e.target.value)}
+                                        rows={2} placeholder="Any additional details for the sales team..."
+                                        className="w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 resize-none" />
+                                </div>
+
+                                <div className="flex justify-end gap-2 pt-1">
+                                    <button type="button" onClick={() => setShowQualifyModal(false)}
+                                        className="px-4 py-2 text-sm border rounded-lg hover:bg-gray-50 text-gray-600">
+                                        Cancel
+                                    </button>
+                                    <button type="submit" disabled={qualifySubmitting}
+                                        className="px-5 py-2 text-sm bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 text-white rounded-lg font-medium">
+                                        {qualifySubmitting ? 'Qualifying...' : 'Qualify Lead'}
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                )}
+                </React.Fragment>
             );
         };
 
         // Live Chats Panel Component
+        const CHAT_FILTERS = [
+            { id: 'all',           label: 'All',           icon: '💬', color: 'blue'   },
+            { id: 'muted',         label: 'Muted',         icon: '🔇', color: 'red'    },
+            { id: 'fresh',         label: 'Fresh',         icon: '🌱', color: 'green'  },
+            { id: 'qualified',     label: 'Qualified',     icon: '✅', color: 'emerald'},
+            { id: 'manual_review', label: 'Manual Review', icon: '👀', color: 'orange' },
+            { id: 'astro_session', label: 'Astro Session', icon: '🔮', color: 'purple' },
+            { id: 'disqualified',  label: 'Disqualified',  icon: '✗',  color: 'rose'   },
+            { id: 'closed',        label: 'Closed',        icon: '🔒', color: 'gray'   },
+            { id: 'show_all',      label: 'Show All',      icon: '⊕',  color: 'slate'  },
+        ];
+
+        const FILTER_BADGE_CLASSES = {
+            blue:    'bg-blue-200 text-blue-900',
+            red:     'bg-red-200 text-red-900',
+            green:   'bg-green-200 text-green-900',
+            emerald: 'bg-emerald-200 text-emerald-900',
+            orange:  'bg-orange-200 text-orange-900',
+            purple:  'bg-purple-200 text-purple-900',
+            rose:    'bg-rose-200 text-rose-900',
+            gray:    'bg-gray-300 text-gray-800',
+            slate:   'bg-slate-300 text-slate-800',
+        };
+
         const LiveChatsPanel = () => {
             const [chats, setChats] = useState([]);
             const [loading, setLoading] = useState(true);
@@ -22194,8 +22582,8 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
             const [page, setPage] = useState(1);
             const [totalPages, setTotalPages] = useState(1);
             const [total, setTotal] = useState(0);
-            const [mutedCount, setMutedCount] = useState(0);
-            const [mutedOnly, setMutedOnly] = useState(false);
+            const [counts, setCounts] = useState({});
+            const [chatFilter, setChatFilter] = useState('all');
             const [selectedPhone, setSelectedPhone] = useState(null);
             const [showChat, setShowChat] = useState(false);
 
@@ -22206,7 +22594,7 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                         page: page.toString(),
                         per_page: '20',
                         order: sortOrder,
-                        muted_only: mutedOnly.toString(),
+                        filter: chatFilter,
                     });
                     if (search) params.append('search', search);
 
@@ -22215,17 +22603,17 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                     setChats(data.chats || []);
                     setTotalPages(data.total_pages || 1);
                     setTotal(data.total || 0);
-                    setMutedCount(data.muted_count || 0);
+                    setCounts(data.counts || {});
                 } catch (e) { console.error(e); }
                 setLoading(false);
-            }, [page, sortOrder, search, mutedOnly]);
+            }, [page, sortOrder, search, chatFilter]);
 
             useEffect(() => { fetchChats(); }, [fetchChats]);
             useEffect(() => {
                 const intervalId = setInterval(fetchChats, 30000);
                 return () => clearInterval(intervalId);
             }, [fetchChats]);
-            useEffect(() => { setPage(1); }, [search, mutedOnly]);
+            useEffect(() => { setPage(1); }, [search, chatFilter]);
 
             const handleMuteToggle = async (phone, currentlyMuted) => {
                 try {
@@ -22256,16 +22644,12 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
             return (
                 <div className="flex-1 flex flex-col overflow-hidden">
                     {/* Top Bar */}
-                    <div className="bg-white border-b border-gray-200 px-4 py-3">
-                        <div className="flex items-center justify-between gap-4">
+                    <div className="bg-white border-b border-gray-200 px-4 pt-3 pb-0">
+                        {/* Title + controls row */}
+                        <div className="flex items-center justify-between gap-4 pb-3">
                             <div className="flex items-center gap-3">
                                 <span className="text-lg font-semibold text-gray-800">💬 Live Chats</span>
                                 <span className="text-sm text-gray-400">({total})</span>
-                                {mutedCount > 0 && (
-                                    <span className="px-2 py-0.5 bg-red-100 text-red-700 text-xs rounded font-medium">
-                                        🔇 {mutedCount} muted
-                                    </span>
-                                )}
                             </div>
 
                             <div className="flex items-center gap-3">
@@ -22283,13 +22667,6 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                     />
                                 </div>
 
-                                {/* Muted Only Toggle */}
-                                <button 
-                                    onClick={() => setMutedOnly(!mutedOnly)}
-                                    className={`px-3 py-1.5 text-xs rounded font-medium border ${mutedOnly ? 'bg-red-500 text-white border-red-500' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'}`}>
-                                    {mutedOnly ? '🔇 Muted Only' : 'Show All'}
-                                </button>
-
                                 {/* Sort */}
                                 <select value={sortOrder} onChange={e => setSortOrder(e.target.value)}
                                     className="px-3 py-1.5 border border-gray-200 rounded text-sm bg-white">
@@ -22305,6 +22682,34 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                     </svg>
                                 </button>
                             </div>
+                        </div>
+
+                        {/* Filter Dropdown row */}
+                        <div className="flex items-center gap-3 pb-2.5">
+                            <label className="text-xs font-medium text-gray-500 whitespace-nowrap">Filter by:</label>
+                            <div className="relative">
+                                <select
+                                    value={chatFilter}
+                                    onChange={e => { setChatFilter(e.target.value); setPage(1); }}
+                                    className="appearance-none pl-3 pr-8 py-1.5 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-400 cursor-pointer font-medium text-gray-700 min-w-[200px]">
+                                    {CHAT_FILTERS.map(f => (
+                                        <option key={f.id} value={f.id}>
+                                            {f.icon} {f.label}{counts[f.id] !== undefined ? `  (${counts[f.id]})` : ''}
+                                        </option>
+                                    ))}
+                                </select>
+                                <svg className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeWidth="2" d="M19 9l-7 7-7-7"/>
+                                </svg>
+                            </div>
+                            {/* Active filter badge */}
+                            {counts[chatFilter] !== undefined && (
+                                <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                                    FILTER_BADGE_CLASSES[CHAT_FILTERS.find(f => f.id === chatFilter)?.color || 'blue']
+                                }`}>
+                                    {counts[chatFilter]} chats
+                                </span>
+                            )}
                         </div>
                     </div>
 
@@ -22333,8 +22738,8 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                     <tr><td colSpan={7} className="px-4 py-12 text-center text-gray-400">No active chats found</td></tr>
                                 ) : (
                                     chats.map((chat, idx) => (
-                                        <tr key={chat.phone_clean + idx} 
-                                            className={`table-row cursor-pointer transition ${chat.is_muted ? 'bg-red-50' : ''}`}
+                                        <tr key={chat.phone_clean + idx}
+                                            className={`table-row cursor-pointer transition ${chat.is_muted ? 'bg-red-50' : chat.lead_status === 'Closed' ? 'bg-gray-50 opacity-75' : ''}`}
                                             onClick={() => { setSelectedPhone(chat.phone_clean); setShowChat(true); }}>
                                             <td className="px-4 py-2.5">
                                                 <span className="font-mono text-xs text-gray-700">+{chat.phone_clean}</span>
@@ -22348,8 +22753,12 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                                 </span>
                                             </td>
                                             <td className="px-4 py-2.5">
-                                                {chat.has_lead ? (
-                                                    <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-xs rounded">✓ Lead</span>
+                                                {chat.lead_status === 'Closed' ? (
+                                                    <span className="px-2 py-0.5 bg-gray-200 text-gray-600 text-xs rounded font-medium">✓ Closed</span>
+                                                ) : chat.lead_status === 'Disqualified' ? (
+                                                    <span className="px-2 py-0.5 bg-red-100 text-red-600 text-xs rounded font-medium">✗ Disqualified</span>
+                                                ) : chat.has_lead ? (
+                                                    <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-xs rounded">✓ {chat.lead_status || 'Lead'}</span>
                                                 ) : chat.is_provisional_lead ? (
                                                     <StateBadge state="Fresh" small />
                                                 ) : (
@@ -23950,6 +24359,100 @@ def api_update_lead_status():
         logger.error(f"❌ Update lead status error: {e}")
         return jsonify({"error": str(e)}), 500
 
+@app.route('/api/lead/qualify-manual', methods=['POST'])
+def api_qualify_lead_manual():
+    """Manually qualify a lead from the dashboard with full lead form data."""
+    try:
+        payload = request.json
+        phone_raw = (payload.get('phone') or '').strip().lstrip('+')
+        if not phone_raw:
+            return jsonify({"error": "phone required"}), 400
+
+        form = payload.get('form') or {}
+        customer_name = (form.get('customerName') or '').strip()
+        gemstone = (form.get('gemstone') or '').strip()
+        carat_weight = (form.get('caratWeight') or '').strip()
+        budget = (form.get('budget') or '').strip()
+        purpose = (form.get('purpose') or '').strip()
+        qualification_decision = (form.get('qualificationDecision') or 'Qualified').strip()
+        team_assignment = (form.get('teamAssignment') or 'SP-H').strip()
+
+        if not customer_name:
+            return jsonify({"error": "Customer name is required"}), 400
+        if not gemstone:
+            return jsonify({"error": "Gemstone is required"}), 400
+        if not carat_weight:
+            return jsonify({"error": "Carat weight is required"}), 400
+        if not budget:
+            return jsonify({"error": "Budget is required"}), 400
+
+        # Reject if an active lead already exists
+        existing = dashboard_find_lead_for_phone(phone_raw)
+        if existing["has_lead"] and existing["lead_id"]:
+            return jsonify({
+                "error": "Lead already exists — use the status dropdown to update it",
+                "lead_id": existing["lead_id"]
+            }), 409
+
+        history_record = _load_history_record(phone_raw)
+        if not history_record:
+            return jsonify({"error": "No conversation history found for this phone"}), 404
+
+        ticket_id = generate_ticket_id()
+        now_utc = datetime.datetime.now(datetime.timezone.utc).isoformat()
+
+        lead_data: dict = {
+            "Unique Ticket ID": ticket_id,
+            "Qualification Decision": qualification_decision,
+            "Customer Name": customer_name,
+            "Customer Phone": phone_raw,
+            "Gemstone": gemstone,
+            "Carat Weight": carat_weight,
+            "Budget": budget,
+            "Purpose": purpose,
+            "Team Assignment": team_assignment,
+            "Manual Qualification": True,
+            "Manual Qualification Source": "Dashboard",
+            "Manual Qualification Time": now_utc,
+        }
+
+        # Jewelry-specific fields
+        is_jewelry_purpose = purpose in ("Jewelry", "Both (Astrological + Jewelry)")
+        if is_jewelry_purpose:
+            if form.get('jewelryType'):
+                lead_data["Jewelry Type"] = form["jewelryType"]
+            if form.get('metalPreference'):
+                lead_data["Metal Preference"] = form["metalPreference"]
+            if form.get('goldPurity'):
+                lead_data["Gold Purity"] = form["goldPurity"]
+            if form.get('gemstoneBudget'):
+                lead_data["Gemstone Budget"] = form["gemstoneBudget"]
+            if form.get('jewelleryBudget'):
+                lead_data["Jewellery Budget"] = form["jewelleryBudget"]
+        else:
+            lead_data["Jewelry Type"] = "N/A"
+            lead_data["Metal Preference"] = "N/A"
+
+        if form.get('treatmentPreference'):
+            lead_data["Treatment Preference"] = form["treatmentPreference"]
+        if form.get('notes'):
+            lead_data["Notes"] = form["notes"]
+
+        if qualification_decision == "Disqualified":
+            log_disqualified_lead(phone_raw, lead_data)
+        else:
+            log_lead(phone_raw, lead_data)
+        qualified_leads.add(phone_raw)
+        cancel_ping_cycle(phone_raw)
+        logger.info(f"✅ Manual qualification via dashboard for {phone_raw} (ticket: {ticket_id}, decision: {qualification_decision})")
+
+        return jsonify({"success": True, "lead_id": ticket_id, "message": f"Lead {qualification_decision} successfully"})
+
+    except Exception as e:
+        logger.error(f"❌ Manual qualify error: {e}\n{traceback.format_exc()}")
+        return jsonify({"error": str(e)}), 500
+
+
 @app.route('/api/lead/statuses')
 def api_get_lead_statuses():
     """Get list of allowed lead statuses"""
@@ -23994,12 +24497,16 @@ def api_get_muted_chats():
 
 @app.route('/api/live-chats')
 def api_get_live_chats():
-    """Get only LIVE leads - excludes Closed and Disqualified"""
+    """Get live chats with category filtering."""
     search = request.args.get('search', '').lower()
     sort_order = request.args.get('order', 'desc')
     page = int(request.args.get('page', 1))
     per_page = int(request.args.get('per_page', 20))
-    muted_only = request.args.get('muted_only', 'false').lower() == 'true'
+    # chat_filter: all | muted | fresh | closed | show_all
+    # Legacy muted_only=true maps to filter=muted
+    chat_filter = request.args.get('filter', 'all')
+    if request.args.get('muted_only', 'false').lower() == 'true':
+        chat_filter = 'muted'
     
     try:
         # Load all conversation history rows
@@ -24087,16 +24594,48 @@ def api_get_live_chats():
                 "is_provisional_lead": is_provisional_lead,
             }
 
-            if muted_only and not is_muted:
-                continue
+            # Apply search across all categories
             if search and search not in phone.lower() and search not in last_customer_msg.lower():
                 continue
 
-            if lead_status == "Closed":
-                continue
-
             chats.append(chat_data)
-        
+
+        # Compute per-category counts (over all search-matched chats, before filter)
+        def _status_is(status: str | None, value: str) -> bool:
+            return (status or "").strip() == value
+
+        counts = {
+            "all":           sum(1 for c in chats if c["lead_status"] not in ("Closed", "Disqualified")),
+            "muted":         sum(1 for c in chats if c["is_muted"]),
+            "fresh":         sum(1 for c in chats if c["is_provisional_lead"]),
+            "qualified":     sum(1 for c in chats if _status_is(c["lead_status"], "Qualified")),
+            "manual_review": sum(1 for c in chats if _status_is(c["lead_status"], "Manual Review")),
+            "astro_session": sum(1 for c in chats if _status_is(c["lead_status"], "Astro Session")),
+            "disqualified":  sum(1 for c in chats if _status_is(c["lead_status"], "Disqualified")),
+            "closed":        sum(1 for c in chats if _status_is(c["lead_status"], "Closed")),
+            "show_all":      len(chats),
+        }
+
+        # Apply category filter
+        _STATUS_FILTER_MAP: dict[str, str] = {
+            "qualified":     "Qualified",
+            "manual_review": "Manual Review",
+            "astro_session": "Astro Session",
+            "disqualified":  "Disqualified",
+            "closed":        "Closed",
+        }
+        if chat_filter == 'muted':
+            chats = [c for c in chats if c["is_muted"]]
+        elif chat_filter == 'fresh':
+            chats = [c for c in chats if c["is_provisional_lead"]]
+        elif chat_filter == 'show_all':
+            pass  # include everything
+        elif chat_filter in _STATUS_FILTER_MAP:
+            target_status = _STATUS_FILTER_MAP[chat_filter]
+            chats = [c for c in chats if _status_is(c["lead_status"], target_status)]
+        else:  # 'all' — default: exclude Closed and Disqualified
+            chats = [c for c in chats if c["lead_status"] not in ("Closed", "Disqualified")]
+
         # Sort by last message time
         def sort_key(c):
             t = c.get("last_message_time", "")
@@ -24104,19 +24643,20 @@ def api_get_live_chats():
                 return datetime.datetime.fromisoformat(t.replace('Z', '+00:00'))
             except:
                 return datetime.datetime.min
-        
+
         chats.sort(key=sort_key, reverse=(sort_order == 'desc'))
-        
+
         total = len(chats)
         start, end = (page - 1) * per_page, page * per_page
-        
+
         return jsonify({
             "chats": chats[start:end],
             "total": total,
             "page": page,
             "per_page": per_page,
             "total_pages": (total + per_page - 1) // per_page if total > 0 else 0,
-            "muted_count": sum(1 for c in chats if c["is_muted"])
+            "muted_count": counts["muted"],
+            "counts": counts,
         })
     except Exception as e:
         logger.error(f"❌ Live chats API error: {e}")
@@ -24152,6 +24692,558 @@ def api_get_chat_by_phone(phone):
         })
     except Exception as e:
         return jsonify({"error": str(e), "messages": []}), 500
+
+# ============================================================================
+# ADMIN DELETE PAGE
+# ============================================================================
+
+@app.route('/delete')
+def admin_delete_page():
+    """Admin page — browse all chats, select entries, delete data."""
+    return '''<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GemPundit — Data Cleanup</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 min-h-screen flex flex-col">
+
+<!-- Header -->
+<div class="bg-red-700 text-white px-6 py-4 flex items-center justify-between shadow">
+  <div>
+    <h1 class="text-lg font-bold">🗑️ Data Cleanup</h1>
+    <p class="text-red-200 text-xs mt-0.5">Select entries and delete all associated data — Supabase, leads, history, images, mute flags</p>
+  </div>
+  <a href="/" class="text-red-200 hover:text-white text-sm underline">← Dashboard</a>
+</div>
+
+<!-- Controls -->
+<div class="bg-white border-b px-5 py-3 flex flex-wrap items-center gap-3">
+  <!-- Search -->
+  <div class="relative">
+    <svg class="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+    </svg>
+    <input id="searchInput" type="text" placeholder="Search phone or message…"
+      oninput="onSearchChange()"
+      class="pl-8 pr-3 py-1.5 border border-gray-300 rounded-lg text-sm w-56 focus:outline-none focus:ring-2 focus:ring-red-400" />
+  </div>
+
+  <!-- Filter -->
+  <div class="relative">
+    <select id="filterSelect" onchange="loadChats(1)" class="pl-3 pr-7 py-1.5 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-red-400 min-w-[180px]">
+      <option value="show_all">⊕ Show All</option>
+      <option value="all">💬 All Active</option>
+      <option value="muted">🔇 Muted</option>
+      <option value="fresh">🌱 Fresh</option>
+      <option value="qualified">✅ Qualified</option>
+      <option value="manual_review">👀 Manual Review</option>
+      <option value="astro_session">🔮 Astro Session</option>
+      <option value="disqualified">✗ Disqualified</option>
+      <option value="closed">🔒 Closed</option>
+    </select>
+  </div>
+
+  <!-- Sort -->
+  <select id="sortSelect" onchange="loadChats(1)" class="pl-3 pr-7 py-1.5 border border-gray-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-red-400">
+    <option value="desc">Newest First</option>
+    <option value="asc">Oldest First</option>
+  </select>
+
+  <!-- Refresh -->
+  <button onclick="loadChats(currentPage)" class="p-1.5 border border-gray-300 rounded-lg hover:bg-gray-50">
+    <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+    </svg>
+  </button>
+
+  <div class="flex-1"></div>
+
+  <!-- Selection info + Delete -->
+  <span id="selectionLabel" class="text-sm text-gray-500 hidden"></span>
+  <button id="deleteBtn" onclick="deleteSelected()" disabled
+    class="px-4 py-1.5 bg-red-600 hover:bg-red-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white text-sm rounded-lg font-semibold transition-colors hidden">
+    Delete Selected
+  </button>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="hidden fixed top-4 right-4 z-50 px-4 py-3 rounded-lg shadow-lg text-sm font-medium max-w-sm"></div>
+
+<!-- Table -->
+<div class="flex-1 overflow-auto px-5 py-4">
+  <div class="bg-white rounded-xl shadow overflow-hidden">
+    <table class="w-full text-sm">
+      <thead class="bg-gray-50 border-b sticky top-0">
+        <tr class="text-xs font-semibold text-gray-500 uppercase tracking-wider">
+          <th class="px-4 py-3 w-10">
+            <input type="checkbox" id="selectAll" onchange="toggleSelectAll()" class="rounded border-gray-300 w-4 h-4" />
+          </th>
+          <th class="px-4 py-3 text-left">Phone</th>
+          <th class="px-4 py-3 text-left">Last Active</th>
+          <th class="px-4 py-3 text-left">Msgs</th>
+          <th class="px-4 py-3 text-left">Last Message</th>
+          <th class="px-4 py-3 text-left">Status</th>
+          <th class="px-4 py-3 text-left">Lead</th>
+        </tr>
+      </thead>
+      <tbody id="chatBody" class="divide-y divide-gray-100 bg-white">
+        <tr><td colspan="7" class="px-4 py-10 text-center text-gray-400">Loading…</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pagination -->
+  <div id="pagination" class="flex items-center justify-between mt-3 text-xs text-gray-500"></div>
+</div>
+
+<script>
+let currentPage = 1;
+let totalPages = 1;
+let allChats = [];
+let selected = new Set();
+let searchTimer = null;
+
+function onSearchChange() {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => loadChats(1), 350);
+}
+
+async function loadChats(page) {
+  currentPage = page;
+  const search = document.getElementById('searchInput').value.trim();
+  const filter = document.getElementById('filterSelect').value;
+  const order  = document.getElementById('sortSelect').value;
+  const params = new URLSearchParams({ page, per_page: 25, filter, order });
+  if (search) params.append('search', search);
+
+  document.getElementById('chatBody').innerHTML =
+    '<tr><td colspan="7" class="px-4 py-10 text-center text-gray-400">Loading…</td></tr>';
+
+  try {
+    const res  = await fetch('/api/live-chats?' + params);
+    const data = await res.json();
+    allChats   = data.chats || [];
+    totalPages = data.total_pages || 1;
+    renderTable(allChats);
+    renderPagination(page, totalPages, data.total || 0);
+  } catch(e) { showToast('Failed to load chats: ' + e.message, 'error'); }
+}
+
+function renderTable(chats) {
+  const body = document.getElementById('chatBody');
+  if (!chats.length) {
+    body.innerHTML = '<tr><td colspan="7" class="px-4 py-10 text-center text-gray-400">No chats found</td></tr>';
+    return;
+  }
+  body.innerHTML = chats.map(c => {
+    const checked = selected.has(c.phone_clean) ? 'checked' : '';
+    const rowBg   = c.is_muted ? 'bg-red-50' : c.lead_status === 'Closed' ? 'bg-gray-50 opacity-75' : '';
+    const statusBadge = c.is_muted
+      ? '<span class="px-2 py-0.5 bg-red-100 text-red-700 text-xs rounded">🔇 Muted</span>'
+      : '<span class="px-2 py-0.5 bg-green-100 text-green-700 text-xs rounded">🤖 Active</span>';
+    const leadBadge = leadBadgeHtml(c);
+    const ago = timeAgo(c.last_message_time);
+    return `<tr class="hover:bg-gray-50 cursor-pointer ${rowBg}" onclick="toggleRow('${c.phone_clean}')">
+      <td class="px-4 py-2.5" onclick="event.stopPropagation()">
+        <input type="checkbox" class="row-cb rounded border-gray-300 w-4 h-4" data-phone="${c.phone_clean}"
+          ${checked} onchange="onRowCheck('${c.phone_clean}', this.checked)" />
+      </td>
+      <td class="px-4 py-2.5 font-mono text-xs text-gray-700">+${c.phone_clean}</td>
+      <td class="px-4 py-2.5 text-xs text-gray-500 whitespace-nowrap">${ago}</td>
+      <td class="px-4 py-2.5 text-xs text-gray-500">${c.message_count}</td>
+      <td class="px-4 py-2.5 text-xs text-gray-500 max-w-xs truncate">${escHtml(c.last_customer_msg || '—')}</td>
+      <td class="px-4 py-2.5">${statusBadge}</td>
+      <td class="px-4 py-2.5">${leadBadge}</td>
+    </tr>`;
+  }).join('');
+  updateSelectionUI();
+  syncCheckboxes();
+}
+
+function leadBadgeHtml(c) {
+  const s = c.lead_status || '';
+  if (s === 'Closed')        return '<span class="px-2 py-0.5 bg-gray-200 text-gray-600 text-xs rounded">🔒 Closed</span>';
+  if (s === 'Disqualified')  return '<span class="px-2 py-0.5 bg-red-100 text-red-600 text-xs rounded">✗ Disqualified</span>';
+  if (s === 'Qualified')     return '<span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 text-xs rounded">✅ Qualified</span>';
+  if (s === 'Manual Review') return '<span class="px-2 py-0.5 bg-orange-100 text-orange-700 text-xs rounded">👀 Manual Review</span>';
+  if (s === 'Astro Session') return '<span class="px-2 py-0.5 bg-purple-100 text-purple-700 text-xs rounded">🔮 Astro Session</span>';
+  if (c.has_lead)            return `<span class="px-2 py-0.5 bg-blue-100 text-blue-700 text-xs rounded">✓ ${escHtml(s || 'Lead')}</span>`;
+  if (c.is_provisional_lead) return '<span class="px-2 py-0.5 bg-green-100 text-green-700 text-xs rounded">🌱 Fresh</span>';
+  return '<span class="px-2 py-0.5 bg-gray-100 text-gray-400 text-xs rounded">No Lead</span>';
+}
+
+function renderPagination(page, total, count) {
+  const el = document.getElementById('pagination');
+  el.innerHTML = `
+    <span>${count} total</span>
+    <div class="flex items-center gap-1">
+      <button onclick="loadChats(${page-1})" ${page<=1?'disabled':''} class="px-2 py-1 border rounded hover:bg-gray-50 disabled:opacity-40">←</button>
+      <span class="px-3 py-1 border rounded bg-red-50 text-red-700 font-medium">${page}</span>
+      <button onclick="loadChats(${page+1})" ${page>=total?'disabled':''} class="px-2 py-1 border rounded hover:bg-gray-50 disabled:opacity-40">→</button>
+    </div>`;
+}
+
+function toggleRow(phone) {
+  if (selected.has(phone)) selected.delete(phone); else selected.add(phone);
+  syncCheckboxes();
+  updateSelectionUI();
+}
+
+function onRowCheck(phone, checked) {
+  if (checked) selected.add(phone); else selected.delete(phone);
+  updateSelectionUI();
+}
+
+function toggleSelectAll() {
+  const all = document.getElementById('selectAll').checked;
+  allChats.forEach(c => { if (all) selected.add(c.phone_clean); else selected.delete(c.phone_clean); });
+  syncCheckboxes();
+  updateSelectionUI();
+}
+
+function syncCheckboxes() {
+  document.querySelectorAll('.row-cb').forEach(cb => {
+    cb.checked = selected.has(cb.dataset.phone);
+  });
+  const allOnPage = allChats.every(c => selected.has(c.phone_clean));
+  document.getElementById('selectAll').checked = allChats.length > 0 && allOnPage;
+  document.getElementById('selectAll').indeterminate = !allOnPage && allChats.some(c => selected.has(c.phone_clean));
+}
+
+function updateSelectionUI() {
+  const n = selected.size;
+  const lbl = document.getElementById('selectionLabel');
+  const btn = document.getElementById('deleteBtn');
+  if (n === 0) { lbl.classList.add('hidden'); btn.classList.add('hidden'); btn.disabled = true; }
+  else {
+    lbl.textContent = `${n} selected`;
+    lbl.classList.remove('hidden');
+    btn.textContent = `Delete ${n} entry${n>1?'s':''}`;
+    btn.classList.remove('hidden');
+    btn.disabled = false;
+  }
+}
+
+async function deleteSelected() {
+  if (selected.size === 0) return;
+  const n = selected.size;
+  if (!confirm(`Permanently delete ALL data for ${n} phone number${n>1?'s':''}?\\n\\nThis includes chat history, leads, images, mute flags, and in-memory state.\\n\\nThis cannot be undone.`)) return;
+
+  const btn = document.getElementById('deleteBtn');
+  btn.textContent = 'Deleting…';
+  btn.disabled = true;
+
+  try {
+    const res  = await fetch('/api/admin/delete-phones-batch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phones: [...selected] })
+    });
+    const data = await res.json();
+    if (!res.ok) { showToast(data.error || 'Delete failed', 'error'); btn.disabled = false; btn.textContent = `Delete ${n} entries`; return; }
+
+    const failed = data.results?.filter(r => !r.success) || [];
+    if (failed.length) {
+      showToast(`${data.deleted}/${data.total} deleted. ${failed.length} failed: ${failed.map(f=>f.phone).join(', ')}`, 'error');
+    } else {
+      showToast(`✓ Deleted ${data.deleted} entry${data.deleted>1?'s':''} successfully`, 'success');
+    }
+    selected.clear();
+    await loadChats(currentPage);
+  } catch(e) { showToast('Network error: ' + e.message, 'error'); btn.disabled = false; btn.textContent = `Delete ${n} entries`; }
+}
+
+function timeAgo(iso) {
+  if (!iso) return '—';
+  try {
+    const diff = Date.now() - new Date(iso);
+    const m = Math.floor(diff/60000), h = Math.floor(diff/3600000), d = Math.floor(diff/86400000);
+    if (m < 1) return 'Just now';
+    if (m < 60) return m + 'm ago';
+    if (h < 24) return h + 'h ago';
+    if (d < 7)  return d + 'd ago';
+    return new Date(iso).toLocaleDateString();
+  } catch { return '—'; }
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function showToast(msg, type) {
+  const el = document.getElementById('toast');
+  el.className = `fixed top-4 right-4 z-50 px-4 py-3 rounded-lg shadow-lg text-sm font-medium max-w-sm ${type==='error' ? 'bg-red-600 text-white' : 'bg-green-600 text-white'}`;
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  setTimeout(() => el.classList.add('hidden'), 4000);
+}
+
+// Initial load
+loadChats(1);
+</script>
+</body>
+</html>'''
+
+
+@app.route('/api/admin/delete-preview', methods=['POST'])
+def api_admin_delete_preview():
+    """Preview what data exists for a phone number before deletion."""
+    try:
+        phone_raw = (request.json.get('phone') or '').strip().lstrip('+')
+        if not phone_raw:
+            return jsonify({"error": "phone required"}), 400
+
+        phone_normalized = phone_raw
+        items = []
+        has_data = False
+
+        # Supabase: conversation_history
+        convo_count = 0
+        if supabase:
+            try:
+                for variant in _phone_lookup_variants(phone_raw):
+                    r = supabase.table("conversation_history").select("phone").eq("phone", variant).execute()
+                    if r.data:
+                        convo_count += len(r.data)
+            except Exception:
+                pass
+        else:
+            rec = _load_history_record(phone_raw)
+            convo_count = 1 if rec and rec.get("history") else 0
+        items.append({"label": "Conversation history", "count": convo_count,
+                      "detail": f"{convo_count} record(s)" if convo_count else "none"})
+
+        # Supabase / JSONL: leads
+        lead_count = 0
+        if supabase:
+            try:
+                r = supabase.table("leads").select("id").eq("phone", phone_normalized).execute()
+                lead_count = len(r.data or [])
+                r2 = supabase.table("leads").select("id").eq("phone", '+' + phone_normalized).execute()
+                lead_count += len(r2.data or [])
+            except Exception:
+                pass
+        else:
+            qualified = [l for l in parse_leads_jsonl(LEAD_LOG)
+                         if str(l.get("phone", "")).strip().lstrip('+') == phone_raw]
+            disqualified = [l for l in parse_leads_jsonl(DISQUALIFIED_LEAD_LOG)
+                            if str(l.get("phone", "")).strip().lstrip('+') == phone_raw]
+            lead_count = len(qualified) + len(disqualified)
+        items.append({"label": "Lead records", "count": lead_count,
+                      "detail": f"{lead_count} record(s)" if lead_count else "none"})
+
+        # Images on disk
+        image_count = 0
+        if os.path.exists(IMAGES_DIR):
+            image_count = sum(1 for f in os.listdir(IMAGES_DIR) if f.startswith(f"{phone_raw}_"))
+        items.append({"label": "Customer images", "count": image_count,
+                      "detail": f"{image_count} file(s)" if image_count else "none"})
+
+        # Mute flag
+        mute_exists = _is_muted(phone_raw)
+        items.append({"label": "Mute flag", "count": 1 if mute_exists else 0,
+                      "detail": "present" if mute_exists else "none"})
+
+        # Merge queue file
+        merge_file = get_merge_file_path(phone_normalized)
+        merge_exists = os.path.exists(merge_file)
+        # Also check with + prefix
+        merge_file2 = get_merge_file_path('+' + phone_raw)
+        merge_exists = merge_exists or os.path.exists(merge_file2)
+        items.append({"label": "Pending merge queue", "count": 1 if merge_exists else 0,
+                      "detail": "present" if merge_exists else "none"})
+
+        # In-memory state
+        in_mem_keys = [phone_normalized, '+' + phone_raw]
+        mem_flags = []
+        for k in in_mem_keys:
+            if k in qualified_leads: mem_flags.append("qualified")
+            if k in disqualified_leads: mem_flags.append("disqualified")
+            if k in ping_scheduled: mem_flags.append("ping scheduled")
+        if mem_flags:
+            items.append({"label": "In-memory state", "count": len(mem_flags),
+                          "detail": ", ".join(set(mem_flags))})
+
+        has_data = any(i["count"] > 0 for i in items)
+        return jsonify({"has_data": has_data, "items": items})
+
+    except Exception as e:
+        logger.error(f"❌ Delete preview error: {e}\n{traceback.format_exc()}")
+        return jsonify({"error": str(e)}), 500
+
+
+def _delete_phone_data(phone_raw: str) -> dict:
+    """
+    Core delete logic for a single phone number.
+    Returns {"success": True, "summary": "..."} or raises on unexpected error.
+    """
+    phone_normalized = phone_raw
+    phone_with_plus = '+' + phone_raw
+    summary_parts: list[str] = []
+
+    # 1 — Supabase: leads
+    if supabase:
+        for phone_variant in [phone_normalized, phone_with_plus]:
+            try:
+                r = supabase.table("leads").delete().eq("phone", phone_variant).execute()
+                deleted = len(r.data or [])
+                if deleted:
+                    summary_parts.append(f"{deleted} Supabase lead(s)")
+            except Exception as e:
+                logger.error(f"Supabase leads delete error for {phone_variant}: {e}")
+
+    # 2 — Supabase: conversation_history
+    if supabase:
+        for variant in _phone_lookup_variants(phone_raw):
+            try:
+                r = supabase.table("conversation_history").delete().eq("phone", variant).execute()
+                deleted = len(r.data or [])
+                if deleted:
+                    summary_parts.append(f"{deleted} Supabase conversation(s)")
+            except Exception as e:
+                logger.error(f"Supabase conversation delete error for {variant}: {e}")
+
+    # 3 — Supabase: muted_chats
+    if supabase:
+        for phone_variant in [phone_normalized, phone_with_plus]:
+            try:
+                supabase.table("muted_chats").delete().eq("phone", phone_variant).execute()
+            except Exception as e:
+                logger.error(f"Supabase muted_chats delete error: {e}")
+
+    # 4 — JSONL: leads.jsonl
+    for log_path in [LEAD_LOG, DISQUALIFIED_LEAD_LOG]:
+        try:
+            if os.path.exists(log_path):
+                before = [json.loads(l) for l in open(log_path, encoding="utf-8") if l.strip()]
+                after = [r for r in before
+                         if str(r.get("phone", "")).strip().lstrip('+') != phone_raw]
+                with open(log_path, "w", encoding="utf-8") as f:
+                    for r in after:
+                        f.write(json.dumps(r, ensure_ascii=False) + "\n")
+                removed = len(before) - len(after)
+                if removed:
+                    summary_parts.append(f"{removed} file lead(s)")
+        except Exception as e:
+            logger.error(f"JSONL delete error for {log_path}: {e}")
+
+    # 5 — CSV: history.csv (file-only fallback)
+    if not supabase:
+        try:
+            if os.path.exists(HISTORY_CSV):
+                df = pd.read_csv(HISTORY_CSV, dtype=str)
+                mask = df["phone"].str.strip().str.lstrip('+') != phone_raw
+                removed = int((~mask).sum())
+                df[mask].to_csv(HISTORY_CSV, index=False)
+                if removed:
+                    summary_parts.append(f"{removed} history row(s)")
+        except Exception as e:
+            logger.error(f"History CSV delete error: {e}")
+    else:
+        # Clear history via save_history (writes empty list)
+        save_history(phone_normalized, [])
+        save_history(phone_with_plus, [])
+
+    # 6 — Images on disk
+    img_deleted = 0
+    if os.path.exists(IMAGES_DIR):
+        for filename in list(os.listdir(IMAGES_DIR)):
+            if filename.startswith(f"{phone_raw}_"):
+                try:
+                    os.remove(os.path.join(IMAGES_DIR, filename))
+                    img_deleted += 1
+                except Exception as e:
+                    logger.error(f"Image delete error: {e}")
+    if img_deleted:
+        summary_parts.append(f"{img_deleted} image(s)")
+
+    # 7 — File-based mute flag
+    _delete_mute_flag(phone_raw)
+    _delete_mute_flag(phone_with_plus)
+
+    # 8 — Merge queue files
+    for phone_variant in [phone_normalized, phone_with_plus]:
+        mf = get_merge_file_path(phone_variant)
+        if os.path.exists(mf):
+            try:
+                os.remove(mf)
+            except Exception as e:
+                logger.error(f"Merge file delete error: {e}")
+
+    # 9 — Ping state files
+    for phone_variant in [phone_normalized, phone_with_plus]:
+        clear_ping_scheduled_file(phone_variant)
+
+    # 10 — In-memory state
+    for phone_variant in [phone_normalized, phone_with_plus]:
+        pending_messages.pop(phone_variant, None)
+        last_msg_time.pop(phone_variant, None)
+        merge_threads.pop(phone_variant, None)
+        last_sent_time.pop(phone_variant, None)
+        qualified_leads.discard(phone_variant)
+        disqualified_leads.pop(phone_variant, None)
+        user_responded_after_ping.discard(phone_variant)
+        user_country_codes.pop(phone_variant, None)
+        user_business_hours_notified.discard(phone_variant)
+        processed_media_ids.pop(phone_variant, None)
+        pending_confirmations.pop(phone_variant, None)
+        conversation_state_db.pop(phone_variant, None)
+        ping_scheduled.pop(phone_variant, None)
+        issued_bad_query_warning.discard(phone_variant)
+
+    cancel_ping_cycle(phone_normalized)
+    cancel_ping_cycle(phone_with_plus)
+    _invalidate_cached_lead_records()
+
+    summary = ("Deleted: " + ", ".join(summary_parts) + ".") if summary_parts else "No persistent data found — in-memory state cleared."
+    logger.info(f"🗑️ Admin delete complete for {phone_raw}: {summary}")
+    return {"success": True, "summary": summary}
+
+
+@app.route('/api/admin/delete-phone', methods=['POST'])
+def api_admin_delete_phone():
+    """Delete all data for a single phone number."""
+    try:
+        phone_raw = (request.json.get('phone') or '').strip().lstrip('+')
+        if not phone_raw:
+            return jsonify({"error": "phone required"}), 400
+        result = _delete_phone_data(phone_raw)
+        return jsonify(result)
+    except Exception as e:
+        logger.error(f"❌ Admin delete error: {e}\n{traceback.format_exc()}")
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route('/api/admin/delete-phones-batch', methods=['POST'])
+def api_admin_delete_phones_batch():
+    """Delete all data for a list of phone numbers in one request."""
+    try:
+        phones_raw: list = request.json.get('phones') or []
+        if not phones_raw:
+            return jsonify({"error": "phones list required"}), 400
+
+        results: list[dict] = []
+        for phone in phones_raw:
+            phone_clean = str(phone).strip().lstrip('+')
+            if not phone_clean:
+                continue
+            try:
+                result = _delete_phone_data(phone_clean)
+                results.append({"phone": phone_clean, **result})
+            except Exception as e:
+                results.append({"phone": phone_clean, "success": False, "summary": str(e)})
+
+        deleted = sum(1 for r in results if r.get("success"))
+        logger.info(f"🗑️ Batch delete: {deleted}/{len(results)} phones deleted")
+        return jsonify({"success": True, "deleted": deleted, "total": len(results), "results": results})
+
+    except Exception as e:
+        logger.error(f"❌ Batch delete error: {e}\n{traceback.format_exc()}")
+        return jsonify({"error": str(e)}), 500
+
 
 # ============================================================================
 # END DASHBOARD CODE
