@@ -960,6 +960,13 @@ def detect_selling_intent(text: str) -> bool:
         'i am selling', "i'm selling", 'we are selling', "we're selling",
         'i have gems to sell', 'i have stones to sell',
         'i have a gemstone to sell', 'i have gemstones to sell',
+        # Hinglish / Hindi variants
+        'sell krna', 'sell karna', 'sell krni', 'sell krne',
+        'bechna hai', 'bechna he', 'bechu', 'bech dena', 'bech do',
+        'isko sell', 'isko bechna', 'sale krna', 'sale karna',
+        'sell krani', 'sell karani', 'sell karni',
+        'mujhe sell', 'humko sell', 'hmko sell',
+        'sel krna', 'sel karna', 'isko sel',
     ]
 
     text_lower = text.lower()
@@ -3474,15 +3481,15 @@ def build_navratna_jewellery_catalog_block() -> str:
 # We DO NOT sell plain metal bullion - only gemstone jewelry settings
 # ============================================================================
 
-# Gold rates per 10 grams (as of Apr 15, 2026) - FOR GEMSTONE JEWELRY
+# Gold rates per 10 grams (as of Apr 17, 2026) - FOR GEMSTONE JEWELRY
 GOLD_RATES_PER_10G = {
-    "14K": 94809,
-    "18K": 120666,
-    "22K": 145740,
-    "24K": 156710
+    "14K": 93889,
+    "18K": 119496,
+    "22K": 144326,
+    "24K": 155190
 }
 
-# Platinum rate per 10 grams (as of Apr 16, 2026) - FOR GEMSTONE JEWELRY
+# Platinum rate per 10 grams (as of Apr 17, 2026) - FOR GEMSTONE JEWELRY
 PLATINUM_RATE_PER_10G = 76220
 
 # Silver & Panchdhatu fixed price ranges by jewelry type - FOR GEMSTONE JEWELRY
@@ -4979,9 +4986,13 @@ If conversation history shows "Raj" (male) but new message is "Hi, I'm Raj's wif
 
 **14. CUSTOMER WANTS TO SELL**
 
-If customer says: "I have a sapphire, want to sell it to you" or "I want to sell my gemstone"
-- Politely decline: "We're a gemstone retailer, not a buyer. You may want to contact gemstone wholesalers or dealers."
-- DO NOT proceed with sales qualification
+If customer says ANYTHING indicating they want to sell gemstones TO us — even in Hinglish ("sell krna hai", "isko sel krna hai", "bechna hai", "humko sell krna hai") or by showing their own gemstone image and saying they want to sell it:
+- Send EXACTLY ONE final message: "Thank you for reaching out. We don't purchase gemstones — we're a retail-only store. Wishing you the best!"
+- DO NOT ask "do you want to buy?" or any follow-up question
+- DO NOT ask "Are you looking to buy for resale or sell to us?" — if they are clearly showing their own stone or saying they want us to buy from them, this is already clear
+- DO NOT mention procurement@gempundit.com in the customer-facing message
+- DISQUALIFY immediately — this is a one-message, full-stop closure
+- STOP. Do not continue the conversation.
 
 **15. SUPPLIER/BULK ORDER INQUIRY DETECTION**
 
@@ -6504,13 +6515,13 @@ Bot: "We specialize in gemstone jewelry. All our jewelry pieces are designed to 
 
 Which gemstone are you interested in setting?"
 
-**GEMSTONE JEWELRY RATES (as of Apr 16, 2026):**
+**GEMSTONE JEWELRY RATES (as of Apr 17, 2026):**
 
-**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY (as of Apr 16, 2026):**
-- 14K Gold: ₹94,809
-- 18K Gold: ₹1,20,666
-- 22K Gold: ₹1,45,740
-- 24K Gold: ₹1,56,710
+**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY (as of Apr 17, 2026):**
+- 14K Gold: ₹93,889
+- 18K Gold: ₹1,19,496
+- 22K Gold: ₹1,44,326
+- 24K Gold: ₹1,55,190
 
 **PLATINUM RATE (per 10 grams):**
 - Platinum: ₹76,220
@@ -6536,10 +6547,10 @@ REMEMBER: We only sell gemstone jewelry. If they ask for plain metal, redirect t
 **Example - Gold Jewelry:**
 User: "How much for a 22K gold ring?"
 Bot: "Our current gold pricing for gemstone jewelry:
-- 14K Gold: ₹94,809 per 10g
-- 18K Gold: ₹1,20,666 per 10g
-- 22K Gold: ₹1,45,740 per 10g
-- 24K Gold: ₹1,56,710 per 10g
+- 14K Gold: ₹93,889 per 10g
+- 18K Gold: ₹1,19,496 per 10g
+- 22K Gold: ₹1,44,326 per 10g
+- 24K Gold: ₹1,55,190 per 10g
 
 Final making and other costing can only be shared by our sales agent.
 
@@ -6760,7 +6771,7 @@ Once you have collected all required information for an astro session (name, DOB
 3. NEVER summarize all their details back to them
 4. Check if it's during business hours (Mon-Sun 9AM-9PM IST):
    - DURING business hours: "Thank you Our astrologer will contact you shortly." (DO NOT mention business hours, DO NOT say "within business hours" or "during business hours")
-   - OUTSIDE business hours: "Thank you Our astrologer will contact you at the start of business hours. Ticket: [ID]"
+   - OUTSIDE business hours: "Thank you Our astrologer will contact you at the start of business hours." (NO TICKET — never show ticket ID to customer)
 5. Then output the JSON qualification data (INTERNAL USE ONLY - will be extracted automatically)
 
 ⚠️ JSON TIMING RULE — CRITICAL:
@@ -6837,7 +6848,7 @@ DURING business hours (Mon-Sun 9AM-9PM IST):
 "Thank you Our astrologer will contact you shortly."
 
 OUTSIDE business hours:
-"Thank you Our astrologer will contact you at the start of business hours. Ticket: GP-09JAN2026-XK9P42"
+"Thank you Our astrologer will contact you at the start of business hours."
 
 Example BAD responses for ASTRO SESSION (NEVER do this):
 "Thank you, Sinku!
@@ -6846,7 +6857,7 @@ Our astrologer will review your details and get back to you shortly.
 
 Here's your ticket for reference: GP-09JAN2026-ABC123
 
-Our astrologer will contact you at the start of business hours. Thank you" ❌ WRONG - showing ticket during business hours
+Our astrologer will contact you at the start of business hours. Thank you" ❌ WRONG - showing ticket ID to customer (NEVER do this)
 
 "Our astrologer will contact you shortly since it's within business hours." ❌ WRONG - mentioning business hours during business hours
 
@@ -7000,8 +7011,8 @@ If we are able to qualify the lead:
    - CORRECT: Just ask the next question directly without restating what you know.
    - RIGHT: After collecting ALL info → Bot: "Ok, 5 carat Yellow Topaz for astrological purposes. Our expert will call you shortly."
 5. Check if CURRENT TIME is within business hours (Mon-Sun 9AM-9PM IST):
-   - DURING business hours (NOW): "Ok, [gemstone] [carat] carat for [use case]. Our expert will call you [shortly/at scheduled time]." (NO TICKET - even if scheduled for later!)
-   - OUTSIDE business hours (NOW): "Ok, [gemstone] [carat] carat for [use case]. Our expert will contact you at the start of business hours. Ticket: [ID]"
+   - DURING business hours (NOW): "Ok, [gemstone] [carat] carat for [use case]. Our expert will call you [shortly/at scheduled time]." (NO TICKET ID - ever)
+   - OUTSIDE business hours (NOW): "Ok, [gemstone] [carat] carat for [use case]. Our expert will contact you at the start of business hours." (NO TICKET ID - never show to customer)
 6. Then output the JSON qualification data (INTERNAL USE ONLY - will be extracted automatically)
 
 ⚠️ JSON TIMING RULE — CRITICAL:
@@ -7043,7 +7054,7 @@ DURING business hours (when customer asked for products/options):
 "Our expert will contact you shortly."
 
 OUTSIDE business hours:
-"Ok, 4 carat Blue Sapphire for astro use. Our expert will contact you at the start of business hours. Ticket: GP-05JAN2026-ABC123"
+"Ok, 4 carat Blue Sapphire for astro use. Our expert will contact you at the start of business hours."
 
 Example BAD responses (NEVER do this):
 "Thank you for confirming! Based on your body weight, the recommended carat weight is 4 carats. Here's a summary:
@@ -7245,14 +7256,10 @@ Phone: +91 11 4084 4599
 Please call ahead to schedule your visit. Working hours: Monday-Sunday, 9 AM - 9 PM IST."
 
 ⚠ TICKET NUMBER DISPLAY RULE (CRITICAL):
-The ticket is ONLY for when customer messages OUTSIDE business hours (when no one is available to respond).
-- CHECK THE CURRENT IST TIME - NOT the scheduled call time!
-- If CURRENT TIME is within business hours (9 AM - 9 PM IST): NEVER show ticket to customer, even if they schedule a call for later
-- If CURRENT TIME is outside business hours: Show ticket so customer has reference
-- Example: Customer messages at 10 AM IST, schedules call for 11 PM → NO TICKET (we're available NOW)
-- Example: Customer messages at 11 PM IST → SHOW TICKET (we're closed, can't respond immediately)
-- Exception: If customer explicitly asks "what is my ticket number" during business hours, you can share it
-- In JSON: Always include ticket ID for internal tracking
+- NEVER show the ticket ID or ticket number to the customer in ANY message, under ANY circumstance
+- This applies during business hours AND outside business hours
+- Even if the customer explicitly asks "what is my ticket number" — do NOT share it
+- In JSON: Always include ticket ID for internal tracking (it is INVISIBLE to the customer)
 - This applies to BOTH sales qualification AND astro session qualification
 
 COMPETITOR LINK HANDLING:
@@ -7901,9 +7908,8 @@ In what budget range are you looking?"
 → Continue with normal qualification flow (budget → use case → name)
 
 Branch 3 - SELL:
-Response: "For selling gemstones to us, please reach out to procurement@gempundit.com with your gemstone details and they'll assist you."
-→ Then ask: "Is there anything else I can help you with today?"
-→ DISQUALIFY if they don't need anything else
+Response: "Thank you for reaching out. We don't purchase gemstones — we're a retail-only store. Wishing you the best!"
+→ DISQUALIFY immediately. Do NOT ask "Is there anything else?" — this is a one-message closure.
 
 ══════════════════════════════════════════════════════════════
 B. FOR ASTROLOGY CHARTS (Kundli/Horoscope/Birth Chart)
@@ -8147,7 +8153,7 @@ The final message before generating JSON must:
 3. NOT use bullet points, bold, or markdown.
 4. NOT list back all the details collected ("So you want 5 carat Blue Sapphire for ₹50,000...").
 5. Generate JSON immediately after the confirmation sentence.
-6. Show ticket number ONLY if current IST time is outside 9 AM–9 PM business hours.
+6. NEVER show ticket number to the customer — not during business hours, not outside business hours, not ever.
 
 RULE F17 — PAIR PRODUCTS: EARRING PATH METAL
 When customer chooses "earrings" for a Pair product:
@@ -8620,6 +8626,16 @@ combine_window = 10  # 10 seconds
 combine_max_msgs = 15
 ping_schedule = [3*60, 8*60, 15*60]  # Short-term: 3min, 8min, 15min
 reengagement_schedule = [2*3600, 6*3600, 12*3600, 24*3600, 48*3600]  # Long-term: 2h, 6h, 12h, 24h, 48h
+
+# Which re-engagement ping index (0-based) gets a category URL appended
+REENGAGEMENT_URL_PING_INDEX = 1  # index 1 = 6h ping (ping_num=2)
+
+# Quiet hours for re-engagement pings (customer's local time).
+# Pings that fire during this window are deferred until PING_QUIET_END_HOUR.
+PING_QUIET_START_HOUR = 23  # 11pm
+PING_QUIET_END_HOUR   = 7   # 7am
+
+_GEMSTONE_FALLBACK_URL = "https://www.gempundit.com/gemstones"
 cooldown_seconds = 120
 
 # Threading locks to prevent race conditions
@@ -13933,6 +13949,143 @@ def detect_user_language(context):
     return "en"  # Default to English
 
 
+# Gemstone category slugs as they appear on the actual GemPundit site.
+# These override _GEMSTONE_SLUG_MAP entries when building ping URLs because
+# the site's category pages use extended slugs (e.g. "yellow-sapphire-pukhraj").
+# Only entries that differ from the generic slug map need to be listed here.
+_PING_GEMSTONE_SLUG_OVERRIDES: dict[str, str] = {
+    "YELLOW SAPPHIRE": "yellow-sapphire-pukhraj",
+    "BLUE SAPPHIRE":   "blue-sapphire-neelam",
+    "RUBY":            "ruby-manik",
+    "EMERALD":         "emerald-panna",
+    "HESSONITE":       "hessonite-gomed",
+    "CATS EYE":        "cats-eye-lehsunia",
+    "CAT'S EYE":       "cats-eye-lehsunia",
+    "RED CORAL":       "red-coral-moonga",
+    "CORAL":           "red-coral-moonga",
+    "PEARL":           "pearl-moti",
+}
+
+# Origin prefixes that can appear at the start of a canonical gemstone name.
+# Maps the uppercase prefix (with trailing space) to the exact GemPundit origin
+# filter slug, URL-encoded to match the live site.
+_CANONICAL_ORIGIN_PREFIXES: dict[str, str] = {
+    "CEYLON ":       "sri-lanka-%28ceylon%29",
+    "SRI LANKAN ":   "sri-lanka-%28ceylon%29",
+    "SRI LANKA ":    "sri-lanka-%28ceylon%29",
+    "BURMA ":        "burma-%28myanmar%29",
+    "BURMESE ":      "burma-%28myanmar%29",
+    "KASHMIR ":      "kashmir",
+    "KASHMIRI ":     "kashmir",
+    "ZAMBIAN ":      "zambia",
+    "ZAMBIA ":       "zambia",
+    "COLOMBIAN ":    "colombia",
+    "COLOMBIA ":     "colombia",
+    "BRAZILIAN ":    "brazil",
+    "BRAZIL ":       "brazil",
+    "MADAGASCAR ":   "madagascar",
+    "THAI ":         "thailand",
+    "THAILAND ":     "thailand",
+    "MOZAMBIQUE ":   "mozambique",
+    "TANZANIAN ":    "tanzania",
+    "TANZANIA ":     "tanzania",
+    "RUSSIAN ":      "russia",
+    "RUSSIA ":       "russia",
+    "AFGHAN ":       "afghanistan",
+    "AFGHANISTAN ":  "afghanistan",
+    "INDIAN ":       "india",
+    "INDIA ":        "india",
+    "VIETNAMESE ":   "vietnam",
+    "VIETNAM ":      "vietnam",
+    "AUSTRALIAN ":   "australia",
+    "AUSTRALIA ":    "australia",
+    "NIGERIAN ":     "nigeria",
+    "NIGERIA ":      "nigeria",
+}
+
+
+def _extract_carat_str_from_context(context: list) -> str | None:
+    """Return the most recently mentioned carat/ratti expression from user messages.
+
+    Captures ranges ("4-5 carats", "4 to 5 carats") and single values ("5 carat",
+    "3 ratti") as raw strings for parse_carat_range_for_url.
+    Only user messages are scanned to avoid echoing agent-stated values.
+    """
+    range_pat = re.compile(
+        r'(\d+(?:\.\d+)?)\s*(?:to|-)\s*(\d+(?:\.\d+)?)\s*(?:carat|carats|ct\.?|ratti)',
+        re.IGNORECASE,
+    )
+    single_pat = re.compile(
+        r'(\d+(?:\.\d+)?)\s*(?:carat|carats|ct\.?|ratti)',
+        re.IGNORECASE,
+    )
+    for msg in reversed(context):
+        if msg.get("role") != "user":
+            continue
+        text = msg.get("content") or ""
+        m = range_pat.search(text) or single_pat.search(text)
+        if m:
+            return m.group(0)
+    return None
+
+
+def _build_ping_category_url(context: list) -> tuple[str, str]:
+    """Build a GemPundit filter URL from the customer's conversation context.
+
+    Uses the full canonical alias map so Hindi/Hinglish names ("pukhraj"),
+    origin-prefixed names ("ceylon pukhraj", "burma ruby"), and English
+    aliases all resolve correctly.
+
+    Returns (url, gem_label) where gem_label is a display name for the message.
+    Falls back to (_GEMSTONE_FALLBACK_URL, "gemstone") when nothing resolves.
+    """
+    user_text = " ".join(
+        (msg.get("content") or "")
+        for msg in context
+        if msg.get("role") == "user"
+    ).strip()
+
+    if not user_text:
+        return _GEMSTONE_FALLBACK_URL, "gemstone"
+
+    # Resolve via full alias map — handles Hindi names, misspellings, origin combos
+    canonical = find_canonical_gemstone_in_text(user_text)
+    if not canonical:
+        return _GEMSTONE_FALLBACK_URL, "gemstone"
+
+    # Separate origin prefix from base gemstone (e.g. "CEYLON YELLOW SAPPHIRE" →
+    # base="YELLOW SAPPHIRE", origin_slug="sri-lanka")
+    prefs: dict = {}
+    canonical_upper = canonical.upper()
+    base_canonical = canonical_upper
+    for prefix, origin_slug in _CANONICAL_ORIGIN_PREFIXES.items():
+        if canonical_upper.startswith(prefix):
+            base_canonical = canonical_upper[len(prefix):]
+            prefs["origin"] = origin_slug
+            break
+
+    # Get URL slug — ping overrides first (exact site slugs), then generic map
+    slug = (
+        _PING_GEMSTONE_SLUG_OVERRIDES.get(base_canonical)
+        or _GEMSTONE_SLUG_MAP.get(base_canonical)
+        or get_gemstone_url_slug(base_canonical)
+    )
+    if not slug:
+        return _GEMSTONE_FALLBACK_URL, "gemstone"
+
+    # Add carat range if the customer mentioned one
+    carat_str = _extract_carat_str_from_context(context)
+    if carat_str:
+        carat_min, carat_max = parse_carat_range_for_url(carat_str)
+        if carat_min is not None and carat_max is not None:
+            prefs["carat_min"] = carat_min
+            prefs["carat_max"] = carat_max
+
+    url = build_gempundit_filter_url(slug, budget_inr=0, prefs=prefs)
+    gem_label = base_canonical.title()
+    return url, gem_label
+
+
 def generate_personalized_ping(phone, context, ping_number, is_reengagement=False):
     """Generate context-aware ping using GPT with structured conversation extraction."""
 
@@ -17895,10 +18048,10 @@ DO NOT say "unavailable" if IST time is within 9 AM - 9 PM, regardless of custom
 - OUTSIDE business hours: If asked, say "Our team will be available at the start of business hours to follow up with you"
 - Do NOT block the conversation - always provide helpful information regardless of business hours
 
-🎫 TICKET RULES (CRITICAL):
+🎫 TICKET RULES (CRITICAL — ABSOLUTE):
+- NEVER show ticket ID or ticket number to the customer in ANY message, regardless of business hours
 - CURRENT TIME IS {'WITHIN' if hours_status['is_within_business_hours'] else 'OUTSIDE'} BUSINESS HOURS
-- {'🚫 DO NOT GENERATE ANY TICKET. NO ticket ID. NO "Here is your ticket". We are currently available to handle this lead.' if hours_status['is_within_business_hours'] else '✅ Generate a ticket since we are outside business hours.'}
-- When QUALIFYING lead (FINAL MESSAGE): {'Say: "Our expert will call you shortly." or "Our executive will call you at [scheduled time]." — NO TICKET, NO TICKET ID!' if hours_status['is_within_business_hours'] else f'Say: "Our expert will contact you at the start of business hours. Ticket: [ID]"'}
+- When QUALIFYING lead (FINAL MESSAGE): {'Say: "Our expert will call you shortly." or "Our executive will call you at [scheduled time]."' if hours_status['is_within_business_hours'] else 'Say: "Our expert will contact you at the start of business hours."'} — NO TICKET ID, NEVER!
 """
         
         # Normalize stored history before sending it to OpenAI. The history store
@@ -18963,6 +19116,46 @@ def cancel_ping_cycle(phone):
             logger.info(f"ℹ️ No active ping cycle to cancel for {phone}")
 
 
+def _is_customer_quiet_hours(customer_tz: str) -> bool:
+    """Return True if the current time in the customer's timezone is within quiet hours.
+
+    Quiet hours are PING_QUIET_START_HOUR (23 = 11pm) through PING_QUIET_END_HOUR (7 = 7am).
+    Falls back to False (allow sending) if the timezone is unrecognised.
+    """
+    try:
+        tz = pytz_timezone(customer_tz)
+        hour = datetime.datetime.now(tz).hour
+        return hour >= PING_QUIET_START_HOUR or hour < PING_QUIET_END_HOUR
+    except Exception:
+        return False  # Unknown timezone → don't block the ping
+
+
+def _seconds_until_quiet_hours_end(customer_tz: str) -> float:
+    """Return the number of seconds until PING_QUIET_END_HOUR (7am) in the customer's timezone.
+
+    Always returns at least 60 seconds to avoid an immediate re-fire loop.
+    """
+    try:
+        tz = pytz_timezone(customer_tz)
+        now_local = datetime.datetime.now(tz)
+        if now_local.hour < PING_QUIET_END_HOUR:
+            # Still before 7am today — target is 7am same day
+            target = now_local.replace(
+                hour=PING_QUIET_END_HOUR, minute=0, second=0, microsecond=0
+            )
+        else:
+            # Already past 7am — 11pm has arrived, target is 7am tomorrow
+            tomorrow = (now_local + datetime.timedelta(days=1)).date()
+            target = tz.localize(
+                datetime.datetime.combine(
+                    tomorrow, datetime.time(PING_QUIET_END_HOUR, 0, 0)
+                )
+            )
+        return max(60.0, (target - now_local).total_seconds())
+    except Exception:
+        return 60.0
+
+
 def schedule_reengagement_pings(phone):
     """Schedule long-term re-engagement pings after disqualification (Timer-based)"""
     test_chat_state = getattr(_test_chat_local, "state", None)
@@ -18993,26 +19186,67 @@ def schedule_reengagement_pings(phone):
                 if not session or session.get('cancelled') or session.get('session_id') != session_copy:
                     logger.info(f"🚫 Re-engagement ping #{ping_num} cancelled for {phone_copy}")
                     return
-                
+
+                # Stop re-engagement if the lead has been re-activated or newly qualified
+                # (is_lead_already_processed returns True when an active, non-closed lead exists)
+                if is_lead_already_processed(phone_copy):
+                    logger.info(f"🚫 Re-engagement ping #{ping_num} stopped for {phone_copy} — lead re-activated or newly qualified")
+                    cancel_ping_cycle(phone_copy)
+                    return
+                # Also stop if marked qualified in-memory (e.g. human takeover mid-session)
+                if phone_copy in qualified_leads:
+                    logger.info(f"🚫 Re-engagement ping #{ping_num} stopped for {phone_copy} — lead qualified in-memory")
+                    cancel_ping_cycle(phone_copy)
+                    return
+
                 # Check if still disqualified
                 if phone_copy not in disqualified_leads:
                     logger.info(f"✅ User {phone_copy} was re-activated - stopping re-engagement")
                     return
-                
+
                 # Check if user sent any message recently
                 if time.time() - last_msg_time.get(phone_copy, 0) < delay - 60:
                     logger.info(f"⏭ Skipping re-engagement ping - user {phone_copy} responded")
                     return
-                
+
+                # Respect customer's quiet hours (11pm–7am local time).
+                # If it's night for them, defer this ping until 7am rather than dropping it.
+                country_info = user_country_codes.get(phone_copy, {})
+                customer_tz = country_info.get('timezone', 'UTC')
+                if _is_customer_quiet_hours(customer_tz):
+                    secs_to_morning = _seconds_until_quiet_hours_end(customer_tz)
+                    logger.info(
+                        f"🌙 Quiet hours for {phone_copy} ({customer_tz}) — "
+                        f"deferring re-engagement ping #{ping_num} by "
+                        f"{secs_to_morning / 3600:.1f}h until 7am local time"
+                    )
+                    t = Timer(
+                        secs_to_morning,
+                        lambda: ping_executor.submit(
+                            execute_reengagement_ping, ping_num, phone_copy, session_copy, delay
+                        ),
+                    )
+                    t.daemon = True
+                    t.start()
+                    return
+
                 # Generate ping message
                 context = load_history(phone_copy)
                 message = generate_personalized_ping(phone_copy, context, ping_num, is_reengagement=True)
-                
+
+                # On the 6-hour ping, append a filtered category URL built from the
+                # customer's gemstone interest, origin, and carat range.
+                if ping_num == REENGAGEMENT_URL_PING_INDEX + 1:  # ping_num is 1-based; index 1 = ping 2
+                    category_url, gem_label = _build_ping_category_url(context)
+                    url_line = f"\n\nYou can browse our {gem_label} collection here: {category_url}"
+                    message = (message or "") + url_line
+                    logger.info(f"🔗 Appended category URL ({category_url}) to 6h re-engagement ping for {phone_copy}")
+
                 # Final check before sending - user might have been reactivated during generation
                 if phone_copy not in disqualified_leads:
                     logger.info(f"🚫 Re-engagement ping #{ping_num} cancelled - {phone_copy} reactivated during generation")
                     return
-                
+
                 # Send ping and record that this phone has now been re-engaged.
                 # Any reply from this customer must be handled by a human — bot will not auto-respond.
                 send_whatsapp_text(phone_copy, message)
@@ -21994,6 +22228,7 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
             const [currentStatus, setCurrentStatus] = useState(lead?.state || 'Fresh');
             const [statusUpdating, setStatusUpdating] = useState(false);
             const chatRef = useRef(null);
+            const inputRef = useRef(null);
 
             const phone = (lead?.phone || '').replace(/[^0-9]/g, '');
             
@@ -22023,14 +22258,34 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                 if (chatRef.current) chatRef.current.scrollTop = chatRef.current.scrollHeight;
             }, [messages]);
 
-            const toggleMute = async () => {
+            const toggleMute = useCallback(async () => {
                 try {
                     const endpoint = isMuted ? 'unmute' : 'mute';
                     const res = await fetch(`/api/chat/${endpoint}/${phone}`, { method: 'POST' });
                     const data = await res.json();
                     setIsMuted(data.muted);
                 } catch (e) { console.error(e); }
-            };
+            }, [isMuted, phone]);
+
+            const handleClose = useCallback(() => {
+                if (newMessage.trim() && !window.confirm('You have an unsaved message. Close anyway?')) return;
+                onClose();
+            }, [newMessage, onClose]);
+
+            useEffect(() => { inputRef.current?.focus(); }, []);
+
+            useEffect(() => {
+                const onKey = (e) => {
+                    if (e.key === 'Escape') { handleClose(); return; }
+                    const el = document.activeElement;
+                    const inInput = el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT');
+                    if (inInput) return;
+                    if (e.key === 'r' || e.key === 'R') { e.preventDefault(); fetchChat(); }
+                    if (e.key === 'm' || e.key === 'M') { e.preventDefault(); toggleMute(); }
+                };
+                window.addEventListener('keydown', onKey);
+                return () => window.removeEventListener('keydown', onKey);
+            }, [handleClose, fetchChat, toggleMute]);
 
             const updateStatus = async (newStatus) => {
                 if (newStatus === currentStatus || statusUpdating) return;
@@ -22113,7 +22368,7 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                    className="px-3 py-1.5 bg-green-500 hover:bg-green-600 text-white text-xs rounded font-medium">
                                     WhatsApp
                                 </a>
-                                <button onClick={onClose} className="p-1.5 hover:bg-gray-200 rounded text-gray-500">
+                                <button onClick={handleClose} className="p-1.5 hover:bg-gray-200 rounded text-gray-500" title="Close (Esc)">
                                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeWidth="2" d="M6 18L18 6M6 6l12 12"/></svg>
                                 </button>
                             </div>
@@ -22163,11 +22418,12 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                         <div className="px-4 py-3 border-t bg-gray-50 rounded-b-lg">
                             <div className="flex gap-2">
                                 <input
+                                    ref={inputRef}
                                     type="text"
                                     value={newMessage}
                                     onChange={(e) => setNewMessage(e.target.value)}
-                                    onKeyDown={(e) => e.key === 'Enter' && sendMessage()}
-                                    placeholder="Type a message to send from dashboard..."
+                                    onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); sendMessage(); } }}
+                                    placeholder="Type a message... (Ctrl+Enter to send)"
                                     className="flex-1 px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                                 />
                                 <button
@@ -22177,7 +22433,7 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                     {sending ? '...' : 'Send'}
                                 </button>
                             </div>
-                            <p className="text-xs text-gray-400 mt-1">Messages sent here will be delivered via WhatsApp and marked as [DASHBOARD]</p>
+                            <p className="text-xs text-gray-400 mt-1">Ctrl+Enter send · R refresh · M mute · Esc close</p>
                         </div>
                     </div>
                 </div>
@@ -22215,6 +22471,7 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                 notes: '',
             });
             const chatRef = useRef(null);
+            const inputRef = useRef(null);
 
             const phoneClean = (phone || '').replace(/[^0-9]/g, '');
 
@@ -22243,14 +22500,34 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                 if (chatRef.current) chatRef.current.scrollTop = chatRef.current.scrollHeight;
             }, [messages]);
 
-            const toggleMute = async () => {
+            const toggleMute = useCallback(async () => {
                 try {
                     const endpoint = isMuted ? 'unmute' : 'mute';
                     const res = await fetch(`/api/chat/${endpoint}/${phoneClean}`, { method: 'POST' });
                     const data = await res.json();
                     setIsMuted(data.muted);
                 } catch (e) { console.error(e); }
-            };
+            }, [isMuted, phoneClean]);
+
+            const handleClose = useCallback(() => {
+                if (newMessage.trim() && !window.confirm('You have an unsaved message. Close anyway?')) return;
+                onClose();
+            }, [newMessage, onClose]);
+
+            useEffect(() => { inputRef.current?.focus(); }, []);
+
+            useEffect(() => {
+                const onKey = (e) => {
+                    if (e.key === 'Escape') { handleClose(); return; }
+                    const el = document.activeElement;
+                    const inInput = el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT');
+                    if (inInput) return;
+                    if (e.key === 'r' || e.key === 'R') { e.preventDefault(); fetchChat(); }
+                    if (e.key === 'm' || e.key === 'M') { e.preventDefault(); toggleMute(); }
+                };
+                window.addEventListener('keydown', onKey);
+                return () => window.removeEventListener('keydown', onKey);
+            }, [handleClose, fetchChat, toggleMute]);
 
             const updateStatus = async (newStatus) => {
                 if (!hasLead || !leadId || newStatus === currentStatus || statusUpdating) return;
@@ -22401,7 +22678,7 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                    className="px-3 py-1.5 bg-green-500 hover:bg-green-600 text-white text-xs rounded font-medium">
                                     WhatsApp
                                 </a>
-                                <button onClick={onClose} className="p-1.5 hover:bg-gray-200 rounded text-gray-500">
+                                <button onClick={handleClose} className="p-1.5 hover:bg-gray-200 rounded text-gray-500" title="Close (Esc)">
                                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeWidth="2" d="M6 18L18 6M6 6l12 12"/></svg>
                                 </button>
                             </div>
@@ -22457,11 +22734,12 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                         <div className="px-4 py-3 border-t bg-gray-50 rounded-b-lg">
                             <div className="flex gap-2">
                                 <input
+                                    ref={inputRef}
                                     type="text"
                                     value={newMessage}
                                     onChange={(e) => setNewMessage(e.target.value)}
-                                    onKeyDown={(e) => e.key === 'Enter' && sendMessage()}
-                                    placeholder="Type a message to send from dashboard..."
+                                    onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); sendMessage(); } }}
+                                    placeholder="Type a message... (Ctrl+Enter to send)"
                                     className="flex-1 px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                                 />
                                 <button
@@ -22471,7 +22749,7 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                     {sending ? '...' : 'Send'}
                                 </button>
                             </div>
-                            <p className="text-xs text-gray-400 mt-1">Messages sent here will be delivered via WhatsApp and marked as [DASHBOARD]</p>
+                            <p className="text-xs text-gray-400 mt-1">Ctrl+Enter send · R refresh · M mute · Esc close</p>
                         </div>
                     </div>
                 </div>
@@ -22929,6 +23207,8 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
             const [total, setTotal] = useState(0);
             const [selectedLead, setSelectedLead] = useState(null);
             const [showChat, setShowChat] = useState(false);
+            const [focusedLeadIdx, setFocusedLeadIdx] = useState(-1);
+            const searchRef = useRef(null);
 
             const currentMenuItem = MENU_ITEMS.find(m => m.id === activeMenu);
 
@@ -22976,6 +23256,32 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                 return () => clearInterval(intervalId);
             }, []);
             useEffect(() => { setPage(1); }, [activeMenu, search, teamFilter]);
+            useEffect(() => { setFocusedLeadIdx(-1); }, [leads]);
+
+            useEffect(() => {
+                const onKey = (e) => {
+                    if (showChat) return;
+                    const el = document.activeElement;
+                    const inInput = el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT');
+                    if (e.key === '/' && !inInput) {
+                        e.preventDefault();
+                        searchRef.current?.focus();
+                        return;
+                    }
+                    if (inInput) return;
+                    if (e.key === 'j' || e.key === 'J') {
+                        e.preventDefault();
+                        setFocusedLeadIdx(i => Math.min(i + 1, leads.length - 1));
+                    } else if (e.key === 'k' || e.key === 'K') {
+                        e.preventDefault();
+                        setFocusedLeadIdx(i => Math.max(i - 1, 0));
+                    } else if (e.key === 'Enter' && focusedLeadIdx >= 0 && leads[focusedLeadIdx]) {
+                        handleRowClick(leads[focusedLeadIdx]);
+                    }
+                };
+                window.addEventListener('keydown', onKey);
+                return () => window.removeEventListener('keydown', onKey);
+            }, [showChat, leads, focusedLeadIdx]);
 
             const handleRowClick = (lead) => {
                 setSelectedLead(lead);
@@ -23075,8 +23381,9 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                             <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
                                         </svg>
                                         <input
+                                            ref={searchRef}
                                             type="text"
-                                            placeholder="Filter by fields or search..."
+                                            placeholder="Search... (/ to focus)"
                                             value={search}
                                             onChange={e => setSearch(e.target.value)}
                                             className="w-64 pl-8 pr-3 py-1.5 border border-gray-200 rounded text-sm"
@@ -23134,8 +23441,8 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                         <tr><td colSpan={9} className="px-4 py-12 text-center text-gray-400">No leads found</td></tr>
                                     ) : (
                                         leads.map((lead, idx) => (
-                                            <tr key={lead.lead_id + idx} onClick={() => handleRowClick(lead)}
-                                                className="table-row cursor-pointer transition">
+                                            <tr key={lead.lead_id + idx} onClick={() => { setFocusedLeadIdx(idx); handleRowClick(lead); }}
+                                                className={`table-row cursor-pointer transition${focusedLeadIdx === idx ? ' bg-blue-50 outline outline-2 outline-blue-400' : ''}`}>
                                                 <td className="px-4 py-2.5">
                                                     <span className="text-blue-600 hover:underline font-medium text-xs">{lead.lead_id}</span>
                                                 </td>
