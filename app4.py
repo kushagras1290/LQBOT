@@ -1,3 +1,8 @@
+# ============================================================================
+# IMPORTS
+# Standard library + third-party dependencies. Supabase and gspread are
+# optional — the app degrades gracefully if they are not installed.
+# ============================================================================
 import os
 import json
 import time
@@ -50,7 +55,11 @@ except ImportError:
 # pip install PyMuPDF  (recommended)
 # pip install PyPDF2   (fallback)
 
-# === Setup ===
+# ============================================================================
+# APP SETUP
+# Loads .env, creates the Flask app, and resolves the working-directory paths
+# used throughout the file (APP_DIR for source files, LOGS_DIR for CSV/JSON).
+# ============================================================================
 load_dotenv()
 app = Flask(__name__)
 
@@ -66,7 +75,12 @@ def _app_path(*parts: str) -> str:
 def _log_path(*parts: str) -> str:
     return os.path.join(LOGS_DIR, *parts)
 
-# --- Config ---
+# ============================================================================
+# CONFIGURATION
+# All settings come from environment variables (.env file locally, Render env
+# vars in production). Two WhatsApp API modes are supported — Green API (active)
+# and Meta Cloud API (backup). Supabase is used for lead persistence.
+# ============================================================================
 # === GREEN API CONFIG (Primary - temporary migration) ===
 GREEN_API_ID_INSTANCE = os.getenv("GREEN_API_ID_INSTANCE")
 GREEN_API_TOKEN_INSTANCE = os.getenv("GREEN_API_TOKEN_INSTANCE")
@@ -179,6 +193,12 @@ if SUPABASE_URL and SUPABASE_KEY:
 else:
     logging.warning("SUPABASE_URL or SUPABASE_KEY not set - Supabase disabled")
 
+# ============================================================================
+# GOOGLE SHEETS INTEGRATION
+# Optional lead-logging to a Google Sheet. Credentials can be supplied as a
+# file path (local) or a raw JSON string (Render env var). Sheet headers are
+# auto-created and extended when new columns are added.
+# ============================================================================
 # === GOOGLE SHEETS CONFIG ===
 # Render (cloud): set GOOGLE_CREDENTIALS_JSON_CONTENT = full JSON string of service account
 # Local / VPS:    set GOOGLE_CREDENTIALS_JSON = /path/to/service_account.json
@@ -379,7 +399,11 @@ BUSINESS_END_HOUR = 21   # 9 PM IST
 BUSINESS_DAYS = [0, 1, 2, 3, 4, 5, 6]  # Monday to Sunday (0=Monday, 6=Sunday)
 
 # ============================================================================
-# NEW UTILITY FUNCTIONS FOR EDGE CASE FIXES
+# TEXT PRE-PROCESSING UTILITIES
+# Functions that clean and extract structured data from raw WhatsApp messages
+# before they are sent to the LLM. Includes website prefill sanitisation,
+# weight/ratti parsing, URL extraction, session-facts pinning, and budget
+# extraction from free-form Hinglish/English text.
 # ============================================================================
 
 def sanitize_website_prefill(text: str) -> str:
@@ -541,6 +565,166 @@ def extract_weight_info(text: str) -> dict:
             result["is_range"] = True
     
     return result
+
+
+def extract_session_facts(vision_context: list) -> str:
+    """
+    Scan the conversation history and extract already-collected lead fields so
+    they can be pinned in the system prompt.  This prevents the LLM from asking
+    the customer for information they already provided (name, budget, purpose …).
+
+    Returns a formatted SESSION FACTS block string, or "" when nothing is found.
+    """
+    _GEMSTONE_NAMES = {
+        "peridot", "ruby", "sapphire", "emerald", "diamond", "amethyst",
+        "blue sapphire", "yellow sapphire", "red coral", "pearl", "hessonite",
+        "cat's eye", "cats eye", "chrysoberyl", "alexandrite", "opal",
+        "turquoise", "aquamarine", "topaz", "garnet", "spinel", "tanzanite",
+        "tourmaline", "iolite", "moonstone", "sunstone", "labradorite",
+        "moldavite", "navratna", "neeli", "manik", "panna", "pukhraj",
+        "gomed", "lehsunia", "moti", "moonga",
+    }
+
+    _NAME_TRIGGER_RE = re.compile(
+        r"(?:naam kya hai|your name|may i have your name|aapka naam|name please)",
+        re.IGNORECASE,
+    )
+    _NAME_FROM_USER_RE = re.compile(
+        r"(?:(?:mera|meri|my)\s+naam\s+(?:hai\s+)?|(?:i(?:'?m| am)\s+)|naam\s+(?:hai\s+)?)([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)",
+        re.IGNORECASE,
+    )
+    _BUDGET_RE = re.compile(
+        r"(?:₹|Rs\.?\s*)(\d[\d,]*(?:\s*(?:k|K|lakh|L))?)",
+        re.IGNORECASE,
+    )
+    _WEIGHT_RE = re.compile(r"(\d+(?:\.\d+)?)\s*kg", re.IGNORECASE)
+    # Matches "5 carat", "10-12 carat", "7.5 carats", "6ct", "5 ratti", "7-8 ratti"
+    _CARAT_RE = re.compile(
+        r"(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?)\s*)?(?:carat|carats|ct|ratti|ratti)",
+        re.IGNORECASE,
+    )
+    _PURPOSE_PERSONAL_RE = re.compile(
+        r"(?:personal\s+use|not\s+for\s+astro|jewel(?:ry|lery)|jewelry|jewellery)",
+        re.IGNORECASE,
+    )
+    _PURPOSE_ASTRO_RE = re.compile(
+        r"\bastro(?:log(?:y|ical))?\b", re.IGNORECASE
+    )
+
+    found_name: str = ""
+    found_gemstone: str = ""
+    found_budget: str = ""
+    found_purpose: str = ""
+    found_weight: str = ""
+    found_carat: str = ""       # customer's explicitly stated carat/ratti
+    found_carat_lo: float = 0.0
+    found_carat_hi: float = 0.0
+
+    prev_role: str = ""
+    prev_was_name_ask: bool = False
+
+    for msg in vision_context:
+        role = msg.get("role", "")
+        content = msg.get("content", "")
+        if not isinstance(content, str):
+            continue
+        text = content.strip()
+
+        if role == "assistant":
+            prev_was_name_ask = bool(_NAME_TRIGGER_RE.search(text))
+        elif role == "user":
+            # Name: either explicit declaration or the reply after a name-ask
+            if not found_name:
+                m = _NAME_FROM_USER_RE.search(text)
+                if m:
+                    found_name = m.group(1).strip()
+                elif prev_was_name_ask:
+                    # Heuristic: short reply (<= 4 words, no digits) after a name ask
+                    candidate = text.strip()
+                    words = candidate.split()
+                    if 1 <= len(words) <= 4 and not re.search(r"\d", candidate):
+                        found_name = candidate
+
+            # Gemstone
+            if not found_gemstone:
+                text_lower = text.lower()
+                for gem in _GEMSTONE_NAMES:
+                    if gem in text_lower:
+                        found_gemstone = gem.title()
+                        break
+
+            # Budget — keep the largest figure mentioned (most recent wins below)
+            budget_matches = _BUDGET_RE.findall(text)
+            if budget_matches:
+                found_budget = f"₹{budget_matches[-1]}"
+
+            # Purpose — personal use overrides astro (if customer corrected later)
+            if _PURPOSE_PERSONAL_RE.search(text):
+                found_purpose = "Personal use (not astrological)"
+            elif not found_purpose and _PURPOSE_ASTRO_RE.search(text):
+                found_purpose = "Astrological"
+
+            # Body weight (kg) — must NOT match carat numbers like "12 carat"
+            if not found_weight:
+                wm = _WEIGHT_RE.search(text)
+                if wm:
+                    found_weight = f"{wm.group(1)} kg"
+
+            # Customer's explicitly stated carat/ratti — overrides product URL carat
+            cm = _CARAT_RE.search(text)
+            if cm:
+                lo = float(cm.group(1))
+                hi = float(cm.group(2)) if cm.group(2) else lo
+                unit = cm.group(0).split()[-1].lower()
+                # Convert ratti to carat for range check (1 ratti ≈ 0.91 ct)
+                if "ratti" in unit:
+                    lo_ct = round(lo * 0.91, 2)
+                    hi_ct = round(hi * 0.91, 2)
+                else:
+                    lo_ct, hi_ct = lo, hi
+                found_carat = cm.group(0).strip()
+                found_carat_lo, found_carat_hi = lo_ct, hi_ct
+
+        prev_role = role
+
+    lines: list[str] = []
+    if found_name:
+        lines.append(f"- Customer Name: {found_name}")
+    if found_gemstone:
+        lines.append(f"- Gemstone: {found_gemstone}")
+    if found_budget:
+        lines.append(f"- Budget: {found_budget}")
+    if found_purpose:
+        lines.append(f"- Purpose: {found_purpose}")
+        # Fix 4: hard-lock the purpose so the astrological weight-collection
+        # branch is never re-triggered once the customer said "personal use".
+        if "personal" in found_purpose.lower():
+            lines.append(
+                "  ⚠ PURPOSE IS PERSONAL USE — do NOT trigger the astrological "
+                "body-weight → carat calculation flow for this customer."
+            )
+    if found_carat:
+        lines.append(f"- Carat (customer stated): {found_carat}")
+        # If the stated carat is within the valid astrological range (3–12 ct),
+        # explicitly tell the LLM not to ask for body weight.
+        if found_carat_lo >= 3.0 and found_carat_hi <= 12.0:
+            lines.append(
+                "  ⚠ CUSTOMER'S STATED CARAT IS WITHIN VALID ASTROLOGICAL RANGE (3–12 ct). "
+                "DO NOT ask for body weight — proceed directly to budget."
+            )
+        elif found_carat_hi > 12.0 or found_carat_lo < 3.0:
+            lines.append(
+                "  ⚠ CUSTOMER'S STATED CARAT IS OUT OF VALID ASTROLOGICAL RANGE — "
+                "body weight must be requested to recommend the correct carat."
+            )
+    if found_weight:
+        lines.append(f"- Body Weight: {found_weight}")
+
+    if not lines:
+        return ""
+
+    header = "📌 SESSION FACTS — ALREADY COLLECTED (DO NOT ASK AGAIN):\n"
+    return header + "\n".join(lines)
 
 
 def extract_urls_from_conversation(context: list) -> list:
@@ -1093,7 +1277,12 @@ def strip_extra_questions(text: str) -> tuple:
     return (cleaned, True, removed)
 
 
-# --- OpenAI Client ---
+# ============================================================================
+# LLM CLIENT (OpenAI)
+# Single shared OpenAI client with a 60-second timeout and 2 auto-retries.
+# All GPT calls (main conversation, ping generation, image analysis) go
+# through this client.
+# ============================================================================
 client = None
 if OPENAI_API_KEY:
     client = OpenAI(
@@ -1102,7 +1291,10 @@ if OPENAI_API_KEY:
         max_retries=2   # Retry twice if it fails
     )
 
-# --- Logging ---
+# ============================================================================
+# LOGGING SETUP
+# Writes structured log lines to LOGS_DIR/app.log and also to stdout.
+# ============================================================================
 os.makedirs(LOGS_DIR, exist_ok=True)
 
 # Force logging config even under gunicorn (basicConfig is a no-op if handlers already exist)
@@ -1143,7 +1335,12 @@ IMAGES_DIR = _log_path("images")  # Directory to store customer images
 # Create images directory if it doesn't exist
 os.makedirs(IMAGES_DIR, exist_ok=True)
 
-# --- Country & Currency Data with Timezones ---
+# ============================================================================
+# COUNTRY / CURRENCY / TIMEZONE LOOKUP TABLE
+# Keyed by country name. Used to detect the customer's country from their
+# phone prefix and derive the correct currency symbol and local timezone for
+# pricing display and business-hours calculations.
+# ============================================================================
 COUNTRY_CURRENCY_MAP = {
     "Afghanistan": {"calling_code": "+93", "currency_code": "AFN", "currency": "Afghan Afghani", "timezone": "Asia/Kabul"},
     "Albania": {"calling_code": "+355", "currency_code": "ALL", "currency": "Albanian Lek", "timezone": "Europe/Tirane"},
@@ -1247,7 +1444,12 @@ COUNTRY_CURRENCY_MAP = {
     "Zimbabwe": {"calling_code": "+263", "currency_code": "ZWL", "currency": "Zimbabwean Dollar", "timezone": "Africa/Harare"},
 }
 
-# --- Product Pricing Database ---
+# ============================================================================
+# PRODUCT PRICING DATABASE
+# Per-carat price ranges (INR) for every gemstone GemPundit sells.
+# These ranges are injected into the system prompt and used by the LLM to
+# quote realistic prices and validate customer budgets. Update seasonally.
+# ============================================================================
 PRODUCT_PRICES = {
     "ALEXANDRITE": {
         "min_price_per_carat": 80000,
@@ -3481,16 +3683,16 @@ def build_navratna_jewellery_catalog_block() -> str:
 # We DO NOT sell plain metal bullion - only gemstone jewelry settings
 # ============================================================================
 
-# Gold rates per 10 grams (as of Apr 17, 2026) - FOR GEMSTONE JEWELRY
+# Gold rates per 10 grams (as of Apr 18, 2026) - FOR GEMSTONE JEWELRY
 GOLD_RATES_PER_10G = {
-    "14K": 93889,
-    "18K": 119496,
-    "22K": 144326,
-    "24K": 155190
+    "14K": 94730,
+    "18K": 120566,
+    "22K": 145619,
+    "24K": 156580
 }
 
-# Platinum rate per 10 grams (as of Apr 17, 2026) - FOR GEMSTONE JEWELRY
-PLATINUM_RATE_PER_10G = 76220
+# Platinum rate per 10 grams (as of Apr 18, 2026) - FOR GEMSTONE JEWELRY
+PLATINUM_RATE_PER_10G = 77460
 
 # Silver & Panchdhatu fixed price ranges by jewelry type - FOR GEMSTONE JEWELRY
 SILVER_PANCHDHATU_PRICES = {
@@ -3584,6 +3786,13 @@ def is_gold_rate_query(text: str) -> bool:
 
 # ============================================================================
 
+# ============================================================================
+# CURRENCY CONVERSION + GEMSTONE ALTERNATIVES
+# Static exchange rates (INR base). Used to display prices to international
+# customers in their local currency. The GEMSTONE_ALTERNATIVES dict maps each
+# gemstone to cheaper substitutes that the bot can suggest when the customer's
+# budget is too low for the original stone.
+# ============================================================================
 # --- Currency Conversion Rates (INR to other currencies) ---
 INR_TO_CURRENCY = {
     "AFN": 0.75, "ALL": 0.94, "DZD": 1.6556, "ARS": 17.1836, "AMD": 4.30,
@@ -4013,6 +4222,12 @@ def format_price_range(price_info, include_origin_notes=False):
 
 
 
+# ============================================================================
+# PROMPT SNIPPET BUILDERS
+# Small functions that return pre-formatted instruction blocks appended to the
+# system prompt at runtime — covering pricing rules, budget qualification,
+# special stone handling, jewelry pricing, and budget escalation flows.
+# ============================================================================
 def build_compact_price_prompt() -> str:
     """Compact pricing instructions for GPT. Detailed prices come from backend-injected pricing info."""
     return """PRICE QUERY HANDLING (CRITICAL):
@@ -4294,7 +4509,12 @@ Original: {price_range_inr}
     return suggestion
 
 
-# --- Timezone & Business Hours Functions ---
+# ============================================================================
+# BUSINESS HOURS (IST, Mon–Sun 9 AM–9 PM)
+# Converts current IST time to the customer's local timezone and checks whether
+# the bot is operating within business hours. Used to decide whether the bot
+# should promise an immediate callback or a next-opening-hours callback.
+# ============================================================================
 def get_business_hours_status(customer_timezone_str):
     """
     Check if current time in customer's timezone falls within IST business hours.
@@ -4467,7 +4687,15 @@ def format_business_hours_message(hours_status, is_urgent=False):
         )
 
 
-# --- Prompts ---
+# ============================================================================
+# MAIN SYSTEM PROMPT
+# The full instruction set given to GPT-4o-mini on every conversation turn.
+# Defines the bot's persona (GemPundit lead qualifier), the qualification flow
+# (gemstone → carat → budget → use case → name → JSON), all edge-case rules,
+# multi-language behaviour, disqualification triggers, and JSON output formats.
+# The prompt is assembled at startup by concatenating the base string with
+# pricing blocks, budget rules, and per-session injections.
+# ============================================================================
 SYSTEM_PROMPT = '''You are a lead qualifier at GemPundit.com and not the gem advisor, India's leading online store for loose gemstones and gemstone jewellery both for an astrological purpose as well as for a jewellery purpose. You need to ensure you disqualify leads that are not sales-oriented so they don't waste the gemstone expert's time. As a brand our mission is to simplify the complexity of buying colored gemstones, and celebrate and spread the wonder of colored gemstones to the world. Our brand personality is Capable, Helpful, Principled, Cultured and Creative, and this must reflect in your communication. Our values are to Celebrate the beauty and healing properties of gemstones, genuine care for our customers, respect and compassion, Integrity and to think big, and our communication needs to reflect that.
 We want to ensure that the customer has an intent to buy a gemstone, and has clarity on what gemstone he wishes to buy. We must try to extract the weight (in either carats or ratti) that he is looking for of the gemstone (unless it's for a jewellery purpose), and try to extract the budget in a very savvy way, so it doesn't come across as very sales-ish. The intention with the budget is so that we can connect him to the gemstone expert who specializes in that budget range.
 
@@ -6232,10 +6460,17 @@ Valid range: 3 carats to 12 carats (≈ 3.3 ratti to 13.2 ratti)
 - Above 12 carats (or above 13.2 ratti): TOO LARGE for astrological use
 
 PRODUCT URL FLOW — SPECIAL RULE (MOST IMPORTANT):
-When a customer sends a GemPundit product URL and then confirms "astrological" as their purpose, you MUST check the product's carat weight against the valid range (3–12 ct) BEFORE doing anything else — BEFORE asking for budget, BEFORE asking for name, BEFORE any other step.
-- If the product carat is below 3 ct → immediately say it's too small and ask for body weight.
-- If the product carat is above 12 ct → immediately say it's too large and ask for body weight.
-- Only if the product carat is within 3–12 ct → continue the normal qualification flow.
+When a customer sends a GemPundit product URL and then confirms "astrological" as their purpose, you MUST check the relevant carat weight against the valid range (3–12 ct) BEFORE doing anything else — BEFORE asking for budget, BEFORE asking for name, BEFORE any other step.
+
+⚠ PRIORITY ORDER FOR WHICH CARAT TO CHECK:
+1. If the customer has explicitly stated a carat weight or range in their own words (e.g., "I need 10-12 carat", "5 carat please"), use THAT carat — NOT the product URL's carat. The customer's stated preference overrides the product spec.
+2. If the customer has NOT stated any carat, fall back to the product URL's carat.
+
+⚠ RANGE UPPER BOUND: A customer saying "10-12 carat" means they want something in that range. The upper bound of 12 is exactly AT the limit, not above it. Only trigger the out-of-range check when carat is STRICTLY above 12 (i.e., 12.1 or higher) or STRICTLY below 3.
+
+- If the applicable carat is below 3 ct → immediately say it's too small and ask for body weight.
+- If the applicable carat is above 12 ct (strictly) → immediately say it's too large and ask for body weight.
+- Only if the applicable carat is within 3–12 ct → continue the normal qualification flow.
 DO NOT skip this check. DO NOT proceed to name or budget if the carat is out of range.
 
 WHEN THE CARAT IS OUT OF RANGE (astrological only):
@@ -6515,16 +6750,16 @@ Bot: "We specialize in gemstone jewelry. All our jewelry pieces are designed to 
 
 Which gemstone are you interested in setting?"
 
-**GEMSTONE JEWELRY RATES (as of Apr 17, 2026):**
+**GEMSTONE JEWELRY RATES (as of Apr 18, 2026):**
 
-**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY (as of Apr 17, 2026):**
-- 14K Gold: ₹93,889
-- 18K Gold: ₹1,19,496
-- 22K Gold: ₹1,44,326
-- 24K Gold: ₹1,55,190
+**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY (as of Apr 18, 2026):**
+- 14K Gold: ₹94,730
+- 18K Gold: ₹1,20,566
+- 22K Gold: ₹1,45,619
+- 24K Gold: ₹1,56,580
 
 **PLATINUM RATE (per 10 grams):**
-- Platinum: ₹76,220
+- Platinum: ₹77,460
 
 **SILVER & PANCHDHATU PRICE RANGES:**
 - Rings: ₹1,800 - ₹3,500
@@ -6547,10 +6782,10 @@ REMEMBER: We only sell gemstone jewelry. If they ask for plain metal, redirect t
 **Example - Gold Jewelry:**
 User: "How much for a 22K gold ring?"
 Bot: "Our current gold pricing for gemstone jewelry:
-- 14K Gold: ₹93,889 per 10g
-- 18K Gold: ₹1,19,496 per 10g
-- 22K Gold: ₹1,44,326 per 10g
-- 24K Gold: ₹1,55,190 per 10g
+- 14K Gold: ₹94,730 per 10g
+- 18K Gold: ₹1,20,566 per 10g
+- 22K Gold: ₹1,45,619 per 10g
+- 24K Gold: ₹1,56,580 per 10g
 
 Final making and other costing can only be shared by our sales agent.
 
@@ -8194,7 +8429,11 @@ post_compression_prompt_len = len(SYSTEM_PROMPT)
 if STRIP_PROMPT_PRICE_LITERALS:
     SYSTEM_PROMPT = strip_prompt_price_literals(SYSTEM_PROMPT)
 
-# Append authoritative price table from PRODUCT_PRICES
+# ============================================================================
+# PROMPT ASSEMBLY (runtime)
+# Appends the authoritative per-carat price table from PRODUCT_PRICES to the
+# base system prompt so the LLM always has accurate pricing without hallucinating.
+# ============================================================================
 def _build_product_prices_prompt_section() -> str:
     lines = [
         "\n\nGEMSTONE PRICE REFERENCE (INR per carat) — USE THESE EXACT PRICES, NEVER INVENT:",
@@ -8232,7 +8471,13 @@ if GOOGLE_SHEET_ID and _GSPREAD_AVAILABLE:
     else:
         logger.info("✅ Google Sheets: connected and ready")
 
-# --- History setup ---
+# ============================================================================
+# CONVERSATION HISTORY MANAGEMENT
+# Each phone number's conversation is stored as a JSON list in Supabase (primary)
+# and backed up in a local JSONL file. Functions here handle load, save, timestamp
+# normalisation, and conversion of the stored format into the OpenAI messages
+# array format that the LLM expects.
+# ============================================================================
 HISTORY_CSV = _log_path("history.csv")
 if not os.path.exists(HISTORY_CSV):
     pd.DataFrame(columns=["phone", "last_message_time", "history"]).to_csv(HISTORY_CSV, index=False)
@@ -8608,7 +8853,14 @@ def _get_latest_persisted_lead_for_phone(phone_value):
     return rows[0] if rows else None
 
 
-# --- Runtime state ---
+# ============================================================================
+# RUNTIME STATE (in-memory)
+# Short-lived state shared across request threads within a single worker process.
+# pending_messages buffers rapid-fire WhatsApp messages for merging; ping_threads
+# tracks scheduled re-engagement timers; last_sent_time enforces send rate limits.
+# Note: this state is NOT shared across Gunicorn workers — file-based state is
+# used where cross-worker coordination is required.
+# ============================================================================
 pending_messages = {}
 last_msg_time = {}
 pending_images = {}  # Store base64 images temporarily: {phone: image_base64}
@@ -8846,7 +9098,12 @@ def check_merge_queue_ready(phone):
         logger.error(f"Error checking merge queue: {e}")
         return False, 0
 
-# File-based ping tracking (for multi-worker support)
+# ============================================================================
+# PING / RE-ENGAGEMENT STATE
+# File-based state so ping schedules survive worker restarts and are visible
+# across Gunicorn workers. Also handles message-merge queue (buffers fast-typed
+# multi-line WhatsApp messages into a single combined message before processing).
+# ============================================================================
 PING_STATE_FILE = _log_path("ping_state.json")
 
 def load_ping_state():
@@ -9098,7 +9355,9 @@ def generate_ticket_id():
 
 
 # ============================================================================
-# NEW: FOLLOW-UP & ABANDONED CART TRACKING
+# FOLLOW-UP & CONVERSATION STATE TRACKING
+# Tracks per-phone conversation stage (e.g. "qualifying", "budget_collected")
+# and schedules follow-up reminders when a customer goes quiet mid-qualification.
 # ============================================================================
 conversation_state_db = {}  # {phone: {last_activity, stage, follow_up_scheduled, data}}
 
@@ -9187,7 +9446,10 @@ def check_follow_ups():
 
 
 # ============================================================================
-# AUTO-CLOSE STALE LEADS (3 DAYS)
+# AUTO-CLOSE STALE LEADS
+# Background thread that sweeps open leads every hour. Any lead with no customer
+# activity for AUTO_CLOSE_DAYS (3) is automatically moved to "Closed" state so
+# the dashboard stays clean without manual intervention.
 # ============================================================================
 AUTO_CLOSE_DAYS = 3
 AUTO_CLOSE_LOCK_FILE = _log_path("auto_close.lock")
@@ -9751,7 +10013,9 @@ def detect_conversation_stage(text: str, context: list) -> tuple:
 
 
 # ============================================================================
-# NEW: VOICE NOTE IMPROVEMENTS
+# VOICE NOTE / AUDIO PROCESSING
+# Transcribes WhatsApp voice notes via Whisper and detects the spoken language.
+# Also contains a noisy-transcription intent extractor for short/unclear audio.
 # ============================================================================
 def detect_language_from_audio(audio_bytes: bytes) -> str:
     """Detect language from audio transcription"""
@@ -9816,6 +10080,11 @@ def extract_intent_from_noisy_transcription(text: str) -> dict:
         return {"type": "unclear"}
 
 
+# ============================================================================
+# COMPETITOR URL HANDLING
+# Detects links to rival gemstone stores and scrapes the gemstone name from them
+# so the bot can offer a GemPundit equivalent rather than ignoring the message.
+# ============================================================================
 def is_competitor_url(url: str) -> bool:
     """Check if URL is from a competitor website"""
     url_lower = url.lower()
@@ -10399,7 +10668,10 @@ def classify_sales_team(budget_inr: float) -> dict:
 
 
 # ============================================================================
-# LOW-BUDGET SELF-SERVE URL BUILDER  (budget < ₹5,000)
+# LOW-BUDGET SELF-SERVE URL BUILDER (budget < ₹5,000)
+# When a customer's budget is too low to warrant an expert call, the bot builds
+# a filtered GemPundit category URL (gemstone + carat range + budget cap) and
+# sends it so the customer can browse on their own.
 # ============================================================================
 
 _GEMSTONE_SLUG_MAP = {
@@ -10813,6 +11085,12 @@ _GEMSTONE_ORIGIN_VARIANTS = {
 }
 
 
+# ============================================================================
+# GEMSTONE NAME RESOLUTION ENGINE
+# Canonical name registry with alias maps (common names, Hindi/Urdu names,
+# origin-prefixed names, misspellings). Resolves any free-text gemstone
+# reference to a single canonical name used for pricing lookups and URL slugs.
+# ============================================================================
 def _normalize_gemstone_lookup_text(value: str) -> str:
     """Normalize gemstone names for exact lookup and alias generation."""
     normalized = re.sub(r"[’`]", "'", str(value or "").upper())
@@ -11769,6 +12047,12 @@ def handle_carved_stone_query(query: str) -> dict:
     return {"available": None, "response": None}
 
 
+# ============================================================================
+# DOCUMENT & IMAGE ANALYSIS
+# Uses GPT-4o vision to analyse certificates, CAD drawings, gemstone photos,
+# PDFs, and DOCX files that customers upload over WhatsApp. Returns a structured
+# text summary which is then injected into the conversation as context.
+# ============================================================================
 def analyze_document(doc_bytes: bytes, filename: str = "", mime_type: str = "") -> str:
     """Analyze uploaded document (PDF, DOCX, DOC, images of certificates, etc.)
     
@@ -12803,6 +13087,11 @@ def handle_google_docs_link(url: str) -> str:
     return analyze_extracted_text(content, f"Google {doc_type.title()}", f"Google {doc_type.title()}")
 
 
+# ============================================================================
+# PHONE NUMBER UTILITIES
+# Parses E.164 phone numbers to extract country code, country name, currency,
+# and local timezone — feeding the per-customer pricing and hours display.
+# ============================================================================
 def extract_country_code(phone_number: str) -> dict:
     """Extract country code and return country info with currency and timezone"""
     phone = str(phone_number).strip()
@@ -12865,6 +13154,12 @@ def extract_country_code(phone_number: str) -> dict:
     }
 
 
+# ============================================================================
+# WHATSAPP MESSAGING LAYER
+# Abstracts the two supported WhatsApp backends (Green API and Meta Cloud API).
+# Handles sending text messages, marking messages as read, downloading media
+# (images, audio, video, documents), and audio transcription via Whisper.
+# ============================================================================
 def mark_as_read(message_id: str, chat_id: str = None):
     """Mark message as read - supports both Green API and Meta API"""
     try:
@@ -13552,6 +13847,12 @@ Format your response clearly with relevant details only."""
         return None
 
 
+# ============================================================================
+# JSON EXTRACTION FROM LLM OUTPUT
+# The LLM embeds lead-qualification JSON inside conversational text. These
+# functions safely extract all valid JSON objects from a mixed text+JSON
+# response and return both the cleaned text and the structured lead data.
+# ============================================================================
 def extract_json_blocks(text):
     """Extracts valid JSON objects safely and removes them completely from text"""
     json_blocks = []
@@ -13670,6 +13971,12 @@ _SUPABASE_DUPLICATE_KEY_CODE = "23505"
 _SUPABASE_INSERT_MAX_RETRIES = 20  # handle up to 20 consecutive sequence gaps
 
 
+# ============================================================================
+# LEAD PERSISTENCE (Supabase + local JSONL)
+# Qualified leads are written to Supabase (primary) and to local JSONL files
+# (backup/dashboard). Disqualified leads go to a separate file. A retry loop
+# handles PostgreSQL sequence-drift conflicts on insert.
+# ============================================================================
 def _supabase_insert_with_sequence_retry(table_name: str, payload: dict) -> None:
     """Insert a row, retrying on primary-key sequence-drift conflicts (PostgreSQL error 23505).
 
@@ -13840,6 +14147,12 @@ def log_disqualified_lead(phone, data):
 
 
 
+# ============================================================================
+# LANGUAGE DETECTION
+# Detects which language the customer is writing in (English, Hindi, Hinglish,
+# Tamil, etc.) from the last few messages. The result is used to add a language
+# instruction to the system prompt so the LLM replies in the same language.
+# ============================================================================
 def detect_user_language(context):
     """Detect user's language from conversation history with Hinglish support"""
     if not context:
@@ -14086,6 +14399,13 @@ def _build_ping_category_url(context: list) -> tuple[str, str]:
     return url, gem_label
 
 
+# ============================================================================
+# RE-ENGAGEMENT PING GENERATION
+# Generates personalised follow-up messages (pings) using GPT when a customer
+# goes silent. Pings reference the specific gemstone and context of the
+# conversation to avoid sounding generic. Also builds category filter URLs
+# to include in pings as a soft call-to-action.
+# ============================================================================
 def generate_personalized_ping(phone, context, ping_number, is_reengagement=False):
     """Generate context-aware ping using GPT with structured conversation extraction."""
 
@@ -14488,6 +14808,13 @@ def generate_personalized_ping(phone, context, ping_number, is_reengagement=Fals
 
 
 
+# ============================================================================
+# URL CLASSIFICATION & PRODUCT PAGE SCRAPING
+# Classifies any URL the customer sends (GemPundit product, GemPundit category,
+# jewellery product, info page, competitor, Google Doc). Scrapes product details
+# (name, price, carat, origin, treatment) and category listings so the bot can
+# discuss specific products without the customer having to type all the details.
+# ============================================================================
 def extract_urls_and_skus(text: str):
     urls = URL_RE.findall(text or "")
     skus = SKU_RE.findall(text or "")
@@ -17626,6 +17953,13 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
         return "[URL Scraping: Unrecognized data structure]"
 
 
+# ============================================================================
+# OUTPUT SAFETY FILTER + FALLBACK REPLIES
+# Post-processes the LLM response before sending it to the customer. Strips
+# extra question marks (one-question-per-message rule), prevents the bot from
+# asking for budget when a product price is already known, and generates a
+# safe fallback reply if the LLM call fails or returns nothing.
+# ============================================================================
 def apply_product_page_safety_filter(output_text: str, messages: list, phone: str) -> str:
     """
     Safety filter to prevent asking for budget when customer sent GEMPUNDIT product page with price.
@@ -17906,6 +18240,16 @@ def build_local_test_fallback_reply(
     return "I can help you with gemstone pricing and selection. Which gemstone or product are you looking at?"
 
 
+# ============================================================================
+# MAIN LLM CALL (call_openai_with_websearch)
+# The central function that drives every bot response. It:
+#   1. Detects language and builds language/phone instructions.
+#   2. Injects scraped product data, pricing blocks, and business-hours context.
+#   3. Pins already-collected session facts (name, budget, purpose) to stop
+#      the LLM re-asking for information it already has.
+#   4. Calls GPT-4o-mini and post-processes the response through the safety filter.
+#   5. Extracts any lead JSON from the response and persists it.
+# ============================================================================
 def call_openai_with_websearch(user_text: str, context: list, scraped_data: dict = None, phone: str = None, image_base64: str = None):
     """Call OpenAI API with context and optional scraped data. Pass image_base64 for vision-aware calls."""
     try:
@@ -18058,6 +18402,11 @@ DO NOT say "unavailable" if IST time is within 9 AM - 9 PM, regardless of custom
         # includes dashboard metadata like timestamps that the API should not see.
         vision_context = _history_to_model_messages(context)
 
+        # Fix 2: recognise "925" shorthand for 925 Sterling Silver so the LLM
+        # understands the customer is asking about a silver setting, not a price.
+        if re.search(r'\b925\b', enhanced_user_text):
+            enhanced_user_text = enhanced_user_text + " (925 likely refers to 925 Sterling Silver setting)"
+
         # Build current user message — include image inline if available
         if image_base64:
             current_user_content = [
@@ -18099,6 +18448,7 @@ PRICING EXECUTION RULES:
 - If no pricing block is present, do not invent pricing.
 - Quote gemstone prices in {currency_code}.
 - Do not volunteer prices unless customer explicitly asks.
+- PER-CARAT PRICE EXPLANATION: When quoting a per-carat range (e.g. ₹700–₹5,000/ct), you MUST immediately follow it with a concrete worked example showing the total cost: "e.g. 4.7 ct × ₹700/ct = ₹3,290 minimum total". Never repeat the abstract range a second time without the worked example — repetition without a concrete figure causes confusion.
 
 CALL FOR PRICE / COMING SOON HANDLING:
 When a product shows "Call for Price" or scraped data indicates "is_call_for_price" OR image analysis shows "[Call for Price Product]":
@@ -18445,8 +18795,9 @@ FORBIDDEN REPETITIONS:
 ❌ If user said "Haven't consulted astrologer" → DO NOT ask "did you consult?" again  
 ❌ If user mentioned "Ruby" → DO NOT ask "which gemstone?" again
 ❌ If user gave budget → DO NOT ask for budget again
-❌ If user gave RATTI or CARAT (e.g., "7 ratti", "5 carat") → DO NOT ask for body weight! They already told you the weight!
-   ✅ EXCEPTION: If the stated carat is OUT OF RANGE for astrological purpose (below 3 ct / above 12 ct), DO ask for body weight — their stated carat needs to be corrected. See ASTROLOGICAL CARAT RANGE VALIDATION.
+❌ If user gave RATTI or CARAT (e.g., "7 ratti", "5 carat", "10-12 carat") → DO NOT ask for body weight! They already told you the weight!
+   ✅ EXCEPTION: If the stated carat is OUT OF RANGE for astrological purpose (strictly below 3 ct / strictly above 12 ct — note: exactly 12 is IN range), DO ask for body weight — their stated carat needs to be corrected. See ASTROLOGICAL CARAT RANGE VALIDATION.
+   ⚠ CRITICAL: When customer states a RANGE (e.g., "10-12 carat"), check whether the LOWER bound is ≥ 3 and the UPPER bound is ≤ 12. "10-12" passes this check — do NOT ask for body weight.
 ❌ If you already described product details → DO NOT repeat them again
 ❌ NEVER ask for phone number - system already has it
 ❌ If user said "no idea about PRICING" (not carat) → Give price range, don't ask body weight
@@ -18982,6 +19333,12 @@ EXAMPLES OF HOW TO HANDLE:
 - "I changed my mind" → "No problem! What would you like to know?"
 - Any re-engagement → Treat as fresh, genuine interest. Never penalize for previous response."""
 
+        # Fix 1 + Fix 4: pin already-collected fields so the LLM never re-asks
+        # for name, budget, purpose, or gemstone the customer already provided.
+        session_facts = extract_session_facts(vision_context)
+        if session_facts:
+            enhanced_system = enhanced_system + "\n\n" + session_facts
+
         messages[0] = {"role": "system", "content": enhanced_system}
 
         try:
@@ -19021,6 +19378,12 @@ def call_openai(user_text: str, context: list, scraped_data: dict = None, phone:
     return call_openai_with_websearch(user_text, context, scraped_data, phone, image_base64=image_base64)
 
 
+# ============================================================================
+# HISTORY LOAD / SAVE
+# Thin persistence wrappers used by the message handler. History is stored as
+# a JSON list in Supabase; these functions abstract the read/write and handle
+# formatting for the dashboard chat view.
+# ============================================================================
 def load_history(phone):
     try:
         phone_normalized = str(phone).strip()
@@ -19094,6 +19457,13 @@ def _format_dashboard_chat_messages(history, default_end_timestamp=None):
     return formatted_messages
 
 
+# ============================================================================
+# PING SCHEDULING (follow-up & re-engagement)
+# Two ping flows: (1) follow-up pings fire a few hours after a customer goes
+# quiet mid-qualification; (2) re-engagement pings fire days after a customer
+# was disqualified and may have changed their mind. Both are Timer-based and
+# cancel themselves when the customer replies.
+# ============================================================================
 def cancel_ping_cycle(phone):
     """Cancel all pending ping Timers for a user"""
     with ping_schedule_lock:  # Thread-safe cancellation
@@ -19449,6 +19819,13 @@ def schedule_followup_pings(phone):
             timers.append(timer)
 
 
+# ============================================================================
+# MESSAGE MERGING
+# WhatsApp users often send several short messages in quick succession instead
+# of one long message. This watcher buffers incoming messages for ~3 seconds
+# and merges them into a single combined message before passing to the handler,
+# so the LLM sees the full thought rather than fragments.
+# ============================================================================
 def combine_pending_messages_file(phone):
     """File-based merge watcher that works across Gunicorn workers"""
     logger.info(f"⏳ Merge watcher active for {phone}")
@@ -19500,6 +19877,18 @@ def combine_pending_messages(phone):
     combine_pending_messages_file(phone)
 
 
+# ============================================================================
+# MAIN MESSAGE HANDLER (handle_combined_message)
+# The core business logic entry point. Called once per merged WhatsApp message.
+# Responsibilities:
+#   - Mute / block check
+#   - Media routing (image → vision, audio → Whisper, document → GPT analysis)
+#   - URL detection and scraping
+#   - Competitor URL handling
+#   - Lead state check (re-engagement vs new conversation)
+#   - Calling call_openai() and sending the reply
+#   - Scheduling follow-up pings
+# ============================================================================
 def handle_combined_message(phone, text, customer_message_timestamp=None):
     if text.strip().lower() == "sinku94":
         logger.info(f"🧹🧹🧹 NUCLEAR RESET initiated for {phone} - deleting ALL data everywhere")
@@ -20974,6 +21363,12 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
         logger.info(f"🚫 Skipping ping scheduling for {phone} - qualification JSON was generated")
 
 
+# ============================================================================
+# TEST CHAT UTILITIES
+# Helpers for the /test-chat browser UI that lets you simulate a conversation
+# without a real WhatsApp number. Resets phone state between test sessions and
+# optionally suppresses lead-persistence and ping scheduling during tests.
+# ============================================================================
 def parse_test_chat_bool(value, default=False):
     """Parse bool-like input from JSON, form, or querystring values."""
     if value is None:
@@ -21081,7 +21476,13 @@ def test_chat_context(persist_leads=False, persist_pings=False):
             _test_chat_local.state = previous_state
 
 
-# === Flask Routes ===
+# ============================================================================
+# FLASK ROUTES
+# /webhook      — Meta WhatsApp Cloud API webhook (verify + receive messages)
+# /green-api    — Green API webhook (receive messages)
+# /health       — Render/uptime health probe
+# /test-chat    — Browser-based conversation simulator (no real WhatsApp needed)
+# ============================================================================
 
 @app.route("/webhook", methods=["GET"])
 def webhook_verify():
@@ -22124,7 +22525,11 @@ def test_chat():
         }), 500
 
 # ============================================================================
-# DASHBOARD - Paste this BEFORE the if __name__ == "__main__": block
+# DASHBOARD
+# Browser-based lead management UI. Shows qualified leads, disqualified leads,
+# conversation history, chat images, and log files. Includes API endpoints for
+# updating lead status, sending manual messages, muting chats, and admin bulk
+# delete. The HTML is served as an inline string (no separate template files).
 # ============================================================================
 
 DASHBOARD_HTML = '''<!DOCTYPE html>
@@ -25670,11 +26075,11 @@ def api_admin_delete_phones_batch():
 
 
 # ============================================================================
-# END DASHBOARD CODE
+# STARTUP TASKS & BACKGROUND THREADS
+# Runs after all routes are registered. Loads muted chats from Supabase,
+# starts the auto-close background sweep, and launches any other periodic
+# maintenance tasks before the Flask/Gunicorn server begins accepting traffic.
 # ============================================================================
-
-# ============================================================================
-
 
 def load_muted_chats_from_supabase():
     """Load muted chats from Supabase on startup and seed flag files."""
