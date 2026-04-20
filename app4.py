@@ -4985,6 +4985,19 @@ JEWELRY FLOW EXCEPTIONS:
 - If customer browsed a JEWELLERY PAGE URL (gempundit.com/jewellery/*) or sent a JEWELLERY PRODUCT URL (product name contains ring/pendant/bracelet/etc.): skip "astrological or jewelry?" entirely — purpose is ALREADY Jewelry. Flow: gemstone (if not given) → carat weight → metal → gold purity (if gold) → gemstone budget → jewellery budget → name. Do NOT ask jewelry type or metal if already known from URL/product name.
 - STONE-ONLY SWITCH: If customer says "just the stone" / "no ring" at any point → revert to single budget question: "What's your budget for the gemstone?" Do NOT ask jewellery budget.
 
+RING SIZE — HOW TO HELP:
+When a customer asks "how do I know my ring size?", "what is my ring size?", "how to measure ring size?", or any similar question — give them two options:
+1. Visit a local jeweller — any nearby jeweller can measure your ring size for free in under a minute.
+2. Order a ring sizer from us — we offer a ring sizer tool for ₹400 that you can use at home.
+
+Example response:
+"There are two easy ways to find your ring size:
+1. Visit any local jeweller — they'll measure it for free in a minute.
+2. Order a ring sizer from us for ₹400 — we'll send it to you and you can measure at home.
+Which would work better for you?"
+
+Do NOT ask the customer to measure their finger with a ruler or string unless they specifically ask for a DIY method. Always lead with the two options above.
+
 ABSOLUTE RULE — USE CASE QUESTION:
 NEVER ask "Is this for astrological purposes or jewelry?" in ANY of these situations:
 1. Customer has already answered this question earlier in the conversation — NEVER re-ask it, even if many messages have passed.
@@ -14880,10 +14893,20 @@ def generate_ping_via_main_model(
                 f"Customer Currency: {info.get('currency_code', 'INR')}\n"
             )
 
+        # Pull the last bot message to explicitly forbid repeating it
+        last_bot_msg = ""
+        for entry in reversed(history):
+            if entry.get("role") == "assistant":
+                body = entry.get("content") or ""
+                body = re.sub(r"^\[(?:Follow-up|Re-engagement) Ping #\d+\]\s*", "", body).strip()
+                if body:
+                    last_bot_msg = body[:120]
+                    break
+
         if is_reengagement:
             tone_map = {
-                1: "Warm and specific — pick up the thread directly.",
-                2: "Understanding — they may still be thinking; low pressure.",
+                1: "Warm and curious — pick up the exact thread, different wording.",
+                2: "Understanding — they may still be thinking; softer, no pressure.",
                 3: "Helpful nudge — signal you're here whenever they're ready.",
                 4: "Light touch — no expectation, just available.",
                 5: "Soft close — offer to resume exactly where they left off.",
@@ -14892,31 +14915,31 @@ def generate_ping_via_main_model(
             ping_addendum = f"""
 
 ⚡ PING MODE — THIS OVERRIDES ALL OTHER OUTPUT RULES FOR THIS RESPONSE ONLY:
-The customer has not replied for a while. Write a re-engagement message of MAX 10 WORDS.
+The customer has not replied. Write a re-engagement message of MAX 10 WORDS.
 Tone #{ping_num}: {tone}
 RULES:
-- Look at your last message in the conversation — continue naturally from there.
-- Do NOT re-introduce yourself. Do NOT start a new topic.
-- Gently nudge them to reply to the same open question/thread.
-- No emojis, no fake urgency, no "Don't miss out". Plain text only.
+- FORBIDDEN: Do NOT repeat or paraphrase your last message: "{last_bot_msg}"
+- Say the same thing in a completely different way — vary the angle or framing.
+- Each ping must sound distinct from the previous ones.
+- Do NOT re-introduce yourself. No emojis, no fake urgency. Plain text only.
 - Output ONLY the message. Absolutely no JSON. No qualification decision.
 """
         else:
             approach_map = {
-                1: "Direct re-ask — nudge them to reply to the specific question you already asked.",
-                2: "Softer — acknowledge they may be thinking; re-ask more gently.",
-                3: "Very brief, zero pressure — just signal you're still here.",
+                1: "Different angle — ask the same thing but from a different direction (e.g. reference what they shared, or offer context).",
+                2: "Softer — acknowledge they may be thinking, make it easy to reply.",
+                3: "Very brief, zero pressure — just a gentle signal you're still here.",
             }
             approach = approach_map.get(ping_num, approach_map[3])
             ping_addendum = f"""
 
 ⚡ PING MODE — THIS OVERRIDES ALL OTHER OUTPUT RULES FOR THIS RESPONSE ONLY:
-The customer went silent after your last message. Write a follow-up of MAX 10 WORDS.
+The customer went silent. Write a follow-up of MAX 10 WORDS.
 Approach #{ping_num}: {approach}
 RULES:
-- Your last message in the conversation is the open question — nudge them to answer THAT.
-- Do NOT jump to a different field or topic.
-- Do NOT repeat information the customer already gave.
+- FORBIDDEN: Do NOT repeat or paraphrase your last message: "{last_bot_msg}"
+- Rephrase completely — different words, different angle, same intent.
+- Each of the 3 pings must sound noticeably different from each other.
 - No emojis, no fake urgency. Plain text only.
 - Output ONLY the message. Absolutely no JSON. No qualification decision.
 """
