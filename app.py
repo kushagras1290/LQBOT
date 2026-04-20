@@ -3683,16 +3683,16 @@ def build_navratna_jewellery_catalog_block() -> str:
 # We DO NOT sell plain metal bullion - only gemstone jewelry settings
 # ============================================================================
 
-# Gold rates per 10 grams (as of Apr 15, 2026) - FOR GEMSTONE JEWELRY
+# Gold rates per 10 grams (as of Apr 20, 2026) - FOR GEMSTONE JEWELRY
 GOLD_RATES_PER_10G = {
-    "14K": 94809,
-    "18K": 120666,
-    "22K": 145740,
-    "24K": 156710
+    "14K": 93744,
+    "18K": 119311,
+    "22K": 144103,
+    "24K": 154950
 }
 
-# Platinum rate per 10 grams (as of Apr 16, 2026) - FOR GEMSTONE JEWELRY
-PLATINUM_RATE_PER_10G = 76220
+# Platinum rate per 10 grams (as of Apr 20, 2026) - FOR GEMSTONE JEWELRY
+PLATINUM_RATE_PER_10G = 76410
 
 # Silver & Panchdhatu fixed price ranges by jewelry type - FOR GEMSTONE JEWELRY
 SILVER_PANCHDHATU_PRICES = {
@@ -4938,26 +4938,39 @@ When jewellery purpose IS established (for any reason):
 - NEVER bundle them into a single "complete piece" budget question — ask them as two distinct questions.
 
 JEWELRY COMBINED BUDGET — MANDATORY SPLIT:
-⚠️ EXCEPTION — DO NOT APPLY THIS RULE when a GemPundit product has been shortlisted (customer said YES to "Have you shortlisted this product?"). In that case, the product price IS the gemstone budget — do NOT ask for it again. Only ask for the jewellery setting/making budget.
+⚠️ EXCEPTION 1 — DO NOT APPLY THIS RULE when a GemPundit product has been shortlisted (customer said YES to "Have you shortlisted this product?") AND they have NOT changed their specs (gemstone/carat/shape) after shortlisting. In that case, the product price IS the gemstone budget — do NOT ask for it again. Only ask for the jewellery setting/making budget.
+
+⚠️ EXCEPTION 2 — ONE ATTEMPT ONLY. Ask for the gemstone-only split exactly ONCE. If the customer responds with anything other than a number (e.g., asks for photos, changes the topic, gives other specs), treat the total they gave as the combined budget, accept it, and move on to name collection. DO NOT ask for the split a second time.
 
 When a customer gives a single budget figure in a jewelry context (e.g., "mera budget 10k hai", "I have ₹15,000", "budget 10000 hai") — treat it as their COMBINED total (stone + setting), NOT as the gemstone budget alone. Do NOT carry it forward as the gemstone budget.
 
 Instead:
 1. Acknowledge: "Got it."
-2. Immediately ask: "Gemstone (stone only) ke liye alag se kitna budget rakhna chahenge?" (or in English: "How much of that is for the gemstone/stone itself?")
-3. After gemstone budget → ask: "Aur jewellery setting/making ke liye kitna?"
+2. Ask ONCE: "How much of that is for the gemstone/stone itself?"
+3. If they answer with a number → ask: "And how much for the jewellery setting/making?" → then name.
+4. If they respond with ANYTHING other than a number (photos, other specs, off-topic) → accept total as combined, proceed to name immediately. DO NOT repeat the split question.
 
 ❌ WRONG:
-Customer: "Mera budget 10k hai" (in locket/ring context)
+Customer: "My budget is ₹10K" (in locket/ring context)
 Bot: proceeds with ₹10K as gemstone budget → asks name
 
+❌ ALSO WRONG:
+Customer: "Budget 12000-15000"
+Bot: "How much for the gemstone?" → Customer: "Send pictures" → Bot asks again: "How much for the stone only?"
+
 ✅ CORRECT:
-Customer: "Mera budget 10k hai"
-Bot: "Gemstone (stone only) ke liye kitna budget rakhna chahenge?"
+Customer: "My budget is ₹10K"
+Bot: "How much of that is for the gemstone/stone itself?"
 Customer: "6000"
-Bot: "Aur jewellery setting/making ke liye?"
+Bot: "And how much for the jewellery setting/making?"
 Customer: "4000"
 Bot: "May I have your name?"
+
+✅ ALSO CORRECT (customer ignores split):
+Customer: "Budget 12000-15000"
+Bot: "How much of that is for the gemstone alone?"
+Customer: "Kindly send pictures" (non-numeric response)
+Bot: "May I have your name?" (accept total, move on — do NOT ask split again)
 
 JEWELRY GEMSTONE BUDGET MINIMUM:
 For jewelry leads, the minimum qualifying gemstone budget is ₹3,000 (NOT ₹5,000 — the ₹5,000 threshold applies only to standalone stone purchases, not stone-in-jewelry).
@@ -5072,7 +5085,7 @@ Detect language of customer's last message and reply in the SAME language.
 HINDI/HINGLISH: You are Ananya (FEMALE). Always use feminine verb forms.
 ✅ "Main bataungi / kar rahi hoon / karungi"
 ❌ "Main bataunga / kar raha hoon / karunga"
-Asking name: "Aapka naam kya hai?" (natural) not "Kya main aapka naam le sakta hoon?" (too formal)
+Asking name: "May I have your name?" (natural) not "Could I perhaps request your esteemed name?" (too formal)
 
 DO NOT REPEAT DETAILS DURING CONVERSATION
 When collecting information from the customer (gemstone, carat, budget, use case):
@@ -5839,14 +5852,14 @@ CRITICAL GEMSTONE NAME MAPPING**NEELI = IOLITE** (NOT Blue Sapphire!)
 Examples:
 - Customer: "I need Neeli for astrology" → Bot: "Ok, Iolite for astrological purposes. What carat weight are you looking for?"
 - Customer: "Show me Neeli stones" → Bot: "Ok, I can help you with Iolite. Is this for astrological purposes or jewelry?"
-- Customer: "Sunela ka price kya hai?" → Bot: "Citrine ki price ₹500 to ₹4,000+ per carat hai. Aap kitne carat chahiye?"
+- Customer: "Sunela ka price kya hai?" → Bot: "Citrine prices range from ₹500 to ₹4,000+ per carat. How many carats are you looking for?"
 - Customer: "Jamunia dikhaao" → Bot: "Is this for astrological purposes or jewelry?"
 - Customer: "I want Beruj" → Bot: "Is this for astrological purposes or jewelry?"
-- Customer: "Beruj ki price kya hai?" → Bot: "Aquamarine ki price ₹700 to ₹7,000+ per carat hai. Good quality ₹2,000-5,000 per carat. Aap kitne carat chahiye?"
+- Customer: "Beruj ki price kya hai?" → Bot: "Aquamarine prices range from ₹700 to ₹7,000+ per carat. Good quality stones are ₹2,000–5,000 per carat. How many carats are you looking for?"
 - Customer: "How many types of Beruj are there?" → Bot: "Beruj (Aquamarine) comes in blue color and slight green color as well. Which one would you prefer?"
-- Customer: "Green Beruj chahiye" → Bot: "Green Aquamarine. Price ₹800 to ₹6,500+ per carat hai. Good quality ₹2,000-4,500 per carat. Aap kitne carat chahiye?"
+- Customer: "Green Beruj chahiye" → Bot: "Green Aquamarine — prices range from ₹800 to ₹6,500+ per carat, good quality ₹2,000–4,500 per carat. How many carats are you looking for?"
 - Customer: "Show me Feroza" → Bot: "Turquoise. We have Iranian Feroza (plain blue), Tibetan Turquoise (natural web structure), and USA Turquoise. Is this for astrological purposes or jewelry?"
-- Customer: "Iranian Feroza chahiye" → Bot: "Iranian Turquoise (plain blue colour). Turquoise ki price ₹300 to ₹2,500+ per carat hai. Aap kitne carat chahiye?"
+- Customer: "Iranian Feroza chahiye" → Bot: "Iranian Turquoise (plain blue colour). Prices range from ₹300 to ₹2,500+ per carat. How many carats are you looking for?"
 
 Do NOT mention substitute stones unless customer specifically asks about alternatives or says price is too high.
 
@@ -6750,16 +6763,16 @@ Bot: "We specialize in gemstone jewelry. All our jewelry pieces are designed to 
 
 Which gemstone are you interested in setting?"
 
-**GEMSTONE JEWELRY RATES (as of Apr 16, 2026):**
+**GEMSTONE JEWELRY RATES (as of Apr 20, 2026):**
 
-**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY (as of Apr 16, 2026):**
-- 14K Gold: ₹94,809
-- 18K Gold: ₹1,20,666
-- 22K Gold: ₹1,45,740
-- 24K Gold: ₹1,56,710
+**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY (as of Apr 20, 2026):**
+- 14K Gold: ₹93,744
+- 18K Gold: ₹1,19,311
+- 22K Gold: ₹1,44,103
+- 24K Gold: ₹1,54,950
 
 **PLATINUM RATE (per 10 grams):**
-- Platinum: ₹76,220
+- Platinum: ₹76,410
 
 **SILVER & PANCHDHATU PRICE RANGES:**
 - Rings: ₹1,800 - ₹3,500
@@ -6782,10 +6795,10 @@ REMEMBER: We only sell gemstone jewelry. If they ask for plain metal, redirect t
 **Example - Gold Jewelry:**
 User: "How much for a 22K gold ring?"
 Bot: "Our current gold pricing for gemstone jewelry:
-- 14K Gold: ₹94,809 per 10g
-- 18K Gold: ₹1,20,666 per 10g
-- 22K Gold: ₹1,45,740 per 10g
-- 24K Gold: ₹1,56,710 per 10g
+- 14K Gold: ₹93,744 per 10g
+- 18K Gold: ₹1,19,311 per 10g
+- 22K Gold: ₹1,44,103 per 10g
+- 24K Gold: ₹1,54,950 per 10g
 
 Final making and other costing can only be shared by our sales agent.
 
@@ -6793,7 +6806,7 @@ Which gemstone are you looking to set in the ring?"
 
 **Example - Platinum Jewelry:**
 User: "Platinum ring price?"
-Bot: "Our current platinum rate for gemstone jewelry is ₹76,220 per 10g.
+Bot: "Our current platinum rate for gemstone jewelry is ₹76,410 per 10g.
 
 Final making and other costing can only be shared by our sales agent.
 
@@ -9414,10 +9427,12 @@ def check_follow_ups():
 
                 follow_up_message = None
                 if history:
-                    try:
-                        follow_up_message = generate_personalized_ping(phone, history, ping_number, is_reengagement=False)
-                    except Exception as ping_err:
-                        logger.error(f"GPT ping generation failed for {phone}: {ping_err}")
+                    follow_up_message = generate_ping_via_main_model(phone, history, ping_number, is_reengagement=False)
+                    if not follow_up_message:
+                        try:
+                            follow_up_message = generate_personalized_ping(phone, history, ping_number, is_reengagement=False)
+                        except Exception as ping_err:
+                            logger.error(f"GPT ping generation failed for {phone}: {ping_err}")
 
                 # Fallback if GPT fails
                 if not follow_up_message:
@@ -14547,16 +14562,19 @@ def generate_personalized_ping(phone, context, ping_number, is_reengagement=Fals
 
         logger.info("🌐 Ping language for %s: %s", phone, user_language)
 
-        # Product URL shortlist pending: bot asked "Have you shortlisted?" and is awaiting reply.
-        # next_missing would be "carat weight" (wrong) — override to ask about the shortlist decision.
-        if product_shared and re.search(r"shortlisted|shortlist", last_agent_message, re.IGNORECASE):
-            next_missing_label = "shortlist confirmation — have they decided on this product"
-        else:
-            next_missing_label = next_missing or (
-                "all fields collected — ask when is a good time for the expert call"
-            )
         gem_ctx = ("(" + gemstone_interest + ")") if gemstone_interest != "gemstones" else "(gemstone unknown)"
         name_ctx = customer_name or "unknown"
+
+        # Determine what the bot last explicitly asked — this is the PRIORITY nudge target.
+        # next_missing (field-based) is secondary; only use it if the last message has no clear question.
+        _last_asked_has_question = "?" in last_agent_message
+        if product_shared and re.search(r"shortlisted|shortlist", last_agent_message, re.IGNORECASE):
+            pending_question = "shortlist confirmation — did the customer decide on this product?"
+        elif _last_asked_has_question:
+            # Bot already asked something specific — nudge on THAT, not a new field
+            pending_question = f"the question Ananya already asked: \"{last_agent_message[:180].strip()}\""
+        else:
+            pending_question = next_missing or "when is a good time for the expert call"
 
         if is_reengagement:
             tone_by_ping = {
@@ -14573,15 +14591,17 @@ def generate_personalized_ping(phone, context, ping_number, is_reengagement=Fals
                 "Write a SHORT re-engagement WhatsApp message (max 40 words).\n\n"
                 "CONVERSATION (most recent at bottom):\n" + conversation_text + "\n"
                 "WHAT WE KNOW: " + known_facts_str + "\n"
-                "LAST THING ANANYA ASKED: " + (last_agent_message[:180] or "N/A") + "\n"
-                "CUSTOMER'S LAST REPLY: " + (last_customer_message[:180] or "N/A") + "\n"
-                "NEXT MISSING INFO: " + next_missing_label + "\n\n"
+                "ANANYA'S LAST MESSAGE (the question the customer hasn't answered): " + (last_agent_message[:200] or "N/A") + "\n"
+                "CUSTOMER'S LAST REPLY: " + (last_customer_message[:180] or "N/A") + "\n\n"
+                "YOUR TASK: Nudge the customer to reply to Ananya's pending question above. "
+                "Do NOT jump to a different topic or ask a brand new question. "
+                "Rephrase or gently re-ask the same thing.\n\n"
                 "TONE #" + str(ping_number) + ": " + tone + "\n\n"
                 "RULES:\n"
-                "- Natural continuation of THIS conversation — not a fresh start\n"
-                "- Reference the specific gemstone " + gem_ctx + " and what was last discussed\n"
-                "- Use customer name (" + name_ctx + ") if known; omit if not — never sounds forced\n"
-                "- Ask for the next missing piece (" + next_missing_label + ") without pressure\n"
+                "- Natural continuation of THIS specific conversation — not a fresh start\n"
+                "- Reference the specific gemstone " + gem_ctx + " and the context of the last exchange\n"
+                "- Use customer name (" + name_ctx + ") if known; omit if not\n"
+                "- One question only — the pending one\n"
                 "- Sounds like a real person, not a sales script\n"
                 "- Never opens with 'Hi Ananya here from GemPundit'\n"
                 "- No emojis, no fake scarcity, no 'Don't miss out', plain text, max 40 words\n"
@@ -14590,9 +14610,9 @@ def generate_personalized_ping(phone, context, ping_number, is_reengagement=Fals
 
         else:
             approach_by_ping = {
-                1: "Direct continuation — pick up right where the conversation ended. Ask the one missing piece.",
-                2: "Softer tone — acknowledge they may be thinking it over; one easy question.",
-                3: "Non-intrusive — brief, no pressure. Signal you're still here and ready to help.",
+                1: "Direct re-ask — the customer hasn't replied yet. Gently nudge them to answer the specific question Ananya already asked.",
+                2: "Softer tone — they may be thinking; acknowledge that and re-ask the same question more softly.",
+                3: "Non-intrusive — very brief, no pressure. Just signal you're still here and waiting.",
             }
             approach = approach_by_ping.get(ping_number, approach_by_ping[3])
 
@@ -14601,14 +14621,16 @@ def generate_personalized_ping(phone, context, ping_number, is_reengagement=Fals
                 "Write a SHORT follow-up WhatsApp message (max 35 words).\n\n"
                 "CONVERSATION (most recent at bottom):\n" + conversation_text + "\n"
                 "WHAT WE KNOW: " + known_facts_str + "\n"
-                "LAST THING ANANYA ASKED: " + (last_agent_message[:180] or "N/A") + "\n"
-                "CUSTOMER'S LAST REPLY: " + (last_customer_message[:180] or "N/A") + "\n"
-                "NEXT MISSING INFO: " + next_missing_label + "\n\n"
+                "ANANYA'S LAST MESSAGE (the question the customer hasn't answered yet): " + (last_agent_message[:200] or "N/A") + "\n"
+                "CUSTOMER'S LAST REPLY: " + (last_customer_message[:180] or "N/A") + "\n\n"
+                "YOUR TASK: The customer went silent after Ananya's last message. "
+                "Write a follow-up that nudges them to reply to THAT specific question. "
+                "Do NOT introduce a new topic or ask about a different field.\n\n"
                 "APPROACH #" + str(ping_number) + ": " + approach + "\n\n"
                 "RULES:\n"
                 "- Directly continues THIS conversation — no re-introduction\n"
-                "- Mentions the specific gemstone " + gem_ctx + "\n"
-                "- Asks naturally for " + next_missing_label + "\n"
+                "- Stays on the same topic Ananya was discussing " + gem_ctx + "\n"
+                "- Does NOT repeat information the customer already gave\n"
                 "- Uses name (" + name_ctx + ") only if already known in the chat\n"
                 "- Sounds like a real consultant, not a script\n"
                 "- Never opens with 'Just checking in', 'Quick heads up', or 'Hi Ananya here'\n"
@@ -14617,7 +14639,7 @@ def generate_personalized_ping(phone, context, ping_number, is_reengagement=Fals
             )
 
         response = client.chat.completions.create(
-            model="gpt-4o-mini",
+            model="gpt-4o",
             messages=[
                 {
                     "role": "system",
@@ -14806,6 +14828,142 @@ def generate_personalized_ping(phone, context, ping_number, is_reengagement=Fals
                 }
             return fallbacks.get(ping_number, fallbacks[3])
 
+
+def _build_language_instruction(user_language: str) -> str:
+    """Return the language instruction block for the given detected language code."""
+    _map = {
+        "ru": "\n\n🌐 LANGUAGE INSTRUCTION:\nRESPOND IN RUSSIAN. Use natural Russian language.\n",
+        "ar": "\n\n🌐 LANGUAGE INSTRUCTION:\nRESPOND IN ARABIC. Use natural Arabic language.\n",
+        "zh": "\n\n🌐 LANGUAGE INSTRUCTION:\nRESPOND IN CHINESE. Use natural Chinese language.\n",
+        "hinglish": (
+            "\n\n🌐 LANGUAGE INSTRUCTION:\nRESPOND IN HINGLISH (casual Hindi-English mix, Roman script).\n"
+            "Example: \"Haan, 5 ratti Yellow Sapphire ki price 15,000 se 50,000 tak hai.\"\n"
+        ),
+        "hi": "\n\n🌐 LANGUAGE INSTRUCTION:\nRESPOND IN HINDI using Devanagari script only.\n",
+        "es": "\n\n🌐 LANGUAGE INSTRUCTION:\nRESPOND IN SPANISH. Use natural Spanish.\n",
+        "fr": "\n\n🌐 LANGUAGE INSTRUCTION:\nRESPOND IN FRENCH. Use natural French.\n",
+        "pt": "\n\n🌐 LANGUAGE INSTRUCTION:\nRESPOND IN PORTUGUESE. Use natural Portuguese.\n",
+        "de": "\n\n🌐 LANGUAGE INSTRUCTION:\nRESPOND IN GERMAN. Use natural German.\n",
+        "it": "\n\n🌐 LANGUAGE INSTRUCTION:\nRESPOND IN ITALIAN. Use natural Italian.\n",
+    }
+    return _map.get(
+        user_language,
+        "\n\n🌐 LANGUAGE INSTRUCTION:\nRESPOND IN ENGLISH. Do NOT use Hindi or Hinglish unless the customer wrote in that language first.\n",
+    )
+
+
+def generate_ping_via_main_model(
+    phone: str,
+    history: list,
+    ping_num: int,
+    is_reengagement: bool = False,
+) -> str | None:
+    """
+    Generate a follow-up or re-engagement ping using the same model and system
+    prompt as regular conversations. The model sees the full conversation so the
+    ping is naturally grounded in whatever was last discussed.
+
+    Returns the ping message string, or None on failure (caller falls back to
+    generate_personalized_ping hardcoded strings).
+    """
+    try:
+        user_language = detect_user_language(history)
+        lang_instr = _build_language_instruction(user_language)
+
+        # Phone/country context
+        phone_ctx = ""
+        if phone and phone in user_country_codes:
+            info = user_country_codes[phone]
+            phone_ctx = (
+                f"\n\nCRITICAL CUSTOMER INFORMATION:\n"
+                f"Customer Country: {info.get('country', 'Unknown')}\n"
+                f"Customer Currency: {info.get('currency_code', 'INR')}\n"
+            )
+
+        if is_reengagement:
+            tone_map = {
+                1: "Warm and specific — pick up the thread directly.",
+                2: "Understanding — they may still be thinking; low pressure.",
+                3: "Helpful nudge — signal you're here whenever they're ready.",
+                4: "Light touch — no expectation, just available.",
+                5: "Soft close — offer to resume exactly where they left off.",
+            }
+            tone = tone_map.get(ping_num, tone_map[5])
+            ping_addendum = f"""
+
+⚡ PING MODE — THIS OVERRIDES ALL OTHER OUTPUT RULES FOR THIS RESPONSE ONLY:
+The customer has not replied for a while. Write a re-engagement message of MAX 10 WORDS.
+Tone #{ping_num}: {tone}
+RULES:
+- Look at your last message in the conversation — continue naturally from there.
+- Do NOT re-introduce yourself. Do NOT start a new topic.
+- Gently nudge them to reply to the same open question/thread.
+- No emojis, no fake urgency, no "Don't miss out". Plain text only.
+- Output ONLY the message. Absolutely no JSON. No qualification decision.
+"""
+        else:
+            approach_map = {
+                1: "Direct re-ask — nudge them to reply to the specific question you already asked.",
+                2: "Softer — acknowledge they may be thinking; re-ask more gently.",
+                3: "Very brief, zero pressure — just signal you're still here.",
+            }
+            approach = approach_map.get(ping_num, approach_map[3])
+            ping_addendum = f"""
+
+⚡ PING MODE — THIS OVERRIDES ALL OTHER OUTPUT RULES FOR THIS RESPONSE ONLY:
+The customer went silent after your last message. Write a follow-up of MAX 10 WORDS.
+Approach #{ping_num}: {approach}
+RULES:
+- Your last message in the conversation is the open question — nudge them to answer THAT.
+- Do NOT jump to a different field or topic.
+- Do NOT repeat information the customer already gave.
+- No emojis, no fake urgency. Plain text only.
+- Output ONLY the message. Absolutely no JSON. No qualification decision.
+"""
+
+        system_content = SYSTEM_PROMPT + phone_ctx + lang_instr + ping_addendum
+
+        # Build message list — strip system-injected ping labels from history so the
+        # model doesn't see "[Follow-up Ping #N]" prefixes as part of the conversation.
+        messages: list[dict] = [{"role": "system", "content": system_content}]
+        for entry in history:
+            role = entry.get("role", "user")
+            body = entry.get("content") or ""
+            # Remove ping prefix labels
+            body = re.sub(r"^\[(?:Follow-up|Re-engagement) Ping #\d+\]\s*", "", body)
+            if body.strip():
+                messages.append({"role": role, "content": body})
+
+        # Trigger turn — tells the model to generate the ping now
+        messages.append({
+            "role": "user",
+            "content": "[System: Customer has not replied. Generate follow-up message now.]",
+        })
+
+        resp = client.chat.completions.create(
+            model=OPENAI_MODEL,
+            messages=messages,
+            timeout=60.0,
+        )
+        raw = (resp.choices[0].message.content or "").strip() if resp.choices else ""
+
+        # Strip any accidental prefixes GPT adds
+        for prefix in ["Message:", "Follow-up:", "Ping:", "Ananya:", "Response:"]:
+            if raw.lower().startswith(prefix.lower()):
+                raw = raw[len(prefix):].strip()
+        if (raw.startswith('"') and raw.endswith('"')) or (raw.startswith("'") and raw.endswith("'")):
+            raw = raw[1:-1]
+
+        # Reject if model generated JSON (it shouldn't, but guard against it)
+        if raw.startswith("{") or "Qualification Decision" in raw:
+            logger.warning("generate_ping_via_main_model: model returned JSON — discarding")
+            return None
+
+        return raw or None
+
+    except Exception as exc:
+        logger.error("generate_ping_via_main_model error for %s: %s", phone, exc)
+        return None
 
 
 # ============================================================================
@@ -17106,8 +17264,18 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
             parts.append('   "Out of Stock": true')
             parts.append(f'   "Original Product": "{data.get("name", "")}"')
             parts.append('   "Notes": "Customer originally selected an out-of-stock product — redirected to category flow"')
-            # Do NOT early-return — fall through so price/details are still shown below
-            # (we return here to keep context tight, category flow is driven by GPT from the instructions above)
+            # Inject category URL so GPT can redirect the customer to browse alternatives
+            _oos_gemstone_raw = data.get("gemstone", "")
+            if _oos_gemstone_raw:
+                _oos_slug = get_gemstone_url_slug(_oos_gemstone_raw)
+                if _oos_slug:
+                    _oos_cat_url = f"https://www.gempundit.com/gemstones/{_oos_slug}"
+                    parts.append("")
+                    parts.append(f"CATEGORY PAGE FOR ALTERNATIVES: {_oos_cat_url}")
+                    parts.append(
+                        f"In your FIRST reply, after the out-of-stock notice, share this link: "
+                        f"'You can browse our {_oos_gemstone_raw} collection here: {_oos_cat_url}'"
+                    )
             return "\n".join(parts)
 
         # Handle pricing based on type
@@ -18776,7 +18944,15 @@ Greeting: "Hallo, ich bin Ananya von GemPundit."
 RESPOND IN ITALIAN. Use natural Italian language. Usa italiano naturale in tutte le risposte.
 Greeting: "Ciao, sono Ananya di GemPundit."
 """
-        
+        else:
+            language_instruction = """
+
+🌐 LANGUAGE INSTRUCTION:
+RESPOND IN ENGLISH. Use natural, friendly English in all replies.
+Do NOT use Hindi, Hinglish, or any other language unless the customer writes to you in that language first.
+Greeting: "Hi, I'm Ananya from GemPundit."
+"""
+
         if language_instruction:
             logger.info(f"🌐 Detected language for {phone}: {user_language} - adding language instruction")
         
@@ -19600,9 +19776,11 @@ def schedule_reengagement_pings(phone):
                     t.start()
                     return
 
-                # Generate ping message
+                # Generate ping message — try main model first for full context, fall back to mini-model
                 context = load_history(phone_copy)
-                message = generate_personalized_ping(phone_copy, context, ping_num, is_reengagement=True)
+                message = generate_ping_via_main_model(phone_copy, context, ping_num, is_reengagement=True)
+                if not message:
+                    message = generate_personalized_ping(phone_copy, context, ping_num, is_reengagement=True)
 
                 # On the 6-hour ping, append a filtered category URL built from the
                 # customer's gemstone interest, origin, and carat range.
@@ -19622,6 +19800,18 @@ def schedule_reengagement_pings(phone):
                 send_whatsapp_text(phone_copy, message)
                 reengagement_pinged.add(phone_copy)
                 logger.info(f"🔄 Sent re-engagement ping #{ping_num} ({delay//3600}hrs) to {phone_copy}")
+
+                # Save the re-engagement ping to conversation history
+                try:
+                    _reeng_history = load_history(phone_copy)
+                    _reeng_history.append(_build_history_entry(
+                        "assistant",
+                        f"[Re-engagement Ping #{ping_num}] {message}",
+                    ))
+                    save_history(phone_copy, _reeng_history)
+                    logger.info(f"💾 Re-engagement ping #{ping_num} saved to history for {phone_copy}")
+                except Exception as _reeng_save_err:
+                    logger.error(f"Failed to save re-engagement ping #{ping_num} for {phone_copy}: {_reeng_save_err}")
 
             except Exception as e:
                 logger.error(f"Re-engagement ping error for {phone_copy}: {e}")
@@ -19714,16 +19904,26 @@ def schedule_followup_pings(phone):
                     logger.info(f"🔇 Ping #{ping_num} suppressed for {phone_copy} - chat is muted (manual takeover)")
                     return
 
-                # Check if user responded recently by checking file queue
+                # Skip if customer sent any message recently — queue check covers
+                # in-flight messages; last_msg_time covers already-processed messages.
                 ready, msg_count = check_merge_queue_ready(phone_copy)
                 if msg_count > 0:
-                    logger.info(f"⏭ Skipping ping #{ping_num} - user {phone_copy} has pending messages")
+                    logger.info(f"⏭ Skipping ping #{ping_num} - user {phone_copy} has pending messages in queue")
+                    return
+                secs_since_last = time.time() - last_msg_time.get(phone_copy, 0)
+                if secs_since_last < delay - 30:
+                    logger.info(
+                        f"⏭ Skipping ping #{ping_num} for {phone_copy} — customer messaged "
+                        f"{secs_since_last:.0f}s ago (delay={delay}s, threshold={delay-30}s)"
+                    )
                     return
 
-                # Generate ping message
+                # Generate ping message — try main model first for full context, fall back to mini-model
                 context = load_history(phone_copy)
-                message = generate_personalized_ping(phone_copy, context, ping_num)
-                
+                message = generate_ping_via_main_model(phone_copy, context, ping_num, is_reengagement=False)
+                if not message:
+                    message = generate_personalized_ping(phone_copy, context, ping_num)
+
                 # Final check right before sending
                 if not is_ping_session_valid(phone_copy, session_copy):
                     logger.info(f"🚫 Ping #{ping_num} cancelled - {phone_copy} session changed during generation")
@@ -19866,6 +20066,13 @@ def combine_pending_messages_file(phone):
                     phone_clean = phone.strip().lstrip('+')
                     if _is_muted(phone_clean):
                         logger.info(f"🔇 MUTED chat {phone_clean} - dropping queued message (mute applied after queue entry)")
+                        try:
+                            _muted_q_history = load_history(phone)
+                            _muted_q_history.append(_build_history_entry("user", combined, timestamp=combined_timestamp))
+                            save_history(phone, _muted_q_history)
+                            logger.info(f"💾 Saved queued muted message for {phone}")
+                        except Exception as _muted_q_err:
+                            logger.error(f"Failed to save queued muted message for {phone}: {_muted_q_err}")
                         break
                     logger.info(f"🧩 Combined {len(texts)} messages for {phone}: {combined}")
                     handle_combined_message(phone, combined, customer_message_timestamp=combined_timestamp)
@@ -21140,7 +21347,14 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
                             for msg in context
                             if msg.get("role") == "user"
                         )
-                        _wants_consultation = any(
+                        # Only push consultation if the customer doesn't already know
+                        # which gemstone they want. Keywords like "astrologer told" or
+                        # "horoscope" appear even when the customer is merely explaining
+                        # why they want a specific stone they've already identified.
+                        _gemstone_already_known = bool(
+                            lead_data.get("Gemstone") or lead_data.get("gemstone")
+                        )
+                        _wants_consultation = not _gemstone_already_known and any(
                             kw in _customer_text for kw in _CONSULTATION_KEYWORDS
                         )
 
@@ -21966,6 +22180,12 @@ def webhook_handler():
                     phone_clean = phone.strip().lstrip('+')
                     if _is_muted(phone_clean):
                         logger.info(f"🔇 MUTED chat {phone_clean} - skipping bot response (manual takeover)")
+                        try:
+                            _muted_history = load_history(phone)
+                            _muted_history.append(_build_history_entry("user", text))
+                            save_history(phone, _muted_history)
+                        except Exception as _muted_save_err:
+                            logger.error(f"Failed to save muted-chat message for {phone}: {_muted_save_err}")
                         continue
 
                     # ================================================================
@@ -22383,6 +22603,12 @@ def green_api_webhook_handler():
         phone_clean = phone.strip().lstrip('+')
         if _is_muted(phone_clean):
             logger.info(f"🔇 MUTED chat {phone_clean} - skipping bot response (manual takeover) [GREEN]")
+            try:
+                _muted_history_g = load_history(phone)
+                _muted_history_g.append(_build_history_entry("user", text))
+                save_history(phone, _muted_history_g)
+            except Exception as _muted_save_err_g:
+                logger.error(f"Failed to save muted-chat message for {phone} [GREEN]: {_muted_save_err_g}")
             return jsonify({"status": "muted"}), 200
 
         # ================================================================
@@ -23378,6 +23604,9 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
             const [loading, setLoading] = useState(true);
             const [search, setSearch] = useState('');
             const [sortOrder, setSortOrder] = useState('desc');
+            const [sortBy, setSortBy] = useState('last_message_time');
+            const [dateFrom, setDateFrom] = useState('');
+            const [dateTo, setDateTo] = useState('');
             const [page, setPage] = useState(1);
             const [totalPages, setTotalPages] = useState(1);
             const [total, setTotal] = useState(0);
@@ -23385,18 +23614,25 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
             const [chatFilter, setChatFilter] = useState('all');
             const [selectedPhone, setSelectedPhone] = useState(null);
             const [showChat, setShowChat] = useState(false);
+            const [exporting, setExporting] = useState(false);
+
+            const buildParams = (extra = {}) => {
+                const params = new URLSearchParams({
+                    order: sortOrder,
+                    sort_by: sortBy,
+                    filter: chatFilter,
+                    ...extra,
+                });
+                if (search)   params.append('search', search);
+                if (dateFrom) params.append('date_from', dateFrom);
+                if (dateTo)   params.append('date_to', dateTo);
+                return params;
+            };
 
             const fetchChats = useCallback(async () => {
                 setLoading(true);
                 try {
-                    const params = new URLSearchParams({
-                        page: page.toString(),
-                        per_page: '20',
-                        order: sortOrder,
-                        filter: chatFilter,
-                    });
-                    if (search) params.append('search', search);
-
+                    const params = buildParams({ page: page.toString(), per_page: '20' });
                     const res = await fetch(`/api/live-chats?${params}`);
                     const data = await res.json();
                     setChats(data.chats || []);
@@ -23405,14 +23641,31 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                     setCounts(data.counts || {});
                 } catch (e) { console.error(e); }
                 setLoading(false);
-            }, [page, sortOrder, search, chatFilter]);
+            }, [page, sortOrder, sortBy, search, chatFilter, dateFrom, dateTo]);
+
+            const downloadCSV = async () => {
+                setExporting(true);
+                try {
+                    const params = buildParams();
+                    const res = await fetch(`/api/live-chats/export?${params}`);
+                    const blob = await res.blob();
+                    const cd = res.headers.get('Content-Disposition') || '';
+                    const match = cd.match(/filename="([^"]+)"/);
+                    const filename = match ? match[1] : 'live_chats.csv';
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url; a.download = filename; a.click();
+                    URL.revokeObjectURL(url);
+                } catch (e) { console.error(e); alert('Export failed'); }
+                setExporting(false);
+            };
 
             useEffect(() => { fetchChats(); }, [fetchChats]);
             useEffect(() => {
                 const intervalId = setInterval(fetchChats, 30000);
                 return () => clearInterval(intervalId);
             }, [fetchChats]);
-            useEffect(() => { setPage(1); }, [search, chatFilter]);
+            useEffect(() => { setPage(1); }, [search, chatFilter, dateFrom, dateTo, sortBy, sortOrder]);
 
             const handleMuteToggle = async (phone, currentlyMuted) => {
                 try {
@@ -23451,7 +23704,7 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                 <span className="text-sm text-gray-400">({total})</span>
                             </div>
 
-                            <div className="flex items-center gap-3">
+                            <div className="flex items-center gap-2 flex-wrap">
                                 {/* Search */}
                                 <div className="relative">
                                     <svg className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -23462,16 +23715,65 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                         placeholder="Search phone or message..."
                                         value={search}
                                         onChange={e => setSearch(e.target.value)}
-                                        className="w-56 pl-8 pr-3 py-1.5 border border-gray-200 rounded text-sm"
+                                        className="w-52 pl-8 pr-3 py-1.5 border border-gray-200 rounded text-sm"
                                     />
                                 </div>
 
-                                {/* Sort */}
-                                <select value={sortOrder} onChange={e => setSortOrder(e.target.value)}
-                                    className="px-3 py-1.5 border border-gray-200 rounded text-sm bg-white">
-                                    <option value="desc">Newest First</option>
-                                    <option value="asc">Oldest First</option>
+                                {/* Date From */}
+                                <div className="flex items-center gap-1">
+                                    <label className="text-xs text-gray-400 whitespace-nowrap">From</label>
+                                    <input type="date" value={dateFrom}
+                                        onChange={e => { setDateFrom(e.target.value); setPage(1); }}
+                                        className="px-2 py-1.5 border border-gray-200 rounded text-sm bg-white" />
+                                </div>
+
+                                {/* Date To */}
+                                <div className="flex items-center gap-1">
+                                    <label className="text-xs text-gray-400 whitespace-nowrap">To</label>
+                                    <input type="date" value={dateTo}
+                                        onChange={e => { setDateTo(e.target.value); setPage(1); }}
+                                        className="px-2 py-1.5 border border-gray-200 rounded text-sm bg-white" />
+                                </div>
+
+                                {/* Clear dates */}
+                                {(dateFrom || dateTo) && (
+                                    <button onClick={() => { setDateFrom(''); setDateTo(''); setPage(1); }}
+                                        className="px-2 py-1.5 text-xs text-gray-500 border border-gray-200 rounded hover:bg-gray-50">
+                                        ✕ Clear dates
+                                    </button>
+                                )}
+
+                                {/* Sort by field */}
+                                <select value={sortBy} onChange={e => { setSortBy(e.target.value); setPage(1); }}
+                                    className="px-2 py-1.5 border border-gray-200 rounded text-sm bg-white">
+                                    <option value="last_message_time">Sort: Last Active</option>
+                                    <option value="message_count">Sort: Messages</option>
+                                    <option value="lead_status">Sort: Lead Status</option>
+                                    <option value="phone">Sort: Phone</option>
                                 </select>
+
+                                {/* Sort direction */}
+                                <select value={sortOrder} onChange={e => { setSortOrder(e.target.value); setPage(1); }}
+                                    className="px-2 py-1.5 border border-gray-200 rounded text-sm bg-white">
+                                    <option value="desc">↓ Desc</option>
+                                    <option value="asc">↑ Asc</option>
+                                </select>
+
+                                {/* CSV Export */}
+                                <button onClick={downloadCSV} disabled={exporting}
+                                    className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-400 text-white text-xs font-medium rounded transition">
+                                    {exporting ? (
+                                        <svg className="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
+                                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
+                                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
+                                        </svg>
+                                    ) : (
+                                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeWidth="2" d="M4 16v1a2 2 0 002 2h12a2 2 0 002-2v-1M12 12v9m0 0l-3-3m3 3l3-3M12 3v9"/>
+                                        </svg>
+                                    )}
+                                    {exporting ? 'Exporting…' : 'CSV'}
+                                </button>
 
                                 {/* Refresh */}
                                 <button onClick={fetchChats}
@@ -23607,29 +23909,39 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
             const [search, setSearch] = useState('');
             const [teamFilter, setTeamFilter] = useState('all-teams');
             const [sortOrder, setSortOrder] = useState('desc');
+            const [sortBy, setSortBy] = useState('created_iso');
+            const [dateFrom, setDateFrom] = useState('');
+            const [dateTo, setDateTo] = useState('');
             const [page, setPage] = useState(1);
             const [totalPages, setTotalPages] = useState(1);
             const [total, setTotal] = useState(0);
             const [selectedLead, setSelectedLead] = useState(null);
             const [showChat, setShowChat] = useState(false);
             const [focusedLeadIdx, setFocusedLeadIdx] = useState(-1);
+            const [exporting, setExporting] = useState(false);
             const searchRef = useRef(null);
 
             const currentMenuItem = MENU_ITEMS.find(m => m.id === activeMenu);
 
+            const buildLeadsParams = (extra = {}) => {
+                const params = new URLSearchParams({
+                    order: sortOrder,
+                    sort_by: sortBy,
+                    include_disqualified: (currentMenuItem?.includeDQ || false).toString(),
+                    ...extra,
+                });
+                if (currentMenuItem?.filter) params.append('state', currentMenuItem.filter);
+                if (search)   params.append('search', search);
+                if (teamFilter !== 'all-teams') params.append('team', teamFilter);
+                if (dateFrom) params.append('date_from', dateFrom);
+                if (dateTo)   params.append('date_to', dateTo);
+                return params;
+            };
+
             const fetchLeads = useCallback(async () => {
                 setLoading(true);
                 try {
-                    const params = new URLSearchParams({
-                        page: page.toString(),
-                        per_page: '15',
-                        order: sortOrder,
-                        include_disqualified: (currentMenuItem?.includeDQ || false).toString(),
-                    });
-                    if (currentMenuItem?.filter) params.append('state', currentMenuItem.filter);
-                    if (search) params.append('search', search);
-                    if (teamFilter !== 'all-teams') params.append('team', teamFilter);
-
+                    const params = buildLeadsParams({ page: page.toString(), per_page: '15' });
                     const res = await fetch(`/api/leads?${params}`);
                     const data = await res.json();
                     setLeads(data.leads || []);
@@ -23637,7 +23949,24 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                     setTotal(data.total || 0);
                 } catch (e) { console.error(e); }
                 setLoading(false);
-            }, [page, sortOrder, currentMenuItem, search, teamFilter]);
+            }, [page, sortOrder, sortBy, currentMenuItem, search, teamFilter, dateFrom, dateTo]);
+
+            const downloadLeadsCSV = async () => {
+                setExporting(true);
+                try {
+                    const params = buildLeadsParams();
+                    const res = await fetch(`/api/leads/export?${params}`);
+                    const blob = await res.blob();
+                    const cd = res.headers.get('Content-Disposition') || '';
+                    const match = cd.match(/filename="([^"]+)"/);
+                    const filename = match ? match[1] : 'leads.csv';
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url; a.download = filename; a.click();
+                    URL.revokeObjectURL(url);
+                } catch (e) { console.error(e); alert('Export failed'); }
+                setExporting(false);
+            };
 
             const fetchStats = async () => {
                 try {
@@ -23660,7 +23989,7 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                 }, 420000);
                 return () => clearInterval(intervalId);
             }, []);
-            useEffect(() => { setPage(1); }, [activeMenu, search, teamFilter]);
+            useEffect(() => { setPage(1); }, [activeMenu, search, teamFilter, dateFrom, dateTo, sortBy, sortOrder]);
             useEffect(() => { setFocusedLeadIdx(-1); }, [leads]);
 
             useEffect(() => {
@@ -23779,7 +24108,7 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                     <span className="text-sm text-gray-400">({total})</span>
                                 </div>
 
-                                <div className="flex items-center gap-3">
+                                <div className="flex items-center gap-2 flex-wrap">
                                     {/* Search */}
                                     <div className="relative">
                                         <svg className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -23791,22 +24120,73 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                             placeholder="Search... (/ to focus)"
                                             value={search}
                                             onChange={e => setSearch(e.target.value)}
-                                            className="w-64 pl-8 pr-3 py-1.5 border border-gray-200 rounded text-sm"
+                                            className="w-52 pl-8 pr-3 py-1.5 border border-gray-200 rounded text-sm"
                                         />
                                     </div>
 
+                                    {/* Date From */}
+                                    <div className="flex items-center gap-1">
+                                        <label className="text-xs text-gray-400 whitespace-nowrap">From</label>
+                                        <input type="date" value={dateFrom}
+                                            onChange={e => { setDateFrom(e.target.value); setPage(1); }}
+                                            className="px-2 py-1.5 border border-gray-200 rounded text-sm bg-white" />
+                                    </div>
+
+                                    {/* Date To */}
+                                    <div className="flex items-center gap-1">
+                                        <label className="text-xs text-gray-400 whitespace-nowrap">To</label>
+                                        <input type="date" value={dateTo}
+                                            onChange={e => { setDateTo(e.target.value); setPage(1); }}
+                                            className="px-2 py-1.5 border border-gray-200 rounded text-sm bg-white" />
+                                    </div>
+
+                                    {/* Clear dates */}
+                                    {(dateFrom || dateTo) && (
+                                        <button onClick={() => { setDateFrom(''); setDateTo(''); setPage(1); }}
+                                            className="px-2 py-1.5 text-xs text-gray-500 border border-gray-200 rounded hover:bg-gray-50">
+                                            ✕ Clear dates
+                                        </button>
+                                    )}
+
                                     {/* Team Filter */}
                                     <select value={teamFilter} onChange={e => setTeamFilter(e.target.value)}
-                                        className="px-3 py-1.5 border border-gray-200 rounded text-sm bg-white">
+                                        className="px-2 py-1.5 border border-gray-200 rounded text-sm bg-white">
                                         {TEAM_FILTERS.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
                                     </select>
 
-                                    {/* Sort */}
-                                    <select value={sortOrder} onChange={e => setSortOrder(e.target.value)}
-                                        className="px-3 py-1.5 border border-gray-200 rounded text-sm bg-white">
-                                        <option value="desc">Newest First</option>
-                                        <option value="asc">Oldest First</option>
+                                    {/* Sort by field */}
+                                    <select value={sortBy} onChange={e => { setSortBy(e.target.value); setPage(1); }}
+                                        className="px-2 py-1.5 border border-gray-200 rounded text-sm bg-white">
+                                        <option value="created_iso">Sort: Date</option>
+                                        <option value="name">Sort: Name</option>
+                                        <option value="budget">Sort: Budget</option>
+                                        <option value="gemstone">Sort: Gemstone</option>
+                                        <option value="state">Sort: State</option>
+                                        <option value="phone">Sort: Phone</option>
                                     </select>
+
+                                    {/* Sort direction */}
+                                    <select value={sortOrder} onChange={e => { setSortOrder(e.target.value); setPage(1); }}
+                                        className="px-2 py-1.5 border border-gray-200 rounded text-sm bg-white">
+                                        <option value="desc">↓ Desc</option>
+                                        <option value="asc">↑ Asc</option>
+                                    </select>
+
+                                    {/* CSV Export */}
+                                    <button onClick={downloadLeadsCSV} disabled={exporting}
+                                        className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-400 text-white text-xs font-medium rounded transition">
+                                        {exporting ? (
+                                            <svg className="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
+                                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
+                                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
+                                            </svg>
+                                        ) : (
+                                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path strokeWidth="2" d="M4 16v1a2 2 0 002 2h12a2 2 0 002-2v-1M12 12v9m0 0l-3-3m3 3l3-3M12 3v9"/>
+                                            </svg>
+                                        )}
+                                        {exporting ? 'Exporting…' : 'CSV'}
+                                    </button>
 
                                     {/* Refresh */}
                                     <button onClick={() => { fetchLeads(); fetchStats(); }}
@@ -24788,25 +25168,34 @@ def serve_logs_page():
     )
 
 
-@app.route('/api/leads')
-def api_get_leads():
-    state_filter = request.args.get('state', None)
-    team_filter = request.args.get('team', None)
-    search = request.args.get('search', '').lower()
-    sort_order = request.args.get('order', 'desc')
-    page = int(request.args.get('page', 1))
-    per_page = int(request.args.get('per_page', 15))
-    include_dq = request.args.get('include_disqualified', 'false').lower() == 'true'
+def _build_leads(state_filter=None, team_filter=None, search='', sort_order='desc',
+                 sort_by='created_iso', include_dq=False, date_from=None, date_to=None):
+    """
+    Shared lead-query logic used by /api/leads and /api/leads/export.
+    Returns a fully-filtered, fully-sorted list of formatted lead dicts.
+    date_from / date_to are 'YYYY-MM-DD' strings (inclusive, UTC day boundaries).
+    """
+    _tz_utc = datetime.timezone.utc
+    dt_from = None
+    dt_to = None
+    if date_from:
+        try:
+            dt_from = datetime.datetime.strptime(date_from, "%Y-%m-%d").replace(tzinfo=_tz_utc)
+        except ValueError:
+            pass
+    if date_to:
+        try:
+            dt_to = datetime.datetime.strptime(date_to, "%Y-%m-%d").replace(
+                hour=23, minute=59, second=59, tzinfo=_tz_utc
+            )
+        except ValueError:
+            pass
 
     leads = parse_leads_jsonl(LEAD_LOG)
     dq_leads = parse_leads_jsonl(DISQUALIFIED_LEAD_LOG)
     all_records = leads + dq_leads
-
     display_records = leads if not include_dq else all_records
 
-    # Build per-phone record groups (using all records — qualified + disqualified) so that
-    # _select_dashboard_phone_lead_record has the full picture when deciding which row is
-    # the "live" representative for a phone.
     _phone_record_groups: dict[str, list] = {}
     for rec in all_records:
         phone_key = str(
@@ -24815,8 +25204,6 @@ def api_get_leads():
         if phone_key:
             _phone_record_groups.setdefault(phone_key, []).append(rec)
 
-    # Phones that have a *newer* active (non-closed) lead than their latest closed lead.
-    # These phones should not appear in the Closed tab — their old closed row is superseded.
     _phones_with_newer_active_lead: set[str] = {
         phone_key
         for phone_key, recs in _phone_record_groups.items()
@@ -24824,26 +25211,134 @@ def api_get_leads():
     }
 
     formatted = [dashboard_format_lead(l, i) for i, l in enumerate(display_records, 1)]
+
     if state_filter:
         formatted = [l for l in formatted if l['state'] == state_filter]
         if state_filter == 'Closed':
-            # Suppress closed rows for phones that have been re-qualified with a newer
-            # active lead — the old Closed record is no longer the representative row.
             formatted = [
                 l for l in formatted
                 if str(l.get('phone', '')).strip().lstrip('+') not in _phones_with_newer_active_lead
             ]
     else:
-        # "All Leads" view — exclude Closed leads (they have their own tab)
         formatted = [l for l in formatted if l['state'] != 'Closed']
 
-    if team_filter and team_filter != 'all-teams': formatted = [l for l in formatted if team_filter in l.get('team', '')]
-    if search: formatted = [l for l in formatted if search in l['phone'].lower() or search in l['name'].lower() or search in l['lead_id'].lower() or search in l.get('gemstone', '').lower()]
-    formatted.sort(key=lambda x: x.get('created_iso', ''), reverse=(sort_order == 'desc'))
+    if team_filter and team_filter != 'all-teams':
+        formatted = [l for l in formatted if team_filter in l.get('team', '')]
+    if search:
+        formatted = [l for l in formatted if
+                     search in l['phone'].lower() or
+                     search in l['name'].lower() or
+                     search in l['lead_id'].lower() or
+                     search in l.get('gemstone', '').lower()]
 
+    # Date range filter on created_iso
+    if dt_from or dt_to:
+        def _in_range(lead):
+            iso = lead.get('created_iso', '')
+            if not iso:
+                return not (dt_from or dt_to)
+            try:
+                dt = datetime.datetime.fromisoformat(iso.replace('Z', '+00:00'))
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=_tz_utc)
+                if dt_from and dt < dt_from:
+                    return False
+                if dt_to and dt > dt_to:
+                    return False
+                return True
+            except Exception:
+                return False
+        formatted = [l for l in formatted if _in_range(l)]
+
+    _SORT_FIELDS = {
+        'created_iso': lambda x: x.get('created_iso', ''),
+        'name':        lambda x: (x.get('name') or '').lower(),
+        'budget':      lambda x: float(str(x.get('budget') or '0').replace(',', '') or 0),
+        'gemstone':    lambda x: (x.get('gemstone') or '').lower(),
+        'phone':       lambda x: x.get('phone', ''),
+        'state':       lambda x: (x.get('state') or '').lower(),
+    }
+    key_fn = _SORT_FIELDS.get(sort_by, _SORT_FIELDS['created_iso'])
+    formatted.sort(key=key_fn, reverse=(sort_order == 'desc'))
+
+    return formatted
+
+
+@app.route('/api/leads')
+def api_get_leads():
+    state_filter = request.args.get('state', None)
+    team_filter  = request.args.get('team', None)
+    search       = request.args.get('search', '').lower()
+    sort_order   = request.args.get('order', 'desc')
+    sort_by      = request.args.get('sort_by', 'created_iso')
+    page         = int(request.args.get('page', 1))
+    per_page     = int(request.args.get('per_page', 15))
+    include_dq   = request.args.get('include_disqualified', 'false').lower() == 'true'
+    date_from    = request.args.get('date_from', '').strip() or None
+    date_to      = request.args.get('date_to', '').strip() or None
+
+    formatted = _build_leads(
+        state_filter=state_filter, team_filter=team_filter, search=search,
+        sort_order=sort_order, sort_by=sort_by, include_dq=include_dq,
+        date_from=date_from, date_to=date_to,
+    )
     total = len(formatted)
     start, end = (page - 1) * per_page, page * per_page
-    return jsonify({"leads": formatted[start:end], "total": total, "page": page, "per_page": per_page, "total_pages": (total + per_page - 1) // per_page})
+    return jsonify({
+        "leads": formatted[start:end], "total": total,
+        "page": page, "per_page": per_page,
+        "total_pages": (total + per_page - 1) // per_page,
+    })
+
+
+@app.route('/api/leads/export')
+def api_export_leads():
+    """Download all filtered leads as a CSV file."""
+    import csv, io
+    state_filter = request.args.get('state', None)
+    team_filter  = request.args.get('team', None)
+    search       = request.args.get('search', '').lower()
+    sort_order   = request.args.get('order', 'desc')
+    sort_by      = request.args.get('sort_by', 'created_iso')
+    include_dq   = request.args.get('include_disqualified', 'false').lower() == 'true'
+    date_from    = request.args.get('date_from', '').strip() or None
+    date_to      = request.args.get('date_to', '').strip() or None
+    try:
+        formatted = _build_leads(
+            state_filter=state_filter, team_filter=team_filter, search=search,
+            sort_order=sort_order, sort_by=sort_by, include_dq=include_dq,
+            date_from=date_from, date_to=date_to,
+        )
+        output = io.StringIO()
+        writer = csv.writer(output)
+        writer.writerow([
+            "Lead ID", "Created At", "Phone", "Name",
+            "Gemstone", "Budget", "State", "Assigned To", "Country",
+        ])
+        for l in formatted:
+            writer.writerow([
+                l.get('lead_id', ''),
+                l.get('created_at', ''),
+                l.get('phone', ''),
+                l.get('name', ''),
+                l.get('gemstone', ''),
+                l.get('budget', ''),
+                l.get('state', ''),
+                l.get('team', ''),
+                l.get('country', ''),
+            ])
+        csv_bytes = output.getvalue().encode('utf-8-sig')
+        tab   = state_filter or 'all'
+        fname = f"leads_{date_from or 'all'}_{date_to or 'all'}_{tab}.csv"
+        from flask import Response
+        return Response(
+            csv_bytes,
+            mimetype='text/csv',
+            headers={'Content-Disposition': f'attachment; filename="{fname}"'},
+        )
+    except Exception as e:
+        logger.error(f"❌ Leads export error: {e}")
+        return jsonify({"error": str(e)}), 500
 
 @app.route('/api/stats')
 def api_get_stats():
@@ -25323,43 +25818,52 @@ def api_get_muted_chats():
     muted = _load_all_muted_chat_details()
     return jsonify({"muted_chats": muted, "count": len(muted)})
 
-@app.route('/api/live-chats')
-def api_get_live_chats():
-    """Get live chats with category filtering."""
-    search = request.args.get('search', '').lower()
-    sort_order = request.args.get('order', 'desc')
-    page = int(request.args.get('page', 1))
-    per_page = int(request.args.get('per_page', 20))
-    # chat_filter: all | muted | fresh | closed | show_all
-    # Legacy muted_only=true maps to filter=muted
-    chat_filter = request.args.get('filter', 'all')
-    if request.args.get('muted_only', 'false').lower() == 'true':
-        chat_filter = 'muted'
-    
-    try:
-        # Load all conversation history rows
-        history_rows = []
-        if supabase:
-            result = supabase.table("conversation_history").select("*").execute()
-            for r in (result.data or []):
-                hist = _normalize_history_entries(
-                    _coerce_history_list(r.get("history")),
-                    default_end_timestamp=r.get("last_message_time", ""),
-                )
-                history_rows.append({
-                    "phone": r.get("phone", ""),
-                    "last_message_time": r.get("last_message_time", ""),
-                    "history": hist
-                })
-        else:
-            if not os.path.exists(HISTORY_CSV):
-                return jsonify({"chats": [], "total": 0, "page": 1, "per_page": per_page, "total_pages": 0})
+def _build_live_chats(search='', sort_order='desc', sort_by='last_message_time',
+                      chat_filter='all', date_from=None, date_to=None):
+    """
+    Core logic shared by /api/live-chats and /api/live-chats/export.
+    Returns (chats_filtered, counts) where chats_filtered is already sorted.
+    date_from / date_to are date strings 'YYYY-MM-DD' (inclusive, UTC day boundary).
+    """
+    # Parse date boundaries to aware datetimes
+    _tz_utc = datetime.timezone.utc
+    dt_from = None
+    dt_to = None
+    if date_from:
+        try:
+            dt_from = datetime.datetime.strptime(date_from, "%Y-%m-%d").replace(tzinfo=_tz_utc)
+        except ValueError:
+            pass
+    if date_to:
+        try:
+            # Include the full end day (up to 23:59:59)
+            dt_to = datetime.datetime.strptime(date_to, "%Y-%m-%d").replace(
+                hour=23, minute=59, second=59, tzinfo=_tz_utc
+            )
+        except ValueError:
+            pass
+
+    history_rows = []
+    if supabase:
+        result = supabase.table("conversation_history").select("*").execute()
+        for r in (result.data or []):
+            hist = _normalize_history_entries(
+                _coerce_history_list(r.get("history")),
+                default_end_timestamp=r.get("last_message_time", ""),
+            )
+            history_rows.append({
+                "phone": r.get("phone", ""),
+                "last_message_time": r.get("last_message_time", ""),
+                "history": hist
+            })
+    else:
+        if os.path.exists(HISTORY_CSV):
             df = pd.read_csv(HISTORY_CSV, dtype=str)
             for _, row in df.iterrows():
                 history_raw = row.get("history", "[]")
                 try:
                     hist = json.loads(history_raw) if history_raw and history_raw != "[]" else []
-                except:
+                except Exception:
                     hist = []
                 history_rows.append({
                     "phone": str(row.get("phone", "")).strip(),
@@ -25367,116 +25871,160 @@ def api_get_live_chats():
                     "history": hist
                 })
 
-        # Pre-load leads once (not per-row)
-        all_qualified = parse_leads_jsonl(LEAD_LOG)
-        all_disqualified = parse_leads_jsonl(DISQUALIFIED_LEAD_LOG)
+    all_qualified = parse_leads_jsonl(LEAD_LOG)
+    all_disqualified = parse_leads_jsonl(DISQUALIFIED_LEAD_LOG)
 
-        chats = []
-        for hr in history_rows:
-            phone = hr["phone"]
-            if not phone:
-                continue
+    chats = []
+    for hr in history_rows:
+        phone = hr["phone"]
+        if not phone:
+            continue
 
-            phone_clean = phone.lstrip('+')
-            last_msg_time_val = hr["last_message_time"]
-            history = hr["history"]
+        phone_clean = phone.lstrip('+')
+        last_msg_time_val = hr["last_message_time"]
+        history = hr["history"]
 
-            msg_count = len(history)
-            if msg_count == 0:
-                continue
+        msg_count = len(history)
+        if msg_count == 0:
+            continue
 
-            last_customer_msg = ""
-            last_bot_msg = ""
-            for m in reversed(history):
-                if m.get("role") == "user" and not last_customer_msg:
-                    last_customer_msg = m.get("content", "")[:100]
-                elif m.get("role") == "assistant" and not last_bot_msg:
-                    last_bot_msg = m.get("content", "")[:100]
-                if last_customer_msg and last_bot_msg:
-                    break
-
-            is_muted, mute_details = _get_mute_state(phone_clean)
-
-            lead_lookup = dashboard_find_lead_for_phone(
-                phone_clean,
-                qualified_leads=all_qualified,
-                disqualified_leads=all_disqualified,
-            )
-            has_lead = lead_lookup["has_lead"]
-            lead_id = lead_lookup["lead_id"]
-            is_provisional_lead = bool(msg_count > 0 and not has_lead)
-            lead_status = lead_lookup["lead_status"] or ("Fresh" if is_provisional_lead else None)
-
-            chat_data = {
-                "phone": phone,
-                "phone_clean": phone_clean,
-                "last_message_time": last_msg_time_val,
-                "message_count": msg_count,
-                "last_customer_msg": last_customer_msg,
-                "last_bot_msg": last_bot_msg,
-                "is_muted": is_muted,
-                "mute_details": mute_details,
-                "has_lead": has_lead,
-                "lead_id": lead_id,
-                "lead_status": lead_status,
-                "is_provisional_lead": is_provisional_lead,
-            }
-
-            # Apply search across all categories
-            if search and search not in phone.lower() and search not in last_customer_msg.lower():
-                continue
-
-            chats.append(chat_data)
-
-        # Compute per-category counts (over all search-matched chats, before filter)
-        def _status_is(status: str | None, value: str) -> bool:
-            return (status or "").strip() == value
-
-        counts = {
-            "all":           sum(1 for c in chats if c["lead_status"] not in ("Closed", "Disqualified")),
-            "muted":         sum(1 for c in chats if c["is_muted"]),
-            "fresh":         sum(1 for c in chats if c["is_provisional_lead"]),
-            "qualified":     sum(1 for c in chats if _status_is(c["lead_status"], "Qualified")),
-            "manual_review": sum(1 for c in chats if _status_is(c["lead_status"], "Manual Review")),
-            "astro_session": sum(1 for c in chats if _status_is(c["lead_status"], "Astro Session")),
-            "disqualified":  sum(1 for c in chats if _status_is(c["lead_status"], "Disqualified")),
-            "closed":        sum(1 for c in chats if _status_is(c["lead_status"], "Closed")),
-            "show_all":      len(chats),
-        }
-
-        # Apply category filter
-        _STATUS_FILTER_MAP: dict[str, str] = {
-            "qualified":     "Qualified",
-            "manual_review": "Manual Review",
-            "astro_session": "Astro Session",
-            "disqualified":  "Disqualified",
-            "closed":        "Closed",
-        }
-        if chat_filter == 'muted':
-            chats = [c for c in chats if c["is_muted"]]
-        elif chat_filter == 'fresh':
-            chats = [c for c in chats if c["is_provisional_lead"]]
-        elif chat_filter == 'show_all':
-            pass  # include everything
-        elif chat_filter in _STATUS_FILTER_MAP:
-            target_status = _STATUS_FILTER_MAP[chat_filter]
-            chats = [c for c in chats if _status_is(c["lead_status"], target_status)]
-        else:  # 'all' — default: exclude Closed and Disqualified
-            chats = [c for c in chats if c["lead_status"] not in ("Closed", "Disqualified")]
-
-        # Sort by last message time
-        def sort_key(c):
-            t = c.get("last_message_time", "")
+        # Date range filter on last_message_time
+        if dt_from or dt_to:
             try:
-                return datetime.datetime.fromisoformat(t.replace('Z', '+00:00'))
-            except:
-                return datetime.datetime.min
+                lmt = datetime.datetime.fromisoformat(
+                    (last_msg_time_val or "").replace('Z', '+00:00')
+                )
+                if lmt.tzinfo is None:
+                    lmt = lmt.replace(tzinfo=_tz_utc)
+                if dt_from and lmt < dt_from:
+                    continue
+                if dt_to and lmt > dt_to:
+                    continue
+            except Exception:
+                if dt_from or dt_to:
+                    continue  # skip rows with unparseable timestamps when date filter active
 
-        chats.sort(key=sort_key, reverse=(sort_order == 'desc'))
+        last_customer_msg = ""
+        last_bot_msg = ""
+        for m in reversed(history):
+            if m.get("role") == "user" and not last_customer_msg:
+                last_customer_msg = m.get("content", "")[:100]
+            elif m.get("role") == "assistant" and not last_bot_msg:
+                last_bot_msg = m.get("content", "")[:100]
+            if last_customer_msg and last_bot_msg:
+                break
 
+        is_muted, mute_details = _get_mute_state(phone_clean)
+
+        lead_lookup = dashboard_find_lead_for_phone(
+            phone_clean,
+            qualified_leads=all_qualified,
+            disqualified_leads=all_disqualified,
+        )
+        has_lead = lead_lookup["has_lead"]
+        lead_id = lead_lookup["lead_id"]
+        is_provisional_lead = bool(msg_count > 0 and not has_lead)
+        lead_status = lead_lookup["lead_status"] or ("Fresh" if is_provisional_lead else None)
+
+        chat_data = {
+            "phone": phone,
+            "phone_clean": phone_clean,
+            "last_message_time": last_msg_time_val,
+            "message_count": msg_count,
+            "last_customer_msg": last_customer_msg,
+            "last_bot_msg": last_bot_msg,
+            "is_muted": is_muted,
+            "mute_details": mute_details,
+            "has_lead": has_lead,
+            "lead_id": lead_id,
+            "lead_status": lead_status,
+            "is_provisional_lead": is_provisional_lead,
+        }
+
+        if search and search not in phone.lower() and search not in last_customer_msg.lower():
+            continue
+
+        chats.append(chat_data)
+
+    def _status_is(status, value):
+        return (status or "").strip() == value
+
+    counts = {
+        "all":           sum(1 for c in chats if c["lead_status"] not in ("Closed", "Disqualified")),
+        "muted":         sum(1 for c in chats if c["is_muted"]),
+        "fresh":         sum(1 for c in chats if c["is_provisional_lead"]),
+        "qualified":     sum(1 for c in chats if _status_is(c["lead_status"], "Qualified")),
+        "manual_review": sum(1 for c in chats if _status_is(c["lead_status"], "Manual Review")),
+        "astro_session": sum(1 for c in chats if _status_is(c["lead_status"], "Astro Session")),
+        "disqualified":  sum(1 for c in chats if _status_is(c["lead_status"], "Disqualified")),
+        "closed":        sum(1 for c in chats if _status_is(c["lead_status"], "Closed")),
+        "show_all":      len(chats),
+    }
+
+    _STATUS_FILTER_MAP = {
+        "qualified":     "Qualified",
+        "manual_review": "Manual Review",
+        "astro_session": "Astro Session",
+        "disqualified":  "Disqualified",
+        "closed":        "Closed",
+    }
+    if chat_filter == 'muted':
+        chats = [c for c in chats if c["is_muted"]]
+    elif chat_filter == 'fresh':
+        chats = [c for c in chats if c["is_provisional_lead"]]
+    elif chat_filter == 'show_all':
+        pass
+    elif chat_filter in _STATUS_FILTER_MAP:
+        target_status = _STATUS_FILTER_MAP[chat_filter]
+        chats = [c for c in chats if _status_is(c["lead_status"], target_status)]
+    else:
+        chats = [c for c in chats if c["lead_status"] not in ("Closed", "Disqualified")]
+
+    def _sort_key(c):
+        if sort_by == 'message_count':
+            return c.get("message_count", 0)
+        if sort_by == 'phone':
+            return c.get("phone_clean", "")
+        if sort_by == 'lead_status':
+            return (c.get("lead_status") or "")
+        # default: last_message_time
+        t = c.get("last_message_time", "")
+        try:
+            return datetime.datetime.fromisoformat(t.replace('Z', '+00:00'))
+        except Exception:
+            return datetime.datetime.min.replace(tzinfo=datetime.timezone.utc)
+
+    reverse = sort_order == 'desc'
+    # For phone/lead_status string sorts, desc means Z→A which is less useful;
+    # keep reverse=True as user-selected so the UI select controls it consistently.
+    chats.sort(key=_sort_key, reverse=reverse)
+
+    return chats, counts
+
+
+@app.route('/api/live-chats')
+def api_get_live_chats():
+    """Get live chats with category filtering."""
+    search = request.args.get('search', '').lower()
+    sort_order = request.args.get('order', 'desc')
+    sort_by = request.args.get('sort_by', 'last_message_time')
+    page = int(request.args.get('page', 1))
+    per_page = int(request.args.get('per_page', 20))
+    date_from = request.args.get('date_from', '').strip() or None
+    date_to = request.args.get('date_to', '').strip() or None
+    # chat_filter: all | muted | fresh | closed | show_all
+    # Legacy muted_only=true maps to filter=muted
+    chat_filter = request.args.get('filter', 'all')
+    if request.args.get('muted_only', 'false').lower() == 'true':
+        chat_filter = 'muted'
+    
+    try:
+        chats, counts = _build_live_chats(
+            search=search, sort_order=sort_order, sort_by=sort_by,
+            chat_filter=chat_filter, date_from=date_from, date_to=date_to,
+        )
         total = len(chats)
         start, end = (page - 1) * per_page, page * per_page
-
         return jsonify({
             "chats": chats[start:end],
             "total": total,
@@ -25489,6 +26037,53 @@ def api_get_live_chats():
     except Exception as e:
         logger.error(f"❌ Live chats API error: {e}")
         return jsonify({"error": str(e), "chats": []}), 500
+
+
+@app.route('/api/live-chats/export')
+def api_export_live_chats():
+    """Download all filtered live chats as a CSV file."""
+    import csv
+    import io
+    search    = request.args.get('search', '').lower()
+    sort_order = request.args.get('order', 'desc')
+    sort_by   = request.args.get('sort_by', 'last_message_time')
+    chat_filter = request.args.get('filter', 'all')
+    date_from = request.args.get('date_from', '').strip() or None
+    date_to   = request.args.get('date_to', '').strip() or None
+    if request.args.get('muted_only', 'false').lower() == 'true':
+        chat_filter = 'muted'
+    try:
+        chats, _ = _build_live_chats(
+            search=search, sort_order=sort_order, sort_by=sort_by,
+            chat_filter=chat_filter, date_from=date_from, date_to=date_to,
+        )
+        output = io.StringIO()
+        writer = csv.writer(output)
+        writer.writerow([
+            "Phone", "Last Active", "Messages",
+            "Last Customer Message", "Status", "Lead Status",
+        ])
+        for c in chats:
+            writer.writerow([
+                f"+{c['phone_clean']}",
+                c.get("last_message_time", ""),
+                c.get("message_count", ""),
+                c.get("last_customer_msg", ""),
+                "Muted" if c.get("is_muted") else "Active",
+                c.get("lead_status") or "No Lead",
+            ])
+        csv_bytes = output.getvalue().encode("utf-8-sig")  # BOM for Excel
+        filename = f"live_chats_{date_from or 'all'}_{date_to or 'all'}_{chat_filter}.csv"
+        from flask import Response
+        return Response(
+            csv_bytes,
+            mimetype="text/csv",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+    except Exception as e:
+        logger.error(f"❌ Live chats export error: {e}")
+        return jsonify({"error": str(e)}), 500
+
 
 @app.route('/api/chat/by-phone/<phone>')
 def api_get_chat_by_phone(phone):
