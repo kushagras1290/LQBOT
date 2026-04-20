@@ -22850,7 +22850,7 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
         };
 
         // Chat View Component
-        const ChatView = ({ leadId, lead, onClose }) => {
+        const ChatView = ({ leadId, lead, onClose, onNext, onPrev }) => {
             const [messages, setMessages] = useState([]);
             const [loading, setLoading] = useState(true);
             const [isMuted, setIsMuted] = useState(false);
@@ -22913,10 +22913,12 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                     if (inInput) return;
                     if (e.key === 'r' || e.key === 'R') { e.preventDefault(); fetchChat(); }
                     if (e.key === 'm' || e.key === 'M') { e.preventDefault(); toggleMute(); }
+                    if (e.key === ']') { e.preventDefault(); onNext && onNext(); }
+                    if (e.key === '[') { e.preventDefault(); onPrev && onPrev(); }
                 };
                 window.addEventListener('keydown', onKey);
                 return () => window.removeEventListener('keydown', onKey);
-            }, [handleClose, fetchChat, toggleMute]);
+            }, [handleClose, fetchChat, toggleMute, onNext, onPrev]);
 
             const updateStatus = async (newStatus) => {
                 if (newStatus === currentStatus || statusUpdating) return;
@@ -22999,6 +23001,12 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                    className="px-3 py-1.5 bg-green-500 hover:bg-green-600 text-white text-xs rounded font-medium">
                                     WhatsApp
                                 </a>
+                                <button onClick={onPrev} disabled={!onPrev} className="p-1.5 hover:bg-gray-200 rounded text-gray-500 disabled:opacity-30" title="Previous chat ([)">
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7"/></svg>
+                                </button>
+                                <button onClick={onNext} disabled={!onNext} className="p-1.5 hover:bg-gray-200 rounded text-gray-500 disabled:opacity-30" title="Next chat (])">
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7"/></svg>
+                                </button>
                                 <button onClick={handleClose} className="p-1.5 hover:bg-gray-200 rounded text-gray-500" title="Close (Esc)">
                                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeWidth="2" d="M6 18L18 6M6 6l12 12"/></svg>
                                 </button>
@@ -23072,7 +23080,7 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
         };
 
         // Live Chat View Component (for phone-based access without lead)
-        const LiveChatView = ({ phone, onClose }) => {
+        const LiveChatView = ({ phone, onClose, onNext, onPrev }) => {
             const [messages, setMessages] = useState([]);
             const [loading, setLoading] = useState(true);
             const [isMuted, setIsMuted] = useState(false);
@@ -23155,10 +23163,12 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                     if (inInput) return;
                     if (e.key === 'r' || e.key === 'R') { e.preventDefault(); fetchChat(); }
                     if (e.key === 'm' || e.key === 'M') { e.preventDefault(); toggleMute(); }
+                    if (e.key === ']') { e.preventDefault(); onNext && onNext(); }
+                    if (e.key === '[') { e.preventDefault(); onPrev && onPrev(); }
                 };
                 window.addEventListener('keydown', onKey);
                 return () => window.removeEventListener('keydown', onKey);
-            }, [handleClose, fetchChat, toggleMute]);
+            }, [handleClose, fetchChat, toggleMute, onNext, onPrev]);
 
             const updateStatus = async (newStatus) => {
                 if (!hasLead || !leadId || newStatus === currentStatus || statusUpdating) return;
@@ -23309,6 +23319,12 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                                    className="px-3 py-1.5 bg-green-500 hover:bg-green-600 text-white text-xs rounded font-medium">
                                     WhatsApp
                                 </a>
+                                <button onClick={onPrev} disabled={!onPrev} className="p-1.5 hover:bg-gray-200 rounded text-gray-500 disabled:opacity-30" title="Previous chat ([)">
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7"/></svg>
+                                </button>
+                                <button onClick={onNext} disabled={!onNext} className="p-1.5 hover:bg-gray-200 rounded text-gray-500 disabled:opacity-30" title="Next chat (])">
+                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7"/></svg>
+                                </button>
                                 <button onClick={handleClose} className="p-1.5 hover:bg-gray-200 rounded text-gray-500" title="Close (Esc)">
                                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeWidth="2" d="M6 18L18 6M6 6l12 12"/></svg>
                                 </button>
@@ -23893,9 +23909,18 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                     </div>
 
                     {/* Chat Modal */}
-                    {showChat && selectedPhone && (
-                        <LiveChatView phone={selectedPhone} onClose={() => { setShowChat(false); setSelectedPhone(null); fetchChats(); }} />
-                    )}
+                    {showChat && selectedPhone && (() => {
+                        const idx = chats.findIndex(c => c.phone_clean === selectedPhone);
+                        const gotoIdx = (i) => { if (chats[i]) { setSelectedPhone(chats[i].phone_clean); } };
+                        return (
+                            <LiveChatView
+                                phone={selectedPhone}
+                                onClose={() => { setShowChat(false); setSelectedPhone(null); fetchChats(); }}
+                                onNext={idx < chats.length - 1 ? () => gotoIdx(idx + 1) : null}
+                                onPrev={idx > 0 ? () => gotoIdx(idx - 1) : null}
+                            />
+                        );
+                    })()}
                 </div>
             );
         };
@@ -24263,9 +24288,19 @@ DASHBOARD_HTML = '''<!DOCTYPE html>
                     )}
 
                     {/* Chat Modal */}
-                    {showChat && selectedLead && (
-                        <ChatView leadId={selectedLead.lead_id} lead={selectedLead} onClose={() => { setShowChat(false); setSelectedLead(null); }} />
-                    )}
+                    {showChat && selectedLead && (() => {
+                        const idx = leads.findIndex(l => l.lead_id === selectedLead.lead_id);
+                        const gotoIdx = (i) => { if (leads[i]) { setSelectedLead(leads[i]); } };
+                        return (
+                            <ChatView
+                                leadId={selectedLead.lead_id}
+                                lead={selectedLead}
+                                onClose={() => { setShowChat(false); setSelectedLead(null); }}
+                                onNext={idx < leads.length - 1 ? () => gotoIdx(idx + 1) : null}
+                                onPrev={idx > 0 ? () => gotoIdx(idx - 1) : null}
+                            />
+                        );
+                    })()}
                 </div>
             );
         };
