@@ -20,7 +20,7 @@ from threading import Timer
 from concurrent.futures import ThreadPoolExecutor
 import requests
 import pandas as pd
-from flask import Flask, request, jsonify, Response, redirect, send_file, render_template_string
+from flask import Flask, request, jsonify, Response, redirect, send_file, render_template, render_template_string
 from dotenv import load_dotenv
 import re
 from openai import OpenAI
@@ -67,6 +67,66 @@ _test_chat_local = threading.local()
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 LOGS_DIR = os.path.join(APP_DIR, "logs")
 
+# ---------------------------------------------------------------------------
+# Exotel subsystem — register Blueprint when EXOTEL_ENABLED=true
+# ---------------------------------------------------------------------------
+# Import is deferred so the module only loads when enabled, keeping startup
+# fast and avoiding missing-dependency errors when Exotel is not configured.
+
+def _handle_verification_result(payload: dict) -> None:
+    """Direct in-process handler for Exotel call-completion events.
+
+    Extracted so it can be called both by the HTTP endpoint
+    (POST /exotel-verification-result) and by the in-process callback
+    when the Exotel blueprint is running merged inside WAP_bot.
+    """
+    import traceback as _tb
+
+    try:
+        outcome     = payload.get("outcome", "")
+        lead_phone  = str(payload.get("lead_phone", "")).strip()
+        diff_report = payload.get("diff_report", "")
+        changes     = payload.get("changes", [])
+        session_id  = payload.get("session_id", "")
+
+        logging.info(
+            f"📞 Exotel verification result | phone=****{lead_phone[-4:]} "
+            f"outcome={outcome} changes={len(changes)} session={session_id}"
+        )
+        if diff_report:
+            logging.info(f"📞 Diff report:\n{diff_report}")
+
+        if changes and supabase and lead_phone:
+            try:
+                existing_row = _get_latest_persisted_lead_for_phone(lead_phone)
+                if existing_row:
+                    merged = existing_row.get("lead_data", {})
+                    merged["Exotel Verification Outcome"] = outcome
+                    merged["Exotel Session ID"]           = session_id
+                    merged["Exotel Diff Report"]          = diff_report
+                    merged["Exotel Changes"]              = changes
+                    supabase.table("leads").update(
+                        {"lead_data": merged}
+                    ).eq("id", existing_row["id"]).execute()
+                    logging.info(
+                        f"📞 Supabase updated with verification result for ****{lead_phone[-4:]}"
+                    )
+            except Exception as exc:
+                logging.error(f"📞 Failed to update Supabase with verification result: {exc}")
+    except Exception as exc:
+        logging.error(f"📞 _handle_verification_result error: {exc}\n{_tb.format_exc()}")
+
+
+if EXOTEL_ENABLED:
+    try:
+        from exotel import init_exotel
+        init_exotel(app, completion_callback=_handle_verification_result)
+        logging.info("✅ Exotel call-verification subsystem registered (in-process mode)")
+    except SystemExit:
+        raise  # Re-raise sys.exit() from config validation — fatal.
+    except Exception as _exc:
+        logging.error(f"❌ Failed to initialise Exotel subsystem: {_exc}")
+
 
 def _app_path(*parts: str) -> str:
     return os.path.join(APP_DIR, *parts)
@@ -104,6 +164,16 @@ OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 # - Ping messages: gpt-4o-mini (hardcoded for speed)
 PORT = int(os.getenv("PORT", 8000))
 GRAPH_BASE = "https://graph.facebook.com/v21.0"
+
+# === EXOTEL BOT CONFIG ===
+# Set EXOTEL_ENABLED=true to run the Exotel call-verification subsystem
+# in-process (no separate service needed).  Set to false to disable entirely.
+EXOTEL_ENABLED = os.getenv("EXOTEL_ENABLED", "false").lower() == "true"
+
+# Legacy HTTP mode: used only when EXOTEL_ENABLED=false but an external
+# exotel_bot service is running.  Leave blank to disable trigger entirely.
+EXOTEL_BOT_URL = os.getenv("EXOTEL_BOT_URL", "").rstrip("/")
+EXOTEL_BOT_TIMEOUT = int(os.getenv("EXOTEL_BOT_TIMEOUT", "10"))
 
 # === SUPABASE CONFIG ===
 SUPABASE_URL = os.getenv("SUPABASE_URL", "https://rvagurhdqcdeoezlkell.supabase.co")
@@ -14112,6 +14182,92 @@ def log_lead(phone, data):
     lead_type_label = data.get("Qualification Decision", "qualified")
     append_lead_to_gsheet(phone_normalized, data, lead_type_label)
 
+    # Trigger Exotel verification call for Qualified leads (non-blocking daemon thread)
+    _trigger_exotel_verification_async(phone_normalized, data)
+
+
+def _trigger_exotel_verification_async(phone: str, data: dict) -> None:
+    """Fire-and-forget: trigger an outbound verification call for a qualified lead.
+
+    When EXOTEL_ENABLED=true, calls the in-process Exotel subsystem directly
+    (no HTTP round-trip).  Falls back to HTTP when a legacy EXOTEL_BOT_URL is
+    configured.  Skips silently when neither is available.
+
+    Only fires for 'Qualified' leads that are not Manual Review cases.
+    Runs in a daemon thread so it never blocks message handling.
+    """
+    decision = str(data.get("Qualification Decision", "")).strip()
+    if not decision.lower().startswith("qualified"):
+        return
+    if "manual review" in decision.lower():
+        return
+
+    if not EXOTEL_ENABLED and not EXOTEL_BOT_URL:
+        return
+
+    payload = {
+        "phone":                  phone,
+        "customer_name":          data.get("Customer Name", data.get("name", "")),
+        "gemstone":               data.get("Gemstone", ""),
+        "carat_weight":           str(data.get("Carat Weight", data.get("carat", ""))),
+        "budget":                 str(data.get("Budget", data.get("budget", ""))),
+        "purpose":                data.get("Purpose", ""),
+        "jewelry_type":           data.get("Jewelry Type", ""),
+        "metal_preference":       data.get("Metal Preference", ""),
+        "gold_purity":            data.get("Gold Purity", ""),
+        "gemstone_budget":        str(data.get("Gemstone Budget", "")),
+        "jewellery_budget":       str(data.get("Jewellery Budget", "")),
+        "qualification_decision": decision,
+        "team_assignment":        data.get("Team Assignment", ""),
+        "country":                data.get("User Phone Country", data.get("country", "")),
+        "ticket_id":              data.get("Unique Ticket ID", ""),
+        "lead_type":              data.get("Lead Type", ""),
+    }
+
+    def _send() -> None:
+        if EXOTEL_ENABLED:
+            # In-process direct call — no HTTP needed.
+            try:
+                from exotel import trigger_call_direct
+                result, status = trigger_call_direct(payload)
+                if status == 202:
+                    logger.info(
+                        f"📞 Exotel call triggered (direct) for ****{phone[-4:]} "
+                        f"| session={result.get('session_id', '')}"
+                    )
+                else:
+                    logger.warning(
+                        f"📞 Exotel direct trigger returned {status} for ****{phone[-4:]}: "
+                        f"{result.get('error', '')}"
+                    )
+            except Exception as exc:
+                logger.error(f"📞 Exotel direct trigger failed for ****{phone[-4:]}: {exc}")
+            return
+
+        # Legacy: HTTP to standalone exotel_bot service.
+        try:
+            resp = requests.post(
+                f"{EXOTEL_BOT_URL}/trigger-call",
+                json=payload,
+                timeout=EXOTEL_BOT_TIMEOUT,
+            )
+            if resp.ok:
+                sid = resp.json().get("session_id", "")
+                logger.info(
+                    f"📞 Exotel call triggered (HTTP) for ****{phone[-4:]} | session={sid}"
+                )
+            else:
+                logger.warning(
+                    f"📞 Exotel HTTP bot returned {resp.status_code} for ****{phone[-4:]}: "
+                    f"{resp.text[:200]}"
+                )
+        except requests.exceptions.Timeout:
+            logger.error(f"📞 Exotel HTTP bot timed out for ****{phone[-4:]}")
+        except requests.exceptions.RequestException as exc:
+            logger.error(f"📞 Exotel HTTP bot request failed for ****{phone[-4:]}: {exc}")
+
+    threading.Thread(target=_send, daemon=True, name="exotel-trigger").start()
+
 
 def log_disqualified_lead(phone, data):
     """Save/update disqualified lead info for the current active lead."""
@@ -22728,6 +22884,54 @@ def green_api_webhook_handler():
 @app.route("/health", methods=["GET"])
 def health():
     return jsonify({"status": "healthy", "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()}), 200
+
+
+@app.route("/api/status", methods=["GET"])
+def api_status():
+    """JSON status payload for the ops dashboards."""
+    return jsonify({
+        "service":          "gempundit-wap-bot",
+        "status":           "ok",
+        "whatsapp_mode":    WHATSAPP_API_MODE,
+        "supabase_ok":      supabase is not None,
+        "openai_ok":        bool(OPENAI_API_KEY),
+        "exotel_enabled":   EXOTEL_ENABLED,
+        "timestamp":        datetime.datetime.now(datetime.timezone.utc).isoformat(),
+    }), 200
+
+
+@app.route("/dashboard", methods=["GET"])
+def main_dashboard():
+    return render_template(
+        "dashboard.html",
+        exotel_enabled=EXOTEL_ENABLED,
+    )
+
+
+@app.route("/exotel-dashboard", methods=["GET"])
+def exotel_dashboard_view():
+    return render_template(
+        "exotel_dashboard.html",
+        exotel_enabled=EXOTEL_ENABLED,
+    )
+
+
+@app.route("/exotel-verification-result", methods=["POST"])
+def exotel_verification_result():
+    """HTTP endpoint for receiving Exotel call-completion results.
+
+    Used only in legacy HTTP mode (EXOTEL_ENABLED=false with a standalone
+    exotel_bot service).  In merged mode, results arrive via the direct
+    _handle_verification_result callback — this endpoint remains available
+    as a safety net.
+    """
+    try:
+        body = request.get_json(silent=True) or {}
+        _handle_verification_result(body)
+        return jsonify({"status": "ok"}), 200
+    except Exception as exc:
+        logger.error(f"📞 /exotel-verification-result error: {exc}\n{traceback.format_exc()}")
+        return jsonify({"status": "error", "error": str(exc)}), 500
 
 
 @app.route("/test-chat", methods=["GET", "POST"])

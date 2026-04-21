@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GemPundit — Ops Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:        #0a0c10;
+    --surface:   #111318;
+    --card:      rgba(255,255,255,0.03);
+    --border:    rgba(255,255,255,0.08);
+    --gold:      #f5c842;
+    --gold-dim:  rgba(245,200,66,0.12);
+    --teal:      #22d3ee;
+    --green:     #22c55e;
+    --red:       #ef4444;
+    --amber:     #f59e0b;
+    --text:      #e2e8f0;
+    --muted:     #64748b;
+    --mono:      'JetBrains Mono', monospace;
+    --sans:      'Syne', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── HEADER ── */
+  .hdr {
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 32px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(10,12,16,0.97);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    flex-shrink: 0;
+  }
+
+  .hdr-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .hdr-gem {
+    width: 28px;
+    height: 28px;
+    background: conic-gradient(from 45deg, var(--gold), #e6a800, var(--gold));
+    clip-path: polygon(50% 0%, 100% 38%, 82% 100%, 18% 100%, 0% 38%);
+    flex-shrink: 0;
+  }
+
+  .hdr-title {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--text);
+  }
+
+  .hdr-title span { color: var(--gold); }
+
+  .hdr-nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .hdr-right {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .refresh-timer {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  /* ── STATUS PILL ── */
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    border: 1px solid transparent;
+    white-space: nowrap;
+  }
+
+  .pill-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .pill.ok   { background: rgba(34,197,94,0.1);  border-color: rgba(34,197,94,0.3);  color: var(--green); }
+  .pill.ok .pill-dot { background: var(--green); }
+
+  .pill.warn { background: rgba(245,158,11,0.1); border-color: rgba(245,158,11,0.3); color: var(--amber); }
+  .pill.warn .pill-dot { background: var(--amber); }
+
+  .pill.err  { background: rgba(239,68,68,0.1);  border-color: rgba(239,68,68,0.3);  color: var(--red); }
+  .pill.err .pill-dot { background: var(--red); }
+
+  .pill.off  { background: rgba(100,116,139,0.1); border-color: rgba(100,116,139,0.3); color: var(--muted); }
+  .pill.off .pill-dot { background: var(--muted); }
+
+  /* ── CONTENT ── */
+  .content {
+    flex: 1;
+    padding: 32px;
+    max-width: 1400px;
+    width: 100%;
+    margin: 0 auto;
+  }
+
+  .page-heading {
+    margin-bottom: 28px;
+  }
+
+  .page-heading h1 {
+    font-size: 24px;
+    font-weight: 800;
+    color: var(--text);
+    letter-spacing: -0.02em;
+  }
+
+  .page-heading p {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  /* ── SERVICE GRID ── */
+  .service-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+
+  .svc-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    transition: border-color 0.2s;
+  }
+
+  .svc-card:hover { border-color: rgba(255,255,255,0.15); }
+
+  .svc-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+
+  .svc-icon {
+    font-size: 20px;
+    line-height: 1;
+  }
+
+  .svc-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 4px;
+  }
+
+  .svc-value {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--text);
+  }
+
+  /* ── EXOTEL CARD (special) ── */
+  .exotel-card {
+    background: var(--gold-dim);
+    border: 1px solid rgba(245,200,66,0.25);
+    border-radius: 10px;
+    padding: 24px;
+    margin-bottom: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    cursor: pointer;
+    text-decoration: none;
+    transition: border-color 0.2s, background 0.2s;
+  }
+
+  .exotel-card:hover {
+    border-color: rgba(245,200,66,0.5);
+    background: rgba(245,200,66,0.08);
+  }
+
+  .exotel-card.disabled {
+    background: rgba(100,116,139,0.05);
+    border-color: rgba(100,116,139,0.2);
+    cursor: default;
+  }
+
+  .exotel-card.disabled:hover {
+    background: rgba(100,116,139,0.05);
+    border-color: rgba(100,116,139,0.2);
+  }
+
+  .exotel-card-left {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .exotel-logo {
+    width: 44px;
+    height: 44px;
+    border-radius: 8px;
+    background: rgba(245,200,66,0.15);
+    border: 1px solid rgba(245,200,66,0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+
+  .exotel-card.disabled .exotel-logo {
+    background: rgba(100,116,139,0.1);
+    border-color: rgba(100,116,139,0.2);
+    filter: grayscale(1) opacity(0.5);
+  }
+
+  .exotel-card-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .exotel-card-sub {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  .exotel-card-arrow {
+    font-size: 20px;
+    color: var(--gold);
+    flex-shrink: 0;
+  }
+
+  .exotel-card.disabled .exotel-card-arrow {
+    color: var(--muted);
+  }
+
+  /* ── ACTIVE SESSIONS ── */
+  .section-heading {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .section-heading::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .exotel-stats-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+
+  .estat {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    text-align: center;
+  }
+
+  .estat-num {
+    font-family: var(--mono);
+    font-size: 22px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .estat-label {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  /* ── FOOTER ── */
+  .footer {
+    padding: 16px 32px;
+    border-top: 1px solid var(--border);
+    text-align: center;
+    font-size: 11px;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+
+  /* ── FADE IN ── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .svc-card, .exotel-card { animation: fadeUp 0.3s ease both; }
+  .svc-card:nth-child(2)  { animation-delay: 0.05s; }
+  .svc-card:nth-child(3)  { animation-delay: 0.10s; }
+  .svc-card:nth-child(4)  { animation-delay: 0.15s; }
+  .exotel-card            { animation-delay: 0.20s; }
+</style>
+</head>
+<body>
+
+<header class="hdr">
+  <div class="hdr-brand">
+    <div class="hdr-gem"></div>
+    <span class="hdr-title"><span>Gem</span>Pundit &nbsp;·&nbsp; Ops</span>
+  </div>
+  <div class="hdr-right">
+    <span class="refresh-timer" id="refreshTimer">Refreshing in 10s</span>
+    <span class="pill" id="healthPill">
+      <span class="pill-dot"></span>
+      <span id="healthText">Checking…</span>
+    </span>
+  </div>
+</header>
+
+<main class="content">
+  <div class="page-heading">
+    <h1>Service Status</h1>
+    <p>GemPundit WhatsApp Bot — real-time operational overview</p>
+  </div>
+
+  <div class="service-grid" id="serviceGrid">
+    <div class="svc-card">
+      <div class="svc-card-top">
+        <span class="svc-icon">💬</span>
+        <span class="pill" id="wpPill"><span class="pill-dot"></span><span id="wpText">—</span></span>
+      </div>
+      <div class="svc-name">WhatsApp API</div>
+      <div class="svc-value" id="wpMode">—</div>
+    </div>
+
+    <div class="svc-card">
+      <div class="svc-card-top">
+        <span class="svc-icon">🗄️</span>
+        <span class="pill" id="sbPill"><span class="pill-dot"></span><span id="sbText">—</span></span>
+      </div>
+      <div class="svc-name">Supabase</div>
+      <div class="svc-value" id="sbMode">Lead persistence</div>
+    </div>
+
+    <div class="svc-card">
+      <div class="svc-card-top">
+        <span class="svc-icon">🤖</span>
+        <span class="pill" id="aiPill"><span class="pill-dot"></span><span id="aiText">—</span></span>
+      </div>
+      <div class="svc-name">OpenAI</div>
+      <div class="svc-value" id="aiMode">GPT + Whisper</div>
+    </div>
+
+    <div class="svc-card">
+      <div class="svc-card-top">
+        <span class="svc-icon">🕐</span>
+        <span class="pill ok"><span class="pill-dot"></span>Running</span>
+      </div>
+      <div class="svc-name">Uptime</div>
+      <div class="svc-value" id="uptimeVal">—</div>
+    </div>
+  </div>
+
+  <!-- Exotel dashboard link -->
+  <div class="section-heading">Call Verification</div>
+
+  {% if exotel_enabled %}
+  <a href="/exotel-dashboard" class="exotel-card">
+    <div class="exotel-card-left">
+      <div class="exotel-logo">📞</div>
+      <div>
+        <div class="exotel-card-title">Exotel Call Verification</div>
+        <div class="exotel-card-sub">Live calls · trigger · session monitor · stats</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;">
+      <div class="exotel-stats-row" style="margin:0;gap:8px;" id="exotelMiniStats">
+        <div class="estat"><div class="estat-num" id="esToday">—</div><div class="estat-label">Today</div></div>
+        <div class="estat"><div class="estat-num" id="esActive">—</div><div class="estat-label">Active</div></div>
+      </div>
+      <div class="exotel-card-arrow">→</div>
+    </div>
+  </a>
+  {% else %}
+  <div class="exotel-card disabled">
+    <div class="exotel-card-left">
+      <div class="exotel-logo">📞</div>
+      <div>
+        <div class="exotel-card-title">Exotel Call Verification</div>
+        <div class="exotel-card-sub">Set <code style="font-family:var(--mono);color:var(--gold)">EXOTEL_ENABLED=true</code> in .env to activate</div>
+      </div>
+    </div>
+    <span class="pill off"><span class="pill-dot"></span>Disabled</span>
+  </div>
+  {% endif %}
+</main>
+
+<footer class="footer">
+  GemPundit WAP_bot &nbsp;·&nbsp; <span id="tsVal">—</span>
+</footer>
+
+<script>
+  const EXOTEL_ENABLED = {{ 'true' if exotel_enabled else 'false' }};
+  let countdown = 10;
+  let startTime = Date.now();
+
+  function setPill(el, textEl, cls, text) {
+    el.className = 'pill ' + cls;
+    textEl.textContent = text;
+  }
+
+  async function fetchStatus() {
+    try {
+      const ctrl = new AbortController();
+      setTimeout(() => ctrl.abort(), 8000);
+      const r = await fetch('/api/status', { signal: ctrl.signal });
+      if (!r.ok) throw new Error(r.status);
+      const d = await r.json();
+
+      setPill(
+        document.getElementById('healthPill'),
+        document.getElementById('healthText'),
+        'ok', 'Healthy'
+      );
+
+      const wpMode = (d.whatsapp_mode || '').toLowerCase();
+      setPill(
+        document.getElementById('wpPill'),
+        document.getElementById('wpText'),
+        'ok', 'Connected'
+      );
+      document.getElementById('wpMode').textContent =
+        wpMode === 'green' ? 'Green API (active)' :
+        wpMode === 'meta'  ? 'Meta Cloud API'     : wpMode;
+
+      setPill(
+        document.getElementById('sbPill'),
+        document.getElementById('sbText'),
+        d.supabase_ok ? 'ok' : 'err',
+        d.supabase_ok ? 'Connected' : 'Disconnected'
+      );
+
+      setPill(
+        document.getElementById('aiPill'),
+        document.getElementById('aiText'),
+        d.openai_ok ? 'ok' : 'warn',
+        d.openai_ok ? 'Key set' : 'No key'
+      );
+
+      document.getElementById('tsVal').textContent = new Date(d.timestamp).toLocaleString();
+    } catch (e) {
+      setPill(
+        document.getElementById('healthPill'),
+        document.getElementById('healthText'),
+        'err', 'Unreachable'
+      );
+    }
+
+    const elapsed = Math.floor((Date.now() - startTime) / 1000);
+    const h = Math.floor(elapsed / 3600);
+    const m = Math.floor((elapsed % 3600) / 60);
+    const s = elapsed % 60;
+    document.getElementById('uptimeVal').textContent =
+      h ? `${h}h ${m}m ${s}s` : m ? `${m}m ${s}s` : `${s}s`;
+  }
+
+  async function fetchExotelMini() {
+    if (!EXOTEL_ENABLED) return;
+    try {
+      const ctrl = new AbortController();
+      setTimeout(() => ctrl.abort(), 5000);
+      const r = await fetch('/exotel/stats', { signal: ctrl.signal });
+      if (!r.ok) return;
+      const d = await r.json();
+      const todayEl  = document.getElementById('esToday');
+      const activeEl = document.getElementById('esActive');
+      if (todayEl)  todayEl.textContent  = d.total_today ?? '0';
+      if (activeEl) activeEl.textContent = d.active       ?? '0';
+    } catch {}
+  }
+
+  function tick() {
+    countdown--;
+    document.getElementById('refreshTimer').textContent = `Refreshing in ${countdown}s`;
+    if (countdown <= 0) {
+      countdown = 10;
+      fetchStatus();
+      fetchExotelMini();
+    }
+  }
+
+  fetchStatus();
+  fetchExotelMini();
+  setInterval(tick, 1000);
+</script>
+</body>
+</html>

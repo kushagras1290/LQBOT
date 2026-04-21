@@ -1,0 +1,1392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GemPundit — Exotel Call Verification</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:          #0d0f14;
+    --surface:     #13161d;
+    --card:        rgba(255,255,255,0.028);
+    --card-hover:  rgba(255,255,255,0.05);
+    --border:      rgba(255,255,255,0.07);
+    --border-gold: rgba(245,200,66,0.18);
+    --gold:        #f5c842;
+    --gold-dim:    rgba(245,200,66,0.10);
+    --gold-glow:   0 0 20px rgba(245,200,66,0.15);
+    --teal:        #22d3ee;
+    --green:       #22c55e;
+    --red:         #ef4444;
+    --amber:       #f59e0b;
+    --blue:        #3b82f6;
+    --purple:      #a855f7;
+    --text:        #e2e8f0;
+    --text-dim:    #94a3b8;
+    --muted:       #475569;
+    --mono:        'JetBrains Mono', monospace;
+    --sans:        'Syne', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    background-image:
+      radial-gradient(ellipse 80% 50% at 50% -10%, rgba(245,200,66,0.05) 0%, transparent 60%);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+  }
+
+  /* ── HEADER ── */
+  .hdr {
+    height: 58px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 28px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(13,15,20,0.96);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    position: sticky;
+    top: 0;
+    z-index: 200;
+    flex-shrink: 0;
+  }
+
+  .hdr-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .hdr-gem {
+    width: 24px;
+    height: 24px;
+    background: conic-gradient(from 45deg, var(--gold), #d4a017, var(--gold));
+    clip-path: polygon(50% 0%, 100% 38%, 82% 100%, 18% 100%, 0% 38%);
+    flex-shrink: 0;
+  }
+
+  .hdr-wordmark {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: 0.03em;
+  }
+
+  .hdr-wordmark span { color: var(--gold); }
+
+  .hdr-sep {
+    color: var(--muted);
+    font-size: 12px;
+    margin: 0 6px;
+  }
+
+  .hdr-subtitle {
+    font-size: 12px;
+    color: var(--text-dim);
+    font-family: var(--mono);
+  }
+
+  .hdr-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .back-link {
+    font-size: 12px;
+    color: var(--muted);
+    text-decoration: none;
+    font-family: var(--mono);
+    transition: color 0.15s;
+  }
+
+  .back-link:hover { color: var(--gold); }
+
+  .refresh-info {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  /* ── PILLS ── */
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 20px;
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 600;
+    border: 1px solid transparent;
+    white-space: nowrap;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .pill-dot { width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; }
+
+  .p-enabled  { background: rgba(34,197,94,0.08);  border-color: rgba(34,197,94,0.3);  color: var(--green); }
+  .p-enabled .pill-dot { background: var(--green); box-shadow: 0 0 6px var(--green); animation: blink 2s infinite; }
+  .p-disabled { background: rgba(100,116,139,0.1); border-color: rgba(100,116,139,0.3); color: var(--muted); }
+  .p-disabled .pill-dot { background: var(--muted); }
+  .p-ringing  { background: rgba(245,158,11,0.1);  border-color: rgba(245,158,11,0.3);  color: var(--amber); }
+  .p-ringing .pill-dot  { background: var(--amber); animation: blink 1.2s infinite; }
+  .p-progress { background: rgba(59,130,246,0.1);  border-color: rgba(59,130,246,0.3);  color: var(--blue);  }
+  .p-progress .pill-dot { background: var(--blue);  animation: blink 0.8s infinite; }
+  .p-ok       { background: rgba(34,197,94,0.08);  border-color: rgba(34,197,94,0.25);  color: var(--green); }
+  .p-ok .pill-dot       { background: var(--green); }
+  .p-changes  { background: rgba(245,200,66,0.1);  border-color: rgba(245,200,66,0.3);  color: var(--gold);  }
+  .p-changes .pill-dot  { background: var(--gold);  }
+  .p-failed   { background: rgba(239,68,68,0.08);  border-color: rgba(239,68,68,0.3);   color: var(--red);   }
+  .p-failed .pill-dot   { background: var(--red);   }
+  .p-manual   { background: rgba(168,85,247,0.08); border-color: rgba(168,85,247,0.3);  color: var(--purple);}
+  .p-manual .pill-dot   { background: var(--purple);}
+
+  @keyframes blink {
+    0%,100% { opacity: 1; }
+    50%      { opacity: 0.3; }
+  }
+
+  /* ── LAYOUT ── */
+  .shell {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 24px 28px;
+    gap: 20px;
+    min-width: 0;
+  }
+
+  /* ── METRICS STRIP ── */
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 12px;
+  }
+
+  .metric {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    transition: border-color 0.2s;
+    animation: fadeUp 0.35s ease both;
+  }
+
+  .metric:nth-child(1) { animation-delay: 0.00s; }
+  .metric:nth-child(2) { animation-delay: 0.05s; }
+  .metric:nth-child(3) { animation-delay: 0.10s; }
+  .metric:nth-child(4) { animation-delay: 0.15s; }
+  .metric:nth-child(5) { animation-delay: 0.20s; }
+
+  .metric:hover { border-color: rgba(255,255,255,0.14); }
+
+  .metric-label {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  .metric-value {
+    font-family: var(--mono);
+    font-size: 28px;
+    font-weight: 600;
+    color: var(--text);
+    line-height: 1;
+  }
+
+  .metric-sub {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  .metric-value.gold  { color: var(--gold);  }
+  .metric-value.green { color: var(--green); }
+  .metric-value.amber { color: var(--amber); }
+  .metric-value.red   { color: var(--red);   }
+  .metric-value.teal  { color: var(--teal);  }
+
+  /* ── MAIN GRID ── */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 380px 1fr 340px;
+    gap: 16px;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+  /* ── PANELS ── */
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    animation: fadeUp 0.4s ease both;
+  }
+
+  .panel-hd {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .panel-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .panel-title-icon { font-size: 14px; }
+
+  .panel-body {
+    padding: 16px 18px;
+    overflow-y: auto;
+    flex: 1;
+  }
+
+  .panel-body::-webkit-scrollbar { width: 3px; }
+  .panel-body::-webkit-scrollbar-track { background: transparent; }
+  .panel-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* ── FORM ── */
+  .field-group {
+    margin-bottom: 14px;
+  }
+
+  .field-group-label {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .field-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .field-row.single { grid-template-columns: 1fr; }
+
+  .form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .form-label {
+    font-size: 10px;
+    color: var(--text-dim);
+    font-family: var(--mono);
+  }
+
+  .form-label .req { color: var(--gold); margin-left: 2px; }
+
+  input[type="text"],
+  input[type="tel"],
+  input[type="number"],
+  select {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 7px 10px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+    width: 100%;
+  }
+
+  input:focus, select:focus {
+    border-color: rgba(245,200,66,0.5);
+    box-shadow: 0 0 0 3px rgba(245,200,66,0.08);
+  }
+
+  input::placeholder { color: var(--muted); }
+  select option { background: #1a1d24; }
+
+  .btn-primary {
+    width: 100%;
+    padding: 10px;
+    background: var(--gold);
+    color: #0d0f14;
+    border: none;
+    border-radius: 8px;
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 0.03em;
+    transition: opacity 0.15s, transform 0.1s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 14px;
+  }
+
+  .btn-primary:hover:not(:disabled) { opacity: 0.9; }
+  .btn-primary:active:not(:disabled) { transform: scale(0.98); }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .spinner {
+    width: 14px;
+    height: 14px;
+    border: 2px solid rgba(13,15,20,0.3);
+    border-top-color: #0d0f14;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    display: none;
+  }
+
+  .btn-primary.loading .spinner { display: block; }
+  .btn-primary.loading .btn-text { display: none; }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .trigger-result {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: 7px;
+    font-family: var(--mono);
+    font-size: 11px;
+    display: none;
+    word-break: break-all;
+  }
+
+  .trigger-result.ok  { background: rgba(34,197,94,0.08);  border: 1px solid rgba(34,197,94,0.25);  color: var(--green); display: block; }
+  .trigger-result.err { background: rgba(239,68,68,0.08);  border: 1px solid rgba(239,68,68,0.25);  color: var(--red);   display: block; }
+
+  /* ── ACTIVE CALLS ── */
+  .active-empty, .calls-empty, .feed-empty {
+    padding: 24px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .active-empty .ico, .calls-empty .ico, .feed-empty .ico {
+    font-size: 28px;
+    margin-bottom: 8px;
+  }
+
+  .active-call-card {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    animation: fadeUp 0.3s ease both;
+    transition: border-color 0.2s;
+  }
+
+  .active-call-card:hover { border-color: rgba(255,255,255,0.14); }
+
+  .active-call-card:last-child { margin-bottom: 0; }
+
+  .acc-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+
+  .acc-name {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .acc-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .acc-field {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--text-dim);
+    font-family: var(--mono);
+  }
+
+  .acc-field-key { color: var(--muted); }
+
+  .acc-progress {
+    margin-top: 8px;
+  }
+
+  .progress-bar-wrap {
+    background: rgba(255,255,255,0.05);
+    border-radius: 4px;
+    height: 4px;
+    overflow: hidden;
+  }
+
+  .progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--gold), var(--teal));
+    border-radius: 4px;
+    transition: width 0.4s ease;
+  }
+
+  .progress-label {
+    font-size: 10px;
+    color: var(--muted);
+    font-family: var(--mono);
+    margin-top: 4px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  /* ── RECENT CALLS TABLE ── */
+  .calls-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+
+  .calls-table th {
+    text-align: left;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    padding: 0 10px 10px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  .calls-table td {
+    padding: 10px;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    vertical-align: middle;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+
+  .calls-table tr:last-child td { border-bottom: none; }
+
+  .calls-table tr:hover td { background: rgba(255,255,255,0.02); }
+
+  .call-customer {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+    font-family: var(--sans);
+  }
+
+  .call-changes {
+    margin-top: 3px;
+    font-size: 10px;
+    color: var(--gold);
+    font-family: var(--mono);
+  }
+
+  .call-changes.none { color: var(--muted); }
+
+  /* ── SESSION MONITOR ── */
+  .monitor-input-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .monitor-input-row input {
+    flex: 1;
+    font-size: 11px;
+  }
+
+  .btn-sm {
+    padding: 7px 14px;
+    border-radius: 6px;
+    font-family: var(--sans);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    border: 1px solid;
+    white-space: nowrap;
+    transition: opacity 0.15s;
+    flex-shrink: 0;
+  }
+
+  .btn-sm:hover { opacity: 0.8; }
+
+  .btn-sm.primary { background: var(--gold); color: #0d0f14; border-color: var(--gold); }
+  .btn-sm.ghost   { background: transparent; color: var(--muted); border-color: var(--border); }
+
+  .session-detail { animation: fadeUp 0.25s ease both; }
+
+  .sd-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 7px 0;
+    border-bottom: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+
+  .sd-row:last-child { border-bottom: none; }
+
+  .sd-key   { color: var(--muted); }
+  .sd-value { color: var(--text); text-align: right; }
+
+  .ivr-step {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 0;
+    font-size: 11px;
+    font-family: var(--mono);
+  }
+
+  .ivr-step-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--border);
+    border: 2px solid var(--muted);
+    flex-shrink: 0;
+    position: relative;
+  }
+
+  .ivr-step.done  .ivr-step-dot { background: var(--green);  border-color: var(--green); }
+  .ivr-step.active .ivr-step-dot { background: var(--gold);   border-color: var(--gold);
+    box-shadow: 0 0 8px var(--gold); animation: blink 1s infinite; }
+  .ivr-step.changed .ivr-step-dot { background: var(--amber); border-color: var(--amber); }
+
+  .ivr-step-label { color: var(--text-dim); }
+  .ivr-step.done .ivr-step-label    { color: var(--green); }
+  .ivr-step.active .ivr-step-label  { color: var(--gold); font-weight: 600; }
+  .ivr-step.changed .ivr-step-label { color: var(--amber); }
+
+  .poll-badge {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--teal);
+  }
+
+  .poll-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--teal);
+    animation: blink 1s infinite;
+  }
+
+  /* ── ACTIVITY FEED ── */
+  .feed-entry {
+    display: grid;
+    grid-template-columns: 50px 1fr;
+    gap: 8px;
+    padding: 7px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    animation: fadeUp 0.2s ease both;
+  }
+
+  .feed-entry:last-child { border-bottom: none; }
+
+  .feed-time {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    padding-top: 1px;
+    white-space: nowrap;
+  }
+
+  .feed-msg {
+    font-size: 11px;
+    color: var(--text-dim);
+    font-family: var(--mono);
+    word-break: break-all;
+    line-height: 1.4;
+  }
+
+  .feed-msg .tag {
+    display: inline-block;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-size: 9px;
+    font-weight: 700;
+    margin-right: 4px;
+    text-transform: uppercase;
+  }
+
+  .tag-trigger  { background: rgba(34,211,238,0.1);  color: var(--teal); }
+  .tag-complete { background: rgba(34,197,94,0.1);   color: var(--green); }
+  .tag-error    { background: rgba(239,68,68,0.1);   color: var(--red); }
+  .tag-info     { background: rgba(100,116,139,0.15); color: var(--muted); }
+
+  /* ── DISABLED OVERLAY ── */
+  .disabled-overlay {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 16px;
+    padding: 60px;
+    text-align: center;
+  }
+
+  .disabled-icon { font-size: 48px; opacity: 0.4; }
+
+  .disabled-overlay h2 {
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--text-dim);
+  }
+
+  .disabled-overlay p {
+    font-size: 14px;
+    color: var(--muted);
+    max-width: 460px;
+    line-height: 1.6;
+  }
+
+  .env-hint {
+    background: var(--card);
+    border: 1px solid var(--border-gold);
+    border-radius: 10px;
+    padding: 16px 20px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--gold);
+    text-align: left;
+    max-width: 500px;
+    line-height: 1.8;
+  }
+
+  /* ── ANIMATIONS ── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ── SCROLLBARS ── */
+  * { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+</style>
+</head>
+<body>
+
+<header class="hdr">
+  <div class="hdr-brand">
+    <div class="hdr-gem"></div>
+    <span class="hdr-wordmark"><span>Gem</span>Pundit</span>
+    <span class="hdr-sep">/</span>
+    <span class="hdr-subtitle">Exotel Call Verification</span>
+  </div>
+  <div class="hdr-right">
+    <span class="refresh-info" id="refreshInfo">Auto-refresh 10s</span>
+    <span class="pill" id="statusPill">
+      <span class="pill-dot"></span>
+      <span id="statusText">Checking…</span>
+    </span>
+    <a href="/dashboard" class="back-link">← Ops Dashboard</a>
+  </div>
+</header>
+
+{% if not exotel_enabled %}
+<div class="disabled-overlay">
+  <div class="disabled-icon">📞</div>
+  <h2>Call Verification is Disabled</h2>
+  <p>Set <code style="font-family:var(--mono);color:var(--gold)">EXOTEL_ENABLED=true</code> in your <code style="font-family:var(--mono);color:var(--gold)">.env</code> file and restart the service to activate outbound call verification.</p>
+  <div class="env-hint">
+    # WAP_bot/.env<br>
+    EXOTEL_ENABLED=true<br>
+    EXOTEL_ACCOUNT_SID=your_sid<br>
+    EXOTEL_API_KEY=your_key<br>
+    EXOTEL_API_TOKEN=your_token<br>
+    EXOTEL_FROM_NUMBER=0XXXXXXXXXX<br>
+    EXOTEL_BASE_WEBHOOK_URL=https://your-domain.com
+  </div>
+</div>
+{% else %}
+
+<div class="shell">
+
+  <!-- ── METRICS STRIP ── -->
+  <div class="metrics" id="metricsStrip">
+    <div class="metric">
+      <div class="metric-label">Today's Calls</div>
+      <div class="metric-value gold" id="mToday">—</div>
+      <div class="metric-sub" id="mActive">— active</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Confirmed</div>
+      <div class="metric-value green" id="mConfirmed">—</div>
+      <div class="metric-sub" id="mConfirmedPct">— of calls</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Changes Reported</div>
+      <div class="metric-value amber" id="mChanges">—</div>
+      <div class="metric-sub" id="mChangesPct">— of calls</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Failed / NA</div>
+      <div class="metric-value red" id="mFailed">—</div>
+      <div class="metric-sub" id="mManual">— manual review</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Avg Duration</div>
+      <div class="metric-value teal" id="mDuration">—</div>
+      <div class="metric-sub">seconds per call</div>
+    </div>
+  </div>
+
+  <!-- ── MAIN GRID ── -->
+  <div class="main-grid">
+
+    <!-- COL 1: Trigger Form -->
+    <div class="col">
+      <div class="panel" style="animation-delay:0.1s">
+        <div class="panel-hd">
+          <div class="panel-title"><span class="panel-title-icon">⚡</span> Trigger Call</div>
+        </div>
+        <div class="panel-body">
+          <form id="triggerForm" autocomplete="off">
+
+            <div class="field-group">
+              <div class="field-group-label">Identity</div>
+              <div class="field-row">
+                <div class="form-field">
+                  <label class="form-label">Phone<span class="req">*</span></label>
+                  <input type="tel" name="phone" placeholder="+91XXXXXXXXXX" required>
+                </div>
+                <div class="form-field">
+                  <label class="form-label">Customer Name<span class="req">*</span></label>
+                  <input type="text" name="customer_name" placeholder="Priya Sharma">
+                </div>
+              </div>
+              <div class="field-row">
+                <div class="form-field">
+                  <label class="form-label">Ticket ID</label>
+                  <input type="text" name="ticket_id" placeholder="TKT-001">
+                </div>
+                <div class="form-field">
+                  <label class="form-label">Country</label>
+                  <input type="text" name="country" placeholder="India">
+                </div>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <div class="field-group-label">Product Details</div>
+              <div class="field-row">
+                <div class="form-field">
+                  <label class="form-label">Gemstone</label>
+                  <input type="text" name="gemstone" placeholder="Ruby">
+                </div>
+                <div class="form-field">
+                  <label class="form-label">Carat Weight</label>
+                  <input type="text" name="carat_weight" placeholder="2.5">
+                </div>
+              </div>
+              <div class="field-row">
+                <div class="form-field">
+                  <label class="form-label">Budget</label>
+                  <input type="text" name="budget" placeholder="50000">
+                </div>
+                <div class="form-field">
+                  <label class="form-label">Purpose</label>
+                  <input type="text" name="purpose" placeholder="Ring">
+                </div>
+              </div>
+              <div class="field-row">
+                <div class="form-field">
+                  <label class="form-label">Jewelry Type</label>
+                  <input type="text" name="jewelry_type" placeholder="Engagement Ring">
+                </div>
+                <div class="form-field">
+                  <label class="form-label">Metal Preference</label>
+                  <input type="text" name="metal_preference" placeholder="Gold">
+                </div>
+              </div>
+              <div class="field-row">
+                <div class="form-field">
+                  <label class="form-label">Gold Purity</label>
+                  <input type="text" name="gold_purity" placeholder="18K">
+                </div>
+                <div class="form-field">
+                  <label class="form-label">Lead Type</label>
+                  <input type="text" name="lead_type" placeholder="Hot">
+                </div>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <div class="field-group-label">Qualification</div>
+              <div class="field-row">
+                <div class="form-field">
+                  <label class="form-label">Decision</label>
+                  <input type="text" name="qualification_decision" value="Qualified" placeholder="Qualified">
+                </div>
+                <div class="form-field">
+                  <label class="form-label">Team</label>
+                  <input type="text" name="team_assignment" placeholder="Sales A">
+                </div>
+              </div>
+            </div>
+
+            <button type="submit" class="btn-primary" id="triggerBtn">
+              <div class="spinner"></div>
+              <span class="btn-text">Trigger Verification Call</span>
+            </button>
+          </form>
+          <div class="trigger-result" id="triggerResult"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- COL 2: Active Calls + Recent -->
+    <div class="col">
+
+      <!-- Active Calls -->
+      <div class="panel" style="animation-delay:0.15s">
+        <div class="panel-hd">
+          <div class="panel-title">
+            <span class="panel-title-icon">🔴</span> Live Calls
+          </div>
+          <div id="activePollBadge" class="poll-badge" style="display:none">
+            <span class="poll-dot"></span>Polling 5s
+          </div>
+        </div>
+        <div class="panel-body" style="min-height:100px;max-height:240px" id="activeCalls">
+          <div class="active-empty">
+            <div class="ico">📵</div>
+            No active calls right now.
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent Calls -->
+      <div class="panel" style="animation-delay:0.2s;flex:1">
+        <div class="panel-hd">
+          <div class="panel-title"><span class="panel-title-icon">🕐</span> Recent Calls</div>
+          <div id="recentPollBadge" class="poll-badge" style="display:none">
+            <span class="poll-dot"></span>Polling 10s
+          </div>
+        </div>
+        <div class="panel-body" id="recentCalls">
+          <div class="calls-empty">
+            <div class="ico">📋</div>
+            No completed calls yet.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- COL 3: Monitor + Feed -->
+    <div class="col">
+
+      <!-- Session Monitor -->
+      <div class="panel" style="animation-delay:0.25s">
+        <div class="panel-hd">
+          <div class="panel-title"><span class="panel-title-icon">🔭</span> Session Monitor</div>
+          <div id="monPollBadge" class="poll-badge" style="display:none">
+            <span class="poll-dot"></span>Live
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="monitor-input-row">
+            <input type="text" id="sidInput" placeholder="32-char session ID…">
+            <button class="btn-sm primary" onclick="lookupSession()">Track</button>
+            <button class="btn-sm ghost"   onclick="clearMonitor()">✕</button>
+          </div>
+          <div id="monitorBody">
+            <div style="font-size:11px;color:var(--muted);text-align:center;padding:12px 0">
+              Enter a session ID to track it live.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Activity Feed -->
+      <div class="panel" style="animation-delay:0.3s;flex:1">
+        <div class="panel-hd">
+          <div class="panel-title"><span class="panel-title-icon">📡</span> Activity Feed</div>
+          <button class="btn-sm ghost" onclick="clearFeed()" style="padding:3px 8px;font-size:10px">Clear</button>
+        </div>
+        <div class="panel-body" id="feedBody" style="max-height:360px">
+          <div class="feed-empty">
+            <div class="ico">📡</div>
+            Events will appear here.
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /main-grid -->
+</div><!-- /shell -->
+
+{% endif %}
+
+<script>
+const EXOTEL_ENABLED = {{ 'true' if exotel_enabled else 'false' }};
+if (!EXOTEL_ENABLED) {
+  document.getElementById('statusPill').className = 'pill p-disabled';
+  document.getElementById('statusText').textContent = 'DISABLED';
+}
+
+// ── State ──────────────────────────────────────────────────────────────────
+let monitorSessionId = null;
+let monitorPolling   = false;
+let monitorTimer     = null;
+const FEED_KEY = 'exotel_feed_v2';
+
+// ── Utils ──────────────────────────────────────────────────────────────────
+function fmt(s) { return s || '—'; }
+function pct(n, total) { return total ? `${Math.round(n/total*100)}%` : '0%'; }
+function ago(isoStr) {
+  if (!isoStr) return '—';
+  const diff = Math.floor((Date.now() - new Date(isoStr)) / 1000);
+  if (diff < 60)   return `${diff}s ago`;
+  if (diff < 3600) return `${Math.floor(diff/60)}m ago`;
+  return `${Math.floor(diff/3600)}h ago`;
+}
+function shortId(id) { return id ? id.slice(0,8) + '…' : '—'; }
+function hhmm(isoStr) {
+  if (!isoStr) return '—';
+  const d = new Date(isoStr);
+  return d.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit', hour12:false});
+}
+
+async function apiFetch(path, opts = {}) {
+  const ctrl = new AbortController();
+  const tid  = setTimeout(() => ctrl.abort(), 10000);
+  try {
+    const r = await fetch(path, { signal: ctrl.signal, ...opts });
+    clearTimeout(tid);
+    return r;
+  } catch(e) {
+    clearTimeout(tid);
+    throw e;
+  }
+}
+
+// ── Status pill ────────────────────────────────────────────────────────────
+async function updateHealth() {
+  if (!EXOTEL_ENABLED) return;
+  try {
+    const r = await apiFetch('/exotel/health');
+    if (r.ok) {
+      const d = await r.json();
+      document.getElementById('statusPill').className = 'pill p-enabled';
+      document.getElementById('statusText').textContent =
+        `LIVE · ${d.active_sessions} ACTIVE`;
+    } else { throw new Error(r.status); }
+  } catch {
+    document.getElementById('statusPill').className = 'pill p-failed';
+    document.getElementById('statusText').textContent = 'UNREACHABLE';
+  }
+}
+
+// ── Metrics ────────────────────────────────────────────────────────────────
+async function updateStats() {
+  if (!EXOTEL_ENABLED) return;
+  try {
+    const r = await apiFetch('/exotel/stats');
+    if (!r.ok) return;
+    const d = await r.json();
+    const total = d.total_today || 0;
+    document.getElementById('mToday').textContent     = total;
+    document.getElementById('mActive').textContent    = `${d.active || 0} active`;
+    document.getElementById('mConfirmed').textContent = d.confirmed || 0;
+    document.getElementById('mConfirmedPct').textContent = total
+      ? `${pct(d.confirmed, total)} of calls` : '—';
+    document.getElementById('mChanges').textContent   = d.changes_reported || 0;
+    document.getElementById('mChangesPct').textContent = total
+      ? `${pct(d.changes_reported, total)} of calls` : '—';
+    document.getElementById('mFailed').textContent    = (d.call_failed || 0);
+    document.getElementById('mManual').textContent    = `${d.manual_review || 0} manual review`;
+    const avg = d.avg_duration_seconds;
+    document.getElementById('mDuration').textContent  = avg ? `${avg}s` : '—';
+  } catch {}
+}
+
+// ── Active Calls ───────────────────────────────────────────────────────────
+function statusClass(s) {
+  const m = { initiated:'p-disabled', ringing:'p-ringing', 'in-progress':'p-progress',
+              completed:'p-ok', failed:'p-failed', 'no-answer':'p-failed', busy:'p-failed' };
+  return m[s] || 'p-disabled';
+}
+
+function statusLabel(s) {
+  const m = { initiated:'INITIATED', ringing:'RINGING', 'in-progress':'IN PROGRESS',
+              completed:'DONE', failed:'FAILED', 'no-answer':'NO ANSWER', busy:'BUSY' };
+  return m[s] || s.toUpperCase();
+}
+
+async function updateActiveCalls() {
+  if (!EXOTEL_ENABLED) return;
+  try {
+    const r = await apiFetch('/exotel/active-sessions');
+    if (!r.ok) return;
+    const sessions = await r.json();
+    const el = document.getElementById('activeCalls');
+
+    if (!sessions.length) {
+      el.innerHTML = '<div class="active-empty"><div class="ico">📵</div>No active calls right now.</div>';
+      document.getElementById('activePollBadge').style.display = 'none';
+      return;
+    }
+
+    document.getElementById('activePollBadge').style.display = 'flex';
+    el.innerHTML = '';
+    sessions.forEach(s => {
+      const pct = s.fields_total > 0
+        ? Math.round(s.current_field_index / s.fields_total * 100)
+        : 0;
+      const card = document.createElement('div');
+      card.className = 'active-call-card';
+      card.innerHTML = `
+        <div class="acc-top">
+          <span class="acc-name">${esc(s.customer_name)}</span>
+          <span class="pill ${statusClass(s.status)}">
+            <span class="pill-dot"></span>${statusLabel(s.status)}
+          </span>
+        </div>
+        <div class="acc-meta">
+          <span class="acc-field"><span class="acc-field-key">phone</span> ${esc(s.lead_phone)}</span>
+          ${s.gemstone ? `<span class="acc-field"><span class="acc-field-key">gem</span> ${esc(s.gemstone)}</span>` : ''}
+          <span class="acc-field"><span class="acc-field-key">elapsed</span> ${s.elapsed_seconds}s</span>
+          ${s.current_field_name ? `<span class="acc-field"><span class="acc-field-key">now</span> ${esc(s.current_field_name)}</span>` : ''}
+        </div>
+        ${s.fields_total > 0 ? `
+        <div class="acc-progress">
+          <div class="progress-bar-wrap">
+            <div class="progress-bar" style="width:${pct}%"></div>
+          </div>
+          <div class="progress-label">
+            <span>Field ${s.current_field_index}/${s.fields_total}</span>
+            <span>${s.corrections_count} correction${s.corrections_count !== 1 ? 's' : ''}</span>
+          </div>
+        </div>` : ''}
+        <div style="margin-top:8px;font-family:var(--mono);font-size:10px;color:var(--muted)">
+          ${shortId(s.session_id)} &nbsp;·&nbsp; ${shortId(s.exotel_call_sid)}
+        </div>`;
+      el.appendChild(card);
+    });
+  } catch {}
+}
+
+// ── Recent Calls ───────────────────────────────────────────────────────────
+function outcomeClass(o) {
+  const m = { confirmed:'p-ok', changes_reported:'p-changes', call_failed:'p-failed', manual_review:'p-manual' };
+  return m[o] || 'p-disabled';
+}
+
+function outcomeLabel(o) {
+  const m = { confirmed:'CONFIRMED', changes_reported:'CHANGED', call_failed:'FAILED', manual_review:'MANUAL' };
+  return m[o] || o;
+}
+
+async function updateRecentCalls() {
+  if (!EXOTEL_ENABLED) return;
+  try {
+    const r = await apiFetch('/exotel/sessions?limit=20');
+    if (!r.ok) return;
+    const sessions = await r.json();
+    const el = document.getElementById('recentCalls');
+
+    if (!sessions.length) {
+      el.innerHTML = '<div class="calls-empty"><div class="ico">📋</div>No completed calls yet.</div>';
+      document.getElementById('recentPollBadge').style.display = 'none';
+      return;
+    }
+
+    document.getElementById('recentPollBadge').style.display = 'flex';
+    let html = `<table class="calls-table">
+      <thead><tr>
+        <th>Time</th><th>Customer</th><th>Phone</th><th>Outcome</th><th>Dur</th>
+      </tr></thead><tbody>`;
+
+    sessions.forEach(s => {
+      const changes = s.changes || [];
+      const changeText = changes.length
+        ? changes.map(c => {
+            const v = c.customer_stated_value || '';
+            return v ? `${esc(c.field)}: ${esc(c.original_value)} → ${esc(v)}` : `${esc(c.field)} (recorded)`;
+          }).join(', ')
+        : '';
+      html += `<tr>
+        <td style="white-space:nowrap">${hhmm(s.completed_at)}<br><span style="font-size:9px;color:var(--muted)">${ago(s.completed_at)}</span></td>
+        <td>
+          <div class="call-customer">${esc(s.customer_name || '—')}</div>
+          ${changeText ? `<div class="call-changes">${changeText}</div>` : `<div class="call-changes none">No changes</div>`}
+        </td>
+        <td>${esc(s.lead_phone || '—')}</td>
+        <td>
+          <span class="pill ${outcomeClass(s.outcome)}">
+            <span class="pill-dot"></span>${outcomeLabel(s.outcome)}
+          </span>
+        </td>
+        <td>${s.call_duration_seconds ? `${s.call_duration_seconds}s` : '—'}</td>
+      </tr>`;
+    });
+
+    html += '</tbody></table>';
+    el.innerHTML = html;
+  } catch {}
+}
+
+// ── Session Monitor ────────────────────────────────────────────────────────
+const TERMINAL = new Set(['completed','failed','no-answer','busy']);
+
+function renderSessionDetail(s) {
+  const fields = [
+    ['Status',         `<span class="pill ${statusClass(s.status)}" style="display:inline-flex"><span class="pill-dot"></span>${statusLabel(s.status)}</span>`],
+    ['Exotel SID',     `<span style="font-size:10px">${esc(s.exotel_call_sid || '—')}</span>`],
+    ['Field',          `${s.current_field_index} / (total auto-detected)`],
+    ['Confirmed',      s.confirmed_fields && s.confirmed_fields.length ? esc(s.confirmed_fields.join(', ')) : '—'],
+    ['Corrections',    s.corrections_count || 0],
+    ['Elapsed',        `${s.elapsed_seconds || 0}s`],
+  ];
+
+  let html = '<div class="session-detail">';
+  fields.forEach(([k,v]) => {
+    html += `<div class="sd-row"><span class="sd-key">${k}</span><span class="sd-value">${v}</span></div>`;
+  });
+  html += '</div>';
+  return html;
+}
+
+async function pollMonitor() {
+  if (!monitorSessionId) return;
+  try {
+    const r = await apiFetch(`/exotel/call-status/${monitorSessionId}`);
+    if (r.status === 404) {
+      document.getElementById('monitorBody').innerHTML =
+        '<div style="font-size:11px;color:var(--muted);padding:12px 0">Session not found or already archived.</div>';
+      stopMonitorPoll();
+      return;
+    }
+    if (!r.ok) return;
+    const s = await r.json();
+    document.getElementById('monitorBody').innerHTML = renderSessionDetail(s);
+
+    if (TERMINAL.has(s.status)) {
+      stopMonitorPoll();
+      feedLog('complete', `Session ${shortId(monitorSessionId)} reached ${statusLabel(s.status)}`);
+      updateRecentCalls();
+      updateStats();
+    }
+  } catch {}
+}
+
+function stopMonitorPoll() {
+  monitorPolling = false;
+  clearInterval(monitorTimer);
+  monitorTimer = null;
+  document.getElementById('monPollBadge').style.display = 'none';
+}
+
+function lookupSession() {
+  const id = document.getElementById('sidInput').value.trim().toLowerCase();
+  if (!/^[0-9a-f]{32}$/.test(id)) {
+    document.getElementById('monitorBody').innerHTML =
+      '<div style="font-size:11px;color:var(--red);padding:12px 0">Invalid session ID — must be 32 hex chars.</div>';
+    return;
+  }
+  stopMonitorPoll();
+  monitorSessionId = id;
+  monitorPolling   = true;
+  document.getElementById('monPollBadge').style.display = 'flex';
+  pollMonitor();
+  monitorTimer = setInterval(pollMonitor, 5000);
+}
+
+function clearMonitor() {
+  stopMonitorPoll();
+  monitorSessionId = null;
+  document.getElementById('sidInput').value = '';
+  document.getElementById('monitorBody').innerHTML =
+    '<div style="font-size:11px;color:var(--muted);text-align:center;padding:12px 0">Enter a session ID to track it live.</div>';
+}
+
+// ── Activity Feed ──────────────────────────────────────────────────────────
+function feedLog(type, msg) {
+  const bodyEl = document.getElementById('feedBody');
+  if (!bodyEl) return;
+
+  const now   = new Date().toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false});
+  const tagCls = { trigger:'tag-trigger', complete:'tag-complete', error:'tag-error', info:'tag-info' }[type] || 'tag-info';
+  const tagLbl = type.toUpperCase();
+
+  const entry = document.createElement('div');
+  entry.className = 'feed-entry';
+  entry.innerHTML = `<span class="feed-time">${now}</span>
+    <span class="feed-msg"><span class="tag ${tagCls}">${tagLbl}</span>${esc(msg)}</span>`;
+
+  const empty = bodyEl.querySelector('.feed-empty');
+  if (empty) empty.remove();
+
+  bodyEl.insertBefore(entry, bodyEl.firstChild);
+
+  // Keep last 50 entries
+  const entries = bodyEl.querySelectorAll('.feed-entry');
+  if (entries.length > 50) entries[entries.length - 1].remove();
+
+  // Persist to sessionStorage
+  persistFeed(now, type, msg);
+}
+
+function persistFeed(time, type, msg) {
+  try {
+    const stored = JSON.parse(sessionStorage.getItem(FEED_KEY) || '[]');
+    stored.unshift({ time, type, msg });
+    if (stored.length > 50) stored.length = 50;
+    sessionStorage.setItem(FEED_KEY, JSON.stringify(stored));
+  } catch {}
+}
+
+function loadFeed() {
+  try {
+    const stored = JSON.parse(sessionStorage.getItem(FEED_KEY) || '[]');
+    if (!stored.length) return;
+    const bodyEl = document.getElementById('feedBody');
+    if (!bodyEl) return;
+    const empty = bodyEl.querySelector('.feed-empty');
+    if (empty) empty.remove();
+    stored.forEach(({ time, type, msg }) => {
+      const tagCls = { trigger:'tag-trigger', complete:'tag-complete', error:'tag-error', info:'tag-info' }[type] || 'tag-info';
+      const entry  = document.createElement('div');
+      entry.className = 'feed-entry';
+      entry.innerHTML = `<span class="feed-time">${esc(time)}</span>
+        <span class="feed-msg"><span class="tag ${tagCls}">${type.toUpperCase()}</span>${esc(msg)}</span>`;
+      bodyEl.appendChild(entry);
+    });
+  } catch {}
+}
+
+function clearFeed() {
+  const bodyEl = document.getElementById('feedBody');
+  if (bodyEl) bodyEl.innerHTML = '<div class="feed-empty"><div class="ico">📡</div>Events will appear here.</div>';
+  try { sessionStorage.removeItem(FEED_KEY); } catch {}
+}
+
+// ── Trigger Form ───────────────────────────────────────────────────────────
+function esc(s) {
+  return String(s)
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;');
+}
+
+document.getElementById('triggerForm')?.addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn    = document.getElementById('triggerBtn');
+  const result = document.getElementById('triggerResult');
+  const fd     = new FormData(e.target);
+  const body   = Object.fromEntries(fd.entries());
+
+  btn.classList.add('loading');
+  btn.disabled  = true;
+  result.className = 'trigger-result';
+
+  try {
+    const r = await apiFetch('/exotel/trigger-call', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(body),
+    });
+    const d = await r.json();
+    if (r.ok) {
+      result.className = 'trigger-result ok';
+      result.textContent = `✓ Call triggered · session: ${d.session_id} · exotel: ${d.exotel_call_sid || '—'}`;
+      feedLog('trigger', `Call to ${body.phone.slice(-4).padStart(12, '*')} · customer: ${body.customer_name} · session: ${shortId(d.session_id)}`);
+      // Auto-fill monitor
+      document.getElementById('sidInput').value = d.session_id;
+      lookupSession();
+      // Refresh stats after a short delay
+      setTimeout(() => { updateStats(); updateActiveCalls(); }, 1500);
+    } else {
+      result.className = 'trigger-result err';
+      result.textContent = `✗ ${d.error || `HTTP ${r.status}`}`;
+      feedLog('error', `Trigger failed for ${body.phone}: ${d.error || r.status}`);
+    }
+  } catch (err) {
+    result.className = 'trigger-result err';
+    result.textContent = `✗ Request failed: ${err.message || err}`;
+    feedLog('error', `Trigger request error: ${err.message || err}`);
+  } finally {
+    btn.classList.remove('loading');
+    btn.disabled = false;
+  }
+});
+
+// ── Auto-refresh loop ──────────────────────────────────────────────────────
+let refreshCountdown = 10;
+
+function refreshAll() {
+  updateHealth();
+  updateStats();
+  updateActiveCalls();
+  updateRecentCalls();
+}
+
+function tick() {
+  refreshCountdown--;
+  document.getElementById('refreshInfo').textContent = `Auto-refresh ${refreshCountdown}s`;
+  if (refreshCountdown <= 0) {
+    refreshCountdown = 10;
+    refreshAll();
+  }
+}
+
+// ── Boot ───────────────────────────────────────────────────────────────────
+if (EXOTEL_ENABLED) {
+  loadFeed();
+  refreshAll();
+  setInterval(tick, 1000);
+  // Active calls poll slightly faster
+  setInterval(updateActiveCalls, 5000);
+}
+</script>
+</body>
+</html>

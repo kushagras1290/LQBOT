@@ -10,3 +10,4 @@ supabase
 PyMuPDF
 gspread
 google-auth
+urllib3
