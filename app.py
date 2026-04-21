@@ -17250,6 +17250,11 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
         # --- OUT OF STOCK HANDLING ---
         if data.get("is_out_of_stock"):
             gemstone_name = data.get("gemstone", "this gemstone")
+            # If the OOS notice has already been sent in a prior turn, only emit a
+            # compact context reminder — never repeat the "out of stock" message.
+            if data.get("oos_already_notified"):
+                parts.append(f"[CONTEXT: Customer originally selected an out-of-stock {gemstone_name}. They have ALREADY been told it is out of stock — do NOT repeat the out-of-stock notice. Continue the qualification flow naturally based on conversation history.]")
+                return "\n".join(parts)
             parts.append("⚠️ OUT OF STOCK PRODUCT")
             parts.append("")
             parts.append("MANDATORY RESPONSE INSTRUCTIONS:")
@@ -18544,7 +18549,16 @@ def call_openai_with_websearch(user_text: str, context: list, scraped_data: dict
             )
             logger.info("💎 Injected Navratna product catalog")
 
-        if scraped_data and not scraped_data.get("error"):
+        # Only format scraped_data if it hasn't already been embedded in user_text by
+        # handle_incoming (which puts formatted product blocks directly into enhanced_text).
+        # The sentinel strings below are the first lines emitted by format_scraped_data for
+        # product and OOS cases; their presence means the data is already there.
+        _already_embedded = (
+            "[PRODUCT DETAILS FROM URL" in enhanced_user_text
+            or "⚠️ OUT OF STOCK PRODUCT" in enhanced_user_text
+            or "[ACTIVE GEMPUNDIT URL CONTEXT" in enhanced_user_text
+        )
+        if scraped_data and not scraped_data.get("error") and not _already_embedded:
             formatted_data = format_scraped_data(scraped_data, currency_code)
             enhanced_user_text = f"{enhanced_user_text}\n\n{formatted_data}"
             logger.info(f"📎 Appended scraped data with currency {currency_code}")
@@ -20892,12 +20906,29 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
     # downstream flow rules still know about product type, metal, purity, etc.
     reused_context_url = None
     reused_context_data = None
-    if not urls and not scraped_data_list:
+
+    _SUPPORT_QUERY_KEYWORDS = (
+        "order", "status", "tracking", "track", "delivery", "dispatch",
+        "shipped", "shipment", "refund", "complaint", "return", "cancel",
+        "exchange", "my purchase", "my order", "order number", "invoice",
+    )
+    _text_lower = text.lower()
+    _is_support_query = any(kw in _text_lower for kw in _SUPPORT_QUERY_KEYWORDS)
+
+    if not urls and not scraped_data_list and not _is_support_query:
         recent_gp_url = get_latest_gempundit_url_from_context(context)
         if recent_gp_url:
             logger.info(f"🔁 Rehydrating recent GemPundit URL context: {recent_gp_url}")
             context_scraped_data = scrape_url(recent_gp_url, phone=phone)
             if context_scraped_data and not context_scraped_data.get("error"):
+                # If the rehydrated product is OOS and the conversation already has
+                # assistant turns, the customer was already notified — suppress the
+                # "first reply only" OOS block to stop it from repeating.
+                if context_scraped_data.get("is_out_of_stock"):
+                    _has_prior_replies = any(m.get("role") == "assistant" for m in context)
+                    if _has_prior_replies:
+                        context_scraped_data = dict(context_scraped_data, oos_already_notified=True)
+                        logger.info("🔇 OOS product rehydrated but notice already sent — suppressing repeat")
                 scraped_data_list.append(context_scraped_data)
                 reused_context_url = recent_gp_url
                 reused_context_data = context_scraped_data
@@ -20907,6 +20938,8 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
                     context_scraped_data.get("gemstone", "unknown"),
                     context_scraped_data.get("metal_preference", "unknown"),
                 )
+    elif _is_support_query and not urls:
+        logger.info("🎫 Support/order-status query detected — skipping product URL rehydration")
 
     # If we scraped multiple GemPundit products, format them all
     if scraped_data_list:
