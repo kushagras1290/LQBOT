@@ -6810,16 +6810,16 @@ Bot: "We specialize in gemstone jewelry. All our jewelry pieces are designed to 
 
 Which gemstone are you interested in setting?"
 
-**GEMSTONE JEWELRY RATES (as of Apr 20, 2026):**
+**GEMSTONE JEWELRY RATES (as of Apr 22, 2026):**
 
-**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY (as of Apr 20, 2026):**
-- 14K Gold: ₹93,744
-- 18K Gold: ₹1,19,311
-- 22K Gold: ₹1,44,103
-- 24K Gold: ₹1,54,950
+**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY (as of Apr 22, 2026):**
+- 14K Gold: ₹93,871
+- 18K Gold: ₹1,19,473
+- 22K Gold: ₹1,44,298
+- 24K Gold: ₹1,55,160
 
 **PLATINUM RATE (per 10 grams):**
-- Platinum: ₹76,410
+- Platinum: ₹76,170
 
 **SILVER & PANCHDHATU PRICE RANGES:**
 - Rings: ₹1,800 - ₹3,500
@@ -6842,10 +6842,10 @@ REMEMBER: We only sell gemstone jewelry. If they ask for plain metal, redirect t
 **Example - Gold Jewelry:**
 User: "How much for a 22K gold ring?"
 Bot: "Our current gold pricing for gemstone jewelry:
-- 14K Gold: ₹93,744 per 10g
-- 18K Gold: ₹1,19,311 per 10g
-- 22K Gold: ₹1,44,103 per 10g
-- 24K Gold: ₹1,54,950 per 10g
+- 14K Gold: ₹93,871 per 10g
+- 18K Gold: ₹1,19,473 per 10g
+- 22K Gold: ₹1,44,298 per 10g
+- 24K Gold: ₹1,55,160 per 10g
 
 Final making and other costing can only be shared by our sales agent.
 
@@ -6853,7 +6853,7 @@ Which gemstone are you looking to set in the ring?"
 
 **Example - Platinum Jewelry:**
 User: "Platinum ring price?"
-Bot: "Our current platinum rate for gemstone jewelry is ₹76,410 per 10g.
+Bot: "Our current platinum rate for gemstone jewelry is ₹76,170 per 10g.
 
 Final making and other costing can only be shared by our sales agent.
 
@@ -6909,7 +6909,7 @@ Example:
 User: "5 carat Blue Sapphire in a 22K gold ring"
 Bot: "Blue Sapphire ranges from ₹3,000 to ₹5,00,000+ per carat depending on quality.
 
-22K gold is currently ₹1,48,009 per 10g (base rate, doesn't include other charges).
+22K gold is currently ₹1,44,298 per 10g (base rate, doesn't include other charges).
 
 Our expert can provide exact pricing for the complete piece based on the quality you choose and design preferences.
 
