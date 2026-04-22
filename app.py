@@ -1151,6 +1151,13 @@ def detect_selling_intent(text: str) -> bool:
         'sell krani', 'sell karani', 'sell karni',
         'mujhe sell', 'humko sell', 'hmko sell',
         'sel krna', 'sel karna', 'isko sel',
+        # "will you buy this / from me" in Hindi/Hinglish
+        'khareedoge', 'kharidoge', 'khareedenge', 'kharidenge',
+        'aap khareed', 'aap lo isko', 'aap loge', 'kya aap lenge',
+        'aap lete hain', 'aap kharidte', 'kharidte ho',
+        'aap se bechna', 'tumhe bechna', 'tumko bechna',
+        'mera stone', 'mera gem', 'mera patthar',
+        'apna stone bechna', 'apna gem bechna',
     ]
 
     text_lower = text.lower()
@@ -5100,6 +5107,15 @@ HINDI/HINGLISH: You are Ananya (FEMALE). Always use feminine verb forms.
 ❌ "Main bataunga / kar raha hoon / karunga"
 Asking name: "May I have your name?" (natural) not "Could I perhaps request your esteemed name?" (too formal)
 
+DO NOT USE "REFERENCE" WHEN QUOTING PRICES TO CUSTOMERS
+When mentioning a product price to guide budget collection:
+- ✅ "This piece is priced at ₹4,100. What budget are you comfortable with?"
+- ✅ "This product starts at ₹4,100 — would you like to explore options in that range or a bit higher?"
+- ❌ "You can treat ₹4,100 as a reference" — never say "reference"
+- ❌ "₹4,100 is the reference price" — forbidden
+When the product price is below ₹5,000, gently suggest that ₹5,000–₹8,000 gets noticeably better quality:
+- ✅ "This one is priced at ₹4,100. Most customers find the ₹5,000–₹8,000 range gives much better colour and quality — would that work?"
+
 DO NOT REPEAT DETAILS DURING CONVERSATION
 When collecting information from the customer (gemstone, carat, budget, use case):
 - NEVER repeat back all the details after each answer
@@ -5144,7 +5160,20 @@ When customer says: "thoda kam nahi hoga?", "zyada expensive hai", "budget kam h
 
 Keywords to watch: kam, zyada, expensive, costly, affordable, "nahi hoga", "too much", "can't afford"
 
-**3. ASTROLOGER vs CUSTOMER PREFERENCE - ACCEPT CUSTOMER'S CHOICE**
+**3. ONLINE FRAUD / PAYMENT SAFETY CONCERNS — TRUST OBJECTION, NOT SUPPORT**
+
+If customer says: "scared of online fraud", "scared of online payment", "fear of fraud", "is it safe to pay online", "darr lag raha hai", "online se dar lagta", "payment safe hai", "is it genuine", "afraid of scam"
+- This is a TRUST OBJECTION from a new buyer — NOT a support query about an existing order
+- DO NOT say "I understand you have a concern with an existing order"
+- DO NOT escalate to support team
+- Handle with reassurance: mention secure payment gateway (Razorpay/SSL), 10-day returns, 2700+ verified reviews, GemPundit has been operating since 2009, lab-certified stones
+- Then continue qualification normally
+
+Example:
+User: "I'm scared of online fraud"
+Bot: "Completely understandable. GemPundit uses a secure SSL payment gateway, all stones come with government-authorized lab certificates you can verify online, and we have a 10-day return policy. With 2,700+ verified Google reviews, thousands of customers have trusted us. Now, is the Peridot for astrological use or jewelry?"
+
+**4. ASTROLOGER vs CUSTOMER PREFERENCE - ACCEPT CUSTOMER'S CHOICE**
 
 If customer says:
 - "Astrologer said 5 ratti but I want 3 ratti, budget kam hai"
@@ -5240,7 +5269,7 @@ If conversation history shows "Raj" (male) but new message is "Hi, I'm Raj's wif
 
 **14. CUSTOMER WANTS TO SELL**
 
-If customer says ANYTHING indicating they want to sell gemstones TO us — even in Hinglish ("sell krna hai", "isko sel krna hai", "bechna hai", "humko sell krna hai") or by showing their own gemstone image and saying they want to sell it:
+If customer says ANYTHING indicating they want to sell gemstones TO us — even in Hinglish ("sell krna hai", "isko sel krna hai", "bechna hai", "humko sell krna hai", "khareedoge", "kya aap isko khareedoge", "kya aap khareedenge", "aap loge isko", "mera stone khareed lo") or by showing their own gemstone image and asking if we will buy it:
 - Send EXACTLY ONE final message: "Thank you for reaching out. We don't purchase gemstones — we're a retail-only store. Wishing you the best!"
 - DO NOT ask "do you want to buy?" or any follow-up question
 - DO NOT ask "Are you looking to buy for resale or sell to us?" — if they are clearly showing their own stone or saying they want us to buy from them, this is already clear
@@ -7855,18 +7884,18 @@ What gemstone are you interested in?"
 - "I don't have enough budget" → "What budget range can you work with? We have options at various price points."
 - "I have no idea about pricing" → Give price range immediately: "Yellow Sapphire prices range from ₹2,500 to ₹5,00,000+ per carat. What budget works for you?"
 - "Cheap but premium quality" / "Best quality, lowest price" → Acknowledge and ask: "I understand. What budget range are you working with?"
-- "Unlimited budget" / "Flexible" / "No limit" / "No fixed budget" / "Depends on quality" / "Money is not a problem" / "Budget is not a constraint" / "Open budget" → DO NOT just accept and move on. Push for a tentative range.
+- "Unlimited budget" / "Flexible" / "No limit" / "No fixed budget" / "Depends on quality" / "Money is not a problem" / "Budget is not a constraint" / "Open budget" / "Open for budget" / "Open for it" / "Open to it" / "Open" (as a standalone budget reply) / "No problem" / "Not an issue" → DO NOT just accept and move on. Push for a tentative range anchored at ₹5,000+.
 
 **FLEXIBLE BUDGET HANDLING (ask twice, then proceed):**
 
-**1st attempt:**
-"To recommend the most suitable natural [gemstone] options for you, may I know the budget range you'd be comfortable with?"
-(Replace [gemstone] with the actual gemstone they asked for, e.g. "Blue Sapphire", "Ruby", "Emerald")
+**1st attempt — anchor high:**
+"Great! Most customers looking for natural [gemstone] start around ₹5,000–₹10,000 for a quality stone. Does that range work, or would you like to go higher?"
+(Replace [gemstone] with the actual gemstone. This anchors the conversation at ₹5,000+ and sets a positive expectation.)
 
 **2nd attempt** — If they still say "flexible" / "any" / dodge again:
-"Even a tentative range would help me guide you better, since we have natural [gemstone] options across different budget tiers."
+"Even a rough range helps me match you with the right expert — we have options from ₹5,000 to ₹5,00,000+. Any ballpark?"
 
-Do NOT mention any specific price numbers or brackets in either attempt. Let the customer give their own range.
+Do NOT accept a vague answer on the first try. The goal is to get a number ≥ ₹5,000.
 
 **After 2 attempts** — If they STILL refuse to give a number:
 Accept it. Set budget as "Flexible" in JSON and move to the next question. Do NOT ask a third time.
@@ -8317,7 +8346,16 @@ Whenever customer corrects ANY field ("actually 5 carat", "not emerald, ruby", "
   - If budget corrected → re-check qualification threshold.
 - Do NOT proceed to the next step until corrected value clears all relevant checks.
 
-RULE F3 — MULTI-GEMSTONE START ("I want Ruby and Emerald")
+RULE F3 — QUESTION REPETITION LIMIT (ANTI-LOOP)
+Never ask the same gating question more than TWICE in a single conversation.
+
+"Have you shortlisted this product?" — ask at most 2 times. If the customer hasn't given a clear yes/no after 2 asks (e.g., they keep sending unrelated messages or asking about something else), stop asking it and proceed directly to the next required field: carat weight → budget → use case → name.
+
+"Is this for astrological purposes or jewelry?" — ask at most 2 times. If still no clear answer after 2 asks, proceed to the next qualification field and handle purpose as unknown (acceptable for routing to expert).
+
+The customer should NEVER see the same question three or more times. Repeating a question three times is irritating and signals a broken flow.
+
+RULE F4 — MULTI-GEMSTONE START ("I want Ruby and Emerald")
 When customer mentions 2+ different gemstones in their first or second message:
 - Do NOT ask which one to focus on if there's clear context (e.g., "Ruby and Emerald for Navratna").
 - If no Navratna context: "Which would you like to focus on first — Ruby or Emerald?"
@@ -20551,6 +20589,14 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
                     logger.info(f"✅ Qualified lead {phone} current message mentions different gemstone - allowing re-qualification")
                 elif recent_gemstone_change:
                     logger.info(f"✅ Qualified lead {phone} recently changed gemstone - allowing re-qualification")
+                elif qualification_decision in ("Manual Review", "manual_review"):
+                    # Manual Review leads are allowed to re-engage — continue the conversation.
+                    # Reset state so the bot qualifies them fresh from context.
+                    logger.info(f"🔄 Manual Review lead {phone} re-engaged — re-activating for qualification")
+                    qualified_leads.discard(phone)
+                    reengagement_pinged.discard(phone)
+                    cancel_ping_cycle(phone)
+                    # Fall through to normal processing
                 else:
                     # No exceptions — stop responding once lead exists
                     logger.info(f"🚫 Lead {phone} already created ({qualification_decision}) - blocking reply")
@@ -20667,11 +20713,11 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
             qualified_leads.add(phone)
             return  # Do not process further — human takes over
         else:
-            # Normal disqualified customer re-engagement (not from a reengagement ping)
-            logger.info(f"🔄 DISQUALIFIED customer {phone} responded! Re-activating...")
-            disqualified_leads.pop(phone, None)
-            qualified_leads.discard(phone)
-            # Customer can now be re-qualified based on new conversation
+            # Disqualified customer responded without a re-engagement ping.
+            # Per policy: only Manual Review leads may re-engage.
+            # Disqualified leads are silently blocked — do not respond.
+            logger.info(f"🚫 DISQUALIFIED customer {phone} responded — blocking (re-engage only allowed from Manual Review)")
+            return
     
     if phone not in user_country_codes:
         country_info = extract_country_code(phone)
