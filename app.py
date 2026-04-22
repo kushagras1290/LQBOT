@@ -19908,10 +19908,18 @@ def schedule_reengagement_pings(phone):
 
 
 def is_lead_already_processed(phone):
-    """Check whether the latest persisted lead is still active."""
+    """Check whether the latest persisted lead is still active.
+
+    Manual Review leads are treated as NOT processed — they can re-engage
+    and need follow-up pings to keep the conversation alive.
+    """
     try:
         latest_lead = _get_latest_persisted_lead_for_phone(phone)
         if latest_lead and not _lead_record_is_closed(latest_lead):
+            lead_data = latest_lead.get("lead_data", {})
+            qualification_decision = lead_data.get("Qualification Decision", "")
+            if qualification_decision in ("Manual Review", "manual_review"):
+                return False  # Allow pings and re-processing for manual review leads
             return True
     except Exception as e:
         logger.error(f"Error checking lead status in Supabase: {e}")
