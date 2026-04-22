@@ -3692,14 +3692,14 @@ def build_navratna_jewellery_catalog_block() -> str:
 
 # Gold rates per 10 grams (as of Apr 20, 2026) - FOR GEMSTONE JEWELRY
 GOLD_RATES_PER_10G = {
-    "14K": 93744,
-    "18K": 119311,
-    "22K": 144103,
-    "24K": 154950
+    "14K": 93871,
+    "18K": 119473,
+    "22K": 144298,
+    "24K": 155160
 }
 
-# Platinum rate per 10 grams (as of Apr 20, 2026) - FOR GEMSTONE JEWELRY
-PLATINUM_RATE_PER_10G = 76410
+# Platinum rate per 10 grams (as of Apr 22, 2026) - FOR GEMSTONE JEWELRY
+PLATINUM_RATE_PER_10G = 76170
 
 # Silver & Panchdhatu fixed price ranges by jewelry type - FOR GEMSTONE JEWELRY
 SILVER_PANCHDHATU_PRICES = {
