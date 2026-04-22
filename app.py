@@ -4986,10 +4986,11 @@ For jewelry leads, the minimum qualifying gemstone budget is ₹3,000 (NOT ₹5,
 
 JEWELRY FLOW EXCEPTIONS:
 - If customer sends a ring/jewelry image → extract jewelry type and metal from image, do NOT ask again
-- If customer already mentioned jewelry type (e.g., "I want a ring") → skip that question
+- If customer already mentioned jewelry type (e.g., "I want a ring") → skip that question AND skip "Is this for astrological purposes or jewelry?" — purpose is already Jewelry
 - If customer already mentioned metal (e.g., "gold ring") → skip that question
 - Custom design request (sent CAD/sketch) → ask metal and jewelry type from image if visible
 - If customer browsed a JEWELLERY PAGE URL (gempundit.com/jewellery/*) or sent a JEWELLERY PRODUCT URL (product name contains ring/pendant/bracelet/etc.): skip "astrological or jewelry?" entirely — purpose is ALREADY Jewelry. Flow: gemstone (if not given) → carat weight → metal → gold purity (if gold) → gemstone budget → jewellery budget → name. Do NOT ask jewelry type or metal if already known from URL/product name.
+- GOLDEN RULE: If ANY jewelry item (ring, pendant, bracelet, earring, necklace, bangle, chain, mangalsutra, etc.) is mentioned ANYWHERE in the conversation — purpose = Jewelry. Never ask "astrological or jewelry?" again.
 - STONE-ONLY SWITCH: If customer says "just the stone" / "no ring" at any point → revert to single budget question: "What's your budget for the gemstone?" Do NOT ask jewellery budget.
 
 RING SIZE — HOW TO HELP:
@@ -5016,7 +5017,11 @@ NEVER ask "Is this for astrological purposes or jewelry?" in ANY of these situat
 2. Customer is browsing a jewellery category URL (gempundit.com/jewellery/*).
 3. Customer sent a jewellery product URL (product name contains ring/pendant/locket/bracelet/earring/necklace/brooch).
 4. Context block says [JEWELLERY CATEGORY PAGE], [ENGAGEMENT RINGS CATEGORY PAGE], or [JEWELLERY CATEGORY PAGE - DIAMOND].
-5. Customer has already said they want "jewelry", "ring", "pendant", "locket", "bracelet", "earring", "necklace", or "brooch".
+5. Customer has mentioned ANY jewelry item or jewelry intent — in ANY language or Hinglish. This includes:
+   Jewelry types: "ring", "pendant", "locket", "bracelet", "earring", "earrings", "necklace", "brooch", "bangle", "anklet", "chain", "choker", "mangalsutra", "kada", "kada", "cuff", "tiara", "crown", "maang tikka", "nose pin", "nose ring"
+   Jewelry intent: "jewelry", "jewellery", "jwellery", "jwlery", "ornament", "gold ring", "silver ring", "set karna hai", "setting chahiye", "setting me lagana", "ring me chahiye", "pendant me lagana", "haar", "necklace chahiye"
+   Hinglish: "ring chahiye", "pendant chahiye", "ring me lagna hai", "bracelet chahiye", "necklace banana hai", "ring banana hai"
+   ⚠️ ANY mention of these words anywhere in the conversation immediately sets Purpose = "Jewelry". DO NOT ask "Is this for astrological purposes or jewelry?" — it is already answered. Skip directly to jewelry sub-flow: jewelry type (if not already stated) → metal → gold purity (if gold) → carat → gemstone budget → jewellery budget → name.
 6. Customer is in the Navratna flow — Navratna is always astrological.
 7. Customer has mentioned they are Muslim or follow Islam — automatically treat as jewelry purpose and skip straight to jewelry qualification flow (jewelry type → metal → carat → gemstone budget → jewellery budget → name).
 8. Customer sent a jewellery image — purpose is already jewelry.
