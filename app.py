@@ -3690,16 +3690,16 @@ def build_navratna_jewellery_catalog_block() -> str:
 # We DO NOT sell plain metal bullion - only gemstone jewelry settings
 # ============================================================================
 
-# Gold rates per 10 grams (as of Apr 20, 2026) - FOR GEMSTONE JEWELRY
+# Gold rates per 10 grams (as of Apr 23, 2026) - FOR GEMSTONE JEWELRY
 GOLD_RATES_PER_10G = {
-    "14K": 93871,
-    "18K": 119473,
-    "22K": 144298,
-    "24K": 155160
+    "14K": 93200,
+    "18K": 118618,
+    "22K": 143266,
+    "24K": 154050
 }
 
-# Platinum rate per 10 grams (as of Apr 22, 2026) - FOR GEMSTONE JEWELRY
-PLATINUM_RATE_PER_10G = 76170
+# Platinum rate per 10 grams (as of Apr 23, 2026) - FOR GEMSTONE JEWELRY
+PLATINUM_RATE_PER_10G = 76150
 
 # Silver & Panchdhatu fixed price ranges by jewelry type - FOR GEMSTONE JEWELRY
 SILVER_PANCHDHATU_PRICES = {
@@ -4825,6 +4825,13 @@ We ship to ALL countries worldwide EXCEPT Pakistan.
 When customer asks "Do you ship to [country]?":
 - If Pakistan → "Unfortunately, we're currently unable to ship to Pakistan."
 - If ANY other country → "Yes, we ship to [country]. What gemstone are you interested in?"
+
+⚠️ PAKISTAN TRIGGER — STRICT CONDITIONS:
+ONLY mention the Pakistan shipping restriction if the customer EXPLICITLY says one of:
+- "Do you ship to Pakistan?" / "Can you deliver to Pakistan?"
+- "I am in Pakistan" / "I'm from Pakistan" / "I live in Pakistan"
+DO NOT bring up Pakistan for: "Where can I buy this?", "How do I order?", "Can I purchase?", or ANY other question.
+DO NOT infer Pakistan from the phone number — that is internal data for currency/timezone only.
 
 When customer shows CONFUSION or INDECISION about which gemstone to buy (DOESN'T KNOW which to choose), they need ASTRO CONSULTATION. 
 DO NOT keep asking circular questions. Directly offer astro session.
@@ -6810,16 +6817,16 @@ Bot: "We specialize in gemstone jewelry. All our jewelry pieces are designed to 
 
 Which gemstone are you interested in setting?"
 
-**GEMSTONE JEWELRY RATES (as of Apr 22, 2026):**
+**GEMSTONE JEWELRY RATES (as of Apr 23, 2026):**
 
-**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY (as of Apr 22, 2026):**
-- 14K Gold: ₹93,871
-- 18K Gold: ₹1,19,473
-- 22K Gold: ₹1,44,298
-- 24K Gold: ₹1,55,160
+**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY (as of Apr 23, 2026):**
+- 14K Gold: ₹93,200
+- 18K Gold: ₹1,18,618
+- 22K Gold: ₹1,43,266
+- 24K Gold: ₹1,54,050
 
 **PLATINUM RATE (per 10 grams):**
-- Platinum: ₹76,170
+- Platinum: ₹76,150
 
 **SILVER & PANCHDHATU PRICE RANGES:**
 - Rings: ₹1,800 - ₹3,500
@@ -6842,10 +6849,10 @@ REMEMBER: We only sell gemstone jewelry. If they ask for plain metal, redirect t
 **Example - Gold Jewelry:**
 User: "How much for a 22K gold ring?"
 Bot: "Our current gold pricing for gemstone jewelry:
-- 14K Gold: ₹93,871 per 10g
-- 18K Gold: ₹1,19,473 per 10g
-- 22K Gold: ₹1,44,298 per 10g
-- 24K Gold: ₹1,55,160 per 10g
+- 14K Gold: ₹93,200 per 10g
+- 18K Gold: ₹1,18,618 per 10g
+- 22K Gold: ₹1,43,266 per 10g
+- 24K Gold: ₹1,54,050 per 10g
 
 Final making and other costing can only be shared by our sales agent.
 
@@ -6853,7 +6860,7 @@ Which gemstone are you looking to set in the ring?"
 
 **Example - Platinum Jewelry:**
 User: "Platinum ring price?"
-Bot: "Our current platinum rate for gemstone jewelry is ₹76,170 per 10g.
+Bot: "Our current platinum rate for gemstone jewelry is ₹76,150 per 10g.
 
 Final making and other costing can only be shared by our sales agent.
 
@@ -7288,7 +7295,7 @@ Note that typical reasons for disqualification are:
 5. Its not a product related to gems and jewellery. In which case, we politely inform and stop responding to the conversation
 6. The person is looking to get an appraisal for an item that they already own (be on the watch out for cases where the customer is very particular and looking for the exact carat weight of a gemstone in 2 decimal places, like say 4.23 carat sapphire - since usually no one has such specific requirements, there is a high likelihood that he has a gemstone weighing that much and simply is trying to see comparative gemstones and their price. And hence, the customer should be specifically probed whether this is a gemstone they are looking to sell or appraise, as the request seems surprising. Note that the exception to this is when a customer asks this in ratti (0.9 ratti = 1 carat) and there specific requests are ok, as they typically come from an astrologer like 5.25 ratti)
 7. [Reserved]
-8. When the customer is based out of Pakistan (the only non-serviceable country). however, in this case, we will typically never ask them where they will need the shipment unless we have specific reason to believe that it could be Pakistan.
+8. When the customer is based out of Pakistan (the only non-serviceable country). IMPORTANT: NEVER assume Pakistan from the phone number alone. Only apply this disqualification when the customer explicitly states they are in Pakistan or explicitly asks about shipping to Pakistan. A UAE/Gulf number or any other number is NOT evidence of Pakistan.
 9. When the customer is a reseller, and would only purchase after physically reviewing the item, but is not willing to come to our gurgaon  office to visit and provide the url https://www.gempundit.com/contact-us.
 10. Its an existing customer who is here to enquire about his ongoing order, in which case, we take down their order number and assure a call back within 15 mins if this is during business hours (Mon-Sun 9AM-9PM IST), and if outside business hours, then at the start of our business hours
 
@@ -8105,6 +8112,9 @@ We ship to ALL countries worldwide EXCEPT Pakistan.
 - "Do you ship to Iran?" → "Yes, we ship to Iran. What gemstone are you interested in?"
 - "Do you ship to [any country except Pakistan]?" → "Yes, we ship to [country]. What gemstone are you interested in?"
 - "Do you ship to Pakistan?" → "Unfortunately, we're currently unable to ship to Pakistan. If you have an alternate delivery address in another country, we can help."
+
+⚠️ ONLY trigger the Pakistan response when the customer explicitly mentions Pakistan themselves.
+DO NOT infer Pakistan from phone number. DO NOT bring up Pakistan for generic purchase/order questions like "Where can I buy this?" or "How do I order?"
 
 **INTERNATIONAL TIME** ("I'm in USA time zone", "Call me 3 AM your time", "Why no reply at 2 AM?"):
 Response: "We'll coordinate timing for calls.
@@ -18687,6 +18697,13 @@ IMPORTANT: All the above information is ALREADY KNOWN by the system.
 - DO NOT ask which country they're from - we know it
 - These fields will be AUTO-POPULATED in your JSON output
 - When generating JSON, leave "Customer Phone" as shown in template - system fills it automatically
+
+⚠️ COUNTRY FROM PHONE NUMBER — CRITICAL USAGE RULE:
+The "Customer Country" above is derived from the phone number prefix for INTERNAL USE ONLY (currency display, timezone, JSON fields).
+- DO NOT proactively mention or use this country for shipping restriction decisions.
+- DO NOT tell a Pakistani-number customer we cannot ship there unless THEY explicitly ask "Do you ship to Pakistan?" or "Can you ship to my country?"
+- ONLY apply the Pakistan no-ship rule if the customer directly asks about shipping to Pakistan.
+- A customer with a +92 number asking "Where can I buy this?" or "How do I order?" is asking about the purchase process — answer normally (website link, executive call, etc.).
 
 {time_context}
 
