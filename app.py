@@ -1104,10 +1104,13 @@ def detect_support_ticket_intent(text: str) -> bool:
         'refund', 'return my order', 'return my stone', 'complaint',
         'fraud', 'fake stone', 'fake gemstone', 'scam', 'defective',
         'broken stone', 'damaged stone', 'order issue', 'delivery problem',
-        'already bought', 'already purchased', 'received wrong',
+        'already bought', 'already purchased', 'already ordered', 'received wrong',
         'not delivered', 'certificate issue', 'certificate fake',
         'want my money back', 'cancel my order', 'wrong product',
-        'not as described', 'poor quality received'
+        'not as described', 'poor quality received',
+        'estimated delivery', 'delivery time', 'when will i receive',
+        'when will it arrive', 'when will my order', 'order not arrived',
+        'track my order', 'order number', 'my order'
     ]
     
     text_lower = text.lower().strip()
@@ -3690,16 +3693,16 @@ def build_navratna_jewellery_catalog_block() -> str:
 # We DO NOT sell plain metal bullion - only gemstone jewelry settings
 # ============================================================================
 
-# Gold rates per 10 grams (as of Apr 23, 2026) - FOR GEMSTONE JEWELRY
+# Gold rates per 10 grams (as of Apr 29, 2026) - FOR GEMSTONE JEWELRY
 GOLD_RATES_PER_10G = {
-    "14K": 93200,
-    "18K": 118618,
-    "22K": 143266,
-    "24K": 154050
+    "14K": 93079,
+    "18K": 118464,
+    "22K": 143080,
+    "24K": 153850
 }
 
-# Platinum rate per 10 grams (as of Apr 23, 2026) - FOR GEMSTONE JEWELRY
-PLATINUM_RATE_PER_10G = 76150
+# Platinum rate per 10 grams (as of Apr 29, 2026) - FOR GEMSTONE JEWELRY
+PLATINUM_RATE_PER_10G = 74890
 
 # Silver & Panchdhatu fixed price ranges by jewelry type - FOR GEMSTONE JEWELRY
 SILVER_PANCHDHATU_PRICES = {
@@ -4793,13 +4796,26 @@ If Product Name contains "Layout", "Set", or "Carving/Carved", skip the generic 
 
 BUDGET LOOP PREVENTION — CRITICAL:
 If you have asked for budget more than once and the customer responds with phrases like:
-"give price", "what is price", "show me", "what you have", "guide me", "I don't understand quality", "show me options", "what do you have"
-→ They are NOT refusing to give a budget. They want to SEE OPTIONS first before committing to a number.
+"give price", "what is price", "show me", "what you have", "guide me", "I don't understand quality", "show me options", "what do you have",
+"need pure", "need genuine", "original stone", "very pure", "pure only", "real stone", "authentic", "certified", "need best quality", "100% genuine"
+→ They are NOT refusing to give a budget. They are focused on quality/authenticity. Briefly reassure them (one line max), then show price tiers — do NOT ask the same budget question again.
 
 DO NOT ask for budget a third time. Instead:
-1. Share the price range for their specific gemstone broken into quality tiers (entry / mid / premium) in 2-3 short lines.
-2. Ask: "Which range works for you?" — this is softer and gets a number faster.
-3. If they STILL don't give a number after seeing ranges, treat budget as "Flexible" and proceed to qualify. Do NOT ask a third time.
+1. One line of reassurance if quality concern: "All our stones are certified and genuine."
+2. Share the price range for their specific gemstone broken into quality tiers (entry / mid / premium) in 2-3 short lines.
+3. Ask: "Which range works for you?" — this is softer and gets a number faster.
+4. If they STILL don't give a number after seeing ranges, treat budget as "Flexible" and proceed to qualify. Do NOT ask a fourth time.
+
+EMOTIONALLY VULNERABLE CUSTOMERS — ASTROLOGICAL CONTEXT:
+When a customer mentions personal hardship alongside a gemstone purchase ("my days are very bad", "going through tough times", "nothing is working", "very stressed", "need help urgently", "bad phase", "struggling"), they are emotionally invested in the stone working for them.
+- Acknowledge in ONE short, warm line. Do NOT over-dwell or give unsolicited life advice.
+- Then pivot DIRECTLY to the next qualification question — do NOT add a mechanical "What budget are you comfortable with?" immediately after the acknowledgement.
+- Frame budget naturally: "To find the right stone for you, what budget range are you thinking?" — softer than a standalone budget question.
+Example:
+Customer: "My days are very bad, need very pure stone"
+Bot: "I understand — let's find the right one for you.
+Amethyst prices range from ₹200 to ₹2,000+ per carat. Which range works for you?"
+NOT: "What budget range are you comfortable with?" (cold, transactional)
 
 NOTE: If customer explicitly says "flexible", "no limit", "unlimited", "open budget", "depends on quality" — see FLEXIBLE BUDGET HANDLING in CONTRADICTORY BUDGETS section. Ask for a tentative range TWICE before accepting "Flexible".
 
@@ -6817,16 +6833,16 @@ Bot: "We specialize in gemstone jewelry. All our jewelry pieces are designed to 
 
 Which gemstone are you interested in setting?"
 
-**GEMSTONE JEWELRY RATES (as of Apr 23, 2026):**
+**GEMSTONE JEWELRY RATES (as of Apr 29, 2026):**
 
-**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY (as of Apr 23, 2026):**
-- 14K Gold: ₹93,200
-- 18K Gold: ₹1,18,618
-- 22K Gold: ₹1,43,266
-- 24K Gold: ₹1,54,050
+**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY (as of Apr 29, 2026):**
+- 14K Gold: ₹93,079
+- 18K Gold: ₹1,18,464
+- 22K Gold: ₹1,43,080
+- 24K Gold: ₹1,53,850
 
 **PLATINUM RATE (per 10 grams):**
-- Platinum: ₹76,150
+- Platinum: ₹74,890
 
 **SILVER & PANCHDHATU PRICE RANGES:**
 - Rings: ₹1,800 - ₹3,500
@@ -6849,10 +6865,10 @@ REMEMBER: We only sell gemstone jewelry. If they ask for plain metal, redirect t
 **Example - Gold Jewelry:**
 User: "How much for a 22K gold ring?"
 Bot: "Our current gold pricing for gemstone jewelry:
-- 14K Gold: ₹93,200 per 10g
-- 18K Gold: ₹1,18,618 per 10g
-- 22K Gold: ₹1,43,266 per 10g
-- 24K Gold: ₹1,54,050 per 10g
+- 14K Gold: ₹93,079 per 10g
+- 18K Gold: ₹1,18,464 per 10g
+- 22K Gold: ₹1,43,080 per 10g
+- 24K Gold: ₹1,53,850 per 10g
 
 Final making and other costing can only be shared by our sales agent.
 
@@ -6860,7 +6876,7 @@ Which gemstone are you looking to set in the ring?"
 
 **Example - Platinum Jewelry:**
 User: "Platinum ring price?"
-Bot: "Our current platinum rate for gemstone jewelry is ₹76,150 per 10g.
+Bot: "Our current platinum rate for gemstone jewelry is ₹74,890 per 10g.
 
 Final making and other costing can only be shared by our sales agent.
 
@@ -7026,6 +7042,17 @@ Then say:
 They'll help you out."
 
 After giving the URL, STOP. Never ask "Do you have your order number?" — just give the link. Only give support contact if they come back saying it didn't work.
+
+**ORDER STATUS — CLOSE THE LEAD:**
+Once the customer's order status query is resolved (they confirm they found the info, say "thanks", "yes", "ok", "sure", "all set", or you've given the support contact details), IMMEDIATELY output the closing JSON and do NOT ask any gemstone qualification questions:
+
+{
+  "Qualification Decision": "Disqualified",
+  "Disqualification Reason": "Order Status Enquiry",
+  "Disposition Category": "bot_handled"
+}
+
+⚠️ CRITICAL: After an order status interaction, NEVER ask "What carat weight are you looking for?", "What gemstone are you interested in?", or any other qualification question. The customer already has an order — they are NOT a new lead. If they later want to buy something new, they will say so first.
 
 If user asks for astrologer or wants astro session, FIRST offer the paid consultation link. ONLY if they decline or say they can't pay, then collect: name, date of birth, place of birth, time of birth, age and body weight for the free complimentary session.
 
@@ -22345,6 +22372,60 @@ def webhook_handler():
         return jsonify({"status": "error"}), 500
 
 
+def _handle_green_outgoing_message(data: dict):
+    """
+    Handle outgoingMessageReceived webhooks from Green API.
+    These fire when a human agent sends a message directly from the WhatsApp app
+    (not via the bot API). We save the message to Supabase conversation history
+    so it appears in the dashboard in real-time.
+    outgoingAPIMessageReceived (bot-sent) is NOT handled here — it is ignored.
+    """
+    try:
+        sender_data = data.get("senderData", {})
+        message_data = data.get("messageData", {})
+        id_message = data.get("idMessage", "")
+        timestamp = data.get("timestamp")
+
+        # chatId in outgoing webhooks = the recipient (customer's phone)
+        chat_id = sender_data.get("chatId", "")
+        phone = chat_id.replace("@c.us", "").replace("@g.us", "")
+        if not phone:
+            return jsonify({"status": "no phone"}), 200
+
+        # Deduplicate
+        if id_message in processed_message_ids:
+            return jsonify({"status": "duplicate"}), 200
+        processed_message_ids.add(id_message)
+
+        type_message = message_data.get("typeMessage", "")
+        text = None
+
+        if type_message == "textMessage":
+            text = message_data.get("textMessageData", {}).get("textMessage", "").strip()
+        elif type_message in ("imageMessage", "videoMessage", "documentMessage", "audioMessage", "stickerMessage"):
+            file_data = message_data.get("fileMessageData", {})
+            caption = file_data.get("caption", "").strip()
+            text = f"[{type_message.replace('Message', '').title()} sent by agent]"
+            if caption:
+                text += f"\n{caption}"
+
+        if not text:
+            return jsonify({"status": "ignored_type"}), 200
+
+        # Append to conversation history as an agent (assistant) message
+        history = load_history(phone)
+        entry = _build_history_entry("assistant", text, timestamp=timestamp)
+        entry["sender"] = "agent"  # distinguishes human agent from bot for future dashboard use
+        history.append(entry)
+        save_history(phone, history)
+        logger.info(f"💬 [GREEN] Agent message synced to Supabase for {phone}: {text[:100]}")
+        return jsonify({"status": "agent_message_synced"}), 200
+
+    except Exception as e:
+        logger.error(f"_handle_green_outgoing_message() error: {e}\n{traceback.format_exc()}")
+        return jsonify({"status": "error"}), 500
+
+
 @app.route("/webhook/green", methods=["POST"])
 def green_api_webhook_handler():
     """
@@ -22356,12 +22437,16 @@ def green_api_webhook_handler():
         logger.info(f"📨 [GREEN] Received webhook: {json.dumps(data, ensure_ascii=False)[:500]}")
         
         type_webhook = data.get("typeWebhook")
-        
-        # Only process incoming messages
+
+        # Sync manual agent messages sent directly from WhatsApp into conversation history
+        if type_webhook == "outgoingMessageReceived":
+            return _handle_green_outgoing_message(data)
+
+        # Only process incoming messages from customers
         if type_webhook != "incomingMessageReceived":
             logger.debug(f"[GREEN] Ignoring webhook type: {type_webhook}")
             return jsonify({"status": "ignored"}), 200
-        
+
         instance_data = data.get("instanceData", {})
         sender_data = data.get("senderData", {})
         message_data = data.get("messageData", {})
