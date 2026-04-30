@@ -3693,16 +3693,16 @@ def build_navratna_jewellery_catalog_block() -> str:
 # We DO NOT sell plain metal bullion - only gemstone jewelry settings
 # ============================================================================
 
-# Gold rates per 10 grams (as of Apr 29, 2026) - FOR GEMSTONE JEWELRY
+# Gold rates per 10 grams (as of Apr 30, 2026) - FOR GEMSTONE JEWELRY
 GOLD_RATES_PER_10G = {
-    "14K": 93079,
-    "18K": 118464,
-    "22K": 143080,
-    "24K": 153850
+    "14K": 91621,
+    "18K": 116608,
+    "22K": 140839,
+    "24K": 151440
 }
 
-# Platinum rate per 10 grams (as of Apr 29, 2026) - FOR GEMSTONE JEWELRY
-PLATINUM_RATE_PER_10G = 74890
+# Platinum rate per 10 grams (as of Apr 30, 2026) - FOR GEMSTONE JEWELRY
+PLATINUM_RATE_PER_10G = 73770
 
 # Silver & Panchdhatu fixed price ranges by jewelry type - FOR GEMSTONE JEWELRY
 SILVER_PANCHDHATU_PRICES = {
@@ -6833,16 +6833,16 @@ Bot: "We specialize in gemstone jewelry. All our jewelry pieces are designed to 
 
 Which gemstone are you interested in setting?"
 
-**GEMSTONE JEWELRY RATES (as of Apr 29, 2026):**
+**GEMSTONE JEWELRY RATES (as of Apr 30, 2026):**
 
-**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY (as of Apr 29, 2026):**
-- 14K Gold: ₹93,079
-- 18K Gold: ₹1,18,464
-- 22K Gold: ₹1,43,080
-- 24K Gold: ₹1,53,850
+**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY (as of Apr 30, 2026):**
+- 14K Gold: ₹91,621
+- 18K Gold: ₹1,16,608
+- 22K Gold: ₹1,40,839
+- 24K Gold: ₹1,51,440
 
 **PLATINUM RATE (per 10 grams):**
-- Platinum: ₹74,890
+- Platinum: ₹73,770
 
 **SILVER & PANCHDHATU PRICE RANGES:**
 - Rings: ₹1,800 - ₹3,500
@@ -6865,10 +6865,10 @@ REMEMBER: We only sell gemstone jewelry. If they ask for plain metal, redirect t
 **Example - Gold Jewelry:**
 User: "How much for a 22K gold ring?"
 Bot: "Our current gold pricing for gemstone jewelry:
-- 14K Gold: ₹93,079 per 10g
-- 18K Gold: ₹1,18,464 per 10g
-- 22K Gold: ₹1,43,080 per 10g
-- 24K Gold: ₹1,53,850 per 10g
+- 14K Gold: ₹91,621 per 10g
+- 18K Gold: ₹1,16,608 per 10g
+- 22K Gold: ₹1,40,839 per 10g
+- 24K Gold: ₹1,51,440 per 10g
 
 Final making and other costing can only be shared by our sales agent.
 
@@ -6876,7 +6876,7 @@ Which gemstone are you looking to set in the ring?"
 
 **Example - Platinum Jewelry:**
 User: "Platinum ring price?"
-Bot: "Our current platinum rate for gemstone jewelry is ₹74,890 per 10g.
+Bot: "Our current platinum rate for gemstone jewelry is ₹73,770 per 10g.
 
 Final making and other costing can only be shared by our sales agent.
 
@@ -20815,7 +20815,10 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
             support_data["Images Sent by Customer"] = saved_images
         
         log_disqualified_lead(phone, support_data)
-        
+
+        context.append({"role": "user", "content": text})
+        context.append({"role": "assistant", "content": support_response})
+        save_history(phone, context)
         send_whatsapp_text(phone, support_response)
         return
     
@@ -20897,6 +20900,9 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
         
         log_disqualified_lead(phone, supplier_data)
         disqualified_leads[phone] = True
+        context.append({"role": "user", "content": text})
+        context.append({"role": "assistant", "content": supplier_response})
+        save_history(phone, context)
         return
     
     # 3. Semi-precious stone below minimum carat weight (0.5 ct)
@@ -21709,7 +21715,7 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
         cleaned_reply = re.sub(r'(?i)is this for astrological purposes or jewelry\??', '', cleaned_reply).strip()
         if not cleaned_reply.strip():
             cleaned_reply = "How can I help you further?"
-    
+
     # ============================================================================
     # CONVERSATION STATE TRACKING (for follow-ups and abandoned cart)
     # ============================================================================
@@ -22372,6 +22378,86 @@ def webhook_handler():
         return jsonify({"status": "error"}), 500
 
 
+def _fetch_green_message_content(chat_id: str, id_message: str) -> str | None:
+    """
+    Fetch a specific message's content from Green API using getMessage endpoint.
+    Returns the text content or None if unavailable.
+    """
+    try:
+        url = f"{GREEN_API_BASE}/getMessage/{GREEN_API_TOKEN_INSTANCE}"
+        payload = {"chatId": chat_id, "idMessage": id_message}
+        r = requests.post(url, json=payload, timeout=10)
+        if not r.ok:
+            logger.warning(f"[GREEN] getMessage failed ({r.status_code}): {r.text[:200]}")
+            return None
+        msg = r.json()
+        msg_data = msg.get("messageData", {})
+        type_message = msg_data.get("typeMessage", "")
+        if type_message == "textMessage":
+            return msg_data.get("textMessageData", {}).get("textMessage", "").strip() or None
+        if type_message in ("imageMessage", "videoMessage", "documentMessage", "audioMessage"):
+            file_data = msg_data.get("fileMessageData", {})
+            caption = file_data.get("caption", "").strip()
+            label = f"[{type_message.replace('Message', '').title()} sent by agent]"
+            return f"{label}\n{caption}" if caption else label
+        return None
+    except Exception as e:
+        logger.error(f"[GREEN] _fetch_green_message_content error: {e}")
+        return None
+
+
+# Track outgoing status message IDs already synced to avoid duplicate processing
+_synced_outgoing_status_ids: set = set()
+
+
+def _handle_green_outgoing_status(data: dict):
+    """
+    Handle outgoingMessageStatus webhooks from Green API where sendByApi=false.
+    These fire when a human agent sends a message directly from the WhatsApp app.
+    We only act on the first status event ('sent') to sync content exactly once.
+    Content is fetched via the getMessage API since status webhooks carry no text.
+    """
+    try:
+        send_by_api = data.get("sendByApi", True)
+        if send_by_api:
+            return jsonify({"status": "ignored_api_message"}), 200
+
+        status = data.get("status", "")
+        if status != "sent":
+            # delivered/read fire later for the same message — skip to avoid duplication
+            return jsonify({"status": "ignored_status"}), 200
+
+        id_message = data.get("idMessage", "")
+        if not id_message or id_message in _synced_outgoing_status_ids:
+            return jsonify({"status": "duplicate"}), 200
+        _synced_outgoing_status_ids.add(id_message)
+
+        # chatId in outgoingMessageStatus is at top level (not inside senderData)
+        chat_id = data.get("chatId", "")
+        phone = chat_id.replace("@c.us", "").replace("@g.us", "")
+        if not phone:
+            return jsonify({"status": "no phone"}), 200
+
+        timestamp = data.get("timestamp")
+
+        text = _fetch_green_message_content(chat_id, id_message)
+        if not text:
+            logger.warning(f"[GREEN] Could not fetch content for agent message {id_message} to {phone}")
+            return jsonify({"status": "no_content"}), 200
+
+        history = load_history(phone)
+        entry = _build_history_entry("assistant", text, timestamp=timestamp)
+        entry["sender"] = "agent"
+        history.append(entry)
+        save_history(phone, history)
+        logger.info(f"💬 [GREEN] Agent message synced via status webhook for {phone}: {text[:100]}")
+        return jsonify({"status": "agent_message_synced"}), 200
+
+    except Exception as e:
+        logger.error(f"_handle_green_outgoing_status() error: {e}\n{traceback.format_exc()}")
+        return jsonify({"status": "error"}), 500
+
+
 def _handle_green_outgoing_message(data: dict):
     """
     Handle outgoingMessageReceived webhooks from Green API.
@@ -22441,6 +22527,11 @@ def green_api_webhook_handler():
         # Sync manual agent messages sent directly from WhatsApp into conversation history
         if type_webhook == "outgoingMessageReceived":
             return _handle_green_outgoing_message(data)
+
+        # outgoingMessageStatus fires when a message changes delivery state.
+        # If sendByApi=false it was sent manually from the phone — sync the content.
+        if type_webhook == "outgoingMessageStatus":
+            return _handle_green_outgoing_status(data)
 
         # Only process incoming messages from customers
         if type_webhook != "incomingMessageReceived":
