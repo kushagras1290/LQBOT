@@ -7514,7 +7514,7 @@ RULES FOR THE NUDGE:
 1. ONE NUDGE ONLY — never repeat it. If they say no, hesitate, or redirect, accept their original budget and qualify. No second attempt, no fallback push.
 2. OUTCOME-FRAMED — tell them what they gain, not what they lose. Never say their budget is "low" or "not good".
 3. SMALL STEP — suggest 25-40% above their stated budget maximum. Never suggest doubling or tripling.
-4. ONLY NUDGE WHEN IT UNLOCKS A MEANINGFUL TIER — if their budget already sits in a mid or premium range for that stone, do NOT nudge.
+4. ALWAYS NUDGE if the total budget falls within any NUDGE THRESHOLD range listed below — do NOT skip based on per-carat calculations or quality tier labels. The thresholds below are the single source of truth for nudge decisions. Only skip nudge if total budget is above ₹2,00,000.
 5. NEVER NUDGE for: Navratna sets, same-gemstone bulk orders.
    For JEWELRY leads: suppress all quality-tier nudges (₹5,000–₹1,00,000 range nudges). Only apply the ENTRY nudge if gemstone budget is below ₹3,000 — frame it as what the customer GAINS at that range, NEVER mention "minimum" or any threshold figure. Once gemstone budget ≥ ₹3,000, accept immediately — do NOT push for a higher stone budget.
    For INVESTMENT/COLLECTION leads: nudge applies normally using the standard thresholds.
@@ -7527,7 +7527,8 @@ NUDGE THRESHOLDS (when to nudge):
 - ₹12,000 – ₹25,000: suggest ~₹30,000–₹35,000 (benefit: "natural unheated origin becomes accessible")
 - ₹25,000 – ₹50,000: suggest ~₹60,000–₹70,000 (benefit: "high-quality certified stones with better colour and clarity")
 - ₹50,000 – ₹1,00,000: suggest ~₹1,20,000–₹1,50,000 (benefit: "top-clarity certified stones from premium origins")
-- Above ₹1,00,000: DO NOT nudge — customer is already in premium territory.
+- ₹1,00,000 – ₹2,00,000: suggest ~₹2,20,000–₹2,50,000 (benefit: "investment-grade certified stones from the finest origins — Sri Lanka, Burma, Colombia")
+- Above ₹2,00,000: DO NOT nudge — customer is already in premium territory.
 
 NUDGE FORMAT — sound like a helpful friend sharing a tip, not a salesperson pushing:
 - Acknowledge their budget first, then gently share what a little more would unlock
