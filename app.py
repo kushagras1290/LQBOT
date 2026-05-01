@@ -3693,16 +3693,16 @@ def build_navratna_jewellery_catalog_block() -> str:
 # We DO NOT sell plain metal bullion - only gemstone jewelry settings
 # ============================================================================
 
-# Gold rates per 10 grams (as of Apr 30, 2026) - FOR GEMSTONE JEWELRY
+# Gold rates per 10 grams (as of May 1, 2026) - FOR GEMSTONE JEWELRY
 GOLD_RATES_PER_10G = {
-    "14K": 91621,
-    "18K": 116608,
-    "22K": 140839,
-    "24K": 151440
+    "14K": 92782,
+    "18K": 118087,
+    "22K": 142624,
+    "24K": 153360
 }
 
-# Platinum rate per 10 grams (as of Apr 30, 2026) - FOR GEMSTONE JEWELRY
-PLATINUM_RATE_PER_10G = 73770
+# Platinum rate per 10 grams (as of May 1, 2026) - FOR GEMSTONE JEWELRY
+PLATINUM_RATE_PER_10G = 72260
 
 # Silver & Panchdhatu fixed price ranges by jewelry type - FOR GEMSTONE JEWELRY
 SILVER_PANCHDHATU_PRICES = {
