@@ -9007,14 +9007,9 @@ user_country_codes = {}
 ping_scheduled = {}
 user_business_hours_notified = set()  # Track who has been notified about business hours
 disqualified_leads = {}  # Track disqualified leads for re-engagement
-reengagement_pinged: set = set()  # Phones that have received ≥1 long-term re-engagement ping
 combine_window = 10  # 10 seconds
 combine_max_msgs = 15
 ping_schedule = [30*60, 2*3600, 6*3600, 12*3600, 24*3600]  # Follow-up: 30min, 2h, 6h, 12h, 24h
-reengagement_schedule = [2*3600, 6*3600, 12*3600, 24*3600, 48*3600]  # Long-term: 2h, 6h, 12h, 24h, 48h
-
-# Which re-engagement ping index (0-based) gets a category URL appended
-REENGAGEMENT_URL_PING_INDEX = 1  # index 1 = 6h ping (ping_num=2)
 
 # Quiet hours for re-engagement pings (customer's local time).
 # Pings that fire during this window are deferred until PING_QUIET_END_HOUR.
@@ -20070,131 +20065,6 @@ def _seconds_until_quiet_hours_end(customer_tz: str) -> float:
         return 60.0
 
 
-def schedule_reengagement_pings(phone):
-    """Schedule long-term re-engagement pings after disqualification (Timer-based)"""
-    test_chat_state = getattr(_test_chat_local, "state", None)
-    if test_chat_state is not None and not test_chat_state.get("persist_pings", False):
-        test_chat_state["suppressed_pings"].append({"phone": phone, "type": "reengagement"})
-        logger.info(f"[TEST-CHAT] Suppressed re-engagement ping scheduling for {phone}")
-        return
-
-    with ping_schedule_lock:  # Atomic operation - prevent race conditions
-        cancel_ping_cycle(phone)
-        
-        session_id = str(uuid.uuid4())
-        timers = []
-        
-        ping_scheduled[phone] = {
-            'session_id': session_id,
-            'timers': timers,
-            'cancelled': False,
-            'type': 're-engagement'
-        }
-        
-        logger.info(f"🔄 Starting RE-ENGAGEMENT for {phone} (5 pings: 2h, 6h, 12h, 24h, 48h)")
-        
-        def execute_reengagement_ping(ping_num, phone_copy, session_copy, delay):
-            """Execute re-engagement ping via thread pool"""
-            try:
-                session = ping_scheduled.get(phone_copy)
-                if not session or session.get('cancelled') or session.get('session_id') != session_copy:
-                    logger.info(f"🚫 Re-engagement ping #{ping_num} cancelled for {phone_copy}")
-                    return
-
-                # Stop re-engagement if the lead has been re-activated or newly qualified
-                # (is_lead_already_processed returns True when an active, non-closed lead exists)
-                if is_lead_already_processed(phone_copy):
-                    logger.info(f"🚫 Re-engagement ping #{ping_num} stopped for {phone_copy} — lead re-activated or newly qualified")
-                    cancel_ping_cycle(phone_copy)
-                    return
-                # Also stop if marked qualified in-memory (e.g. human takeover mid-session)
-                if phone_copy in qualified_leads:
-                    logger.info(f"🚫 Re-engagement ping #{ping_num} stopped for {phone_copy} — lead qualified in-memory")
-                    cancel_ping_cycle(phone_copy)
-                    return
-
-                # Check if still disqualified
-                if phone_copy not in disqualified_leads:
-                    logger.info(f"✅ User {phone_copy} was re-activated - stopping re-engagement")
-                    return
-
-                # Check if user sent any message recently
-                if time.time() - last_msg_time.get(phone_copy, 0) < delay - 60:
-                    logger.info(f"⏭ Skipping re-engagement ping - user {phone_copy} responded")
-                    return
-
-                # Respect customer's quiet hours (11pm–7am local time).
-                # If it's night for them, defer this ping until 7am rather than dropping it.
-                country_info = user_country_codes.get(phone_copy, {})
-                customer_tz = country_info.get('timezone', 'UTC')
-                if _is_customer_quiet_hours(customer_tz):
-                    secs_to_morning = _seconds_until_quiet_hours_end(customer_tz)
-                    logger.info(
-                        f"🌙 Quiet hours for {phone_copy} ({customer_tz}) — "
-                        f"deferring re-engagement ping #{ping_num} by "
-                        f"{secs_to_morning / 3600:.1f}h until 7am local time"
-                    )
-                    t = Timer(
-                        secs_to_morning,
-                        lambda: ping_executor.submit(
-                            execute_reengagement_ping, ping_num, phone_copy, session_copy, delay
-                        ),
-                    )
-                    t.daemon = True
-                    t.start()
-                    return
-
-                # Generate ping message — try main model first for full context, fall back to mini-model
-                context = load_history(phone_copy)
-                message = generate_ping_via_main_model(phone_copy, context, ping_num, is_reengagement=True)
-                if not message:
-                    message = generate_personalized_ping(phone_copy, context, ping_num, is_reengagement=True)
-
-                # On the 6-hour ping, append a filtered category URL built from the
-                # customer's gemstone interest, origin, and carat range.
-                if ping_num == REENGAGEMENT_URL_PING_INDEX + 1:  # ping_num is 1-based; index 1 = ping 2
-                    category_url, gem_label = _build_ping_category_url(context)
-                    url_line = f"\n\nYou can browse our {gem_label} collection here: {category_url}"
-                    message = (message or "") + url_line
-                    logger.info(f"🔗 Appended category URL ({category_url}) to 6h re-engagement ping for {phone_copy}")
-
-                # Final check before sending - user might have been reactivated during generation
-                if phone_copy not in disqualified_leads:
-                    logger.info(f"🚫 Re-engagement ping #{ping_num} cancelled - {phone_copy} reactivated during generation")
-                    return
-
-                # Send ping and record that this phone has now been re-engaged.
-                # Any reply from this customer must be handled by a human — bot will not auto-respond.
-                send_whatsapp_text(phone_copy, message)
-                reengagement_pinged.add(phone_copy)
-                logger.info(f"🔄 Sent re-engagement ping #{ping_num} ({delay//3600}hrs) to {phone_copy}")
-
-                # Save the re-engagement ping to conversation history
-                try:
-                    _reeng_history = load_history(phone_copy)
-                    _reeng_history.append(_build_history_entry(
-                        "assistant",
-                        f"[Re-engagement Ping #{ping_num}] {message}",
-                    ))
-                    save_history(phone_copy, _reeng_history)
-                    logger.info(f"💾 Re-engagement ping #{ping_num} saved to history for {phone_copy}")
-                except Exception as _reeng_save_err:
-                    logger.error(f"Failed to save re-engagement ping #{ping_num} for {phone_copy}: {_reeng_save_err}")
-
-            except Exception as e:
-                logger.error(f"Re-engagement ping error for {phone_copy}: {e}")
-        
-        # Schedule all 5 re-engagement pings using Timers
-        for i, delay in enumerate(reengagement_schedule):
-            def create_timer_callback(pn, ph, sid, d):
-                return lambda: ping_executor.submit(execute_reengagement_ping, pn, ph, sid, d)
-            
-            timer = Timer(delay, create_timer_callback(i+1, phone, session_id, delay))
-            timer.daemon = True
-            timer.start()
-            timers.append(timer)
-
-
 def is_lead_already_processed(phone):
     """Check whether the latest persisted lead is still active.
 
@@ -20374,8 +20244,6 @@ def schedule_followup_pings(phone):
                         }
 
                         logger.info(f"🔎 MANUAL REVIEW flagged for {phone_copy} - NO RESPONSE TO PINGS")
-                        # Begin long-term re-engagement sequence (2h → 6h → 12h → 24h → 48h)
-                        schedule_reengagement_pings(phone_copy)
                     else:
                         logger.info(f"✅ User {phone_copy} responded before manual review flagging")
                         
@@ -20566,7 +20434,6 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
         last_sent_time.pop(phone, None)
         qualified_leads.discard(phone)
         disqualified_leads.pop(phone, None)
-        reengagement_pinged.discard(phone)
         user_responded_after_ping.discard(phone)
         user_country_codes.pop(phone, None)
         user_business_hours_notified.discard(phone)
@@ -20895,8 +20762,7 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
                     # Reset state so the bot qualifies them fresh from context.
                     logger.info(f"🔄 Manual Review lead {phone} re-engaged — re-activating for qualification")
                     qualified_leads.discard(phone)
-                    reengagement_pinged.discard(phone)
-                    cancel_ping_cycle(phone)
+                                cancel_ping_cycle(phone)
                     # Fall through to normal processing
                 else:
                     # No exceptions — stop responding once lead exists
@@ -20973,52 +20839,10 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
     
     # Check if disqualified customer is responding
     if phone in disqualified_leads:
-        if phone in reengagement_pinged:
-            # Customer replied to a long-term re-engagement ping.
-            # Bot must NOT respond — human agent must handle this reply.
-            # Log as a manual-review reengagement response and mute the bot for this chat.
-            logger.info(f"🔄 REENGAGEMENT REPLY from {phone} — routing to Manual Review (bot silenced)")
-            cancel_ping_cycle(phone)
-            disqualified_leads.pop(phone, None)
-            # Mute so the mute-check at webhook level suppresses all subsequent bot replies
-            phone_clean = phone.strip().lstrip("+")
-            muted_chats[phone_clean] = {
-                "muted_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-                "reason": "Reengagement reply — awaiting human response"
-            }
-            _write_mute_flag(
-                phone_clean,
-                muted_chats[phone_clean]["muted_at"],
-                muted_chats[phone_clean]["reason"]
-            )
-            # Log the reengagement reply as a manual review lead so the team can see it
-            context = load_history(phone)
-            country_info_ree = user_country_codes.get(phone, extract_country_code(phone))
-            ree_data = {
-                "Unique Ticket ID": generate_ticket_id(),
-                "Qualification Decision": "Manual Review",
-                "Review Reason": "Customer responded to re-engagement ping — awaiting human reply",
-                "Customer Phone": phone,
-                "User Phone Country": country_info_ree.get("country", "Unknown"),
-                "User Currency": country_info_ree.get("currency_code", "USD"),
-                "Conversation Summary": (
-                    f"Customer re-engaged after long-term re-engagement ping. "
-                    f"Last message: {text[:200]}"
-                ),
-                "Timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-            }
-            urls = extract_urls_from_conversation(context)
-            if urls:
-                ree_data["URLs Shared by Customer"] = urls
-            log_lead(phone, ree_data)
-            qualified_leads.add(phone)
-            return  # Do not process further — human takes over
-        else:
-            # Disqualified customer responded without a re-engagement ping.
-            # Per policy: only Manual Review leads may re-engage.
-            # Disqualified leads are silently blocked — do not respond.
-            logger.info(f"🚫 DISQUALIFIED customer {phone} responded — blocking (re-engage only allowed from Manual Review)")
-            return
+        # Per policy: only Manual Review leads may re-engage.
+        # Disqualified leads are silently blocked — do not respond.
+        logger.info(f"🚫 DISQUALIFIED customer {phone} responded — blocking (re-engage only allowed from Manual Review)")
+        return
     
     if phone not in user_country_codes:
         country_info = extract_country_code(phone)
@@ -22047,7 +21871,6 @@ def reset_test_phone_state(phone):
     last_sent_time.pop(phone_normalized, None)
     qualified_leads.discard(phone_normalized)
     disqualified_leads.pop(phone_normalized, None)
-    reengagement_pinged.discard(phone_normalized)
     user_responded_after_ping.discard(phone_normalized)
     user_country_codes.pop(phone_normalized, None)
     user_business_hours_notified.discard(phone_normalized)
@@ -27195,7 +27018,6 @@ def _delete_phone_data(phone_raw: str) -> dict:
         last_sent_time.pop(phone_variant, None)
         qualified_leads.discard(phone_variant)
         disqualified_leads.pop(phone_variant, None)
-        reengagement_pinged.discard(phone_variant)
         user_responded_after_ping.discard(phone_variant)
         user_country_codes.pop(phone_variant, None)
         user_business_hours_notified.discard(phone_variant)
