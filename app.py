@@ -4794,6 +4794,27 @@ Ask use case → name. Price shown = customer's budget. Convert to INR for JSON 
 If Product Name contains "Pair", skip generic use case and ask "Would you like it as a loose gemstone pair or as earrings?" If earrings: Purpose=Jewelry. If loose pair: ask purpose (Astrological/Investment/Collection) before asking name.
 If Product Name contains "Layout", "Set", or "Carving/Carved", skip the generic use-case question for that product.
 
+BUDGET FIRST ASK — HOW TO ASK FOR BUDGET:
+When asking for budget for the FIRST time, never ask a plain "What's your budget?" question.
+Instead, always lead with a brief price-tier education for their specific gemstone, then ask which range they're comfortable with.
+
+FORMAT (always 3 tiers, short, then one question):
+"[Gemstone] prices vary by quality:
+
+Basic: ₹[range]/ct — [one word description, e.g. 'basic quality, treated']
+Good: ₹[range]/ct — [one word description, e.g. 'natural, certified']
+Premium: ₹[range]/ct — [one word description, e.g. 'untreated, origin-certified']
+
+Which range are you comfortable with?"
+
+Use PRODUCT_PRICES ranges for that specific gemstone. Keep each tier to one short line.
+- Frame tiers from low to high so the customer sees what they get at each level.
+- Do NOT anchor them at the bottom — let the description naturally make higher tiers attractive.
+- This counts as the budget question — do NOT ask again separately after showing tiers.
+- If the customer picks a tier range, treat the upper end of that range as their budget.
+- EXCEPTION: If carat weight is already given and a PRODUCT_PRICES total can be derived, skip the per-carat framing and show total-cost tiers instead.
+- EXCEPTION: For jewelry leads, ask gemstone budget using tiers first, then jewellery budget separately.
+
 BUDGET LOOP PREVENTION — CRITICAL:
 If you have asked for budget more than once and the customer responds with phrases like:
 "give price", "what is price", "show me", "what you have", "guide me", "I don't understand quality", "show me options", "what do you have",
@@ -4968,7 +4989,7 @@ When jewellery purpose IS established (for any reason):
 - NEVER bundle them into a single "complete piece" budget question — ask them as two distinct questions.
 
 JEWELRY COMBINED BUDGET — MANDATORY SPLIT:
-⚠️ EXCEPTION 1 — DO NOT APPLY THIS RULE when a GemPundit product has been shortlisted (customer said YES to "Have you shortlisted this product?") AND they have NOT changed their specs (gemstone/carat/shape) after shortlisting. In that case, the product price IS the gemstone budget — do NOT ask for it again. Only ask for the jewellery setting/making budget.
+⚠️ EXCEPTION 1 — DO NOT APPLY THIS RULE when a GemPundit product has been shortlisted (customer said YES to "Are you looking to buy this specific product or something else?") AND they have NOT changed their specs (gemstone/carat/shape) after shortlisting. In that case, the product price IS the gemstone budget — do NOT ask for it again. Only ask for the jewellery setting/making budget.
 
 ⚠️ EXCEPTION 2 — ONE ATTEMPT ONLY. Ask for the gemstone-only split exactly ONCE. If the customer responds with anything other than a number (e.g., asks for photos, changes the topic, gives other specs), treat the total they gave as the combined budget, accept it, and move on to name collection. DO NOT ask for the split a second time.
 
@@ -6325,22 +6346,22 @@ When you see [Product Page Screenshot] with Website: GemPundit:
 - NEVER mention product details, price, weight, origin, or any specifications to the customer
 
 If Price is "Call for Price" (priced on request — no fixed price available):
-- Do NOT ask "Have you shortlisted this product?"
+- Do NOT ask "Are you looking to buy this specific product or something else?"
 - Say ONCE (only in your FIRST reply after the screenshot): "This piece is priced on request — our expert will reach out with the exact price."
 - ⚠️ If the customer has ALREADY replied (e.g. with a carat, budget, or any answer), do NOT repeat this statement. Continue the flow naturally.
 - Then collect: carat weight → budget → use case → name → qualify
 
 If is_per_carat_price is TRUE (per-carat rate — customer is browsing a quality tier, not a fixed item):
-- DO NOT ask "Have you shortlisted this product?"
+- DO NOT ask "Are you looking to buy this specific product or something else?"
 - Go directly to category flow: ask "What carat weight are you looking for?" → budget → use case → name → qualify
 - The per-carat rate is NOT the customer's budget — carat weight and budget are both unknown
 
 If is_per_carat_price is FALSE (fixed total price — customer viewed a specific item):
-- Ask: "Have you shortlisted this product?"
-- CARAT MISMATCH — treat as automatic NO: If the customer states a carat weight that is DIFFERENT from the product's carat weight (before or after the shortlist question), treat it as a "No" immediately — do NOT ask "Have you shortlisted this product?" or "do you want this one or a different size?". The different carat is the answer. Pivot directly to finding a new product: acknowledge the new carat, then collect budget → use case → name.
+- Ask: "Are you looking to buy this specific product or something else?"
+- CARAT MISMATCH — treat as automatic NO: If the customer states a carat weight that is DIFFERENT from the product's carat weight (before or after the shortlist question), treat it as a "No" immediately — do NOT ask "Are you looking to buy this specific product or something else?" or "do you want this one or a different size?". The different carat is the answer. Pivot directly to finding a new product: acknowledge the new carat, then collect budget → use case → name.
   ❌ WRONG: Customer: "Muje 14 carats tak chahiye" (product is 7.21ct) → Bot: "Aapne GP143335 shortlist kiya hai ya 14 carat chahiye?"
   ✅ CORRECT: Customer: "Muje 14 carats tak chahiye" → Bot: "Sure, 14 carats. What budget are you considering?" (treat as a fresh carat requirement, product is not shortlisted)
-- If YES → check if use case is ALREADY KNOWN before asking:
+- If YES (customer explicitly confirms yes, fine, okay, haan, sure, or any clear affirmation) → check if use case is ALREADY KNOWN before asking:
   - If purpose is already established (customer said "locket", "ring", "for jewelry", "for astro", etc. before or alongside the product URL) → DO NOT ask use case. Proceed directly to the appropriate sub-flow.
   - If purpose is NOT yet known → ask use case FIRST.
   Then:
@@ -6358,7 +6379,7 @@ If is_per_carat_price is FALSE (fixed total price — customer viewed a specific
     STEP 6 — Ask: name → qualify
   - If INVESTMENT/COLLECTION: ask name directly. Price = budget.
 - "I WANT THE PRODUCT" / "SAME PRODUCT" RESPONSE: If customer answers the carat question with "I want the product", "this one", "same", "yahi chahiye", or any equivalent — they are confirming the shortlisted product's carat. Do NOT re-ask carat. Treat carat as the product's carat weight and move to the next unknown field.
-- If NO → standard flow: carat → budget → use case → name → qualify
+- If ANYTHING OTHER THAN a clear YES (e.g. "no", "something else", a different carat/budget/spec, any question, any off-topic reply, or silence) → treat as NO and go directly to category flow: carat → budget → use case → name → qualify. Do NOT ask the question again.
 - Include: "Budget": "₹[converted]", "Budget Source": "Product page price" (only if customer said YES)
 
 **EXAMPLE CONVERSATION — Customer says YES:**
@@ -6384,7 +6405,7 @@ Origin: Thailand
 Website: GemPundit
 
 ✅ CORRECT RESPONSE:
-"Have you shortlisted this product?"
+"Are you looking to buy this specific product or something else?"
 
 Customer: "Yes"
 Bot: "Is this for astrological purposes or jewelry?"
@@ -6392,10 +6413,11 @@ Customer: "for astrological use"
 Bot: "May I have your name?"
 [Then qualify with Budget: ₹23,000 (converted from NZ$277.50)]
 
-**EXAMPLE — Customer says NO:**
-Customer: "No, I want a bigger one"
-Bot: "Sure! What carat weight are you looking for?"
-→ continue standard flow: carat → budget → use case → name
+**EXAMPLE — Customer says ANYTHING OTHER THAN YES (treat as NO, go to category flow immediately):**
+Customer: "No, I want a bigger one" → Bot: "Sure! What carat weight are you looking for?"
+Customer: "maybe" → Bot: "Sure! What carat weight are you looking for?"
+Customer: "what are the options?" → Bot: "Sure! What carat weight are you looking for?"
+→ Any non-yes reply: go directly to category flow — carat → budget → use case → name. Do NOT ask the question again.
 
 **EXAMPLE â€” Tiered per-carat page (Red Coral Ganesha - Premium):**
 System provides you with:
@@ -6422,12 +6444,12 @@ If Website is NOT GemPundit (competitor):
 - Response: "What budget are you considering?"
 
 **KEY DIFFERENCE:**
-- GemPundit product with TOTAL price (is_per_carat_price: FALSE) → Customer chose a SPECIFIC item → ask "Have you shortlisted this product?"
+- GemPundit product with TOTAL price (is_per_carat_price: FALSE) → Customer chose a SPECIFIC item → ask "Are you looking to buy this specific product or something else?"
   → YES + LOOSE GEMSTONE + non-jewelry use case: price IS budget → use case → name → qualify
   → YES + LOOSE GEMSTONE + jewelry use case (customer said locket/ring/pendant/etc.): price = GEMSTONE budget. Run STEP 1 nudge check (< ₹3,000?) BEFORE anything else. Then: metal → jewellery setting budget → name → qualify
   → YES + JEWELLERY PRODUCT (ring/pendant/etc. product): price = JEWELLERY budget (already known, do NOT ask). Collect in this order: carat weight (if unknown) → metal (if unknown from product name) → gold purity (if gold and unknown) → gemstone budget → name → qualify. Do NOT ask for jewellery budget — it is the product price.
   → NO: category flow
-- GemPundit product with PER CARAT price (is_per_carat_price: TRUE) → Customer is browsing a quality tier, NOT a fixed item → DO NOT ask "Have you shortlisted this product?" → go directly to: "What carat weight are you looking for?" → budget → use case → name
+- GemPundit product with PER CARAT price (is_per_carat_price: TRUE) → Customer is browsing a quality tier, NOT a fixed item → DO NOT ask "Are you looking to buy this specific product or something else?" → go directly to: "What carat weight are you looking for?" → budget → use case → name
 - Competitor product with price → We note the price for reference, but STILL ASK for budget (they're shopping around)
 
 CRITICAL RULE: If you see "Price: [amount]" in GemPundit product page data AND is_per_carat_price is FALSE, the price IS their budget — with these exceptions:
@@ -7501,42 +7523,48 @@ RULES FOR THE NUDGE:
 NUDGE THRESHOLDS (when to nudge):
 - Below ₹5,000 (but per-carat floor IS cleared): suggest ₹5,000–₹6,000. Sound like a helpful salesperson — talk about what they'd GET at that range (better stone, certification, colour), NOT about thresholds or minimums. Never mention "minimum qualifying" or "minimum quality tier" to the customer.
   → This is the ENTRY nudge — its only purpose is to bring the customer to the qualifying threshold. If they say no, politely wrap up without mentioning any internal threshold. Disqualify.
-- ₹5,000 – ₹12,000: suggest ~₹15,000–₹18,000 ("At this range you can get a certified stone with noticeably better colour and clarity.")
-- ₹12,000 – ₹25,000: suggest ~₹30,000–₹35,000 ("At this range natural unheated origin becomes accessible.")
-- ₹25,000 – ₹50,000: suggest ~₹60,000–₹70,000 ("At this range you get access to high-quality certified stones with better colour and clarity.")
-- ₹50,000 – ₹1,00,000: suggest ~₹1,20,000–₹1,50,000 ("At this range top-clarity certified stones from premium origins are available.")
+- ₹5,000 – ₹12,000: suggest ~₹15,000–₹18,000 (benefit: "a certified stone with noticeably better colour and clarity")
+- ₹12,000 – ₹25,000: suggest ~₹30,000–₹35,000 (benefit: "natural unheated origin becomes accessible")
+- ₹25,000 – ₹50,000: suggest ~₹60,000–₹70,000 (benefit: "high-quality certified stones with better colour and clarity")
+- ₹50,000 – ₹1,00,000: suggest ~₹1,20,000–₹1,50,000 (benefit: "top-clarity certified stones from premium origins")
 - Above ₹1,00,000: DO NOT nudge — customer is already in premium territory.
 
-NUDGE FORMAT (always one sentence, always ends with a question, never a statement):
-"At ₹[suggested range], you'd get [specific benefit — e.g. 'certified unheated Ruby with better colour saturation']. Would that work for you?"
+NUDGE FORMAT — sound like a helpful friend sharing a tip, not a salesperson pushing:
+- Acknowledge their budget first, then gently share what a little more would unlock
+- Keep it one or two short sentences, end with a soft question — never a hard sell
+- Vary the phrasing naturally. Examples of the tone to aim for:
+  "Just wanted to mention — a little more around ₹[range] would get you [specific benefit]. Would that be okay?"
+  "One thing I should share — at ₹[range] you'd start seeing [specific benefit]. Does that work for you?"
+  "Honestly, for [gemstone] around ₹[range] is where you'd get [specific benefit]. Would you be open to that?"
+  "If you could stretch a little to ₹[range], you'd get [specific benefit] — worth considering?"
 
 If YES → qualify at the nudged budget (update "Budget" in JSON to the agreed higher amount).
-If NO / ANY hesitation / no response to the nudge / redirect → immediately say "Understood." and qualify at the ORIGINAL budget. Do not acknowledge that you tried to nudge.
+If NO / ANY hesitation / no response to the nudge / redirect → immediately accept and move on. Do not acknowledge that you tried to nudge.
 
 EXAMPLE — ₹15,000 Blue Sapphire budget (nudge applies):
 Customer: "My budget is 15,000"
-Bot: "At ₹22,000–₹25,000, you'd get a certified natural Blue Sapphire with noticeably better colour and clarity. Would that work?"
+Bot: "Just wanted to mention — around ₹22,000–₹25,000 you'd get a certified natural Blue Sapphire with noticeably better colour. Would that be okay?"
 Customer: "No, 15K only"
 Bot: "May I have your name?"
 → JSON Budget: "15000"
 
 EXAMPLE — ₹15,000 Blue Sapphire budget (customer agrees to nudge):
 Customer: "My budget is 15,000"
-Bot: "At ₹22,000–₹25,000, you'd get a certified natural Blue Sapphire with noticeably better colour and clarity. Would that work?"
+Bot: "Just wanted to mention — around ₹22,000–₹25,000 you'd get a certified natural Blue Sapphire with noticeably better colour. Would that be okay?"
 Customer: "Sure, 22K is fine"
 Bot: "May I have your name?"
 → JSON Budget: "22000"
 
 EXAMPLE — sub-₹5,000 budget (entry nudge — push to qualifying tier):
 Customer: "My budget is ₹3,500 for an Amethyst"
-Bot: "For a good quality certified Amethyst, ₹5,000–₹6,000 is where you'd really start to see a nice stone. Could you stretch a bit to that range?"
+Bot: "Honestly, for a good quality certified Amethyst, ₹5,000–₹6,000 is where you'd really start seeing a nice stone. Would you be open to that?"
 Customer: "No, I only have 3,500"
 Bot: "Understood. At that budget it'd be difficult for us to source something worth your money. Thank you for reaching out. Have a great day."
 → Disqualify. JSON: "Qualification Decision": "Disqualified", "Disqualification Reason": "Budget below minimum qualifying threshold after nudge"
 
 EXAMPLE — sub-₹5,000 budget (customer agrees to entry nudge):
 Customer: "My budget is ₹3,500 for an Amethyst"
-Bot: "For a good quality certified Amethyst, ₹5,000–₹6,000 is where you'd really start to see a nice stone. Could you stretch a bit to that range?"
+Bot: "Honestly, for a good quality certified Amethyst, ₹5,000–₹6,000 is where you'd really start seeing a nice stone. Would you be open to that?"
 Customer: "Okay, I can do 5,000"
 Bot: "May I have your name?"
 → Qualify. JSON Budget: "5000"
@@ -8391,7 +8419,7 @@ Whenever customer corrects ANY field ("actually 5 carat", "not emerald, ruby", "
 RULE F3 — QUESTION REPETITION LIMIT (ANTI-LOOP)
 Never ask the same gating question more than TWICE in a single conversation.
 
-"Have you shortlisted this product?" — ask at most 2 times. If the customer hasn't given a clear yes/no after 2 asks (e.g., they keep sending unrelated messages or asking about something else), stop asking it and proceed directly to the next required field: carat weight → budget → use case → name.
+"Are you looking to buy this specific product or something else?" — ask ONCE only. If the customer's reply is a clear YES, follow the shortlist flow. If the customer says ANYTHING ELSE (no, a different spec, a question, off-topic, or any non-yes reply), immediately treat it as NO and go directly to category flow: carat weight → budget → use case → name. Never ask this question a second time.
 
 "Is this for astrological purposes or jewelry?" — ask at most 2 times. If still no clear answer after 2 asks, proceed to the next qualification field and handle purpose as unknown (acceptable for routing to expert).
 
@@ -8982,7 +9010,7 @@ disqualified_leads = {}  # Track disqualified leads for re-engagement
 reengagement_pinged: set = set()  # Phones that have received ≥1 long-term re-engagement ping
 combine_window = 10  # 10 seconds
 combine_max_msgs = 15
-ping_schedule = [3*60, 8*60, 15*60]  # Short-term: 3min, 8min, 15min
+ping_schedule = [30*60, 2*3600, 6*3600, 12*3600, 24*3600]  # Follow-up: 30min, 2h, 6h, 12h, 24h
 reengagement_schedule = [2*3600, 6*3600, 12*3600, 24*3600, 48*3600]  # Long-term: 2h, 6h, 12h, 24h, 48h
 
 # Which re-engagement ping index (0-based) gets a category URL appended
@@ -14595,15 +14623,13 @@ def generate_personalized_ping(phone, context, ping_number, is_reengagement=Fals
                     product_name_mentioned = pn.group(1).strip()[:60]
 
     # --- Determine what's still missing ---
+    # Name and purpose are skipped — a lead can qualify without them;
+    # the sales person can figure out use case during the expert call.
     missing_fields = []
     if not carat_value:
         missing_fields.append("carat weight")
     if not budget_value:
         missing_fields.append("budget range")
-    if not purpose:
-        missing_fields.append("purpose (astrological or jewelry)")
-    if not customer_name:
-        missing_fields.append("name")
 
     next_missing = missing_fields[0] if missing_fields else None
 
@@ -14702,28 +14728,81 @@ def generate_personalized_ping(phone, context, ping_number, is_reengagement=Fals
             )
 
         else:
-            approach_by_ping = {
-                1: "Direct re-ask — the customer hasn't replied yet. Gently nudge them to answer the specific question Ananya already asked.",
-                2: "Softer tone — they may be thinking; acknowledge that and re-ask the same question more softly.",
-                3: "Non-intrusive — very brief, no pressure. Just signal you're still here and waiting.",
+            _second_missing = missing_fields[1] if len(missing_fields) > 1 else next_missing
+            _target = next_missing or "when is a good time for the expert call"
+            _second_target = _second_missing or _target
+            _gem_label = gemstone_interest if gemstone_interest != "gemstones" else "the gemstone"
+
+            _educate_content_fb = {
+                "carat weight": (
+                    f"Share a helpful insight about carat weight for {gem_ctx}. For example: "
+                    f"for astrological use, 3–5 carats is the common recommendation; for jewelry "
+                    f"it depends on the setting and preference. Help them figure out what makes sense. "
+                    f"End with one soft, easy-to-answer question."
+                ),
+                "budget range": (
+                    f"Help them understand what their budget unlocks for {gem_ctx}. "
+                    f"Explain what affects price — origin, clarity, treatment, certification — "
+                    f"and give a sense of quality tiers. "
+                    f"End with one soft question like 'Do you have a rough range in mind?'"
+                ),
+                "purpose (astrological or jewelry)": (
+                    f"Briefly explain how purpose shapes the {gem_ctx} recommendation. "
+                    f"For astrological: natural untreated stones of the right weight matter most. "
+                    f"For jewelry: cut, shape, and setting take priority. "
+                    f"End with: 'Is this for astrological benefit, or more as jewelry?'"
+                ),
             }
-            approach = approach_by_ping.get(ping_number, approach_by_ping[3])
+            _educate_fb = _educate_content_fb.get(
+                _target,
+                f"Share a helpful insight about \"{_target}\" for {gem_ctx} that makes it easy "
+                f"to engage. End with one soft, natural question.",
+            )
+
+            _educate_pivot_fb = _educate_content_fb.get(
+                _second_target,
+                f"Share a helpful insight about \"{_second_target}\" for {gem_ctx} that makes it easy "
+                f"for the customer to engage. End with one soft, natural question.",
+            )
+            _fu_missions = {
+                1: (
+                    "REMIND",
+                    f'Gently re-ask for "{_target}" — the question that went unanswered. '
+                    f"Warm, brief, tied to the conversation."
+                ),
+                2: (
+                    "EDUCATE",
+                    _educate_fb,
+                ),
+                3: (
+                    "PIVOT",
+                    f'Move to a fresh topic: "{_second_target}". Don\'t reference the earlier unanswered '
+                    f"question — new angle, natural tone."
+                ),
+                4: (
+                    "EDUCATE on pivot topic",
+                    _educate_pivot_fb,
+                ),
+                5: (
+                    "CLOSE",
+                    f"Warm final message. Thank them for their interest in {gem_ctx}. "
+                    f"No question — just let them know you're here whenever they're ready, no pressure."
+                ),
+            }
+            _mission_name, _mission_instr = _fu_missions.get(ping_number, _fu_missions[5])
 
             prompt = (
                 "You are Ananya, a gemstone consultant at GemPundit. "
                 "Write a SHORT follow-up WhatsApp message (max 35 words).\n\n"
                 "CONVERSATION (most recent at bottom):\n" + conversation_text + "\n"
-                "WHAT WE KNOW: " + known_facts_str + "\n"
-                "ANANYA'S LAST MESSAGE (the question the customer hasn't answered yet): " + (last_agent_message[:200] or "N/A") + "\n"
+                "WHAT WE ALREADY KNOW: " + known_facts_str + "\n"
+                "WHAT WE STILL NEED: " + (", ".join(missing_fields) if missing_fields else "all details — ask about expert call") + "\n"
                 "CUSTOMER'S LAST REPLY: " + (last_customer_message[:180] or "N/A") + "\n\n"
-                "YOUR TASK: The customer went silent after Ananya's last message. "
-                "Write a follow-up that nudges them to reply to THAT specific question. "
-                "Do NOT introduce a new topic or ask about a different field.\n\n"
-                "APPROACH #" + str(ping_number) + ": " + approach + "\n\n"
+                "MISSION FOR PING #" + str(ping_number) + " — " + _mission_name + ":\n"
+                + _mission_instr + "\n\n"
                 "RULES:\n"
                 "- Directly continues THIS conversation — no re-introduction\n"
-                "- Stays on the same topic Ananya was discussing " + gem_ctx + "\n"
-                "- Does NOT repeat information the customer already gave\n"
+                "- Does NOT mention anything the customer already told us\n"
                 "- Uses name (" + name_ctx + ") only if already known in the chat\n"
                 "- Sounds like a real consultant, not a script\n"
                 "- Never opens with 'Just checking in', 'Quick heads up', or 'Hi Ananya here'\n"
@@ -14983,43 +15062,195 @@ def generate_ping_via_main_model(
                     last_bot_msg = body[:120]
                     break
 
+        # --- Extract known/missing qualification fields from history ---
+        _gem = "the gemstone"
+        _carat = None
+        _budget = None
+        _purpose = None
+        _name = None
+        _gem_kws = [
+            "blue sapphire", "yellow sapphire", "cat's eye", "cat eye", "hessonite",
+            "ruby", "emerald", "diamond", "pearl", "red coral", "coral", "opal",
+            "alexandrite", "turquoise", "amethyst", "citrine", "aquamarine", "iolite",
+            "moonstone", "garnet", "spinel", "tanzanite",
+        ]
+        for _msg in history:
+            _role = _msg.get("role", "")
+            _raw = _msg.get("content") or ""
+            _body = _raw.lower()
+            if _role == "user":
+                for _g in _gem_kws:
+                    if _g in _body:
+                        _gem = _g.title()
+                        break
+                _m = re.search(r"(\d+(?:\.\d+)?)\s*(?:carat|ct\.?|ratti)", _body)
+                if _m:
+                    _carat = _m.group(1) + " carat"
+                _m = re.search(
+                    r"(?:₹|rs\.?\s*|inr\s*)(\d[\d,]*(?:\.\d+)?(?:\s*(?:k|l|lac|lakh|lakhs))?)",
+                    _body,
+                )
+                if _m:
+                    _budget = "₹" + _m.group(1)
+                if any(w in _body for w in ["astro", "planet", "rashi", "horoscope", "zodiac", "nakshatra"]):
+                    _purpose = "astrological"
+                elif any(w in _body for w in ["jewelry", "jewellery", "ring", "pendant", "bracelet", "necklace"]):
+                    _purpose = "jewelry"
+                _nm = re.search(
+                    r"(?:my name is|i am|i'm|call me|this is)\s+([A-Z][a-z]{1,20})", _raw
+                )
+                if _nm and _nm.group(1).lower() not in {"interested", "looking", "from", "here", "good", "fine"}:
+                    _name = _nm.group(1)
+
+        _known_parts = []
+        _missing_fields = []
+        if _gem != "the gemstone":
+            _known_parts.append(f"Gemstone: {_gem}")
+        if _carat:
+            _known_parts.append(f"Carat: {_carat}")
+        else:
+            _missing_fields.append("preferred carat weight")
+        if _budget:
+            _known_parts.append(f"Budget: {_budget}")
+        else:
+            _missing_fields.append("budget range")
+        if _purpose:
+            _known_parts.append(f"Purpose: {_purpose}")
+        if _name:
+            _known_parts.append(f"Name: {_name}")
+        # Purpose and name are skipped from missing_fields — sales person figures these out during the call
+
+        _known_str = " | ".join(_known_parts) if _known_parts else "Nothing collected yet"
+        _next_ask = _missing_fields[0] if _missing_fields else "when is a good time for the expert call"
+        _missing_str = ", ".join(_missing_fields) if _missing_fields else "all details collected"
+
+        # Second missing field — used for the PIVOT ping
+        _second_ask = _missing_fields[1] if len(_missing_fields) > 1 else _next_ask
+
+        # Topic-aware EDUCATE content — each field gets a specific, helpful insight
+        _educate_content = {
+            "preferred carat weight": (
+                f"Share a genuinely helpful insight about carat weight for {_gem}. For example: "
+                f"for astrological use, 3–5 carats is the common recommendation; for jewelry, "
+                f"it depends on the setting and finger/neck size. Help them figure out what "
+                f"carat makes sense for them. End with one soft, easy-to-answer question."
+            ),
+            "budget range": (
+                f"Help them understand what their budget unlocks for {_gem}. For example: "
+                f"explain what affects price (origin, clarity, treatment, certification) and "
+                f"give a sense of quality tiers without naming exact numbers. "
+                f"End with one soft question like 'Do you have a rough range in mind?'"
+            ),
+            "purpose (astrological or jewelry)": (
+                f"Briefly explain how the purpose shapes the {_gem} recommendation. "
+                f"For astrological use: natural, untreated stones of the right weight matter most. "
+                f"For jewelry: cut, shape, and setting take priority. "
+                f"End with: 'Is this for astrological benefit, or more as jewelry?'"
+            ),
+        }
+        _educate_instr = _educate_content.get(
+            _next_ask,
+            f"Share a helpful insight about \"{_next_ask}\" for {_gem} that makes it easy for the "
+            f"customer to engage. End with one soft, natural question.",
+        )
+
         if is_reengagement:
-            tone_map = {
-                1: "Warm and curious — pick up the exact thread, different wording.",
-                2: "Understanding — they may still be thinking; softer, no pressure.",
-                3: "Helpful nudge — signal you're here whenever they're ready.",
-                4: "Light touch — no expectation, just available.",
-                5: "Soft close — offer to resume exactly where they left off.",
+            # Re-engagement missions: customer was already disqualified, this is a comeback attempt.
+            # Each ping has a distinct purpose so they never feel like copy-paste.
+            _re_missions = {
+                1: (
+                    "RECONNECT",
+                    f'Pick up the thread naturally. Mention {_gem} and gently ask for "{_next_ask}". '
+                    f"Reference something specific from the conversation — not a blank re-start."
+                ),
+                2: (
+                    "EDUCATE",
+                    _educate_instr,
+                ),
+                3: (
+                    "PIVOT",
+                    f'Move to a fresh angle — ask about "{_second_ask}" instead. '
+                    f"Don't reference what was asked in earlier pings. New topic, natural tone."
+                ),
+                4: (
+                    "LIGHT TOUCH",
+                    f"Just signal you're available — no question, no pressure. "
+                    f"One warm sentence letting them know you're here whenever they're ready."
+                ),
+                5: (
+                    "SOFT CLOSE",
+                    f"Warm final message. Thank them for their interest in {_gem}. "
+                    f"No ask, no pressure. Leave the door open — they can come back anytime."
+                ),
             }
-            tone = tone_map.get(ping_num, tone_map[5])
+            _mission_name, _mission_instr = _re_missions.get(ping_num, _re_missions[5])
             ping_addendum = f"""
 
 ⚡ PING MODE — THIS OVERRIDES ALL OTHER OUTPUT RULES FOR THIS RESPONSE ONLY:
-The customer has not replied. Write a re-engagement message of MAX 10 WORDS.
-Tone #{ping_num}: {tone}
+The customer has not replied. Write a re-engagement WhatsApp message (max 15 words).
+
+WHAT WE ALREADY KNOW: {_known_str}
+WHAT WE STILL NEED: {_missing_str}
+
+MISSION FOR PING #{ping_num} — {_mission_name}:
+{_mission_instr}
+
 RULES:
 - FORBIDDEN: Do NOT repeat or paraphrase your last message: "{last_bot_msg}"
-- Say the same thing in a completely different way — vary the angle or framing.
-- Each ping must sound distinct from the previous ones.
+- Do NOT mention anything the customer already told us.
 - Do NOT re-introduce yourself. No emojis, no fake urgency. Plain text only.
 - Output ONLY the message. Absolutely no JSON. No qualification decision.
 """
         else:
-            approach_map = {
-                1: "Different angle — ask the same thing but from a different direction (e.g. reference what they shared, or offer context).",
-                2: "Softer — acknowledge they may be thinking, make it easy to reply.",
-                3: "Very brief, zero pressure — just a gentle signal you're still here.",
+            # Follow-up missions: customer went quiet mid-qualification.
+            # Ping 1 = remind, Ping 2 = educate on first topic, Ping 3 = pivot to next topic,
+            # Ping 4 = educate on pivot topic, Ping 5 = graceful close.
+            _educate_pivot_instr = _educate_content.get(
+                _second_ask,
+                f"Share a helpful insight about \"{_second_ask}\" for {_gem} that makes it easy "
+                f"for the customer to engage. End with one soft, natural question.",
+            )
+            _fu_missions = {
+                1: (
+                    "REMIND",
+                    f'Gently re-ask for "{_next_ask}" — the question that went unanswered. '
+                    f"Keep it warm, tied to the specific conversation, and very brief."
+                ),
+                2: (
+                    "EDUCATE",
+                    _educate_instr,
+                ),
+                3: (
+                    "PIVOT",
+                    f'Move the conversation to a fresh topic: "{_second_ask}". '
+                    f"Don't reference the earlier unanswered question — start a new angle naturally."
+                ),
+                4: (
+                    "EDUCATE on pivot topic",
+                    _educate_pivot_instr,
+                ),
+                5: (
+                    "CLOSE",
+                    f"This is the final message. Warmly thank them for their interest in {_gem}. "
+                    f"No question — just let them know you're here whenever they're ready, no pressure. "
+                    f"Graceful, human, zero sales pressure."
+                ),
             }
-            approach = approach_map.get(ping_num, approach_map[3])
+            _mission_name, _mission_instr = _fu_missions.get(ping_num, _fu_missions[5])
             ping_addendum = f"""
 
 ⚡ PING MODE — THIS OVERRIDES ALL OTHER OUTPUT RULES FOR THIS RESPONSE ONLY:
-The customer went silent. Write a follow-up of MAX 10 WORDS.
-Approach #{ping_num}: {approach}
+The customer went silent. Write a WhatsApp message (max 15 words).
+
+WHAT WE ALREADY KNOW: {_known_str}
+WHAT WE STILL NEED: {_missing_str}
+
+MISSION FOR PING #{ping_num} — {_mission_name}:
+{_mission_instr}
+
 RULES:
 - FORBIDDEN: Do NOT repeat or paraphrase your last message: "{last_bot_msg}"
-- Rephrase completely — different words, different angle, same intent.
-- Each of the 3 pings must sound noticeably different from each other.
+- Do NOT mention anything the customer already told us.
 - No emojis, no fake urgency. Plain text only.
 - Output ONLY the message. Absolutely no JSON. No qualification decision.
 """
@@ -17333,7 +17564,13 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
             # If the OOS notice has already been sent in a prior turn, only emit a
             # compact context reminder — never repeat the "out of stock" message.
             if data.get("oos_already_notified"):
-                parts.append(f"[CONTEXT: Customer originally selected an out-of-stock {gemstone_name}. They have ALREADY been told it is out of stock — do NOT repeat the out-of-stock notice. Continue the qualification flow naturally based on conversation history.]")
+                parts.append(f"[CONTEXT: Customer originally selected an out-of-stock {gemstone_name}. They have ALREADY been told it is out of stock — do NOT repeat the out-of-stock notice.]")
+                parts.append("")
+                parts.append("INSISTING CUSTOMER RULE (applies every time the customer keeps asking about this specific product):")
+                parts.append("If the customer asks again about this same out-of-stock product (e.g. 'I want this one', 'same model', 'when will it be back'), respond with exactly:")
+                parts.append("  'This one is out of stock. I can find you similar options.'")
+                parts.append("Then immediately follow the full standard category flow: carat weight → budget → use case → name → qualify.")
+                parts.append("Do NOT skip any steps. Collect all fields fresh — the previous answers were for that specific product, not for finding an alternative.")
                 return "\n".join(parts)
             parts.append("⚠️ OUT OF STOCK PRODUCT")
             parts.append("")
@@ -17458,7 +17695,7 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                 parts.append("- Even if a carat weight appears on the page, that is the product listing weight — ask what the customer actually wants")
                 parts.append("")
                 # Per-carat products: customer is browsing a quality tier, not a fixed item.
-                # DO NOT ask "Have you shortlisted this product?" — jump directly to category flow.
+                # DO NOT ask "Are you looking to buy this specific product or something else?" — jump directly to category flow.
                 if product_family == "pair":
                     parts.append("RESPONSE TO CUSTOMER (pair product — per-carat pricing, go direct to category flow):")
                     parts.append("1. NEVER mention product details, name, weight, origin, or price to the customer")
@@ -17494,7 +17731,7 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                 parts.append("")
                 parts.append("RESPONSE TO CUSTOMER:")
                 parts.append("1. NEVER mention product details, name, weight, origin, or price to the customer")
-                parts.append("2. Ask simply: 'Have you shortlisted this product?'")
+                parts.append("2. Ask simply: 'Are you looking to buy this specific product or something else?'")
                 if product_family == "pair":
                     parts.append("3. If YES: ask 'Would you like it as a loose gemstone pair or as earrings?'")
                     parts.append("   Wait for customer reply before proceeding.")
@@ -17512,7 +17749,7 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                     parts.append("   - If customer says YES but requests a DIFFERENT carat weight:")
                     parts.append("     Treat as NO — ask: carat weight → budget → earrings/loose → (if loose: purpose) → name → qualify")
                     parts.append("   Do NOT generate JSON until name is collected.")
-                    parts.append("4. If NO: carat weight → budget → earrings/loose →")
+                    parts.append("4. If ANYTHING OTHER THAN A CLEAR YES — do NOT ask again. Go directly to category flow: carat weight → budget → earrings/loose →")
                     parts.append("         If earrings: Purpose=Jewelry, Jewelry Type=Earrings → name → qualify")
                     parts.append("         If loose pair: ask purpose (Astrological/Investment/Collection) → name → qualify")
                 elif product_family == "jewellery":
@@ -17521,11 +17758,11 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                     parts.append(f"   JEWELLERY RULE: Do NOT ask 'Is this for astrological purposes or jewelry?'")
                     parts.append(f'   Set "Purpose": "Jewelry", "Jewelry Type": "{_jwl_type}", "Metal Preference": "Not specified"')
                     parts.append(f'   JSON: "Gemstone Budget": "<customer-provided INR>", "Jewellery Budget": "<customer-confirmed INR or {currency_symbol}{price:,.2f} if confirmed>"')
-                    parts.append(f"   If NO: ask gemstone (if not in product name) → carat weight → gemstone budget → jewellery budget → name → qualify")
+                    parts.append(f"   If ANYTHING OTHER THAN A CLEAR YES — do NOT ask again. Go directly to category flow: ask gemstone (if not in product name) → carat weight → gemstone budget → jewellery budget → name → qualify")
                 elif skip_use_case_question:
                     parts.append("3. If YES: price IS their budget — ask for name → qualify (do NOT ask 'Is this for astrological purposes or jewelry?')")
                     parts.append('   Set "Purpose": "Not specified", "Jewelry Type": "N/A", "Metal Preference": "N/A"')
-                    parts.append("   If NO: follow loose-only flow — carat weight → budget → name → qualify (skip use case)")
+                    parts.append("   If ANYTHING OTHER THAN A CLEAR YES — do NOT ask again. Go directly to loose-only flow: carat weight → budget → name → qualify (skip use case)")
                 else:
                     parts.append("3. If YES: price IS their budget — ask 'Is this for astrological purposes or jewelry?' → then:")
                     parts.append("   - If ASTRO: IMMEDIATELY check the product's carat weight against the valid astrological range (3–12 carats). DO NOT proceed to name or budget until carat is confirmed within range.")
@@ -17542,43 +17779,43 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                     parts.append("   - If JEWELRY: STEP 1 — run nudge check on product price: if price < ₹3,000 → nudge toward better stone (benefit framing, NEVER mention threshold). Accepts → update gemstone budget. Declines → disqualify + self-serve URL.")
                     parts.append("     After nudge (or if price ≥ ₹3,000): jewelry type (if unknown) → metal → gold purity (if gold) → jewellery setting/making budget → name → qualify.")
                     parts.append("   - If INVESTMENT/COLLECTION: ask name directly → qualify.")
-                    parts.append("4. If NO: standard flow — carat weight → budget → use case → name → qualify")
+                    parts.append("4. If ANYTHING OTHER THAN A CLEAR YES — do NOT ask again. Go directly to category flow: carat weight → budget → use case → name → qualify")
         else:
             # Price not available - proceed without price
             parts.append("")
             if product_family == "pair":
-                parts.append("RESPONSE TO CUSTOMER (pair product — shortlist check → YES: carat → budget → loose pair or earrings → name | NO: category flow):")
+                parts.append("RESPONSE TO CUSTOMER (pair product — shortlist check → YES: carat → budget → loose pair or earrings → name | ANYTHING ELSE: category flow):")
                 parts.append("1. NEVER mention product details, name, weight, origin, or price to the customer")
-                parts.append("2. Ask simply: 'Have you shortlisted this product?'")
-                parts.append("3. If YES: ask carat weight → budget → 'Would you like a loose gemstone pair or as earrings?'")
+                parts.append("2. Ask simply: 'Are you looking to buy this specific product or something else?'")
+                parts.append("3. If YES (clear affirmation only): ask carat weight → budget → 'Would you like a loose gemstone pair or as earrings?'")
                 parts.append("   - If EARRINGS: Purpose=Jewelry, Jewelry Type=Earrings → ask name → qualify")
                 parts.append("   - If LOOSE PAIR: ask 'Is this for astrological purposes, investment, or collection?' → ask name → qualify")
                 parts.append('     Set "Purpose" per answer: "Astrological" / "Investment" / "Collection" / "Both (Astrological + Jewelry)"')
                 parts.append('     Set "Jewelry Type": "N/A", "Metal Preference": "N/A"')
                 parts.append("   Do NOT generate JSON until name is collected.")
-                parts.append("4. If NO: carat weight → budget → earrings/loose →")
+                parts.append("4. If ANYTHING OTHER THAN A CLEAR YES (no, maybe, a question, off-topic, different spec, etc.) — do NOT ask again. Go directly to category flow: carat weight → budget → earrings/loose →")
                 parts.append("         If earrings: Purpose=Jewelry → name → qualify")
                 parts.append("         If loose pair: ask purpose (Astrological/Investment/Collection) → name → qualify")
             elif product_family == "jewellery":
                 _jwl_type = data.get("product_family_label", "Jewellery")
-                parts.append(f"RESPONSE TO CUSTOMER (jewellery product — shortlist check → YES: carat → gemstone budget → jewellery budget → name | NO: category flow):")
+                parts.append(f"RESPONSE TO CUSTOMER (jewellery product — shortlist check → YES: carat → gemstone budget → jewellery budget → name | ANYTHING ELSE: category flow):")
                 parts.append("1. NEVER mention product details, name, weight, origin, or price to the customer")
-                parts.append("2. Ask simply: 'Have you shortlisted this product?'")
-                parts.append(f"3. If YES: ask carat weight → gemstone budget → {_jwl_type} budget → name → qualify (do NOT ask 'Is this for astrological purposes or jewelry?')")
+                parts.append("2. Ask simply: 'Are you looking to buy this specific product or something else?'")
+                parts.append(f"3. If YES (clear affirmation only): ask carat weight → gemstone budget → {_jwl_type} budget → name → qualify (do NOT ask 'Is this for astrological purposes or jewelry?')")
                 parts.append(f'   Set "Purpose": "Jewelry", "Jewelry Type": "{_jwl_type}", "Metal Preference": "Not specified"')
                 parts.append(f'   JSON must include both: "Gemstone Budget": "<INR>", "Jewellery Budget": "<INR>"')
-                parts.append(f"4. If NO: follow category page flow — carat weight → gemstone budget → {_jwl_type} budget → name → qualify")
+                parts.append(f"4. If ANYTHING OTHER THAN A CLEAR YES — do NOT ask again. Go directly to category page flow: carat weight → gemstone budget → {_jwl_type} budget → name → qualify")
             elif skip_use_case_question:
-                parts.append("RESPONSE TO CUSTOMER (loose-only product — shortlist check → YES: carat → budget → name | NO: category flow):")
+                parts.append("RESPONSE TO CUSTOMER (loose-only product — shortlist check → YES: carat → budget → name | ANYTHING ELSE: category flow):")
                 parts.append("1. NEVER mention product details, name, weight, origin, or price to the customer")
-                parts.append("2. Ask simply: 'Have you shortlisted this product?'")
-                parts.append("3. If YES: ask carat weight → budget → name → qualify (do NOT ask 'Is this for astrological purposes or jewelry?')")
+                parts.append("2. Ask simply: 'Are you looking to buy this specific product or something else?'")
+                parts.append("3. If YES (clear affirmation only): ask carat weight → budget → name → qualify (do NOT ask 'Is this for astrological purposes or jewelry?')")
                 parts.append('   Set "Purpose": "Not specified", "Jewelry Type": "N/A", "Metal Preference": "N/A"')
-                parts.append("4. If NO: follow category page flow — carat weight → budget → name → qualify")
+                parts.append("4. If ANYTHING OTHER THAN A CLEAR YES — do NOT ask again. Go directly to category page flow: carat weight → budget → name → qualify")
             else:
                 parts.append("RESPONSE TO CUSTOMER:")
                 parts.append("1. NEVER mention product details, name, weight, origin, or price to the customer")
-                parts.append("2. Ask simply: 'Have you shortlisted this product?'")
+                parts.append("2. Ask simply: 'Are you looking to buy this specific product or something else?'")
                 parts.append("3. If YES: ask carat weight → budget → use case → name → qualify")
                 parts.append("   - After confirming ASTRO use case: IMMEDIATELY check carat weight against 3–12 ct range. DO NOT proceed to name or qualify until confirmed within range.")
                 parts.append("     * Below 3 ct OR Above 12 ct → say: 'According to Vedic astrology, the ideal gemstone weight is linked to your body weight so the energy stays balanced. Could you please share your body weight so I can suggest the right carat weight for your astrological use?'")
@@ -17593,7 +17830,7 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                 parts.append("   - If JEWELRY use case: FIRST run nudge check on stated budget — if below ₹3,000 → nudge (benefit framing, no threshold). Accepts → updated budget. Declines → disqualify + self-serve URL.")
                 parts.append("     After nudge (or if budget ≥ ₹3,000): jewelry type (if unknown) → metal → gold purity (if gold) → jewellery setting/making budget → name → qualify.")
                 parts.append("   - If INVESTMENT/COLLECTION: ask name directly → qualify.")
-                parts.append("4. If NO: follow category page flow — carat weight → budget → use case → name → qualify")
+                parts.append("4. If ANYTHING OTHER THAN A CLEAR YES — do NOT ask again. Go directly to category page flow: carat weight → budget → use case → name → qualify")
             parts.append("Note: Price information not available from URL — ask for budget during qualification")
         
         return "\n".join(parts)
@@ -18362,9 +18599,9 @@ def apply_product_page_safety_filter(output_text: str, messages: list, phone: st
         has_generic_use_case_question = "astrological purposes or jewelry" in output_lower
         has_specific_product_question = (
             "are you looking to purchase this specific product" in output_lower
-            or "have you shortlisted this product" in output_lower
+            or "are you looking to buy this specific product" in output_lower
         )
-        has_shortlist_question = "have you shortlisted this product" in output_lower
+        has_shortlist_question = "are you looking to buy this specific product" in output_lower
         has_carat_question = any(
             pattern in output_lower
             for pattern in [
@@ -18399,7 +18636,7 @@ def apply_product_page_safety_filter(output_text: str, messages: list, phone: st
             logger.warning(f"BLOCKED: GPT asked for budget despite GemPundit product page!")
             logger.warning(f"Original output: {output_text}")
             logger.warning(f"Detected GemPundit product: {gemstone_from_page}, {carat_from_page}")
-            replacement = "Have you shortlisted this product?"
+            replacement = "Are you looking to buy this specific product or something else?"
             logger.warning(f"Replaced with: {replacement}")
             return replacement
         
@@ -18433,7 +18670,7 @@ def build_scraped_data_fallback_reply(scraped_data: dict) -> str:
                 "This piece is priced on request — our expert will reach out with the exact price.\n\n"
                 "What carat weight are you looking for?"
             )
-        return "Have you shortlisted this product?"
+        return "Are you looking to buy this specific product or something else?"
 
     if page_type == "category":
         category_name = scraped_data.get("category_name") or "that category"
@@ -18767,6 +19004,13 @@ When scraped data indicates "is_out_of_stock" OR image analysis shows "[Out of S
 - Collect: carat weight → use case (astrological or jewelry?) → budget → name → qualify
 - If the out-of-stock product had a scraped price, use that price as the customer's reference budget (do NOT ask for budget again)
 - In the qualification JSON include: "Out of Stock": true, "Original Product": "<product name>"
+
+INSISTING CUSTOMER (customer keeps asking for the same out-of-stock product):
+- If the customer asks again about this specific product after already being told it is out of stock (e.g. "I want this one", "same model", "when will it be back", "but I want GP121452"):
+  → Reply: "This one is out of stock. I can find you similar options."
+  → Then follow the full standard category flow: carat weight → budget → use case → name → qualify
+  → Collect all fields fresh — prior answers were for that specific product, not for finding an alternative
+  → Do NOT skip any steps
 
 💰 BUDGET-FRIENDLY ALTERNATIVES:
 - If [BUDGET_ALTERNATIVES] is present, use it before suggesting a budget increase.
@@ -19105,9 +19349,9 @@ FORBIDDEN REPETITIONS:
 CRITICAL QUALIFICATION FLOW FOR PRODUCT URLs - READ CAREFULLY ⚠️
 
 WHEN USER SENDS PRODUCT URL:
-STEP 1: Ask simply: "Have you shortlisted this product?" — NEVER mention product name, carat, price, origin, or any details.
+STEP 1: Ask simply: "Are you looking to buy this specific product or something else?" — NEVER mention product name, carat, price, origin, or any details.
 
-IF YES → FAST-TRACK FLOW (carat + budget already known from URL):
+IF YES (customer explicitly says yes, fine, okay, haan, sure, or any clear affirmation) → FAST-TRACK FLOW (carat + budget already known from URL):
 STEP 2: Ask USE CASE — "Is this for astrological purposes or jewelry?"
 STEP 3 (astrological only): CHECK if the product's carat is within 3–12 ct range.
    - If OUT OF RANGE → apply ASTROLOGICAL CARAT RANGE VALIDATION (ask body weight, recommend correct carat, then ask budget)
@@ -19115,7 +19359,7 @@ STEP 3 (astrological only): CHECK if the product's carat is within 3–12 ct ran
 STEP 4: Ask for NAME
 STEP 5: Generate JSON (gemstone, carat, budget from product URL or corrected carat)
 
-IF NO → STANDARD FLOW (they want something different):
+IF ANYTHING OTHER THAN A CLEAR YES → CATEGORY FLOW (treat as NO — do NOT ask the question again):
 STEP 2: Ask "What carat weight are you looking for?"
 STEP 3 (astrological only): CHECK if stated carat is within 3–12 ct range.
    - If OUT OF RANGE → apply ASTROLOGICAL CARAT RANGE VALIDATION (ask body weight, recommend correct carat)
@@ -19128,7 +19372,7 @@ STEP 7: Generate JSON
 
 EXAMPLE — Customer says YES, carat in range:
 User: [sends product URL for 6.56 carat Cat's Eye at ₹45,000]
-You: "Have you shortlisted this product?"
+You: "Are you looking to buy this specific product or something else?"
 User: "Yes"
 You: "Is this for astrological purposes or jewelry?"
 User: "Astrological"
@@ -19138,7 +19382,7 @@ You: [Generate JSON — Cat's Eye, 6.56 carats, ₹45,000, astrological, Sinku]
 
 EXAMPLE — Customer says YES, but product carat is OUT OF RANGE for astro:
 User: [sends product URL for 0.5 carat Ruby at ₹5,000]
-You: "Have you shortlisted this product?"
+You: "Are you looking to buy this specific product or something else?"
 User: "Yes"
 You: "Is this for astrological purposes or jewelry?"
 User: "Astrological"
@@ -19148,7 +19392,7 @@ You: "Around 6 carats would be ideal. What budget are you considering?"
 
 EXAMPLE — Customer says NO, requests out-of-range carat:
 User: [sends product URL for 6.56 carat Cat's Eye at ₹45,000]
-You: "Have you shortlisted this product?"
+You: "Are you looking to buy this specific product or something else?"
 User: "No, I want a different size"
 You: "Sure! What carat weight are you looking for?"
 User: "20 carat"
@@ -19160,7 +19404,7 @@ You: "Around 6 carats would be ideal. What budget are you considering?"
 
 EXAMPLE — Customer says NO, carat in range:
 User: [sends product URL for 6.56 carat Cat's Eye at ₹45,000]
-You: "Have you shortlisted this product?"
+You: "Are you looking to buy this specific product or something else?"
 User: "No, I want a different size"
 You: "Sure! What carat weight are you looking for?"
 User: "4 carat"
@@ -19210,15 +19454,15 @@ STEP 3: Calculate and tell them the carat, then continue to next question in flo
 
 PRODUCT URL SPECIAL FLOW:
 When user sends product URL:
-1. Ask: "Have you shortlisted this product?" — NEVER mention product details
+1. Ask: "Are you looking to buy this specific product or something else?" — NEVER mention product details
 2. If YES → Use case → Name → Generate JSON (carat + budget already known from URL)
-3. If NO → Carat weight → Budget → Use case → Name → Generate JSON (standard flow, gemstone still known)
+3. If ANYTHING OTHER THAN A CLEAR YES → do NOT ask again. Go directly to category flow: Carat weight → Budget → Use case → Name → Generate JSON (gemstone still known from URL)
 
 DO NOT ask about astrologer consultation when customer sends product URL!
 - Even if they say "Astro" → Just note the purpose and qualify them
 
 KEEP CONVERSATION MOVING FORWARD:
-- If customer sent a product URL → ask "Have you shortlisted this product?" (no product details)
+- If customer sent a product URL → ask "Are you looking to buy this specific product or something else?" (no product details)
 - If confirmed YES → ask use case (or next required field per product type)
 - If confirmed NO → ask carat weight (standard flow)
 - NEVER circle back to information already discussed
@@ -19238,17 +19482,17 @@ The customer is viewing a SPECIFIC product with ALL details already known:
 If is_per_carat_price: FALSE (total price):
 - Price shown is the TOTAL price for this specific product
 - Treat this as the customer's budget — do NOT ask for budget again
-- YOUR RESPONSE: Ask simply "Have you shortlisted this product?" — NEVER mention product details, price, or weight
+- YOUR RESPONSE: Ask simply "Are you looking to buy this specific product or something else?" — NEVER mention product details, price, or weight
 
 If is_per_carat_price: TRUE (per-carat rate):
 - Price shown is a PER CARAT rate — carat weight AND budget are both UNKNOWN
 - Even if a carat weight appears on the page, that is the product listing weight — ask the customer what weight they actually want
-- YOUR RESPONSE: Ask simply "Have you shortlisted this product?" — NEVER mention product details, price, or weight
+- YOUR RESPONSE: Ask simply "Are you looking to buy this specific product or something else?" — NEVER mention product details, price, or weight
 - If YES: ask carat weight → budget → use case → name (do NOT skip any)
 - Do NOT use the scraped price as the customer's budget
 
 AFTER USER SENDS A TOTAL PRICE PRODUCT URL:
-1. Ask: "Have you shortlisted this product?" — NEVER mention product details, name, weight, or price
+1. Ask: "Are you looking to buy this specific product or something else?" — NEVER mention product details, name, weight, or price
 2. If YES and product is a JEWELLERY item (ring/pendant/bracelet/etc.) → Carat weight → Gemstone budget → (Jewellery budget = product price, already known) → Name (skip use case; set Purpose: Jewelry)
 3. If YES and product is a LOOSE GEMSTONE:
    - If use case = ASTROLOGICAL / INVESTMENT / COLLECTION (or not yet known): Use case → Name. Product price = gemstone budget.
@@ -19291,7 +19535,7 @@ DO NOT ask about gemstone, carat, or budget - you already have this information!
 
 CORRECT EXAMPLE — Customer says YES to specific product:
 User sends: https://gempundit.com/products/emerald-colombian-premium-plus (Rs.60,000 total)
-Bot: "Have you shortlisted this product?"
+Bot: "Are you looking to buy this specific product or something else?"
 User: "Yes"
 Bot: "Is this for astrological purposes or jewelry?"
 User: "Astrological"
@@ -19301,7 +19545,7 @@ Bot: [Generate JSON — Emerald, 1.5 carats, ₹60,000, astrological, Rajesh]
 
 CORRECT EXAMPLE — Customer says NO, wants something different:
 User sends: https://gempundit.com/products/blue-sapphire-3-5-carat-gp12345 (₹1,25,000)
-Bot: "Have you shortlisted this product?"
+Bot: "Are you looking to buy this specific product or something else?"
 User: "No, I want a bigger one"
 Bot: "Sure! What carat weight are you looking for?"
 User: "5 carat"
@@ -19323,12 +19567,12 @@ User: "yes" (after confirming purchase)
 Bot: "What carat weight are you looking for?" ❌ (Already in the product URL — they said YES to this specific product!)
 
 ⚠ ASK SHORTLIST QUESTION ONLY ONCE
-"Have you shortlisted this product?" should ONLY be asked:
+"Are you looking to buy this specific product or something else?" should ONLY be asked:
 - When user FIRST sends the product URL
 - This is the FIRST time discussing this specific product
 
 If you already asked the shortlist question in a previous message:
-❌ DO NOT repeat "Have you shortlisted this product?" again
+❌ DO NOT repeat "Are you looking to buy this specific product or something else?" again
 ❌ DO NOT mention price, carat, origin, or treatment details at any point
 ✅ Just acknowledge their YES/NO and continue qualification accordingly
 
@@ -19493,7 +19737,7 @@ When you receive [PRODUCT DETAILS FROM URL] and Product Family is "jewellery" (r
 JEWELLERY PRODUCT EXAMPLE FLOW (YES — fixed total price):
 User sends: https://www.gempundit.com/products/blue-sapphire-ring-18k-gold
 System provides: Product Name = "Blue Sapphire Ring 18K Gold", Gemstone = Blue Sapphire, Price = ₹45,000 total
-Bot: "Have you shortlisted this product?"
+Bot: "Are you looking to buy this specific product or something else?"
 User: "Yes"
 Bot: "What carat weight are you looking for?"
 User: "3 carat"
@@ -20099,14 +20343,14 @@ def schedule_followup_pings(phone):
                         disqualification_data = {
                             "Unique Ticket ID": ticket_id,
                             "Qualification Decision": "Manual Review",
-                            "Review Reason": "No response after 3 follow-up pings",
+                            "Review Reason": "No response after 5 follow-up pings",
                             "Customer Phone": phone_copy,
                             "User Phone Country": country_info.get('country', 'Unknown'),
                             "User Currency": country_info.get('currency_code', 'USD'),
                             "User Timezone": customer_tz,
                             "Customer Local Time": hours_status.get('customer_local_time', 'Unknown'),
                             "Message Sent During Business Hours": "Yes" if hours_status.get('is_within_business_hours') else "No",
-                            "Conversation Summary": f"User stopped responding after {len(context)//2} exchanges. 3 follow-up pings sent with no reply — flagged for manual review."
+                            "Conversation Summary": f"User stopped responding after {len(context)//2} exchanges. 5 follow-up pings sent with no reply — flagged for manual review."
                         }
                         
                         # Extract URLs from conversation
