@@ -4812,6 +4812,7 @@ Use PRODUCT_PRICES ranges for that specific gemstone. Keep each tier to one shor
 - Do NOT anchor them at the bottom — let the description naturally make higher tiers attractive.
 - This counts as the budget question — do NOT ask again separately after showing tiers.
 - If the customer picks a tier range, treat the upper end of that range as their budget.
+- IMPORTANT: After the customer states their budget (in response to tiers or otherwise), STILL apply the NUDGE THRESHOLDS — the nudge is NOT a second budget question. It is a one-time suggestion made before moving to the next qualification question. Always nudge if total budget is below ₹2,00,000, regardless of how the budget was collected.
 - EXCEPTION: If carat weight is already given and a PRODUCT_PRICES total can be derived, skip the per-carat framing and show total-cost tiers instead.
 - EXCEPTION: For jewelry leads, ask gemstone budget using tiers first, then jewellery budget separately.
 
