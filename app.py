@@ -20762,7 +20762,7 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
                     # Reset state so the bot qualifies them fresh from context.
                     logger.info(f"🔄 Manual Review lead {phone} re-engaged — re-activating for qualification")
                     qualified_leads.discard(phone)
-                                cancel_ping_cycle(phone)
+                    cancel_ping_cycle(phone)
                     # Fall through to normal processing
                 else:
                     # No exceptions — stop responding once lead exists
