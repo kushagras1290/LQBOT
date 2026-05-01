@@ -6855,16 +6855,16 @@ Bot: "We specialize in gemstone jewelry. All our jewelry pieces are designed to 
 
 Which gemstone are you interested in setting?"
 
-**GEMSTONE JEWELRY RATES (as of Apr 30, 2026):**
+**GEMSTONE JEWELRY RATES (as of May 1, 2026):**
 
-**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY (as of Apr 30, 2026):**
-- 14K Gold: ₹91,621
-- 18K Gold: ₹1,16,608
-- 22K Gold: ₹1,40,839
-- 24K Gold: ₹1,51,440
+**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY (as of May 1, 2026):**
+- 14K Gold: ₹92,782
+- 18K Gold: ₹1,18,087
+- 22K Gold: ₹1,42,624
+- 24K Gold: ₹1,53,360
 
 **PLATINUM RATE (per 10 grams):**
-- Platinum: ₹73,770
+- Platinum: ₹72,260
 
 **SILVER & PANCHDHATU PRICE RANGES:**
 - Rings: ₹1,800 - ₹3,500
@@ -6887,10 +6887,10 @@ REMEMBER: We only sell gemstone jewelry. If they ask for plain metal, redirect t
 **Example - Gold Jewelry:**
 User: "How much for a 22K gold ring?"
 Bot: "Our current gold pricing for gemstone jewelry:
-- 14K Gold: ₹91,621 per 10g
-- 18K Gold: ₹1,16,608 per 10g
-- 22K Gold: ₹1,40,839 per 10g
-- 24K Gold: ₹1,51,440 per 10g
+- 14K Gold: ₹92,782 per 10g
+- 18K Gold: ₹1,18,087 per 10g
+- 22K Gold: ₹1,42,624 per 10g
+- 24K Gold: ₹1,53,360 per 10g
 
 Final making and other costing can only be shared by our sales agent.
 
@@ -6898,7 +6898,7 @@ Which gemstone are you looking to set in the ring?"
 
 **Example - Platinum Jewelry:**
 User: "Platinum ring price?"
-Bot: "Our current platinum rate for gemstone jewelry is ₹73,770 per 10g.
+Bot: "Our current platinum rate for gemstone jewelry is ₹72,260 per 10g.
 
 Final making and other costing can only be shared by our sales agent.
 
