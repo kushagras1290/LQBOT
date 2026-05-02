@@ -3805,25 +3805,27 @@ def is_gold_rate_query(text: str) -> bool:
 # ============================================================================
 # --- Currency Conversion Rates (INR to other currencies) ---
 INR_TO_CURRENCY = {
-    "AFN": 0.75, "ALL": 0.94, "DZD": 1.6556, "ARS": 17.1836, "AMD": 4.30,
-    "AUD": 0.0178, "AZN": 0.019, "BHD": 0.0048, "BDT": 1.5324, "BYN": 367.3868,
-    "BYR": 367.3868, "BOB": 0.041, "BAM": 0.022, "BRL": 0.0638, "BGN": 0.021,
-    "CAD": 0.0172, "KHR": 49.3, "XAF": 7.0284, "CLP": 11.3326, "CNY": 0.087,
-    "COP": 45.3798, "CRC": 5.8338, "HRK": 0.093, "DKK": 0.0802, "DOP": 0.7526,
-    "EGP": 0.6686, "EUR": 0.0108, "GEL": 0.0336, "GHS": 0.1364, "HKD": 0.0968,
-    "HUF": 4.1204, "ISK": 1.66, "IDR": 210.2232, "IRR": 518, "IQD": 15.8,
-    "ILS": 0.048, "JPY": 1.9716, "JOD": 0.0088, "KES": 1.618, "KWD": 0.0038,
-    "KZT": 5.8792, "LAK": 244, "LBP": 1105.6932, "MYR": 0.0498, "MXN": 0.2212,
-    "MAD": 0.1168, "MMK": 23.67, "NPR": 1.8766, "NZD": 0.0216, "NGN": 17.084,
-    "NOK": 0.1206, "OMR": 0.0048, "PKR": 3.39, "PAB": 0.0124, "PEN": 0.0432,
-    "PHP": 0.7484, "PLN": 0.0458, "QAR": 0.044, "RON": 0.0548, "RUB": 0.9928,
-    "SAR": 0.0464, "RSD": 1.15, "SGD": 0.0158, "ZAR": 0.2096, "KRW": 18.7346,
-    "LKR": 3.45, "SEK": 0.118, "CHF": 0.0098, "TWD": 0.3956, "THB": 0.4042,
-    "TRY": 0.5502, "UGX": 45.27, "UAH": 0.5444, "AED": 0.0454, "GBP": 0.0094,
-    "USD": 0.0124, "UYU": 0.5068, "VES": 0.41, "VND": 325.7566, "ZMW": 0.20,
-    "ZWL": 3.23, "INR": 1.0, "CZK": 0.2628, "GTQ": 0.0962, "NIC": 0.4592,
-    "PYG": 81.2092, "TND": 0.0364, "UZS": 150.7106, "MGA": 52.198,
-    "MUR": 0.5862, "XOF": 7.0284, "AOA": 11.3978
+    "INR": 1.0, "AUD": 0.0168, "CAD": 0.0166, "EUR": 0.0104, "GBP": 0.0088,
+    "USD": 0.0122, "SGD": 0.0154, "MYR": 0.0482, "CHF": 0.0096, "AED": 0.0446,
+    "NZD": 0.0206, "SAR": 0.0456, "THB": 0.3944, "DKK": 0.0772, "SEK": 0.1118,
+    "IDR": 210.2232, "HKD": 0.096, "ARS": 16.8758, "BRL": 0.0602, "CLP": 10.9288,
+    "COP": 44.3642, "CZK": 0.2518, "JPY": 1.9024, "MXN": 0.2116, "NOK": 0.1124,
+    "PHP": 0.7446, "PLN": 0.0438, "ZAR": 0.2022, "TWD": 0.3838, "TRY": 0.5478,
+    "VND": 319.4226, "KRW": 17.8642, "DZD": 1.6142, "AOA": 11.1914, "BHD": 0.0046,
+    "BDT": 1.5014, "BYR": 343.26, "BYN": 343.26, "CRC": 5.5846, "DOP": 0.7236,
+    "EGP": 0.6502, "GEL": 0.034, "GHS": 0.1358, "GTQ": 0.0942, "HUF": 3.7598,
+    "JOD": 0.0086, "KZT": 5.6322, "KES": 1.576, "KWD": 0.0038, "LBP": 1084.8312,
+    "MUR": 0.5786, "MAD": 0.112, "NPR": 1.8546, "NIC": 0.448, "NGN": 16.68,
+    "OMR": 0.0048, "PAB": 0.0122, "PYG": 76.1538, "PEN": 0.0426, "RON": 0.0538,
+    "XOF": 6.7774, "TND": 0.036, "UAH": 0.5358, "UYU": 0.4912, "UZS": 145.192,
+    "MGA": 50.636, "RUB": 0.9086,
+
+    # Additional country-code currencies retained for phone-prefix display paths.
+    "AFN": 0.75, "ALL": 0.94, "AMD": 4.30, "AZN": 0.019, "BOB": 0.041,
+    "BAM": 0.022, "BGN": 0.021, "KHR": 49.3, "XAF": 6.7774, "CNY": 0.087,
+    "HRK": 0.093, "ISK": 1.66, "IRR": 518, "IQD": 15.8, "ILS": 0.048,
+    "LAK": 244, "MMK": 23.67, "PKR": 3.39, "QAR": 0.044, "RSD": 1.15,
+    "LKR": 3.45, "UGX": 45.27, "VES": 0.41, "ZMW": 0.20, "ZWL": 3.23
 }
 
 # --- Gemstone alternatives for budget-conscious customers ---
@@ -5557,24 +5559,24 @@ Precious:
 If customer mentions budget in foreign currency (USD, GBP, EUR, AUD, etc.):
 1. IMMEDIATELY convert to INR using formula: Amount ÷ INR_TO_CURRENCY[Currency]
    Example: Customer says "$1000 budget"
-   → Calculate: 1000 ÷ 0.0128 = ₹78,125
+   → Calculate: 1000 ÷ 0.0122 = ₹81,967
 
 2. Use the CONVERTED INR amount for ALL internal calculations
 
 3. When talking to customer, you can use THEIR currency in conversation
 
 4. In qualification JSON, put ONLY the INR amount in "Budget" field
-   Example: "Budget": "78125" (NOT "$1000", NOT "78125 USD")
+   Example: "Budget": "81967" (NOT "$1000", NOT "81967 USD")
 
 **CONVERSION RATES FOR COMMON CURRENCIES:**
-- USD: Amount ÷ 0.0128
-- GBP: Amount ÷ 0.0096
-- EUR: Amount ÷ 0.0108
-- AUD: Amount ÷ 0.0192
-- CAD: Amount ÷ 0.0176
-- AED: Amount ÷ 0.048
-- SGD: Amount ÷ 0.0164
-- NZD: Amount ÷ 0.0222
+- USD: Amount ÷ 0.0122
+- GBP: Amount ÷ 0.0088
+- EUR: Amount ÷ 0.0104
+- AUD: Amount ÷ 0.0168
+- CAD: Amount ÷ 0.0166
+- AED: Amount ÷ 0.0446
+- SGD: Amount ÷ 0.0154
+- NZD: Amount ÷ 0.0206
 
 When customer mentions a specific numeric budget:
 - Accept their budget and proceed to name collection
@@ -7438,7 +7440,7 @@ Qualification Decision
 Reason for Disqualification (if disqualified)
 Timestamp
 Gemstone and Carat Weight Range Combinations
-Budget (ALWAYS in INR — for astrological/investment/collection use cases this is the total gemstone budget; for JEWELRY use cases this is the GEMSTONE BUDGET only — the stone alone. If customer gave budget in foreign currency, convert using: Amount ÷ INR_TO_CURRENCY[Currency]. Example: $1000 → 1000÷0.0128 = ₹78125. NEVER leave as "Not provided" if customer mentioned any budget.)
+Budget (ALWAYS in INR — for astrological/investment/collection use cases this is the total gemstone budget; for JEWELRY use cases this is the GEMSTONE BUDGET only — the stone alone. If customer gave budget in foreign currency, convert using: Amount ÷ INR_TO_CURRENCY[Currency]. Example: $1000 → 1000÷0.0122 = ₹81967. NEVER leave as "Not provided" if customer mentioned any budget.)
 Gemstone Budget (JEWELRY or BOTH PURPOSE ONLY — INR budget for the gemstone/stone alone. Same value as "Budget" field for jewelry/both leads. Omit this field for astrological-only, investment, or collection purposes.)
 Jewellery Budget (JEWELRY or BOTH PURPOSE ONLY — INR budget for the complete jewellery piece including stone + setting + making. Collect separately from gemstone budget. Omit this field for astrological-only, investment, or collection purposes.)
 Estimated INR Per Carat (Gemstone Budget in INR ÷ mean carat weight)
@@ -20477,6 +20479,12 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
             logger.info(f"✅ Qualified lead {phone} sent new URL - allowing response (in-memory fast check)")
         else:
             logger.info(f"🚫 Lead {phone} already in qualified_leads (in-memory) - blocking response")
+            try:
+                _ctx = load_history(phone)
+                _ctx.append(_build_history_entry("user", text, timestamp=customer_message_timestamp))
+                save_history(phone, _ctx)
+            except Exception as _e:
+                logger.error(f"Failed to save post-lead message for {phone}: {_e}")
             return
 
     # Check the latest persisted lead (works across restarts/workers).
@@ -20763,6 +20771,12 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
                     # No exceptions — stop responding once lead exists
                     logger.info(f"🚫 Lead {phone} already created ({qualification_decision}) - blocking reply")
                     qualified_leads.add(phone)  # Sync in-memory
+                    try:
+                        _ctx = load_history(phone)
+                        _ctx.append(_build_history_entry("user", text, timestamp=customer_message_timestamp))
+                        save_history(phone, _ctx)
+                    except Exception as _e:
+                        logger.error(f"Failed to save post-lead message for {phone}: {_e}")
                     return
     except Exception as e:
         logger.error(f"Error checking lead qualification status: {e}")
@@ -20837,6 +20851,12 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
         # Per policy: only Manual Review leads may re-engage.
         # Disqualified leads are silently blocked — do not respond.
         logger.info(f"🚫 DISQUALIFIED customer {phone} responded — blocking (re-engage only allowed from Manual Review)")
+        try:
+            _ctx = load_history(phone)
+            _ctx.append(_build_history_entry("user", text, timestamp=customer_message_timestamp))
+            save_history(phone, _ctx)
+        except Exception as _e:
+            logger.error(f"Failed to save post-disqualification message for {phone}: {_e}")
         return
     
     if phone not in user_country_codes:
@@ -22180,6 +22200,15 @@ def webhook_handler():
                                             analysis = analysis.replace("[SELLER_ADVERTISEMENT]", "")
                                             text = f"[Seller Advertisement]\n{analysis}"
                                         elif is_irrelevant:
+                                            # If chat is muted (agent takeover), just save to history — do NOT disqualify
+                                            _irr_phone_clean = phone.strip().lstrip('+')
+                                            if _is_muted(_irr_phone_clean):
+                                                logger.info(f"🔇 Irrelevant image in MUTED chat {phone} — saving to history, skipping disqualification")
+                                                _irr_muted_hist = load_history(phone)
+                                                _irr_muted_hist.append(_build_history_entry("user", f"[Irrelevant Image]\n{analysis.replace('[IRRELEVANT_IMAGE]', '').strip()}"))
+                                                save_history(phone, _irr_muted_hist)
+                                                continue
+
                                             # Immediate disqualification — no GPT, no second chance
                                             logger.info(f"🚫 Irrelevant image from {phone} — disqualifying immediately")
                                             _irr_msg = "Thank you for reaching out. We specialize exclusively in gemstones and certified jewelry. Have a great day!"
