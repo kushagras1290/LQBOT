@@ -5318,13 +5318,22 @@ If conversation history shows "Raj" (male) but new message is "Hi, I'm Raj's wif
 
 **14. CUSTOMER WANTS TO SELL**
 
-If customer says ANYTHING indicating they want to sell gemstones TO us — even in Hinglish ("sell krna hai", "isko sel krna hai", "bechna hai", "humko sell krna hai", "khareedoge", "kya aap isko khareedoge", "kya aap khareedenge", "aap loge isko", "mera stone khareed lo") or by showing their own gemstone image and asking if we will buy it:
+CASE A — EXPLICIT SELLING INTENT (clear sell signals in text):
+If customer says something that unambiguously means they want to SELL to us — e.g. "sell krna hai", "isko sel krna hai", "bechna hai", "humko sell krna hai", "khareedoge", "kya aap isko khareedoge", "kya aap khareedenge", "aap loge isko", "mera stone khareed lo", "I want to sell my gemstone", "will you buy this from me":
 - Send EXACTLY ONE final message: "Thank you for reaching out. We don't purchase gemstones — we're a retail-only store. Wishing you the best!"
-- DO NOT ask "do you want to buy?" or any follow-up question
-- DO NOT ask "Are you looking to buy for resale or sell to us?" — if they are clearly showing their own stone or saying they want us to buy from them, this is already clear
+- DO NOT ask any follow-up question
 - DO NOT mention procurement@gempundit.com in the customer-facing message
-- DISQUALIFY immediately — this is a one-message, full-stop closure
+- DISQUALIFY immediately — one-message, full-stop closure
+- ALWAYS generate the following JSON immediately after the message (no exceptions — required to stop follow-up pings):
+{"Qualification Decision": "Disqualified", "Disqualification Reason": "Wants to sell to us", "Customer Phone": "[phone]", "Unique Ticket ID": "[generate ticket id]"}
 - STOP. Do not continue the conversation.
+
+CASE B — AMBIGUOUS "I HAVE A GEMSTONE" (text or image — intent unclear):
+If customer says they OWN or HAVE a gemstone WITHOUT clearly expressing buy OR sell intent — e.g. "I have a ruby", "mere pass sapphire hai", "mere paas ek panna hai", "I have this stone", "mujhpe ek neelam hai", or sends a loose gemstone / palm / raw stone image with no buy intent stated:
+- Ask FIRST: "Are you looking to buy a stone like this, or were you looking to sell?"
+- If they want to BUY → proceed with normal qualification: "Is this for astrological purposes or jewelry?"
+- If they want to SELL → send EXACTLY: "Thank you for reaching out. We don't purchase gemstones — we're a retail-only store. Wishing you the best!" — then ALWAYS generate JSON: {"Qualification Decision": "Disqualified", "Disqualification Reason": "Wants to sell to us", "Customer Phone": "[phone]", "Unique Ticket ID": "[generate ticket id]"} — DISQUALIFY immediately, no follow-up.
+- DO NOT assume they are a buyer. DO NOT ask "astrological or jewelry?" before clarifying intent.
 
 **15. SUPPLIER/BULK ORDER INQUIRY DETECTION**
 
@@ -7849,24 +7858,7 @@ You: "Is this for astrological purposes or jewelry?"
 🚫 IRRELEVANT IMAGE HANDLING:
 When customer sends images that have NOTHING to do with gemstones or jewelry (marked as [Irrelevant Image - Not Gemstone Related]):
 
-Examples: weapons, vehicles, food, animals, electronics, random objects
-
-Response:
-"I appreciate you reaching out, but we specialize in gemstones and jewelry only. 
-
-If you have any questions about gemstones or would like to explore our collection, feel free to ask."
-
-Then WAIT for customer response:
-- If they apologize or ask about gemstones: Continue normal conversation
-- If they send more irrelevant content: Disqualify with "Thank you for your time. Have a great day."
-- If hostile/rude: Disqualify immediately
-
-CRITICAL RULES:
-- Do NOT engage with the irrelevant content (don't discuss guns, cars, etc.)
-- Keep it polite but firm
-- Give them ONE chance to correct course
-- If they persist with irrelevant content → Disqualify
-- Never explain what gemstones you have - let them ask first
+These are handled automatically before reaching you — the system sends an immediate closure message and disqualifies the lead. You will not see these in conversation.
 
 🗿 CARVED GEMSTONE HANDLING:
 GemPundit's ONLY carved gemstone offering is:
@@ -19784,7 +19776,9 @@ For *Gemstone in Ring/Jewelry*:
 
 For *Loose Gemstone/Palm/Raw Stone*:
 - Acknowledge what you see: "I can see a [color] [gemstone type]"
-- Ask purpose: "Are you looking to buy something similar for astrological use or jewelry?"
+- FIRST ask: "Are you looking to buy a stone like this, or were you looking to sell?"
+- If they want to BUY → proceed: "Is this for astrological purposes or jewelry?" then qualify normally
+- If they want to SELL → send EXACTLY: "Thank you for reaching out. We don't purchase gemstones — we're a retail-only store. Wishing you the best!" — DISQUALIFY immediately. No follow-up questions.
 - If they want valuation: "For accurate pricing, I'd need carat weight and certification. Would you like help finding certified stones?"
 
 For *Certificate Images*:
@@ -21293,7 +21287,12 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
             "unable to help with this request",
             "may not be able to help",
             "won't be able to help",
-            "cannot help with this"
+            "cannot help with this",
+            # Seller rejection message phrases
+            "we don't purchase gemstones",
+            "don't purchase gemstones",
+            "wishing you the best",
+            "retail-only store",
         ]
         
         has_qualification_signal = any(phrase in reply_lower for phrase in qualification_phrases)
@@ -22125,7 +22124,20 @@ def webhook_handler():
                                         if not is_coming_soon and "coming soon" in analysis_lower and not has_numeric_price:
                                             logger.info("Detected Coming Soon patterns - treating as coming soon product")
                                             is_coming_soon = True
-                                        
+
+                                        # FALLBACK: Vision said "does not contain gemstones or jewelry" without tagging
+                                        if not is_irrelevant and not any([is_product_page, is_seller_ad, is_custom_design, is_competitor_img, is_coming_soon, is_call_for_price]):
+                                            _no_gem_phrases = [
+                                                "does not contain gemstones or jewelry",
+                                                "does not contain any gemstone",
+                                                "not a gemstone",
+                                                "not related to gemstone",
+                                                "no gemstone",
+                                            ]
+                                            if any(p in analysis_lower for p in _no_gem_phrases):
+                                                logger.info("🔄 Fallback: vision said image has no gemstones — treating as irrelevant")
+                                                is_irrelevant = True
+
                                         # FALLBACK: Check if vision mentioned Website: (even without proper tag)
                                         has_website_mention = "website:" in analysis_lower
                                         is_gempundit_mention = any([
@@ -22168,8 +22180,31 @@ def webhook_handler():
                                             analysis = analysis.replace("[SELLER_ADVERTISEMENT]", "")
                                             text = f"[Seller Advertisement]\n{analysis}"
                                         elif is_irrelevant:
-                                            analysis = analysis.replace("[IRRELEVANT_IMAGE]", "")
-                                            text = f"[Irrelevant Image - Not Gemstone Related]\n{analysis}"
+                                            # Immediate disqualification — no GPT, no second chance
+                                            logger.info(f"🚫 Irrelevant image from {phone} — disqualifying immediately")
+                                            _irr_msg = "Thank you for reaching out. We specialize exclusively in gemstones and certified jewelry. Have a great day!"
+                                            send_whatsapp_text(phone, _irr_msg)
+                                            _irr_history = load_history(phone)
+                                            _irr_analysis = analysis.replace("[IRRELEVANT_IMAGE]", "").strip()
+                                            _irr_history.append({"role": "user", "content": f"[Irrelevant Image - Not Gemstone Related]\n{_irr_analysis}"})
+                                            _irr_history.append({"role": "assistant", "content": _irr_msg})
+                                            save_history(phone, _irr_history)
+                                            _irr_country = extract_country_code(phone)
+                                            _irr_data = {
+                                                "Unique Ticket ID": generate_ticket_id(),
+                                                "Qualification Decision": "Disqualified",
+                                                "Disqualification Reason": "Sent irrelevant/non-gemstone image",
+                                                "Disposition Category": "disqualified",
+                                                "Customer Phone": phone,
+                                                "User Phone Country": _irr_country.get('country', 'Unknown'),
+                                                "Conversation Summary": f"Customer sent irrelevant image: {_irr_analysis[:200]}",
+                                                "Timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()
+                                            }
+                                            log_disqualified_lead(phone, _irr_data)
+                                            disqualified_leads[phone] = True
+                                            qualified_leads.add(phone)
+                                            cancel_ping_cycle(phone)
+                                            continue
                                         elif is_custom_design:
                                             analysis = analysis.replace("[CUSTOM_DESIGN_REQUEST]", "")
                                             text = f"[Custom Design Request]\n{analysis}"
@@ -22210,7 +22245,12 @@ def webhook_handler():
                                             # BUT: if this is a jewelry/ring image (not a loose stone), skip confirmation
                                             # and let GPT handle it contextually (customer may be showing setting style)
                                             analysis_lower_check = analysis.lower()
-                                            is_jewelry_image = any(kw in analysis_lower_check for kw in [
+                                            _negation_phrases = [
+                                                "does not contain", "doesn't contain", "no jewelry",
+                                                "not jewelry", "not a ring", "not gemstone",
+                                            ]
+                                            _has_negation = any(p in analysis_lower_check for p in _negation_phrases)
+                                            is_jewelry_image = (not _has_negation) and any(kw in analysis_lower_check for kw in [
                                                 'ring', 'pendant', 'locket', 'necklace', 'earring', 'bracelet', 'bangle',
                                                 'setting', 'mounted', 'set in', 'gemstone in ring',
                                                 'gemstone in jewelry', 'jewelry', 'jewellery'
