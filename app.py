@@ -20477,6 +20477,12 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
             logger.info(f"✅ Qualified lead {phone} sent new URL - allowing response (in-memory fast check)")
         else:
             logger.info(f"🚫 Lead {phone} already in qualified_leads (in-memory) - blocking response")
+            try:
+                _ctx = load_history(phone)
+                _ctx.append(_build_history_entry("user", text, timestamp=customer_message_timestamp))
+                save_history(phone, _ctx)
+            except Exception as _e:
+                logger.error(f"Failed to save post-lead message for {phone}: {_e}")
             return
 
     # Check the latest persisted lead (works across restarts/workers).
@@ -20763,6 +20769,12 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
                     # No exceptions — stop responding once lead exists
                     logger.info(f"🚫 Lead {phone} already created ({qualification_decision}) - blocking reply")
                     qualified_leads.add(phone)  # Sync in-memory
+                    try:
+                        _ctx = load_history(phone)
+                        _ctx.append(_build_history_entry("user", text, timestamp=customer_message_timestamp))
+                        save_history(phone, _ctx)
+                    except Exception as _e:
+                        logger.error(f"Failed to save post-lead message for {phone}: {_e}")
                     return
     except Exception as e:
         logger.error(f"Error checking lead qualification status: {e}")
@@ -20837,6 +20849,12 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
         # Per policy: only Manual Review leads may re-engage.
         # Disqualified leads are silently blocked — do not respond.
         logger.info(f"🚫 DISQUALIFIED customer {phone} responded — blocking (re-engage only allowed from Manual Review)")
+        try:
+            _ctx = load_history(phone)
+            _ctx.append(_build_history_entry("user", text, timestamp=customer_message_timestamp))
+            save_history(phone, _ctx)
+        except Exception as _e:
+            logger.error(f"Failed to save post-disqualification message for {phone}: {_e}")
         return
     
     if phone not in user_country_codes:
@@ -22180,6 +22198,15 @@ def webhook_handler():
                                             analysis = analysis.replace("[SELLER_ADVERTISEMENT]", "")
                                             text = f"[Seller Advertisement]\n{analysis}"
                                         elif is_irrelevant:
+                                            # If chat is muted (agent takeover), just save to history — do NOT disqualify
+                                            _irr_phone_clean = phone.strip().lstrip('+')
+                                            if _is_muted(_irr_phone_clean):
+                                                logger.info(f"🔇 Irrelevant image in MUTED chat {phone} — saving to history, skipping disqualification")
+                                                _irr_muted_hist = load_history(phone)
+                                                _irr_muted_hist.append(_build_history_entry("user", f"[Irrelevant Image]\n{analysis.replace('[IRRELEVANT_IMAGE]', '').strip()}"))
+                                                save_history(phone, _irr_muted_hist)
+                                                continue
+
                                             # Immediate disqualification — no GPT, no second chance
                                             logger.info(f"🚫 Irrelevant image from {phone} — disqualifying immediately")
                                             _irr_msg = "Thank you for reaching out. We specialize exclusively in gemstones and certified jewelry. Have a great day!"
