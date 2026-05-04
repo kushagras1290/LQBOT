@@ -3695,14 +3695,14 @@ def build_navratna_jewellery_catalog_block() -> str:
 
 # Gold rates per 10 grams (as of May 1, 2026) - FOR GEMSTONE JEWELRY
 GOLD_RATES_PER_10G = {
-    "14K": 92782,
-    "18K": 118087,
-    "22K": 142624,
-    "24K": 153360
+    "14K": 92698,
+    "18K": 117979,
+    "22K": 142494,
+    "24K": 153220
 }
 
-# Platinum rate per 10 grams (as of May 1, 2026) - FOR GEMSTONE JEWELRY
-PLATINUM_RATE_PER_10G = 72260
+# Platinum rate per 10 grams (as of May 4, 2026) - FOR GEMSTONE JEWELRY
+PLATINUM_RATE_PER_10G = 71050
 
 # Silver & Panchdhatu fixed price ranges by jewelry type - FOR GEMSTONE JEWELRY
 SILVER_PANCHDHATU_PRICES = {
@@ -6868,14 +6868,14 @@ Which gemstone are you interested in setting?"
 
 **GEMSTONE JEWELRY RATES (as of May 1, 2026):**
 
-**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY (as of May 1, 2026):**
-- 14K Gold: ₹92,782
-- 18K Gold: ₹1,18,087
-- 22K Gold: ₹1,42,624
-- 24K Gold: ₹1,53,360
+**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY (as of May 4, 2026):**
+- 14K Gold: ₹92,698
+- 18K Gold: ₹1,17,979
+- 22K Gold: ₹1,42,494
+- 24K Gold: ₹1,53,220
 
 **PLATINUM RATE (per 10 grams):**
-- Platinum: ₹72,260
+- Platinum: ₹71,050
 
 **SILVER & PANCHDHATU PRICE RANGES:**
 - Rings: ₹1,800 - ₹3,500
@@ -6898,10 +6898,10 @@ REMEMBER: We only sell gemstone jewelry. If they ask for plain metal, redirect t
 **Example - Gold Jewelry:**
 User: "How much for a 22K gold ring?"
 Bot: "Our current gold pricing for gemstone jewelry:
-- 14K Gold: ₹92,782 per 10g
-- 18K Gold: ₹1,18,087 per 10g
-- 22K Gold: ₹1,42,624 per 10g
-- 24K Gold: ₹1,53,360 per 10g
+- 14K Gold: ₹92,698 per 10g
+- 18K Gold: ₹1,17,979 per 10g
+- 22K Gold: ₹1,42,494 per 10g
+- 24K Gold: ₹1,53,220 per 10g
 
 Final making and other costing can only be shared by our sales agent.
 
@@ -6909,7 +6909,7 @@ Which gemstone are you looking to set in the ring?"
 
 **Example - Platinum Jewelry:**
 User: "Platinum ring price?"
-Bot: "Our current platinum rate for gemstone jewelry is ₹72,260 per 10g.
+Bot: "Our current platinum rate for gemstone jewelry is ₹71,050 per 10g.
 
 Final making and other costing can only be shared by our sales agent.
 
@@ -6965,7 +6965,7 @@ Example:
 User: "5 carat Blue Sapphire in a 22K gold ring"
 Bot: "Blue Sapphire ranges from ₹3,000 to ₹5,00,000+ per carat depending on quality.
 
-22K gold is currently ₹1,44,298 per 10g (base rate, doesn't include other charges).
+22K gold is currently ₹1,42,494 per 10g (base rate, doesn't include other charges).
 
 Our expert can provide exact pricing for the complete piece based on the quality you choose and design preferences.
 
@@ -14640,6 +14640,36 @@ def generate_personalized_ping(phone, context, ping_number, is_reengagement=Fals
 
     known_facts_str = " | ".join(known_parts) if known_parts else "Nothing confirmed yet"
 
+    # Qualification state: carat + budget are the two critical fields.
+    # Once both are known the customer is essentially qualified.
+    _fb_fully_qualified = bool(carat_value and budget_value)
+    _fb_nice_to_have = []
+    if not purpose:
+        _fb_nice_to_have.append("use case (astrological or jewelry)")
+    if not customer_name:
+        _fb_nice_to_have.append("their name")
+    _fb_nice_to_have_hint = (
+        "Nice-to-have (ask lightly only if natural, NOT a required ask): "
+        + ", ".join(_fb_nice_to_have)
+        if _fb_nice_to_have else ""
+    )
+
+    # Explicit "never ask about" list — prevents model from re-asking known fields
+    _do_not_ask_fb_parts = []
+    if carat_value:
+        _do_not_ask_fb_parts.append(f"carat weight (customer already said: {carat_value})")
+    if budget_value:
+        _do_not_ask_fb_parts.append(f"budget (customer already said: {budget_value})")
+    if purpose:
+        _do_not_ask_fb_parts.append(f"purpose/use case (already known: {purpose})")
+    if customer_name:
+        _do_not_ask_fb_parts.append(f"their name (already known: {customer_name})")
+    _do_not_ask_fb = (
+        "NEVER ask about: " + "; ".join(_do_not_ask_fb_parts)
+        if _do_not_ask_fb_parts
+        else "Do not ask about anything the customer has already told you."
+    )
+
     try:
         # Build conversation transcript — last 8 messages, smart truncation
         conversation_text = ""
@@ -14686,34 +14716,44 @@ def generate_personalized_ping(phone, context, ping_number, is_reengagement=Fals
             pending_question = next_missing or "when is a good time for the expert call"
 
         if is_reengagement:
-            tone_by_ping = {
-                1: "Warm and specific — pick up the thread directly from the last exchange.",
-                2: "Understanding — they may still be thinking; one gentle question, low pressure.",
-                3: "Helpful nudge — even a rough preference lets you shortlist options for them.",
-                4: "Light touch — no expectation, just signal you're available when they're ready.",
-                5: "Soft close — offer to resume exactly where they left off, no need to start over.",
-            }
-            tone = tone_by_ping.get(ping_number, tone_by_ping[5])
+            if _fb_fully_qualified:
+                _re_tones = {
+                    1: f"They have carat and budget sorted. Invite them naturally to speak with an expert about {gem_ctx} — reference what you already know to make it personal. Casual and easy, no pressure.",
+                    2: f"Give them one concrete, specific reason why a quick call about {gem_ctx} would be worth it — not generic expert talk, something real and relevant to their situation.",
+                    3: f"Come at it from a fresh angle — a new, natural reason to take the next step with {gem_ctx}. Don't reference earlier pings.",
+                    4: f"No ask. One warm sentence. The vibe: you're ready to help with {gem_ctx} whenever they are. Zero pressure, zero expectation.",
+                    5: f"Last message. Warm, zero sales energy. Leave them with a good feeling about {gem_ctx} — door open, no obligation.",
+                }
+            else:
+                _re_tones = {
+                    1: f"Pick up something specific from the conversation — a detail they mentioned, a direction they seemed to lean about {gem_ctx}. Sound like you actually remember this person. Re-open the thread naturally.",
+                    2: f"They might still be thinking it through. Make it easy — one specific question about {gem_ctx} with no wrong answers. The bar should feel very low.",
+                    3: f"Even a rough idea is enough to work with for {gem_ctx}. Make that clear — one easy question that takes almost nothing from them.",
+                    4: f"No ask. One warm sentence. The vibe: you're here for {gem_ctx} whenever they're ready, no rush, no expectation of a reply.",
+                    5: f"Last message. Warm and genuine, zero sales energy. Leave them with a good feeling about {gem_ctx} — door open, no pressure.",
+                }
+            tone = _re_tones.get(ping_number, _re_tones[5])
 
             prompt = (
-                "You are Ananya, a gemstone consultant at GemPundit. "
-                "Write a SHORT re-engagement WhatsApp message (max 40 words).\n\n"
-                "CONVERSATION (most recent at bottom):\n" + conversation_text + "\n"
-                "WHAT WE KNOW: " + known_facts_str + "\n"
-                "ANANYA'S LAST MESSAGE (the question the customer hasn't answered): " + (last_agent_message[:200] or "N/A") + "\n"
-                "CUSTOMER'S LAST REPLY: " + (last_customer_message[:180] or "N/A") + "\n\n"
-                "YOUR TASK: Nudge the customer to reply to Ananya's pending question above. "
-                "Do NOT jump to a different topic or ask a brand new question. "
-                "Rephrase or gently re-ask the same thing.\n\n"
-                "TONE #" + str(ping_number) + ": " + tone + "\n\n"
-                "RULES:\n"
-                "- Natural continuation of THIS specific conversation — not a fresh start\n"
-                "- Reference the specific gemstone " + gem_ctx + " and the context of the last exchange\n"
-                "- Use customer name (" + name_ctx + ") if known; omit if not\n"
-                "- One question only — the pending one\n"
-                "- Sounds like a real person, not a sales script\n"
-                "- Never opens with 'Hi Ananya here from GemPundit'\n"
-                "- No emojis, no fake scarcity, no 'Don't miss out', plain text, max 40 words\n"
+                "You're Ananya, a gemstone consultant at GemPundit. You want to send a quick WhatsApp to a customer who hasn't replied.\n\n"
+                "CONVERSATION:\n" + conversation_text + "\n"
+                "QUALIFICATION STATE: " + ("QUALIFIED — carat and budget are both known. Focus on moving to the expert call." if _fb_fully_qualified else f"Still collecting: {', '.join(missing_fields)}") + "\n"
+                "WHAT YOU KNOW: " + known_facts_str + "\n"
+                + (_fb_nice_to_have_hint + "\n" if _fb_nice_to_have_hint else "")
+                + "YOUR LAST MESSAGE: " + (last_agent_message[:200] or "N/A") + "\n"
+                "THEIR LAST REPLY: " + (last_customer_message[:180] or "N/A") + "\n\n"
+                "HOW TO APPROACH THIS ONE:\n" + tone + "\n\n"
+                "HARD CONSTRAINTS — non-negotiable:\n"
+                "- " + _do_not_ask_fb + "\n"
+                "- NEVER offer discounts, special prices, deals, or promotions of any kind\n"
+                "- Don't repeat: \"" + last_agent_message[:100] + "\"\n\n"
+                "WRITE THE MESSAGE:\n"
+                "- Sounds like a thought you had naturally — not a scheduled reminder\n"
+                "- Under 30 words, plain text only\n"
+                "- Specific to THIS person and their interest — not a copy-paste template\n"
+                "- Use their name (" + name_ctx + ") only if it's already in the conversation\n"
+                "- Never opens with 'Hi Ananya here from GemPundit', 'Just checking in', 'Hope you're well'\n"
+                "- No emojis, no fake urgency, no 'Don't miss out'\n"
                 + language_instruction + "\n\nMessage:"
             )
 
@@ -14754,49 +14794,66 @@ def generate_personalized_ping(phone, context, ping_number, is_reengagement=Fals
                 f"Share a helpful insight about \"{_second_target}\" for {gem_ctx} that makes it easy "
                 f"for the customer to engage. End with one soft, natural question.",
             )
-            _fu_missions = {
-                1: (
-                    "REMIND",
-                    f'Gently re-ask for "{_target}" — the question that went unanswered. '
-                    f"Warm, brief, tied to the conversation."
-                ),
-                2: (
-                    "EDUCATE",
-                    _educate_fb,
-                ),
-                3: (
-                    "PIVOT",
-                    f'Move to a fresh topic: "{_second_target}". Don\'t reference the earlier unanswered '
-                    f"question — new angle, natural tone."
-                ),
-                4: (
-                    "EDUCATE on pivot topic",
-                    _educate_pivot_fb,
-                ),
-                5: (
-                    "CLOSE",
-                    f"Warm final message. Thank them for their interest in {gem_ctx}. "
-                    f"No question — just let them know you're here whenever they're ready, no pressure."
-                ),
-            }
-            _mission_name, _mission_instr = _fu_missions.get(ping_number, _fu_missions[5])
+            if _fb_fully_qualified:
+                _fu_tones = {
+                    1: random.choice([
+                        f"You have carat and budget. Invite them naturally to connect with an expert about {_gem_label} — reference what you already know to make it feel personal, not generic.",
+                        f"Invite them to speak with an expert about {_gem_label} — reference what you know (carat, budget) to make it feel personal. Casual, low-commitment ask.",
+                    ]),
+                    2: random.choice([
+                        f"Give them one concrete reason why a quick call about {_gem_label} is worth it — specific to their situation, not generic 'our experts are great' talk.",
+                        f"Remove any friction from saying yes to a call about {_gem_label} — short, casual, no obligation.",
+                    ]),
+                    3: random.choice([
+                        f"Different angle, same goal — get them toward a call for {_gem_label}. Don't reference earlier messages. A fresh, natural reason to take the next step.",
+                        f"Help them see how simple the next step is for {_gem_label} — a quick call with an expert, no commitment. Make it sound obvious and easy.",
+                    ]),
+                    4: random.choice([
+                        f"The simplest possible ask about {_gem_label} — something that takes one word to reply to.",
+                        f"Light touch — no complexity, just a warm signal that you're ready whenever they are for {_gem_label}.",
+                    ]),
+                    5: f"Final message. Warm, zero sales pressure. Leave them with a good feeling about {_gem_label}. No ask — just a genuine 'here if you need me' note.",
+                }
+            else:
+                _fu_tones = {
+                    1: random.choice([
+                        f'Something they said brought this back to mind. Re-open "{_target}" warmly — feel like you actually remembered, not like you\'re running a script. Brief, tied to the conversation.',
+                        f'The conversation felt like it ended mid-sentence. Pick it up naturally — curious about "{_target}", not pushy about it.',
+                    ]),
+                    2: random.choice([
+                        _educate_fb + " Make it feel like a genuine thought you wanted to share, not a tactic to re-engage.",
+                        f'Make "{_target}" easier to answer — sometimes people go quiet because they\'re not sure what to say. Signal that a rough idea is more than enough for {_gem_label}.',
+                    ]),
+                    3: random.choice([
+                        f'Fresh direction — ask about "{_second_target}" instead. Don\'t mention the earlier topic. Just a new, natural thread as if it\'s the first question.',
+                        f'Different door: "{_second_target}". Come in from a completely different angle with no reference to what came before.',
+                    ]),
+                    4: random.choice([
+                        _educate_pivot_fb + " Make it feel genuine — like a thought you had, not a structured follow-up step.",
+                        f'Something easy and specific about {_gem_label} that takes under 5 seconds to answer. Strip the ask all the way down to its minimum.',
+                    ]),
+                    5: f"Final message. Warm, human, zero sales pressure. Leave them with a good feeling about {_gem_label}. No question — just a genuine 'I'm here when you're ready.' Sound like a real person wrapping up, not a bot completing a sequence.",
+                }
+            _mission_desc = _fu_tones.get(ping_number, _fu_tones[5])
 
             prompt = (
-                "You are Ananya, a gemstone consultant at GemPundit. "
-                "Write a SHORT follow-up WhatsApp message (max 35 words).\n\n"
-                "CONVERSATION (most recent at bottom):\n" + conversation_text + "\n"
-                "WHAT WE ALREADY KNOW: " + known_facts_str + "\n"
-                "WHAT WE STILL NEED: " + (", ".join(missing_fields) if missing_fields else "all details — ask about expert call") + "\n"
-                "CUSTOMER'S LAST REPLY: " + (last_customer_message[:180] or "N/A") + "\n\n"
-                "MISSION FOR PING #" + str(ping_number) + " — " + _mission_name + ":\n"
-                + _mission_instr + "\n\n"
-                "RULES:\n"
-                "- Directly continues THIS conversation — no re-introduction\n"
-                "- Does NOT mention anything the customer already told us\n"
-                "- Uses name (" + name_ctx + ") only if already known in the chat\n"
-                "- Sounds like a real consultant, not a script\n"
-                "- Never opens with 'Just checking in', 'Quick heads up', or 'Hi Ananya here'\n"
-                "- No emojis, no fake urgency, plain text, max 35 words\n"
+                "You're Ananya, a gemstone consultant at GemPundit. You want to send a quick WhatsApp to a customer who's gone quiet.\n\n"
+                "CONVERSATION:\n" + conversation_text + "\n"
+                "QUALIFICATION STATE: " + ("QUALIFIED — carat and budget both known. Focus on moving to the expert call, not collecting more data." if _fb_fully_qualified else f"Still collecting: {', '.join(missing_fields) if missing_fields else 'all good — move to expert call'}") + "\n"
+                "WHAT YOU ALREADY KNOW: " + known_facts_str + "\n"
+                + (_fb_nice_to_have_hint + "\n" if _fb_nice_to_have_hint else "")
+                + "THEIR LAST MESSAGE: " + (last_customer_message[:180] or "N/A") + "\n\n"
+                "HOW TO APPROACH THIS ONE:\n" + _mission_desc + "\n\n"
+                "HARD CONSTRAINTS — non-negotiable:\n"
+                "- " + _do_not_ask_fb + "\n"
+                "- NEVER offer discounts, special prices, deals, or promotions of any kind\n\n"
+                "WRITE THE MESSAGE:\n"
+                "- Feels like a thought between conversations, not a scheduled reminder\n"
+                "- Under 30 words, plain text only\n"
+                "- Specific to THIS conversation — not a generic follow-up template\n"
+                "- Use name (" + name_ctx + ") only if it's already in the conversation\n"
+                "- Never says 'Just checking in', 'Quick heads up', 'Hope you're doing well', or re-introduces yourself\n"
+                "- No emojis, no fake urgency, no 'Don't miss out'\n"
                 + language_instruction + "\n\nMessage:"
             )
 
@@ -14806,14 +14863,16 @@ def generate_personalized_ping(phone, context, ping_number, is_reengagement=Fals
                 {
                     "role": "system",
                     "content": (
-                        "You are Ananya, a warm professional gemstone consultant at GemPundit. "
-                        "Write concise WhatsApp follow-up messages. "
-                        "No bullet points. No emojis. No fake scarcity. Plain conversational text only."
+                        "You are Ananya, a gemstone consultant at GemPundit. "
+                        "You write WhatsApp messages the way a real person does — short, warm, specific to the conversation. "
+                        "Never generic, never bot-like. No bullet points. No emojis. No fake scarcity. "
+                        "No 'just checking in'. No re-introductions. Plain text only. "
+                        "Sound like someone who genuinely remembers this customer, not a customer service template."
                     ),
                 },
                 {"role": "user", "content": prompt},
             ],
-            temperature=0.85,
+            temperature=0.9,
         )
 
         output_text = response.choices[0].message.content if response.choices else ""
@@ -14924,11 +14983,11 @@ def generate_personalized_ping(phone, context, ping_number, is_reengagement=Fals
                 ]
             else:  # English
                 fallbacks = [
-                    name_prefix + "just checking — still thinking about " + gem + "? Happy to help whenever you're ready.",
-                    "Still interested in " + gem + "? We can pick up where we left off whenever it suits you.",
-                    "No rush at all — whenever you're ready to revisit " + gem + ", I'm here.",
-                    "Wanted to let you know I'm available for " + gem + " questions whenever you'd like.",
-                    "The " + gem + " conversation is still open whenever you'd like to continue.",
+                    (name_prefix + "still thinking about " + gem + "? Happy to pick up wherever you left off.").strip(),
+                    "Had a thought about your " + gem + " — there's no rush, but happy to help whenever you're ready.",
+                    "Whenever you want to get back to " + gem + ", just say the word. No pressure.",
+                    "Still here for your " + gem + " question whenever it suits you.",
+                    "The " + gem + " conversation is right here if you want to continue — no need to start over.",
                 ]
             return fallbacks[min(ping_number - 1, 4)]
 
@@ -14984,9 +15043,9 @@ def generate_personalized_ping(phone, context, ping_number, is_reengagement=Fals
                 }
             else:  # English
                 fallbacks = {
-                    1: "Hi" + name_part + "! Could you let me know " + ask_for + "?",
-                    2: "No worries if you're still deciding. Even a rough idea of " + ask_for + " would help me shortlist the right " + gem + ".",
-                    3: "Whenever you're ready, just reply and we'll continue with " + gem + ".",
+                    1: ("Wanted to ask" + name_part + " — " + ask_for + "?").strip(),
+                    2: "No need for a final answer — even a rough sense of " + ask_for + " is enough to point you toward the right " + gem + ".",
+                    3: "Whenever you're ready to continue with " + gem + ", I'm here.",
                 }
             return fallbacks.get(ping_number, fallbacks[3])
 
@@ -15117,6 +15176,38 @@ def generate_ping_via_main_model(
         # Second missing field — used for the PIVOT ping
         _second_ask = _missing_fields[1] if len(_missing_fields) > 1 else _next_ask
 
+        # Qualification state: carat + budget are the two critical fields.
+        # Once both are known the customer is essentially qualified — pings should
+        # push toward the expert call, not keep collecting data.
+        _fully_qualified = bool(_carat and _budget)
+        _nice_to_have = []
+        if not _purpose:
+            _nice_to_have.append("use case (astrological or jewelry)")
+        if not _name:
+            _nice_to_have.append("their name")
+        _nice_to_have_hint = (
+            "Nice-to-have context (only if it arises naturally — NOT a required ask): "
+            + ", ".join(_nice_to_have)
+            if _nice_to_have else ""
+        )
+
+        # Explicit "do not ask about" list built from confirmed known fields.
+        # This prevents the model from re-asking about things the customer already told us.
+        _do_not_ask_parts = []
+        if _carat:
+            _do_not_ask_parts.append(f"carat weight (customer already said: {_carat})")
+        if _budget:
+            _do_not_ask_parts.append(f"budget (customer already said: {_budget})")
+        if _purpose:
+            _do_not_ask_parts.append(f"purpose/use case (already known: {_purpose})")
+        if _name:
+            _do_not_ask_parts.append(f"their name (already known: {_name})")
+        _do_not_ask_str = (
+            "NEVER ask about: " + "; ".join(_do_not_ask_parts)
+            if _do_not_ask_parts
+            else ""
+        )
+
         # Topic-aware EDUCATE content — each field gets a specific, helpful insight
         _educate_content = {
             "preferred carat weight": (
@@ -15145,104 +15236,285 @@ def generate_ping_via_main_model(
         )
 
         if is_reengagement:
-            # Re-engagement missions: customer was already disqualified, this is a comeback attempt.
-            # Each ping has a distinct purpose so they never feel like copy-paste.
-            _re_missions = {
-                1: (
-                    "RECONNECT",
-                    f'Pick up the thread naturally. Mention {_gem} and gently ask for "{_next_ask}". '
-                    f"Reference something specific from the conversation — not a blank re-start."
-                ),
-                2: (
-                    "EDUCATE",
-                    _educate_instr,
-                ),
-                3: (
-                    "PIVOT",
-                    f'Move to a fresh angle — ask about "{_second_ask}" instead. '
-                    f"Don't reference what was asked in earlier pings. New topic, natural tone."
-                ),
-                4: (
-                    "LIGHT TOUCH",
-                    f"Just signal you're available — no question, no pressure. "
-                    f"One warm sentence letting them know you're here whenever they're ready."
-                ),
-                5: (
-                    "SOFT CLOSE",
-                    f"Warm final message. Thank them for their interest in {_gem}. "
-                    f"No ask, no pressure. Leave the door open — they can come back anytime."
-                ),
-            }
-            _mission_name, _mission_instr = _re_missions.get(ping_num, _re_missions[5])
+            # Re-engagement variants — two options per slot, randomly chosen.
+            # When the customer is fully qualified (carat + budget known), all pings
+            # pivot to getting them on the expert call instead of collecting more data.
+            if _fully_qualified:
+                _re_variants = {
+                    1: random.choice([
+                        (
+                            "pick up and move forward",
+                            f"You have everything you need for {_gem}. Invite them naturally to speak with an expert — casual, easy, no pressure. Reference what you already know so it feels personal.",
+                        ),
+                        (
+                            "invite to the call",
+                            f"Invite them to speak with an expert about {_gem} — reference what you know (carat, budget) so it feels personal, not a cold ask. One easy, low-commitment question.",
+                        ),
+                    ]),
+                    2: random.choice([
+                        (
+                            "the value of the call",
+                            f"Give them a specific, concrete reason why a quick call is worth it for {_gem} — not generic 'our experts are great' fluff, something real about what the call helps with.",
+                        ),
+                        (
+                            "make the call easy",
+                            f"Remove any friction from saying yes to a call about {_gem}. Emphasise it's short, casual, no obligation — just a quick conversation.",
+                        ),
+                    ]),
+                    3: random.choice([
+                        (
+                            "a fresh nudge toward the call",
+                            f"Different angle, same goal — connect them with an expert for {_gem}. Don't reference earlier pings. Just a natural new reason to take the next step.",
+                        ),
+                        (
+                            "the simple next step",
+                            f"Help them see how easy the next step is for {_gem} — a quick call with an expert, no commitment. Make it sound obvious.",
+                        ),
+                    ]),
+                    4: random.choice([
+                        (
+                            "quiet signal, door open",
+                            f"No ask. One warm sentence. The vibe: whenever they're ready to move forward with {_gem}, you're here. Zero pressure.",
+                        ),
+                        (
+                            "a thought with no strings",
+                            f"Brief and warm — a genuine thought about {_gem} with no expectation of a reply. Leave them with a good feeling.",
+                        ),
+                    ]),
+                    5: random.choice([
+                        (
+                            "a graceful close",
+                            f"Final message. Warm, zero sales pressure. Leave them with a good feeling about {_gem}. No ask — just let them know the door is open whenever they want to take the next step.",
+                        ),
+                        (
+                            "the door left open",
+                            f"Short, warm, nothing more. A good impression and an open invitation for {_gem} whenever they're ready.",
+                        ),
+                    ]),
+                }
+            else:
+                _re_variants = {
+                    1: random.choice([
+                        (
+                            "pick up the specific thread",
+                            f'Reference something real and specific from the last conversation — a detail they mentioned, a direction they were leaning, a question they had about {_gem}. Sound like you actually remember this person. Bring "{_next_ask}" back naturally, not as a reminder but as a continuation.',
+                        ),
+                        (
+                            "act like no time passed",
+                            f'Pick up the thread on {_gem} as if it\'s just been a bit of time. Warm, no drama about the silence. Bring "{_next_ask}" up naturally — feels like a continuation, not a follow-up ping.',
+                        ),
+                    ]),
+                    2: random.choice([
+                        (
+                            "share a genuinely useful insight",
+                            _educate_instr + " Make it feel like a thought you wanted to share because it's genuinely useful — not as a re-engagement tactic.",
+                        ),
+                        (
+                            "add something worth knowing",
+                            f'A piece of context about {_gem} that makes the decision a little clearer. The vibe: you just thought of something worth adding. Let "{_next_ask}" come up naturally from it.',
+                        ),
+                    ]),
+                    3: random.choice([
+                        (
+                            "come in through a different door",
+                            f'Forget the previous thread. Ask about "{_second_ask}" instead — completely different angle. New topic, natural tone, no mention of the earlier silence.',
+                        ),
+                        (
+                            "start fresh from a new angle",
+                            f'Different entry point: "{_second_ask}" instead of where you left off. Treat it as if it\'s the first question you\'re asking.',
+                        ),
+                    ]),
+                    4: random.choice([
+                        (
+                            "quiet signal, no ask",
+                            f"No question, no expectation of a reply. One genuinely warm sentence that says you're still available for {_gem} whenever they're ready. Zero pressure.",
+                        ),
+                        (
+                            "a thought with no strings attached",
+                            f"Something brief and warm about {_gem} — the vibe is 'I thought of this, no reply needed.' Leave them with a good feeling.",
+                        ),
+                    ]),
+                    5: random.choice([
+                        (
+                            "a graceful closing note",
+                            f"Final message. Leave them with a warm feeling about {_gem}. No ask, no pressure — just let them know the door is open whenever they want to come back.",
+                        ),
+                        (
+                            "the door left open",
+                            f"Short, warm, zero sales energy. A good impression and an open invitation for {_gem} whenever they're ready — nothing more.",
+                        ),
+                    ]),
+                }
+            _mission_name, _mission_instr = _re_variants.get(ping_num, _re_variants[5])
             ping_addendum = f"""
 
-⚡ PING MODE — THIS OVERRIDES ALL OTHER OUTPUT RULES FOR THIS RESPONSE ONLY:
-The customer has not replied. Write a re-engagement WhatsApp message (max 15 words).
+IMPORTANT — OVERRIDE ALL OTHER OUTPUT RULES FOR THIS RESPONSE:
 
-WHAT WE ALREADY KNOW: {_known_str}
-WHAT WE STILL NEED: {_missing_str}
+You're Ananya, a real person. A customer you were helping with {_gem} has gone quiet.
+You just had a natural thought about them and want to send a short WhatsApp.
 
-MISSION FOR PING #{ping_num} — {_mission_name}:
+Qualification state: {"CUSTOMER IS QUALIFIED — carat and budget are both known. Focus on moving to the expert call, not collecting more data." if _fully_qualified else f"Still collecting: {_missing_str}"}
+What you already know: {_known_str}
+{_nice_to_have_hint}
+
+Your angle for this message — {_mission_name}:
 {_mission_instr}
 
-RULES:
-- FORBIDDEN: Do NOT repeat or paraphrase your last message: "{last_bot_msg}"
-- Do NOT mention anything the customer already told us.
-- Do NOT re-introduce yourself. No emojis, no fake urgency. Plain text only.
-- Output ONLY the message. Absolutely no JSON. No qualification decision.
+Hard constraints — non-negotiable:
+{_do_not_ask_str if _do_not_ask_str else "Do not ask about anything already covered in the conversation."}
+- NEVER offer discounts, special prices, deals, or promotions of any kind.
+- Does not repeat or rephrase your last message: "{last_bot_msg}"
+
+How it should read:
+- Feels like something you fired off between other tasks, not a scheduled reminder
+- Under 20 words — shorter is more human
+- Specific to this person and conversation, not a copy-paste template
+- Never opens with "Hi, Ananya here from GemPundit", "Just checking in", or "Hope you're doing well"
+- Plain text only. No emojis. No JSON. No fake urgency.
+- Output ONLY the message text.
 """
         else:
-            # Follow-up missions: customer went quiet mid-qualification.
-            # Ping 1 = remind, Ping 2 = educate on first topic, Ping 3 = pivot to next topic,
-            # Ping 4 = educate on pivot topic, Ping 5 = graceful close.
+            # Follow-up: customer went quiet mid-qualification.
+            # Two angle variants per slot — randomly chosen for freshness.
+            # When fully qualified, all missions pivot to the expert call.
             _educate_pivot_instr = _educate_content.get(
                 _second_ask,
                 f"Share a helpful insight about \"{_second_ask}\" for {_gem} that makes it easy "
                 f"for the customer to engage. End with one soft, natural question.",
             )
-            _fu_missions = {
-                1: (
-                    "REMIND",
-                    f'Gently re-ask for "{_next_ask}" — the question that went unanswered. '
-                    f"Keep it warm, tied to the specific conversation, and very brief."
-                ),
-                2: (
-                    "EDUCATE",
-                    _educate_instr,
-                ),
-                3: (
-                    "PIVOT",
-                    f'Move the conversation to a fresh topic: "{_second_ask}". '
-                    f"Don't reference the earlier unanswered question — start a new angle naturally."
-                ),
-                4: (
-                    "EDUCATE on pivot topic",
-                    _educate_pivot_instr,
-                ),
-                5: (
-                    "CLOSE",
-                    f"This is the final message. Warmly thank them for their interest in {_gem}. "
-                    f"No question — just let them know you're here whenever they're ready, no pressure. "
-                    f"Graceful, human, zero sales pressure."
-                ),
-            }
-            _mission_name, _mission_instr = _fu_missions.get(ping_num, _fu_missions[5])
+            if _fully_qualified:
+                _fu_variants = {
+                    1: random.choice([
+                        (
+                            "move forward naturally",
+                            f"You have what you need. Invite them naturally to connect with an expert about {_gem} — reference what you already know to make it feel personal, not generic.",
+                        ),
+                        (
+                            "invite to the call",
+                            f"Invite them to speak with an expert about {_gem} — reference what you already know (carat, budget) so it feels personal, not generic. One easy ask.",
+                        ),
+                    ]),
+                    2: random.choice([
+                        (
+                            "make the call easy",
+                            f"Remove any friction from saying yes to a call about {_gem}. Make it feel short, casual, and worth it — not a sales pitch.",
+                        ),
+                        (
+                            "a concrete reason to connect",
+                            f"Give them one specific, real reason why a quick conversation about {_gem} would actually help them — not generic 'our experts are great' fluff.",
+                        ),
+                    ]),
+                    3: random.choice([
+                        (
+                            "a fresh push toward the call",
+                            f"Different angle, same goal — get them on a call for {_gem}. Don't reference earlier messages. A new, natural reason to take the next step.",
+                        ),
+                        (
+                            "the simple next step",
+                            f"Help them see how easy the next step is for {_gem} — a quick call with an expert, no commitment. Make it sound obvious.",
+                        ),
+                    ]),
+                    4: random.choice([
+                        (
+                            "the easy yes",
+                            f"The simplest possible ask — something about {_gem} that takes one word to answer. Strip it all the way down.",
+                        ),
+                        (
+                            "quiet nudge",
+                            f"Light touch — no complexity, just a warm signal that you're ready to help with {_gem} whenever they are.",
+                        ),
+                    ]),
+                    5: random.choice([
+                        (
+                            "the open door",
+                            f"No question, no pressure. A warm, human note that the conversation about {_gem} is still here. Sound like a real person wrapping up.",
+                        ),
+                        (
+                            "a graceful close",
+                            f"Last message. Warm, zero sales energy. Leave them with a good feeling about {_gem}. No ask. Just a genuine 'here if you need me' vibe.",
+                        ),
+                    ]),
+                }
+            else:
+                _fu_variants = {
+                    1: random.choice([
+                        (
+                            "the callback",
+                            f'Something specific from what they said brings you back to the unanswered question. Reference the detail — feel like you actually remembered, not like you\'re running a reminder. Gently bring "{_next_ask}" back.',
+                        ),
+                        (
+                            "the natural pickup",
+                            f'The conversation felt like it ended mid-thought. Re-open it warmly — curious, genuinely interested in the answer about "{_next_ask}". Not a reminder. A continuation.',
+                        ),
+                    ]),
+                    2: random.choice([
+                        (
+                            "a useful thing you know",
+                            _educate_instr + " Make it feel like a genuine thought you wanted to share — not a tactic to re-engage.",
+                        ),
+                        (
+                            "make the question easier",
+                            f'Sometimes people go quiet because they\'re not sure what to say. Make it easier — signal that even a rough idea is more than enough to work with for {_gem}. Lower the bar for "{_next_ask}".',
+                        ),
+                    ]),
+                    3: random.choice([
+                        (
+                            "the side door",
+                            f'Fresh direction — ask about "{_second_ask}" instead. No acknowledgment of the gap, no mention of the previous ask. Just a new, natural thread.',
+                        ),
+                        (
+                            "a completely different question",
+                            f'Sidestep what you were asking. Come in through "{_second_ask}" as if it\'s the very first question — a fresh start from a different angle on {_gem}.',
+                        ),
+                    ]),
+                    4: random.choice([
+                        (
+                            "the easy yes",
+                            f"Something so small and specific about {_gem} that replying takes less effort than ignoring it. Strip the ask all the way down to its minimum.",
+                        ),
+                        (
+                            "a useful thought on the new angle",
+                            _educate_pivot_instr + " Feel like a genuine thought, not a structured follow-up step.",
+                        ),
+                    ]),
+                    5: random.choice([
+                        (
+                            "the open door",
+                            f"No question, no pressure. A warm, human note that the conversation about {_gem} is still here whenever they want it. Sound like a real person wrapping up, not a bot completing a sequence.",
+                        ),
+                        (
+                            "a graceful close",
+                            f"Last message. Warm, human, zero sales energy. Leave them with a good feeling about {_gem}. No ask. Just a genuine 'here if you need me' vibe.",
+                        ),
+                    ]),
+                }
+            _mission_name, _mission_instr = _fu_variants.get(ping_num, _fu_variants[5])
             ping_addendum = f"""
 
-⚡ PING MODE — THIS OVERRIDES ALL OTHER OUTPUT RULES FOR THIS RESPONSE ONLY:
-The customer went silent. Write a WhatsApp message (max 15 words).
+IMPORTANT — OVERRIDE ALL OTHER OUTPUT RULES FOR THIS RESPONSE:
 
-WHAT WE ALREADY KNOW: {_known_str}
-WHAT WE STILL NEED: {_missing_str}
+You're Ananya, a real person. A customer you were talking to about {_gem} has gone quiet.
+You just had a natural thought and want to send them a quick WhatsApp.
 
-MISSION FOR PING #{ping_num} — {_mission_name}:
+Qualification state: {"CUSTOMER IS QUALIFIED — carat and budget are both known. Focus on moving to the expert call, not collecting more data." if _fully_qualified else f"Still collecting: {_missing_str}"}
+What you already know: {_known_str}
+{_nice_to_have_hint}
+
+Your angle for this message — {_mission_name}:
 {_mission_instr}
 
-RULES:
-- FORBIDDEN: Do NOT repeat or paraphrase your last message: "{last_bot_msg}"
-- Do NOT mention anything the customer already told us.
-- No emojis, no fake urgency. Plain text only.
-- Output ONLY the message. Absolutely no JSON. No qualification decision.
+Hard constraints — non-negotiable:
+{_do_not_ask_str if _do_not_ask_str else "Do not ask about anything already covered in the conversation."}
+- NEVER offer discounts, special prices, deals, or promotions of any kind.
+- Does not repeat or rephrase: "{last_bot_msg}"
+
+How it should read:
+- Feels like a thought between other conversations, not a scheduled follow-up
+- Under 20 words — short, human, unhurried
+- Specific to this person and this conversation
+- Never says "just checking in", "following up on my last message", or re-introduces yourself
+- Plain text only. No emojis. No JSON. No fake urgency.
+- Output ONLY the message text.
 """
 
         system_content = SYSTEM_PROMPT + phone_ctx + lang_instr + ping_addendum
@@ -15258,15 +15530,16 @@ RULES:
             if body.strip():
                 messages.append({"role": role, "content": body})
 
-        # Trigger turn — tells the model to generate the ping now
+        # Trigger turn — framed as a human thought, not a system command
         messages.append({
             "role": "user",
-            "content": "[System: Customer has not replied. Generate follow-up message now.]",
+            "content": "[Ananya's thought: I haven't heard back from this customer. Based on everything above, what would I actually send them right now? Just write the message.]",
         })
 
         resp = client.chat.completions.create(
             model=OPENAI_MODEL,
             messages=messages,
+            temperature=0.9,
             timeout=60.0,
         )
         raw = (resp.choices[0].message.content or "").strip() if resp.choices else ""
