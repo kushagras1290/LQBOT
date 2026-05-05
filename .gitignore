@@ -1,15 +1,38 @@
 # Secrets & credentials
 .env
-*.json
+.env.*
+*-credentials.json
+gen-lang-client-*.json
+service_account*.json
+*_service_account.json
 
-# Logs
-logs/
-*.jsonl
+# Runtime state & logs
+ping_state.json
+leads.jsonl
+disqualified_leads.jsonl
 *.log
+logs/
 
 # Python
 __pycache__/
-*.pyc
+*.py[cod]
 *.pyo
+*.pyd
 .venv/
 venv/
+env/
+*.egg-info/
+dist/
+build/
+
+# Gunicorn / process
+*.pid
+*.sock
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo

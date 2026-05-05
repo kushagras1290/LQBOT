@@ -3693,16 +3693,206 @@ def build_navratna_jewellery_catalog_block() -> str:
 # We DO NOT sell plain metal bullion - only gemstone jewelry settings
 # ============================================================================
 
-# Gold rates per 10 grams (as of May 1, 2026) - FOR GEMSTONE JEWELRY
-GOLD_RATES_PER_10G = {
+# ── Gold / Platinum live-rate fetcher ────────────────────────────────────────
+# Rates are scraped from https://www.gempundit.com/gold-rate on first use and
+# cached for GOLD_RATE_CACHE_TTL_SECONDS (default 6 h). Hardcoded values below
+# are used ONLY when the live fetch fails, so manual updates are a last resort.
+
+_GOLD_RATE_URL = "https://www.gempundit.com/gold-rate"
+_GOLD_RATE_CACHE_TTL = int(os.getenv("GOLD_RATE_CACHE_TTL_SECONDS", str(6 * 3600)))
+
+_GOLD_RATE_FALLBACK: dict[str, int] = {
     "14K": 92698,
     "18K": 117979,
     "22K": 142494,
-    "24K": 153220
+    "24K": 153220,
 }
+_PLATINUM_RATE_FALLBACK: int = 71050
 
-# Platinum rate per 10 grams (as of May 4, 2026) - FOR GEMSTONE JEWELRY
-PLATINUM_RATE_PER_10G = 71050
+_metal_rate_cache: dict = {}
+_metal_rate_lock = threading.Lock()
+
+
+def _parse_inr_int(text: str) -> int | None:
+    """Strip currency symbols / commas and return an integer, or None."""
+    cleaned = re.sub(r"[₹,\s]", "", text or "")
+    try:
+        return int(float(cleaned))
+    except (ValueError, TypeError):
+        return None
+
+
+def _scrape_gold_platinum_rates() -> tuple[dict[str, int], int | None]:
+    """
+    Fetch https://www.gempundit.com/gold-rate and return (gold_dict, platinum).
+
+    DOM layout (confirmed from page inspection):
+      Header <ul class="flex">
+        <li>Date</li>
+        <li>14K/10GM</li>  ← index 1
+        <li>18K/10GM</li>  ← index 2
+        <li>22K/10GM</li>  ← index 3
+        <li>24K/10GM</li>  ← index 4
+        <li>Platinum/10GM</li>  ← index 5
+
+      Data  <ul class="goldatareate ">   ← note trailing space in class attr
+        <li>May 4, 2026</li>            ← index 0  (date — skip)
+        <li><span class="price">Rs.92,698</span></li>    ← 14K
+        <li><span class="price">Rs.117,979</span></li>   ← 18K
+        <li><span class="price">Rs.142,494</span></li>   ← 22K
+        <li><span class="price">Rs.153,220</span></li>   ← 24K
+        <li><span class="price">Rs.71,050</span></li>    ← Platinum
+
+    Primary strategy uses this exact structure.
+    Fallback scans <tr> rows / loose text nodes for resilience against redesigns.
+    """
+    try:
+        resp = requests.get(
+            _GOLD_RATE_URL,
+            headers={"User-Agent": "Mozilla/5.0 (compatible; GemPunditBot/1.0)"},
+            timeout=10,
+        )
+        resp.raise_for_status()
+    except Exception as exc:
+        logger.warning(f"[GoldRateFetch] HTTP request failed: {exc}")
+        return {}, None
+
+    soup = BeautifulSoup(resp.text, "html.parser")
+    gold: dict[str, int] = {}
+    platinum: int | None = None
+
+    # ── Primary: <ul class="goldatareate"> positional parsing ────────────────
+    # class attr has a trailing space → find_all matches on partial class name
+    data_ul = soup.find("ul", class_="goldatareate")
+    if data_ul:
+        items = data_ul.find_all("li", recursive=False)
+        # Positions: 0=date, 1=14K, 2=18K, 3=22K, 4=24K, 5=Platinum
+        karat_map = {1: "14K", 2: "18K", 3: "22K", 4: "24K"}
+        for idx, karat in karat_map.items():
+            if idx < len(items):
+                price_span = items[idx].find("span", class_="price")
+                raw = (price_span.get_text(strip=True) if price_span else items[idx].get_text(strip=True))
+                val = _parse_inr_int(raw)
+                if val and 40_000 <= val <= 600_000:
+                    gold[karat] = val
+        if len(items) > 5:
+            price_span = items[5].find("span", class_="price")
+            raw = (price_span.get_text(strip=True) if price_span else items[5].get_text(strip=True))
+            val = _parse_inr_int(raw)
+            if val and 20_000 <= val <= 300_000:
+                platinum = val
+
+    # ── Fallback: <tr>-based scan (resilient to page redesigns) ──────────────
+    if len(gold) < 4:
+        karat_re = re.compile(r"\b(14\s*[Kk]|18\s*[Kk]|22\s*[Kk]|24\s*[Kk])\b")
+        price_re = re.compile(r"\d[\d,]{3,}")
+        for row in soup.find_all("tr"):
+            row_text = row.get_text(" ", strip=True)
+            m = karat_re.search(row_text)
+            if not m:
+                continue
+            karat_label = re.sub(r"\s+", "", m.group(1)).upper()
+            if karat_label in gold:
+                continue
+            for p in price_re.findall(row_text.replace(",", "")):
+                val = _parse_inr_int(p)
+                if val and 40_000 <= val <= 600_000:
+                    gold[karat_label] = val
+                    break
+
+    if not platinum:
+        plat_re = re.compile(r"\bplatinum\b", re.I)
+        price_re = re.compile(r"\d[\d,]{3,}")
+        for tag in soup.find_all(string=plat_re):
+            container = (tag.parent.get_text(" ", strip=True) if tag.parent else "")
+            for p in price_re.findall(container.replace(",", "")):
+                val = _parse_inr_int(p)
+                if val and 20_000 <= val <= 300_000:
+                    platinum = val
+                    break
+            if platinum:
+                break
+
+    logger.info(f"[GoldRateFetch] Parsed gold={gold}, platinum={platinum}")
+    return gold, platinum
+
+
+def _load_metal_rates() -> dict:
+    """
+    Return the cached metal rates, refreshing from the web if the cache is
+    stale or empty.  Always returns a dict with keys:
+      'gold'     → dict[str, int]  (14K/18K/22K/24K → price per 10g INR)
+      'platinum' → int             (price per 10g INR)
+      'source'   → 'live' | 'fallback'
+      'fetched_at' → float (epoch)
+    """
+    with _metal_rate_lock:
+        entry = _metal_rate_cache.get("rates")
+        if entry and (time.time() - entry["fetched_at"] < _GOLD_RATE_CACHE_TTL):
+            return entry
+
+    # Fetch outside the lock to avoid blocking other threads during the HTTP call
+    gold, platinum = _scrape_gold_platinum_rates()
+
+    # Merge with fallback — only replace keys that were successfully scraped
+    final_gold = dict(_GOLD_RATE_FALLBACK)
+    final_gold.update({k: v for k, v in gold.items() if k in _GOLD_RATE_FALLBACK})
+
+    # Use scraped platinum only if it looks credible; else keep fallback
+    final_platinum = platinum if (platinum and 20_000 <= platinum <= 300_000) else _PLATINUM_RATE_FALLBACK
+
+    source = "live" if (len(gold) == 4 and platinum) else ("partial" if (gold or platinum) else "fallback")
+
+    result = {
+        "gold": final_gold,
+        "platinum": final_platinum,
+        "source": source,
+        "fetched_at": time.time(),
+    }
+    with _metal_rate_lock:
+        _metal_rate_cache["rates"] = result
+
+    if source != "live":
+        logger.warning(f"[GoldRateFetch] Using {source} rates — gold={final_gold}, platinum={final_platinum}")
+    return result
+
+
+def get_gold_rates() -> dict[str, int]:
+    """Return current gold rates per 10g (INR), keyed by karat (14K/18K/22K/24K)."""
+    return _load_metal_rates()["gold"]
+
+
+def get_platinum_rate() -> int:
+    """Return current platinum rate per 10g (INR)."""
+    return _load_metal_rates()["platinum"]
+
+
+# Legacy module-level names — resolved lazily on first access via property-like
+# helper so existing call sites (calculate_gold_jewelry_price, build_gold_rate_reply,
+# system-prompt injection) continue to work without any further changes.
+GOLD_RATES_PER_10G: dict[str, int] = _GOLD_RATE_FALLBACK   # overwritten after startup fetch
+PLATINUM_RATE_PER_10G: int = _PLATINUM_RATE_FALLBACK        # overwritten after startup fetch
+
+
+def _refresh_module_level_rate_constants() -> None:
+    """Pull fresh rates into the module-level constants used by legacy call sites."""
+    global GOLD_RATES_PER_10G, PLATINUM_RATE_PER_10G
+    rates = _load_metal_rates()
+    GOLD_RATES_PER_10G = rates["gold"]
+    PLATINUM_RATE_PER_10G = rates["platinum"]
+    logger.info(
+        f"[GoldRateFetch] Module constants refreshed — source={rates['source']}, "
+        f"gold={GOLD_RATES_PER_10G}, platinum={PLATINUM_RATE_PER_10G}"
+    )
+
+
+# Kick off the initial fetch in a background thread so startup is not blocked.
+threading.Thread(target=_refresh_module_level_rate_constants, daemon=True, name="gold-rate-init").start()
+# ─────────────────────────────────────────────────────────────────────────────
+
+# Minimum total budget for product categories that have a high floor regardless
+# of individual gemstone budget (these override the generic ₹3,000/₹5,000 rules).
+LAYERED_PEARL_NECKLACE_MIN_BUDGET = 150000  # ₹1,50,000 — layered/multi-strand pearl necklaces
 
 # Silver & Panchdhatu fixed price ranges by jewelry type - FOR GEMSTONE JEWELRY
 SILVER_PANCHDHATU_PRICES = {
@@ -3714,36 +3904,17 @@ SILVER_PANCHDHATU_PRICES = {
     "earrings": {"min": 2000, "max": 3500},
 }
 
-def calculate_gold_jewelry_price(karat, weight_grams):
-    """
-    Calculate gold jewelry price based on karat and weight
-    
-    Args:
-        karat: "14K", "18K", "22K", or "24K"
-        weight_grams: Weight in grams (float)
-    
-    Returns:
-        Price in INR (float)
-    """
-    if karat not in GOLD_RATES_PER_10G:
+def calculate_gold_jewelry_price(karat: str, weight_grams: float) -> float | None:
+    """Return gold jewelry price in INR using live-fetched rates."""
+    rates = get_gold_rates()
+    if karat not in rates:
         return None
-    
-    rate_per_10g = GOLD_RATES_PER_10G[karat]
-    rate_per_gram = rate_per_10g / 10
-    return rate_per_gram * weight_grams
+    return (rates[karat] / 10) * weight_grams
 
-def calculate_platinum_jewelry_price(weight_grams):
-    """
-    Calculate platinum jewelry price based on weight
-    
-    Args:
-        weight_grams: Weight in grams (float)
-    
-    Returns:
-        Price in INR (float)
-    """
-    rate_per_gram = PLATINUM_RATE_PER_10G / 10
-    return rate_per_gram * weight_grams
+
+def calculate_platinum_jewelry_price(weight_grams: float) -> float:
+    """Return platinum jewelry price in INR using live-fetched rates."""
+    return (get_platinum_rate() / 10) * weight_grams
 
 def get_silver_panchdhatu_price_range(jewelry_type):
     """
@@ -3759,27 +3930,83 @@ def get_silver_panchdhatu_price_range(jewelry_type):
     return SILVER_PANCHDHATU_PRICES.get(jewelry_type_lower, {"min": 1500, "max": 5000})
 
 
-def build_gold_rate_reply() -> str:
-    """Return the approved customer-facing reply for gold-rate questions."""
+_KARAT_PATTERN = re.compile(r"\b(14\s*[Kk]|18\s*[Kk]|22\s*[Kk]|24\s*[Kk])\b")
+
+
+def _extract_karat_from_text(text: str) -> str | None:
+    """Return normalised karat label (e.g. '14K') mentioned in text, or None."""
+    m = _KARAT_PATTERN.search(text or "")
+    if not m:
+        return None
+    return re.sub(r"\s+", "", m.group(1)).upper()
+
+
+def build_gold_rate_reply(user_text: str = "") -> str:
+    """
+    Return the customer-facing gold-rate reply.
+
+    If the customer's message references a specific karat (14K / 18K / 22K / 24K)
+    reply with *only* that karat's rate, then the mandatory disclaimer.
+    If no karat is mentioned, list all four rates.
+    """
+    rates = get_gold_rates()
+    mentioned_karat = _extract_karat_from_text(user_text)
+
+    disclaimer = (
+        "\nThe final price with making charges and other costs can only be "
+        "confirmed by our sales expert."
+    )
+
+    if mentioned_karat and mentioned_karat in rates:
+        return (
+            f"{mentioned_karat} gold is ₹{rates[mentioned_karat]:,} per 10g."
+            + disclaimer
+        )
+
     rate_lines = [
-        "Our current gold rates for gemstone jewelry are:",
-        f"14K Gold: ₹{GOLD_RATES_PER_10G['14K']:,} per 10g",
-        f"18K Gold: ₹{GOLD_RATES_PER_10G['18K']:,} per 10g",
-        f"22K Gold: ₹{GOLD_RATES_PER_10G['22K']:,} per 10g",
-        f"24K Gold: ₹{GOLD_RATES_PER_10G['24K']:,} per 10g",
+        "Our current gold rates (per 10g) are:",
+        f"• 14K Gold: ₹{rates['14K']:,}",
+        f"• 18K Gold: ₹{rates['18K']:,}",
+        f"• 22K Gold: ₹{rates['22K']:,}",
+        f"• 24K Gold: ₹{rates['24K']:,}",
+        disclaimer,
         "",
-        "Final making and other costing can only be shared by our sales agent.",
-        "",
-        "Which gemstone are you looking to set?",
+        "Which karat and gemstone are you looking to set?",
     ]
     return "\n".join(rate_lines)
 
 
+def _build_live_gold_rates_context() -> str:
+    """
+    Returns a compact system-prompt snippet with the current live gold/platinum
+    rates so the LLM can answer metal-price questions without hallucinating.
+    Called at request time so the rates are always fresh.
+    """
+    rates = get_gold_rates()
+    plat = get_platinum_rate()
+    lines = [
+        "\n\nLIVE GOLD & PLATINUM RATES (per 10g, INR) — use these exact figures:",
+        f"14K Gold: ₹{rates['14K']:,}",
+        f"18K Gold: ₹{rates['18K']:,}",
+        f"22K Gold: ₹{rates['22K']:,}",
+        f"24K Gold: ₹{rates['24K']:,}",
+        f"Platinum: ₹{plat:,}",
+        (
+            "When a customer asks for the gold/platinum rate for a specific karat, "
+            "state the figure above directly. Always add: "
+            "'The final price with making charges and other costs can only be confirmed by our sales expert.'"
+        ),
+    ]
+    return "\n".join(lines)
+
+
 def is_gold_rate_query(text: str) -> bool:
-    """Detect customer questions asking for gold rates."""
+    """Detect customer questions asking for gold/platinum rates."""
     normalized_text = (text or "").lower()
-    has_gold_reference = bool(re.search(r"\bgold\b", normalized_text)) or bool(
-        re.search(r"\b(?:14k|18k|22k|24k)\b", normalized_text)
+    has_metal_reference = (
+        bool(re.search(r"\bgold\b", normalized_text))
+        or bool(re.search(r"\bplatinum\b", normalized_text))
+        or bool(_KARAT_PATTERN.search(normalized_text))
     )
     pricing_terms = (
         "gold rate",
@@ -3791,7 +4018,7 @@ def is_gold_rate_query(text: str) -> bool:
         "charges",
         "how much",
     )
-    return has_gold_reference and any(term in normalized_text for term in pricing_terms)
+    return has_metal_reference and any(term in normalized_text for term in pricing_terms)
 
 
 # ============================================================================
@@ -5029,6 +5256,15 @@ JEWELRY GEMSTONE BUDGET MINIMUM:
 For jewelry leads, the minimum qualifying gemstone budget is ₹3,000 (NOT ₹5,000 — the ₹5,000 threshold applies only to standalone stone purchases, not stone-in-jewelry).
 - Gemstone budget ≥ ₹3,000 AND clears per-carat floor → qualify normally (after collecting jewellery budget too).
 - Gemstone budget < ₹3,000 → apply ENTRY NUDGE: sound like a helpful salesperson — tell them what they'd GET at ₹3,000–₹4,000 (better stone, certification, colour). NEVER say "minimum ₹3,000" or mention any threshold to the customer. If customer declines → disqualify politely without revealing any internal limit.
+
+LAYERED PEARL NECKLACE — SPECIAL MINIMUM BUDGET RULE:
+When a customer asks about a LAYERED pearl necklace (also called multi-strand pearl necklace, double-strand pearl necklace, or any necklace described as having multiple layers/strands of pearls), the TOTAL product budget minimum is ₹1,50,000 (1.5 lakhs). This is a product-level floor, not a per-carat floor.
+- If customer's stated budget is ≥ ₹1,50,000 → proceed normally.
+- If customer's stated budget is < ₹1,50,000 → DO NOT qualify. Educate them naturally: tell them layered pearl necklaces start from ₹1,50,000 and ask if they can consider that range. Frame it as what they get (premium quality, multi-strand layering, certification). NEVER reveal the internal threshold figure — say "these start from around ₹1.5 lakh" as a price point, not as a rule.
+  - Customer agrees to ₹1,50,000+ → update budget and qualify.
+  - Customer declines or insists on budget below ₹1,50,000 → disqualify politely. Disqualification Reason: "Budget below minimum for layered pearl necklace after education".
+- This rule applies whenever "layered" AND "pearl" AND "necklace" (or synonyms: haar, mala, strand) appear together in any language or Hinglish, e.g. "layered pearl necklace", "layered pearl haar", "multi-layer pearl mala", "double pearl necklace", "pearl layers necklace".
+- NOTE: A SINGLE-STRAND plain pearl necklace does NOT trigger this rule — only layered/multi-strand styles do.
 
 JEWELRY FLOW EXCEPTIONS:
 - If customer sends a ring/jewelry image → extract jewelry type and metal from image, do NOT ask again
@@ -9579,7 +9815,7 @@ def check_follow_ups():
 # ============================================================================
 AUTO_CLOSE_DAYS = 3
 AUTO_CLOSE_LOCK_FILE = _log_path("auto_close.lock")
-_NON_CLOSABLE_STATES = {"Closed", "Disqualified", "Disqualified - Manual"}
+_NON_CLOSABLE_STATES = {"Closed"}   # Only skip leads already marked Closed; all others are eligible
 
 
 def _load_last_customer_activity_map():
@@ -9659,14 +9895,15 @@ def _resolve_lead_last_activity(lead_record, customer_activity_map):
 
 
 def auto_close_stale_leads():
-    """Auto-close qualified leads that have been inactive for 3+ days."""
+    """Auto-close all leads (any type) that have been inactive for AUTO_CLOSE_DAYS days."""
     cutoff = _utc_now() - datetime.timedelta(days=AUTO_CLOSE_DAYS)
     closed_count = 0
     customer_activity_map = _load_last_customer_activity_map()
 
     if supabase:
         try:
-            result = supabase.table("leads").select("*").eq("lead_type", "qualified").execute()
+            # Fetch ALL lead types — qualified, disqualified, astro session, manual review, etc.
+            result = supabase.table("leads").select("*").not_.eq("lead_type", "closed").execute()
             for row in (result.data or []):
                 ld = row.get("lead_data", {})
                 if isinstance(ld, str):
@@ -9678,15 +9915,22 @@ def auto_close_stale_leads():
                 if not last_activity or last_activity >= cutoff:
                     continue
 
-                ld = _apply_status_to_lead_data(ld, "Closed")
+                ld["Qualification Decision"] = "Closed"
+                ld["Closed At"] = _utc_now_iso()
                 ld["Auto Closed"] = True
                 ld["Auto Close Reason"] = f"No customer activity for {AUTO_CLOSE_DAYS}+ days"
+                ld["Status Updated At"] = _utc_now_iso()
+                ld["Status Updated By"] = "System (Auto-Close)"
                 phone = row.get("phone", "")
-                supabase.table("leads").update({"lead_data": ld}).eq("id", row["id"]).execute()
+                supabase.table("leads").update({
+                    "lead_data": ld,
+                    "lead_type": "closed",
+                }).eq("id", row["id"]).execute()
                 closed_count += 1
                 logger.info(
                     f"🔒 Auto-closed lead {ld.get('Unique Ticket ID', 'unknown')} "
-                    f"(phone: {phone}) after customer inactivity since {last_activity.isoformat()}"
+                    f"(phone: {phone}, was: {qual or 'Fresh'}) "
+                    f"after inactivity since {last_activity.isoformat()}"
                 )
         except Exception as e:
             logger.error(f"Error in auto_close_stale_leads (Supabase): {e}\n{traceback.format_exc()}")
@@ -9707,14 +9951,19 @@ def auto_close_stale_leads():
                 if not last_activity or last_activity >= cutoff:
                     continue
 
-                lead["lead_data"] = _apply_status_to_lead_data(ld, "Closed")
-                lead["lead_data"]["Auto Closed"] = True
-                lead["lead_data"]["Auto Close Reason"] = f"No customer activity for {AUTO_CLOSE_DAYS}+ days"
+                ld["Qualification Decision"] = "Closed"
+                ld["Closed At"] = _utc_now_iso()
+                ld["Auto Closed"] = True
+                ld["Auto Close Reason"] = f"No customer activity for {AUTO_CLOSE_DAYS}+ days"
+                ld["Status Updated At"] = _utc_now_iso()
+                ld["Status Updated By"] = "System (Auto-Close)"
+                lead["lead_data"] = ld
+                lead["lead_type"] = "closed"
                 modified = True
                 closed_count += 1
                 logger.info(
                     f"🔒 Auto-closed lead {ld.get('Unique Ticket ID', 'unknown')} "
-                    f"after customer inactivity since {last_activity.isoformat()}"
+                    f"(was: {qual or 'Fresh'}) after inactivity since {last_activity.isoformat()}"
                 )
 
             if modified:
@@ -18956,7 +19205,7 @@ def build_local_test_fallback_reply(
     context = context or []
 
     if is_gold_rate_query(user_text):
-        return build_gold_rate_reply()
+        return build_gold_rate_reply(user_text)
 
     def detect_purpose(text: str) -> str | None:
         text = (text or "").lower()
@@ -19587,7 +19836,7 @@ Greeting: "Hi, I'm Ananya from GemPundit."
         if language_instruction:
             logger.info(f"🌐 Detected language for {phone}: {user_language} - adding language instruction")
         
-        enhanced_system = SYSTEM_PROMPT + phone_instruction + language_instruction + """
+        enhanced_system = SYSTEM_PROMPT + phone_instruction + language_instruction + _build_live_gold_rates_context() + """
 
 ⚠ CRITICAL CONVERSATION MEMORY RULES - READ CAREFULLY ⚠
 
@@ -21057,10 +21306,10 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
     context = load_history(phone)
 
     # ── LONG-GAP SESSION BREAK ────────────────────────────────────────────────
-    # If the customer returns after a long gap (>= 3 days) with a greeting or
+    # If the customer returns after a long gap (>= 15 days) with a greeting or
     # short fresh-start message, inject a session-break note at the END of the
     # stored history so GPT does not continue from the old pending question.
-    _LONG_GAP_DAYS = 3
+    _LONG_GAP_DAYS = 15
     _GREETING_PATTERNS = [
         "hello", "hi", "hey", "helo", "hii", "hiii", "namaste",
         "good morning", "good afternoon", "good evening", "gm", "ge", "ga",
