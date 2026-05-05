@@ -4,6 +4,7 @@
 # optional — the app degrades gracefully if they are not installed.
 # ============================================================================
 import os
+import sys
 import json
 import time
 import copy
@@ -1324,6 +1325,31 @@ logger.addHandler(file_handler)
 stream_handler = logging.StreamHandler()
 stream_handler.setFormatter(formatter)
 logger.addHandler(stream_handler)
+
+
+def _register_exotel_routes_if_enabled():
+    if os.getenv("EXOTEL_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
+        return
+
+    repo_root = os.path.dirname(APP_DIR)
+    if repo_root not in sys.path:
+        sys.path.insert(0, repo_root)
+
+    try:
+        from exotel_bot import ExotelConfig, create_exotel_blueprint
+
+        exotel_config = ExotelConfig.from_env(os.environ)
+        app.register_blueprint(
+            create_exotel_blueprint(exotel_config, strict_config=True),
+            url_prefix="/exotel",
+        )
+        logger.info("Exotel routes registered at /exotel/*")
+    except Exception as exotel_error:
+        logger.error(f"Failed to register Exotel routes: {exotel_error}\n{traceback.format_exc()}")
+        raise
+
+
+_register_exotel_routes_if_enabled()
 
 # Also configure gunicorn's error logger to use our format
 gunicorn_logger = logging.getLogger("gunicorn.error")
@@ -22013,6 +22039,7 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
             # Sales Team Classification based on budget
             # Skip for astro sessions AND disqualified leads
             qualification_decision = lead_data.get("Qualification Decision", "")
+            budget_inr = None  # initialised here; may be overwritten below
             
             # 🚫 Do NOT assign team if lead is disqualified
             if "Disqualified" in qualification_decision:
