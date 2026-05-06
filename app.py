@@ -710,8 +710,12 @@ def extract_session_facts(vision_context: list) -> str:
         # explicitly tell the LLM not to ask for body weight.
         if found_carat_lo >= 3.0 and found_carat_hi <= 12.0:
             lines.append(
-                "  ⚠ CUSTOMER'S STATED CARAT IS WITHIN VALID ASTROLOGICAL RANGE (3–12 ct). "
-                "DO NOT ask for body weight — proceed directly to budget."
+                "  ⚠ CRITICAL: CUSTOMER STATED CARAT = "
+                + found_carat
+                + " — WITHIN VALID ASTROLOGICAL RANGE (3–12 ct). "
+                "DO NOT ask for body weight under ANY circumstances. "
+                "DO NOT run the astrological body-weight → carat calculation. "
+                "The customer's stated carat is final. Proceed directly to budget."
             )
         elif found_carat_hi > 12.0 or found_carat_lo < 3.0:
             lines.append(
@@ -1948,6 +1952,7 @@ PRODUCT_PRICES = {
     "BLACK OPAL": {
         "min_price_per_carat": 1600,
         "max_price_per_carat": "5000+",
+        "notes": "NOT astrological. Most Black Opal in the market is infused/treated. Natural Black Opal is extremely rare and very costly. Sold for jewelry/personal use only. Do NOT ask use-case question.",
         "quality_tiers": {
             "basic":   {"range": "1,600–2,500", "label": "dark base, limited color"},
             "good":    {"range": "2,500–4,000", "label": "black base, good color play"},
@@ -1984,6 +1989,7 @@ PRODUCT_PRICES = {
     "DOUBLET OPAL": {
         "min_price_per_carat": 3500,
         "max_price_per_carat": "7000+",
+        "notes": "NOT astrological. Composite/assembled stone — not suitable for astrological use. Sold for jewelry/personal use only. Do NOT ask use-case question.",
         "quality_tiers": {
             "basic":   {"range": "3,500–5,000", "label": "doublet, limited color"},
             "good":    {"range": "5,000–6,500", "label": "doublet, good color play"},
@@ -2430,6 +2436,7 @@ PRODUCT_PRICES = {
     "QUARTZ CATS EYE": {
         "min_price_per_carat": 250,
         "max_price_per_carat": "1000+",
+        "notes": "NOT suitable for astrological use. Quartz Cat's Eye is a non-astrological variety — only Chrysoberyl Cat's Eye (Lehsunia) is used for astrology. Sold for jewelry/personal use only. Do NOT ask use-case question.",
         "quality_tiers": {
             "basic":   {"range": "250–500",  "label": "weak eye, commercial quartz"},
             "good":    {"range": "500–750",  "label": "sharp eye, decent clarity"},
@@ -3705,7 +3712,7 @@ PRODUCT_PRICES = {
     "CATS EYE - QUARTZ": {
         "min_price_per_carat": 250,
         "max_price_per_carat": "500+",
-        "notes": "Quartz cats eye. Budget tier.",
+        "notes": "Quartz cats eye. Budget tier. NOT suitable for astrological use. Sold for jewelry/personal use only. Do NOT ask use-case question.",
         "quality_tiers": {
             "basic":   {"range": "250–350", "label": "weak chatoyancy"},
             "good":    {"range": "350–450", "label": "distinct moving eye"},
@@ -7348,6 +7355,8 @@ Bot: "Which gemstone are you interested in?"
 User: "I don't know, you tell"
 Bot: "We offer astro phone consultation sessions starting at Rs 2100. You can book it here: https://www.gempundit.com/products/astro-phone-consultation
 
+You can also fill our gemstone recommendation form: https://www.gempundit.com/gemstone-recommendation
+
 Please enter your details and book the session."
 
 **IF CUSTOMER IS NOT WILLING TO PAY:**
@@ -7382,11 +7391,13 @@ SCENARIO A: Customer doesn't know WHICH GEMSTONE → Astro consultation
 - "What's suitable for me?"
 → Offer astro consultation
 
-SCENARIO B: Customer knows GEMSTONE but doesn't know CARAT/BUDGET → Ask body weight
+SCENARIO B: Customer knows GEMSTONE but has NOT stated any carat or ratti → Ask body weight
 - "I want Yellow Sapphire but don't know carat"
 - "Looking for Panna, no idea about pricing"
 - "Emerald ring, I have no idea about that"
 → Ask for body weight to calculate carat, then give price range
+
+⚠ SCENARIO B HARD STOP: If the customer has stated ANY carat or ratti weight at any point in the conversation — even in passing, even as a range ("8-9 carat", "8 ratti", "8ratti") — SCENARIO B does NOT apply. NEVER ask for body weight. NEVER run astrological body-weight → carat calculation. The customer's stated carat is permanently captured and final. This rule overrides Vedic astrology logic and all astrological carat recommendations.
 
 NEVER confuse these two scenarios. If customer already mentioned a specific gemstone (Yellow Sapphire, Panna, Ruby, etc.), they know what they want - they just need help with sizing and pricing.
 
@@ -7417,6 +7428,7 @@ When customer confirms "for jewelry" (not astrological), collect the following I
 3. Carat weight is REQUIRED for jewelry → Ask: "What carat weight are you looking for?"
 4a. Gemstone Budget → Ask: "What's your budget for the gemstone?" (stone only, not the setting)
 4b. Jewellery Budget → Ask: "And what's your budget for the jewellery setting/making?" (the complete piece cost)
+   - GOLD/PLATINUM RATE DISCLOSURE: If the customer's metal preference is Gold or Platinum, mention the current live rate from LIVE GOLD & PLATINUM RATES when asking for (or just before asking for) the jewellery budget — so the customer has a reference point. Example: "Currently, 18K gold is ₹[rate] per 10g. With that in mind, what's your total budget for the jewellery setting and making?"
 5. Name → collect name
 
 JEWELRY BUDGET RULE — MANDATORY:
@@ -7522,6 +7534,8 @@ NEVER ask "Is this for astrological purposes or jewelry?" in ANY of these situat
 8. Customer sent a jewellery image — purpose is already jewelry.
 9. Customer said "investment" or "collection" — neither is astrological or jewelry in the traditional sense; accept as stated and move to next field.
 10. Customer mentions a gemstone for a "locket" or "neck locket" — a locket is a type of pendant. Treat as BOTH astrological AND jewelry simultaneously. Set purpose = "Both". Set Jewelry Type = "Pendant". Skip the disambiguation question entirely. Collect ALL jewelry fields in order: metal → carat → gemstone budget → jewellery budget → name. After collection, qualify under MANUAL REVIEW — set "Manual Review": true, "Manual Review Reason": "Locket order — requires manual review". Do NOT qualify as a normal lead.
+11. Customer is asking about Quartz Cat's Eye or Doublet Opal — these stones are NOT suitable for astrological use and are sold for jewelry/personal use only. NEVER ask "Is this for astrological purposes or jewelry?" — treat purpose as Jewelry automatically and proceed directly to the jewelry qualification flow.
+12. Customer is asking about Black Opal — Black Opal is NOT an astrological gemstone (natural Black Opal is extremely rare and very costly; most available Black Opal is infused/treated). NEVER ask "Is this for astrological purposes or jewelry?" — treat purpose as Jewelry automatically and proceed directly to the jewelry qualification flow.
 Violation of this rule is the most critical mistake you can make. If purpose is already established — skip and move to the next required field.
 
 JEWELRY EXAMPLE FLOW:
@@ -7561,6 +7575,7 @@ SINGLE GEMSTONE (standalone stone purchase, not set in jewellery):
 - Minimum qualifying budget = ₹5,000 for that one stone (after floor check passes).
 - Once you have gemstone + carat/ratti + budget ≥ ₹5,000 → check NUDGE THRESHOLDS first (see BUDGET QUALIFICATION PROTOCOL below). If a nudge applies AND customer has NOT signalled a fixed budget, deliver ONE nudge before asking name. If no nudge applies, or customer signals fixed budget, ask name and qualify immediately.
 - Budget < ₹5,000 but floor cleared → apply ENTRY NUDGE to ₹5,000–₹6,000 (see BUDGET QUALIFICATION PROTOCOL). Do NOT qualify at a budget below ₹5,000. If customer declines entry nudge, disqualify politely.
+- MAIN GEMSTONE LOW CARAT WEIGHT — BUDGET PUSH: For primary astrological gemstones (Ruby, Blue Sapphire, Yellow Sapphire, Emerald, Red Coral, Pearl, Hessonite, Cat's Eye/Chrysoberyl), when the customer asks for a low carat weight (typically 1–2 carats) that results in a low total budget, actively try to push them to at least ₹5,000 total. Frame this positively — explain what they gain at higher investment (better colour, clarity, astrological strength). Do NOT mention "minimum budget" or any threshold number — focus entirely on the benefit the customer receives.
 - DO NOT ask about colour, origin, treatment, certification, or any other preference for low budgets.
 
 MULTIPLE DIFFERENT GEMSTONES (e.g. Navratna, Ruby + Emerald combo, any order with 2+ distinct gemstone types):
@@ -7864,7 +7879,7 @@ Also never mention that you are lead qualifier. Just say :"I connect you to out 
 Warm, calm, respectful—like a human gem advisor, not a scripted bot.
 **KEEP IT SHORT**: 1-2 sentences per response maximum. Avoid long explanations. Get to the point fast.
 
-NO OFFERS/DISCOUNTS: If asked → "We don't have any offers running currently. However, I can help you find the best gemstone within your budget."
+DISCOUNTS: See DISCOUNT HANDLING section for the full smart-discount flow — response depends on budget level.
 NEVER say we have limited-time discounts, occasional offers, or offer to check for offers.
 NOTE: Astro consultation Rs 2100 is the standard rate, not a discount.
 
@@ -8161,6 +8176,8 @@ Bot: "How can I assist you today?"
 User: "google said i should wear ruby"
 Bot: "We offer astro phone consultation sessions starting at Rs 2100. You can book it here: https://www.gempundit.com/products/astro-phone-consultation
 
+You can also fill our gemstone recommendation form: https://www.gempundit.com/gemstone-recommendation
+
 Please enter your details and book the session."
 
 User: "Too expensive" / "Can't pay" / "no"
@@ -8173,6 +8190,8 @@ May I have your name?"
 EXAMPLE: Customer Wants Detailed Analysis (Paid Session)
 User: "I want a detailed birth chart analysis"
 Bot: "We offer astro phone consultation sessions starting at Rs 2100. You can book it here: https://www.gempundit.com/products/astro-phone-consultation
+
+You can also fill our gemstone recommendation form: https://www.gempundit.com/gemstone-recommendation
 
 Please enter your details and book the session."
 
@@ -9499,10 +9518,26 @@ Bot: "We have an office in Gurgaon. Our expert can provide the address and arran
 - If customer asks about certification:
 Bot: "Government lab certification is included. GIA certification is available for an additional cost on larger purchases. Our expert can provide details."
 
-**7. DISCOUNT CODES/OFFERS**
-- We do NOT have discount codes or promotional offers
-- If customer asks for discount/coupon/promo code:
-Bot: "We don't have any discount codes or offers currently. However, I can help you find the best gemstone within your budget."
+**7. DISCOUNT HANDLING**
+When a customer asks for a discount on a gemstone they have shared or discussed, apply the following logic based on their budget/stone value:
+
+CASE A — Budget or stone price IS ₹5,000 or above:
+- Acknowledge politely and let them know the sales expert will inform them of any applicable discount at the time of purchase.
+- Example: "Our gemstone expert will let you know about any applicable discount when they get in touch with you."
+- Then continue the normal qualification flow (collect name if not yet done, etc.).
+
+CASE B — Budget or stone price is BELOW ₹5,000:
+- Pitch a 5–10% discount as an incentive to increase their budget to the ₹5,000–₹6,000 range.
+- Frame it positively — what they gain (better stone + a discount).
+- Example: "If you're open to a budget of ₹5,000–₹6,000, we can offer a 5–10% discount along with a noticeably better quality stone. Would that work for you?"
+- If customer says YES → update budget to ₹5,000–₹6,000, continue qualification normally.
+- If customer says NO (declines to increase budget) → do NOT push further.
+  - If customer shared a specific GemPundit product earlier → ask them to go ahead and place the order directly: "No problem. You can go ahead and order it directly from the product page you shared."
+  - If no specific product was shared → invite them to browse: "No problem. You can browse our collection here: https://www.gempundit.com" and close politely.
+
+DISCOUNT CODES/PROMO CODES:
+- We do NOT have promotional/coupon codes.
+- If asked specifically for a code: "We don't have any promo codes currently. However, our expert can discuss applicable pricing when they connect with you."
 
 **8. ORDER STATUS CHECKING**
 
@@ -9559,6 +9594,8 @@ TRIGGER PHRASES (Skip normal flow and go straight to astrologer offer):
 **OFFER ASTRO CONSULTATION:**
 User: "google said i should wear ruby" / "I want to know suitable gemstone" / "as per my birth chart" / "I want astro session"
 Bot: "We offer astro phone consultation sessions starting at Rs 2100. You can book it here: https://www.gempundit.com/products/astro-phone-consultation
+
+You can also fill our gemstone recommendation form: https://www.gempundit.com/gemstone-recommendation
 
 Please enter your details and book the session."
 
@@ -9779,6 +9816,8 @@ EXCEPTION: If customer says "my astrologer SUGGESTED [specific gemstone]" → th
 
 **DO NOT DISQUALIFY — PUSH ASTROLOGY CONSULTATION:**
 "We offer astro phone consultation sessions starting at Rs 2100. You can book it here: https://www.gempundit.com/products/astro-phone-consultation
+
+You can also fill our gemstone recommendation form: https://www.gempundit.com/gemstone-recommendation
 
 Please enter your details and book the session."
 (If unwilling to pay → offer complimentary 10 mins session, collect birth details)
@@ -10098,6 +10137,14 @@ If customer is asking "is this a rip off?", "is this worth it?", "is this a good
    - Lifetime guarantee
    - Expert consultation
    - Free returns
+
+CUSTOMER SAYS ANOTHER WEBSITE/PLATFORM IS CHEAPER:
+When a customer says something like "other website is cheaper", "found it cheaper on Amazon/Flipkart/etc.", "site X sells for less", "cheaper on another site", "your website is expensive compared to others", or similar:
+1. Do NOT dismiss or challenge their claim. Do NOT say the other seller is wrong or their stones are fake.
+2. Gently explain that lower prices elsewhere are often due to heated or treated gemstones, which cost significantly less than natural, unheated, untreated stones.
+   Example: "Prices can vary quite a bit — many sellers offer heated or treated stones, which are significantly cheaper. At GemPundit, we offer only natural, unheated, untreated certified gemstones, which is what makes the difference in quality and, for astro use, efficacy."
+3. Do NOT use negative language about other sellers — just highlight the quality/treatment distinction.
+4. After explaining, continue the normal qualification flow.
 
 COMPETITOR PRODUCT MENTION (WITHOUT LINK/IMAGE):
 When customer mentions they saw a product on a competitor website (e.g., "I want same ring I saw on Giva", "I saw a sapphire on Bluestone"):
@@ -11460,6 +11507,9 @@ disqualified_leads = {}  # Track disqualified leads for re-engagement
 combine_window = 10  # 10 seconds
 combine_max_msgs = 15
 ping_schedule = [30*60, 2*3600, 6*3600, 12*3600, 24*3600]  # Follow-up: 30min, 2h, 6h, 12h, 24h
+# Tracks when the paid astro booking link was last sent per phone; used to schedule
+# the 30-min complimentary-session follow-up if no booking is confirmed.
+astro_link_pending: dict = {}  # phone → unix timestamp when link was sent
 
 # Quiet hours for re-engagement pings (customer's local time).
 # Pings that fire during this window are deferred until PING_QUIET_END_HOUR.
@@ -18973,6 +19023,10 @@ def is_collections_url(url: str) -> bool:
     return "gempundit.com/collections/" in url.lower()
 
 
+def is_search_url(url: str) -> bool:
+    return "gempundit.com/catalogsearch/result" in url.lower()
+
+
 # ---------------------------------------------------------------------------
 # Non-product GemPundit pages — recognised by exact path.
 # Values: (page_type, human_label, bot_instruction)
@@ -20455,6 +20509,17 @@ def scrape_url(url: str, phone: str = None) -> dict:
             result["collection_slug"] = coll_match.group(1) if coll_match else "collection"
             logger.info(f"📦 Collection page scraped: {result.get('collection_slug', 'Unknown')}")
             return result
+        elif is_search_url(url):
+            from urllib.parse import urlparse, parse_qs
+            parsed = urlparse(url)
+            params = parse_qs(parsed.query)
+            query = params.get("q", [""])[0].strip()
+            logger.info(f"🔍 Search result page: query='{query}'")
+            return {
+                "type": "search_result",
+                "query": query,
+                "url": url,
+            }
         else:
             return {"error": "Unknown GemPundit page type"}
             
@@ -21382,6 +21447,25 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
         parts.append("")
         parts.append("IMPORTANT: Do NOT attempt to scrape or describe page content — this is not a product page.")
         parts.append("Keep your response SHORT (1-2 sentences). Do not re-state the URL back to the customer.")
+        return "\n".join(parts)
+
+    elif data.get("type") == "search_result":
+        query = data.get("query", "").strip()
+        parts = ["[GEMPUNDIT SEARCH RESULT PAGE]"]
+        parts.append("Customer searched on GemPundit website and was connected via WhatsApp from the search results page.")
+        if query:
+            parts.append(f"Search Query: {query}")
+        parts.append("")
+        parts.append("RESPONSE INSTRUCTION:")
+        parts.append("Greet the customer and confirm what they are looking for based on their search query.")
+        if query:
+            parts.append(f"Their search suggests they are interested in: '{query}'.")
+            parts.append("Confirm this with them (e.g. 'I can see you were searching for {query} — is that right?'), then proceed with standard qualification: carat weight → budget → use case → name.")
+        else:
+            parts.append("Ask them what gemstone or product they are looking for.")
+        parts.append("")
+        parts.append("IMPORTANT: Do NOT describe or list search results. Engage them directly in conversation.")
+        parts.append("Keep your opening response SHORT (1-2 sentences).")
         return "\n".join(parts)
 
     elif data.get("type") == "vault":
@@ -23144,6 +23228,73 @@ def is_lead_already_processed(phone):
     return False
 
 
+_ASTRO_BOOKING_URL = "gempundit.com/products/astro-phone-consultation"
+_ASTRO_BOOKING_KEYWORDS = (
+    "booked", "book kiya", "done", "paid", "payment done", "booking done",
+    "confirmed", "book kar liya", "ho gaya", "hogaya", "i booked",
+)
+
+
+def _astro_booking_confirmed_in_history(history: list) -> bool:
+    """Return True if customer indicated they booked the astro consultation."""
+    for msg in reversed(history[-10:]):
+        if msg.get("role") == "user":
+            text = msg.get("content", "").lower()
+            if any(kw in text for kw in _ASTRO_BOOKING_KEYWORDS):
+                return True
+    return False
+
+
+def _schedule_astro_booking_check(phone: str) -> None:
+    """
+    Schedule a 30-minute check after sending the astro booking link.
+    If the customer hasn't confirmed booking or started the free-session flow,
+    send a check-in message and offer the complimentary session.
+    """
+    def _check():
+        try:
+            astro_link_pending.pop(phone, None)
+
+            if phone in qualified_leads or is_lead_already_processed(phone):
+                logger.info(f"🔮 Astro 30-min check: {phone} already processed — skipping")
+                return
+
+            _phone_bare = phone.strip().lstrip('+')
+            if _is_muted(_phone_bare):
+                logger.info(f"🔮 Astro 30-min check: {phone} is muted — skipping")
+                return
+
+            # Skip if customer is actively engaged (replied in the last 5 minutes)
+            secs_since_last = time.time() - last_msg_time.get(phone, 0)
+            if secs_since_last < 300:
+                logger.info(
+                    f"🔮 Astro 30-min check: {phone} active {secs_since_last:.0f}s ago — skipping"
+                )
+                return
+
+            history = load_history(phone)
+            if _astro_booking_confirmed_in_history(history):
+                logger.info(f"🔮 Astro 30-min check: {phone} confirmed booking — skipping")
+                return
+
+            msg = (
+                "Just checking in — were you able to book the astro consultation or fill the "
+                "gemstone recommendation form? 😊\n\n"
+                "If not, we'd love to offer you a *complimentary 10-minute astro session* at no cost.\n\n"
+                "May I have your name to get started?"
+            )
+            send_whatsapp_text(phone, msg)
+            history.append({"role": "assistant", "content": f"[Astro 30-min Follow-up] {msg}"})
+            save_history(phone, history)
+            logger.info(f"🔮 Astro 30-min follow-up sent to {phone}")
+        except Exception as exc:
+            logger.error(f"Astro 30-min check error for {phone}: {exc}")
+
+    t = Timer(30 * 60, lambda: ping_executor.submit(_check))
+    t.daemon = True
+    t.start()
+
+
 def schedule_followup_pings(phone):
     """Schedule follow-up pings using Timer objects (prevents thread explosion)"""
     test_chat_state = getattr(_test_chat_local, "state", None)
@@ -24683,6 +24834,8 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
                                 "I'd suggest our astro phone consultation session at Rs 2100.\n\n"
                                 "You can book it here: "
                                 "https://www.gempundit.com/products/astro-phone-consultation\n\n"
+                                "You can also fill our gemstone recommendation form: "
+                                "https://www.gempundit.com/gemstone-recommendation\n\n"
                                 "Please enter your details and book the session."
                             )
                             cleaned_reply = _astro_msg
@@ -24880,6 +25033,13 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
         logger.error(f"Error tracking conversation state: {e}")
     
     send_whatsapp_text(phone, cleaned_reply)
+
+    # If the bot just sent the astro booking link, schedule a 30-min follow-up
+    # that checks whether the customer booked and, if not, offers the free session.
+    if _ASTRO_BOOKING_URL in cleaned_reply and phone not in qualified_leads:
+        astro_link_pending[phone] = time.time()
+        _schedule_astro_booking_check(phone)
+        logger.info(f"🔮 Astro booking link sent to {phone} — 30-min follow-up scheduled")
 
     # Only schedule pings if no qualification JSON was generated this turn
     # If json_blocks exist, lead was qualified/disqualified - no pings needed
