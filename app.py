@@ -5912,24 +5912,27 @@ def build_navratna_jewellery_catalog_block() -> str:
 
 _GOLD_RATE_URL = "https://www.gempundit.com/gold-rate"
 _GOLD_RATE_CACHE_TTL = int(os.getenv("GOLD_RATE_CACHE_TTL_SECONDS", str(6 * 3600)))
+_GOLD_RATE_RETRY_TTL = int(os.getenv("GOLD_RATE_RETRY_TTL_SECONDS", str(5 * 60)))  # retry every 5 min until live fetch succeeds
 
 _GOLD_RATE_FALLBACK: dict[str, int] = {
-    "14K": 92698,
-    "18K": 117979,
-    "22K": 142494,
-    "24K": 153220,
+    "14K": 93248,
+    "18K": 118680,
+    "22K": 143340,
+    "24K": 154130,
 }
-_PLATINUM_RATE_FALLBACK: int = 71050
+_PLATINUM_RATE_FALLBACK: int = 74810
 
 _metal_rate_cache: dict = {}
 _metal_rate_lock = threading.Lock()
 
 
 def _parse_inr_int(text: str) -> int | None:
-    """Strip currency symbols / commas and return an integer, or None."""
-    cleaned = re.sub(r"[₹,\s]", "", text or "")
+    """Extract the first integer from an INR price string (handles ₹, Rs., Rs commas)."""
+    m = re.search(r"[\d,]+", text or "")
+    if not m:
+        return None
     try:
-        return int(float(cleaned))
+        return int(m.group().replace(",", ""))
     except (ValueError, TypeError):
         return None
 
@@ -5994,7 +5997,54 @@ def _scrape_gold_platinum_rates() -> tuple[dict[str, int], int | None]:
             if val and 20_000 <= val <= 300_000:
                 platinum = val
 
-    # ── Fallback: <tr>-based scan (resilient to page redesigns) ──────────────
+    # ── Fallback A: table with header row (karat labels in <th>/<td>, prices in data rows) ──
+    if len(gold) < 4:
+        karat_re = re.compile(r"\b(14\s*[Kk]|18\s*[Kk]|22\s*[Kk]|24\s*[Kk])\b")
+        plat_hdr_re = re.compile(r"\bplatinum\b", re.I)
+        for table in soup.find_all("table"):
+            rows = table.find_all("tr")
+            if len(rows) < 2:
+                continue
+            # Find header row: first row whose cells contain karat text
+            hdr_row = None
+            col_map: dict[int, str] = {}  # col_index → "14K"/"18K"/etc./"PLAT"
+            for row in rows:
+                cells = row.find_all(["th", "td"])
+                for i, cell in enumerate(cells):
+                    ct = cell.get_text(" ", strip=True)
+                    km = karat_re.search(ct)
+                    if km:
+                        col_map[i] = re.sub(r"\s+", "", km.group(1)).upper()
+                    elif plat_hdr_re.search(ct):
+                        col_map[i] = "PLAT"
+                if col_map:
+                    hdr_row = row
+                    break
+            if not col_map:
+                continue
+            # Parse first data row after header
+            for row in rows:
+                if row is hdr_row:
+                    continue
+                cells = row.find_all(["th", "td"])
+                if len(cells) <= max(col_map.keys()):
+                    continue
+                found_any = False
+                for col_idx, label in col_map.items():
+                    raw = cells[col_idx].get_text(" ", strip=True)
+                    val = _parse_inr_int(raw)
+                    if label == "PLAT":
+                        if val and 20_000 <= val <= 300_000 and not platinum:
+                            platinum = val
+                            found_any = True
+                    else:
+                        if val and 40_000 <= val <= 600_000 and label not in gold:
+                            gold[label] = val
+                            found_any = True
+                if found_any:
+                    break
+
+    # ── Fallback B: <tr> rows where karat text appears inline with price ──────
     if len(gold) < 4:
         karat_re = re.compile(r"\b(14\s*[Kk]|18\s*[Kk]|22\s*[Kk]|24\s*[Kk])\b")
         price_re = re.compile(r"\d[\d,]{3,}")
@@ -6040,7 +6090,7 @@ def _load_metal_rates() -> dict:
     """
     with _metal_rate_lock:
         entry = _metal_rate_cache.get("rates")
-        if entry and (time.time() - entry["fetched_at"] < _GOLD_RATE_CACHE_TTL):
+        if entry and (time.time() - entry["fetched_at"] < entry.get("ttl", _GOLD_RATE_CACHE_TTL)):
             return entry
 
     # Fetch outside the lock to avoid blocking other threads during the HTTP call
@@ -6055,17 +6105,20 @@ def _load_metal_rates() -> dict:
 
     source = "live" if (len(gold) == 4 and platinum) else ("partial" if (gold or platinum) else "fallback")
 
+    # Use a short retry TTL when scraping failed so we re-attempt sooner
+    effective_ttl = _GOLD_RATE_CACHE_TTL if source == "live" else _GOLD_RATE_RETRY_TTL
     result = {
         "gold": final_gold,
         "platinum": final_platinum,
         "source": source,
         "fetched_at": time.time(),
+        "ttl": effective_ttl,
     }
     with _metal_rate_lock:
         _metal_rate_cache["rates"] = result
 
     if source != "live":
-        logger.warning(f"[GoldRateFetch] Using {source} rates — gold={final_gold}, platinum={final_platinum}")
+        logger.warning(f"[GoldRateFetch] Using {source} rates — gold={final_gold}, platinum={final_platinum}; retrying in {effective_ttl}s")
     return result
 
 
@@ -6691,6 +6744,7 @@ def build_compact_price_prompt() -> str:
 - Do not volunteer prices unless the customer explicitly asks.
 - Budget feasibility rule: total budget divided by mean carat = per-carat budget, unless the budget is already per-carat.
 - Yellow Topaz is low-priced and must never be confused with Yellow Sapphire.
+- ASTROLOGICAL SUBSTITUTION: If the customer wants Yellow Topaz for astrological use, redirect them to Yellow Sapphire (Pukhraj) — Yellow Topaz has no astrological value; Yellow Sapphire is the correct Jupiter stone in Vedic astrology.
 - If the gemstone name already includes origin (for example Ceylon, Burmese, Colombian), say pricing depends on quality, clarity and treatment, not origin.
 """
 
@@ -6720,6 +6774,7 @@ def build_compact_special_stone_pricing_prompt() -> str:
 - Yellow Topaz is commonly treated to achieve yellow color. Mention treatment transparency and certification only when asked.
 - Never confuse Yellow Topaz with Yellow Sapphire.
 - Do not quote Yellow Topaz pricing unless a pricing block is injected or exact pricing is otherwise available.
+- ASTROLOGICAL SUBSTITUTION RULE: If the customer asks for Yellow Topaz for astrological purposes, ALWAYS recommend Yellow Sapphire instead. Explain that Yellow Sapphire (Pukhraj) is the correct Vedic astrological gemstone for Jupiter, whereas Yellow Topaz has no astrological value and is only used as a decorative/jewelry stone. Proceed to qualify the customer for Yellow Sapphire.
 
 BLUE TOPAZ TREATMENT INFORMATION
 
@@ -7364,11 +7419,13 @@ If customer says "too expensive", "can't pay", "free consultation", "no", or sho
 
 Bot: "I understand. We offer a complimentary 10-minute session to suggest the right gemstone.
 
-May I have your name?"
+Please share your date of birth, place of birth, age, body weight, and time of birth for the astro session details."
 
-CRITICAL — FREE SESSION DATA COLLECTION (one field per message, in this order):
-1. Name → 2. Date of birth → 3. Place of birth → 4. Time of birth → 5. Age → 6. Body weight
-Ask each field in a separate message. Do NOT list all 6 fields at once. After collecting all 6, qualify as "Free Astro Session" lead.
+CRITICAL — FREE SESSION DATA COLLECTION (new order, strictly follow):
+STEP 1 — Ask for all 5 astro details in ONE message: date of birth, place of birth, age, body weight, and time of birth. (Ask together — do NOT split these into separate messages.)
+STEP 2 — After receiving astro details, ask for budget: "Just to help us better, what is your approximate budget for a gemstone?"
+STEP 3 — Ask for name: "May I have your name?"
+STEP 4 — After collecting all details, qualify as "Free Astro Session" lead.
 
 **OR if they give budget first:**
 User: "I have 1 lakh budget, help me with stone"
@@ -7498,7 +7555,7 @@ JEWELRY FLOW EXCEPTIONS:
 - Custom design request (sent CAD/sketch) → ask metal and jewelry type from image if visible
 - If customer browsed a JEWELLERY PAGE URL (gempundit.com/jewellery/*) or sent a JEWELLERY PRODUCT URL (product name contains ring/pendant/bracelet/etc.): skip "astrological or jewelry?" entirely — purpose is ALREADY Jewelry. Flow: gemstone (if not given) → carat weight → metal → gold purity (if gold) → gemstone budget → jewellery budget → name. Do NOT ask jewelry type or metal if already known from URL/product name.
 - GOLDEN RULE: If ANY jewelry item (ring, pendant, bracelet, earring, necklace, bangle, chain, mangalsutra, etc.) is mentioned ANYWHERE in the conversation — purpose = Jewelry. Never ask "astrological or jewelry?" again.
-- STONE-ONLY SWITCH: If customer says "just the stone" / "no ring" at any point → revert to single budget question: "What's your budget for the gemstone?" Do NOT ask jewellery budget.
+- STONE-ONLY SWITCH: If customer says "just the stone" / "no ring" / "I just need the stone" at any point → revert to stone-only flow. DO NOT ask for gemstone budget if a specific GemPundit product is already shortlisted (customer confirmed YES to "Are you looking to buy this specific product?") — the product price IS the budget. Proceed directly to name collection. Only ask "What's your budget?" if no product has been shortlisted.
 
 RING SIZE — HOW TO HELP:
 When a customer asks "how do I know my ring size?", "what is my ring size?", "how to measure ring size?", or any similar question — give them two options:
@@ -7778,7 +7835,7 @@ If conversation history shows "Raj" (male) but new message is "Hi, I'm Raj's wif
 
 **13. VOICE NOTES / STICKERS / LOCATION**
 
-- Voice notes: "I can't process voice notes. Please send text or images."
+- Voice notes: When you receive a message starting with "[Voice Message - Intent:" it means the voice note was successfully transcribed — read the transcript and respond to it exactly as you would to a text message. Only if you receive "[Voice note received]" WITHOUT a transcript should you say: "I couldn't catch that clearly — could you type your message?"
 - Stickers: "I can't understand stickers. Could you send text instead?"
 - Location pin: "Thanks for sharing your location. What gemstone are you interested in?"
 
@@ -8183,8 +8240,8 @@ Please enter your details and book the session."
 User: "Too expensive" / "Can't pay" / "no"
 Bot: "I understand. We offer a complimentary 10-minute session to suggest the right gemstone.
 
-May I have your name?"
-[Then collect one field per message: DOB → place of birth → time of birth → age → body weight]
+Please share your date of birth, place of birth, age, body weight, and time of birth for the astro session details."
+[Then after receiving astro details → ask budget (rough idea) → ask name → qualify as "Free Astro Session"]
 → This is the CORRECT flow.
 
 EXAMPLE: Customer Wants Detailed Analysis (Paid Session)
@@ -8198,8 +8255,8 @@ Please enter your details and book the session."
 User: "Too expensive" / "Can't pay" / "no"
 Bot: "I understand. We offer a complimentary 10-minute session to suggest the right gemstone.
 
-May I have your name?"
-[Then collect one field per message: DOB → place of birth → time of birth → age → body weight]
+Please share your date of birth, place of birth, age, body weight, and time of birth for the astro session details."
+[Then after receiving astro details → ask budget (rough idea) → ask name → qualify as "Free Astro Session"]
 
 
 
@@ -8844,7 +8901,8 @@ If is_per_carat_price is FALSE (fixed total price — customer viewed a specific
   - If purpose is already established (customer said "locket", "ring", "for jewelry", "for astro", etc. before or alongside the product URL) → DO NOT ask use case. Proceed directly to the appropriate sub-flow.
   - If purpose is NOT yet known → ask use case FIRST.
   Then:
-  - If ASTRO: check carat against 3–12 range BEFORE asking name. If out of range, ask body weight and recalculate. Only then ask name.
+  - If ASTRO: check carat against 3–12 range BEFORE asking name. If out of range, ask body weight and recalculate. Only then ask name. Gemstone budget = product price (already known) — do NOT ask for budget.
+  - If STONE-ONLY (customer says "just the stone" / "I just need the stone" after confirming a specific product): Gemstone budget = product price (already known) — do NOT ask for budget. Proceed directly to name.
   - If JEWELRY: Gemstone budget = product price (already known). Do NOT ask for gemstone budget as a question. Follow this EXACT sequence in order — do NOT skip or reorder steps:
     STEP 1 — NUDGE CHECK (do this BEFORE asking anything else):
       • Product price < ₹3,000 → nudge immediately. Discuss carat weight and overall budget to push toward a better stone. Frame as what they gain (better colour, certification, clarity). NEVER mention ₹3,000 or any threshold.
@@ -9571,7 +9629,7 @@ Once the customer's order status query is resolved (they confirm they found the 
 
 ⚠️ CRITICAL: After an order status interaction, NEVER ask "What carat weight are you looking for?", "What gemstone are you interested in?", or any other qualification question. The customer already has an order — they are NOT a new lead. If they later want to buy something new, they will say so first.
 
-If user asks for astrologer or wants astro session, FIRST offer the paid consultation link. ONLY if they decline or say they can't pay, then collect: name, date of birth, place of birth, time of birth, age and body weight for the free complimentary session.
+If user asks for astrologer or wants astro session, FIRST offer the paid consultation link. ONLY if they decline or say they can't pay, then collect for the free complimentary session in this order: (1) ask for date of birth, place of birth, age, body weight, and time of birth all in one message; (2) ask for approximate budget; (3) ask for name; then qualify.
 
 BIRTH LOCATION: If born on airplane/ship → ask departure and arrival location + time; record both.
 
@@ -9604,15 +9662,18 @@ Please enter your details and book the session."
 **IF CUSTOMER IS NOT WILLING TO PAY (says "too expensive", "can't pay", "free consultation", "no", etc.):**
 Bot: "I understand. We offer a complimentary 10-minute session to suggest the right gemstone.
 
-May I have your name?"
+Please share your date of birth, place of birth, age, body weight, and time of birth for the astro session details."
 
-Then collect birth details ONE FIELD PER MESSAGE in this order: name → date of birth → place of birth → time of birth → age → body weight. Do NOT list all fields at once.
+Then after receiving astro details:
+- Ask: "Just to help us better, what is your approximate budget for a gemstone?"
+- After budget: "May I have your name?"
+- After name: qualify as Free Astro Session lead.
 
 **IF CUSTOMER DECLINES BOTH:**
 Proceed with normal gemstone qualification (carat, budget, etc.)
 
 📋 ASTRO SESSION QUALIFICATION - CRITICAL INSTRUCTIONS:
-Once you have collected all required information for an astro session (name, DOB, place of birth, time of birth, age, body weight):
+Once you have collected all required information for an astro session (DOB, place of birth, age, body weight, time of birth, approximate budget, and name):
 
 1. Keep the response SHORT and HUMAN (max 2-3 lines)
 2. NEVER use bullet points, markdown (**), dashes (-), or structured lists
@@ -10939,11 +11000,13 @@ When customer switches to "just the stone" / "stone only" mid-flow:
 - If the previously established purpose was ASTRO: carat range validation (3–12) still applies to the existing carat.
 - If the previously established purpose was JEWELRY and customer now says stone only: re-ask purpose ("Is this for astrological purposes or personal collection?") because the use case may have changed.
 
-RULE F6 — ASTRO FREE SESSION: ONE QUESTION PER MESSAGE
-When collecting free astro session details (name, DOB, place, time, age, body weight):
-- Collect ONE field per message. Do NOT list all 6 fields in one message.
-- Order: name → date of birth → place of birth → time of birth → age → body weight.
-- After collecting all 6, generate a session lead JSON with "Purpose": "Free Astro Session".
+RULE F6 — ASTRO FREE SESSION: CORRECT COLLECTION ORDER
+When collecting free astro session details:
+- STEP 1: Send ONE grouped message asking for all 5 astro details together: "Please share your date of birth, place of birth, age, body weight, and time of birth for the astro session details."
+- STEP 2: After customer replies with astro details, ask: "Just to help us better, what is your approximate budget for a gemstone?"
+- STEP 3: After budget is given, ask: "May I have your name?"
+- STEP 4: After name is given, generate a session lead JSON with "Purpose": "Free Astro Session".
+- Do NOT ask for name before collecting astro details and budget.
 
 RULE F7 — PRICE COMPARISON DETECTION: GEMPUNDIT CONTENT EXCLUDED
 The price-comparison-intent detection ("is this a rip off?", "is this a good price?") applies ONLY when:
@@ -16323,7 +16386,7 @@ def download_whatsapp_media(media_id: str, download_url: str = None) -> bytes:
 
 
 def transcribe_audio(audio_bytes: bytes) -> str | None:
-    """Transcribe audio using OpenAI gpt-4o-mini-transcribe (whisper-1 deprecated April 2025)."""
+    """Transcribe audio using OpenAI gpt-4o-mini-transcribe-2025-12-15."""
     temp_path = _log_path(f"temp_audio_{uuid.uuid4()}.ogg")
     try:
         with open(temp_path, "wb") as f:
@@ -16331,7 +16394,7 @@ def transcribe_audio(audio_bytes: bytes) -> str | None:
 
         with open(temp_path, "rb") as f:
             response = client.audio.transcriptions.create(
-                model="gpt-4o-mini-transcribe",
+                model="gpt-4o-mini-transcribe-2025-12-15",
                 file=f,
             )
 
