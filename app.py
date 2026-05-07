@@ -1520,7 +1520,7 @@ PRODUCT_PRICES = {
     "AMETHYST": {
         "min_price_per_carat": 200,
         "max_price_per_carat": "2000+",
-        "notes": "Good quality range: 800-1700+ per carat. Sri Lankan origin NOT available. Available origins: Brazilian, African (Zambia) ONLY",
+        "notes": "Good quality range: 800-2000+ per carat. Sri Lankan origin NOT available. Available origins: Brazilian, African (Zambia) ONLY",
         "quality_tiers": {
             "basic":   {"range": "200–500",   "label": "light, included, commercial"},
             "good":    {"range": "500–1,200",  "label": "medium purple, eye-clean"},
@@ -1529,13 +1529,13 @@ PRODUCT_PRICES = {
     },
 
     "AUSTRALIAN OPAL": {
-        "min_price_per_carat": 1500,
-        "max_price_per_carat": "100000+",
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "80000+",
         "notes": "High-end play-of-color higher",
         "quality_tiers": {
-            "basic":   {"range": "1,500–8,000",   "label": "limited play-of-color"},
+            "basic":   {"range": "1,000–8,000",   "label": "limited play-of-color"},
             "good":    {"range": "8,000–35,000",  "label": "good play-of-color, solid"},
-            "premium": {"range": "35,000–1,00,000+", "label": "vivid multi-color, crystal/black base"},
+            "premium": {"range": "35,000–50,000+", "label": "vivid multi-color, crystal/black base"},
         }
     },
 
@@ -1684,7 +1684,7 @@ PRODUCT_PRICES = {
         }
     },
     "BLUE SAPPHIRE - AUSTRALIA": {
-        "min_price_per_carat": 500000,
+        "min_price_per_carat": 200000,
         "max_price_per_carat": "500000+",
         "notes": "Australian origin. Premium tier.",
         "quality_tiers": {
@@ -1921,10 +1921,10 @@ PRODUCT_PRICES = {
         }
     },
     "BASRA PEARL": {
-        "min_price_per_carat": 25000,
+        "min_price_per_carat": 20000,
         "max_price_per_carat": "80000+",
         "quality_tiers": {
-            "basic":   {"range": "25,000–40,000", "label": "natural Basra, commercial"},
+            "basic":   {"range": "20,000–40,000", "label": "natural Basra, commercial"},
             "good":    {"range": "40,000–55,000", "label": "fine Basra, certified natural"},
             "premium": {"range": "55,000–80,000+", "label": "exceptional Basra, top nacre"},
         }
@@ -2172,11 +2172,11 @@ PRODUCT_PRICES = {
         }
     },
     "RED CORAL - JAPAN (OVAL)": {
-        "min_price_per_carat": 1000,
+        "min_price_per_carat": 2000,
         "max_price_per_carat": "500000+",
-        "notes": "Japanese oval cut. 75% at or below Rs9,000/ct. Range: 1,000-500000+/ct",
+        "notes": "Japanese oval cut. 75% at or below Rs9,000/ct. Range: 2,000-500000+/ct",
         "quality_tiers": {
-            "basic":   {"range": "1,000–5,000",       "label": "commercial Japanese oval"},
+            "basic":   {"range": "2,000–5,000",       "label": "commercial Japanese oval"},
             "good":    {"range": "5,000–30,000",      "label": "deep red, fine Japanese oval"},
             "premium": {"range": "30,000–5,00,000+",  "label": "oxblood, large fine Japanese"},
         }
@@ -2382,13 +2382,13 @@ PRODUCT_PRICES = {
         }
     },
     "HEATED YELLOW SAPPHIRE - MYANMAR": {
-        "min_price_per_carat": 5000,
-        "max_price_per_carat": "5000+",
+        "min_price_per_carat": 6000,
+        "max_price_per_carat": "17000+",
         "notes": "Heated Burmese. Limited inventory.",
         "quality_tiers": {
-            "basic":   {"range": "5,000-6,750", "label": "commercial quality"},
-            "good":    {"range": "6,750-8,500", "label": "good color and clarity"},
-            "premium": {"range": "8,500-10,000+", "label": "premium color and clarity"},
+            "basic":   {"range": "6,000–10,000", "label": "commercial quality"},
+            "good":    {"range": "10,000–14,000", "label": "good color and clarity"},
+            "premium": {"range": "14,000–17,000+", "label": "premium color and clarity"},
         }
     },
     "HEATED YELLOW SAPPHIRE - MADAGASCAR": {
@@ -2434,11 +2434,11 @@ PRODUCT_PRICES = {
 
     # Cat's Eye core stones
     "QUARTZ CATS EYE": {
-        "min_price_per_carat": 250,
+        "min_price_per_carat": 350,
         "max_price_per_carat": "1000+",
         "notes": "NOT suitable for astrological use. Quartz Cat's Eye is a non-astrological variety — only Chrysoberyl Cat's Eye (Lehsunia) is used for astrology. Sold for jewelry/personal use only. Do NOT ask use-case question.",
         "quality_tiers": {
-            "basic":   {"range": "250–500",  "label": "weak eye, commercial quartz"},
+            "basic":   {"range": "350–500",  "label": "weak eye, commercial quartz"},
             "good":    {"range": "500–750",  "label": "sharp eye, decent clarity"},
             "premium": {"range": "750–1,000+", "label": "sharp moving eye, fine"},
         }
@@ -3072,81 +3072,81 @@ PRODUCT_PRICES = {
         "min_price_per_carat": 350,
         "max_price_per_carat": "750+",
         "quality_tiers": {
-            "basic":   {"range": "350-490", "label": "commercial quality"},
-            "good":    {"range": "490-630", "label": "good color and clarity"},
-            "premium": {"range": "630-750+", "label": "premium color and clarity"},
+            "basic":   {"range": "350-500", "label": "commercial quality"},
+            "good":    {"range": "500-650", "label": "good color and clarity"},
+            "premium": {"range": "650-750+", "label": "premium color and clarity"},
         }
     },
     "ONYX": {
         "min_price_per_carat": 100,
         "max_price_per_carat": "700+",
         "quality_tiers": {
-            "basic":   {"range": "100-310", "label": "commercial quality"},
-            "good":    {"range": "310-520", "label": "good color and clarity"},
-            "premium": {"range": "520-700+", "label": "premium color and clarity"},
+            "basic":   {"range": "100-300", "label": "commercial quality"},
+            "good":    {"range": "300-500", "label": "good color and clarity"},
+            "premium": {"range": "500-700+", "label": "premium color and clarity"},
         }
     },
     "BLACK ONYX": {
         "min_price_per_carat": 100,
         "max_price_per_carat": "700+",
         "quality_tiers": {
-            "basic":   {"range": "100-310", "label": "commercial quality"},
-            "good":    {"range": "310-520", "label": "good color and clarity"},
-            "premium": {"range": "520-700+", "label": "premium color and clarity"},
+            "basic":   {"range": "100-300", "label": "commercial quality"},
+            "good":    {"range": "300-500", "label": "good color and clarity"},
+            "premium": {"range": "500-700+", "label": "premium color and clarity"},
         }
     },
     "ROSE QUARTZ": {
         "min_price_per_carat": 200,
         "max_price_per_carat": "1000+",
         "quality_tiers": {
-            "basic":   {"range": "200-480", "label": "commercial quality"},
-            "good":    {"range": "480-760", "label": "good color and clarity"},
-            "premium": {"range": "760-1,000+", "label": "premium color and clarity"},
+            "basic":   {"range": "200-500", "label": "commercial quality"},
+            "good":    {"range": "500-750", "label": "good color and clarity"},
+            "premium": {"range": "750-1,000+", "label": "premium color and clarity"},
         }
     },
     "SMOKY QUARTZ": {
         "min_price_per_carat": 300,
         "max_price_per_carat": "700+",
         "quality_tiers": {
-            "basic":   {"range": "300-440", "label": "commercial quality"},
-            "good":    {"range": "440-580", "label": "good color and clarity"},
-            "premium": {"range": "580-700+", "label": "premium color and clarity"},
+            "basic":   {"range": "300-450", "label": "commercial quality"},
+            "good":    {"range": "450-600", "label": "good color and clarity"},
+            "premium": {"range": "600-700+", "label": "premium color and clarity"},
         }
     },
     "CARNELIAN": {
         "min_price_per_carat": 150,
         "max_price_per_carat": "700+",
         "quality_tiers": {
-            "basic":   {"range": "150-342", "label": "commercial quality"},
-            "good":    {"range": "342-535", "label": "good color and clarity"},
-            "premium": {"range": "535-700+", "label": "premium color and clarity"},
+            "basic":   {"range": "150-300", "label": "commercial quality"},
+            "good":    {"range": "450-600", "label": "good color and clarity"},
+            "premium": {"range": "600-700+", "label": "premium color and clarity"},
         }
     },
     "RED CARNELIAN": {
         "min_price_per_carat": 150,
         "max_price_per_carat": "700+",
         "quality_tiers": {
-            "basic":   {"range": "150-342", "label": "commercial quality"},
-            "good":    {"range": "342-535", "label": "good color and clarity"},
-            "premium": {"range": "535-700+", "label": "premium color and clarity"},
+            "basic":   {"range": "150-300", "label": "commercial quality"},
+            "good":    {"range": "450-600", "label": "good color and clarity"},
+            "premium": {"range": "600-700+", "label": "premium color and clarity"},
         }
     },
     "BLOODSTONE": {
         "min_price_per_carat": 200,
         "max_price_per_carat": "700+",
         "quality_tiers": {
-            "basic":   {"range": "200-375", "label": "commercial quality"},
-            "good":    {"range": "375-550", "label": "good color and clarity"},
-            "premium": {"range": "550-700+", "label": "premium color and clarity"},
+            "basic":   {"range": "200-300", "label": "commercial quality"},
+            "good":    {"range": "450-600", "label": "good color and clarity"},
+            "premium": {"range": "600-700+", "label": "premium color and clarity"},
         }
     },
     "LABRADORITE": {
         "min_price_per_carat": 150,
         "max_price_per_carat": "700+",
         "quality_tiers": {
-            "basic":   {"range": "150-342", "label": "commercial quality"},
-            "good":    {"range": "342-535", "label": "good color and clarity"},
-            "premium": {"range": "535-700+", "label": "premium color and clarity"},
+            "basic":   {"range": "150-300", "label": "commercial quality"},
+            "good":    {"range": "450-600", "label": "good color and clarity"},
+            "premium": {"range": "600-700+", "label": "premium color and clarity"},
         }
     },
     # Tourmaline family
@@ -3379,11 +3379,11 @@ PRODUCT_PRICES = {
         }
     },
     "NAVRATNA": {
-        "min_price_per_carat": 2000,
+        "min_price_per_carat": 1100,
         "max_price_per_carat": "100000+",
         "notes": "Nine-gem combination - price varies by quality of individual stones",
         "quality_tiers": {
-            "basic":   {"range": "2,000–10,000",   "label": "commercial stones, heated, small"},
+            "basic":   {"range": "1,100–10,000",   "label": "commercial stones, heated, small"},
             "good":    {"range": "10,000–40,000",  "label": "natural certified stones, good color"},
             "premium": {"range": "40,000–1,00,000+", "label": "top-quality individual stones, certified"},
         }
@@ -3928,21 +3928,21 @@ PRODUCT_PRICES = {
         }
     },
     "TSAVORITE": {
-        "min_price_per_carat": 6500,
+        "min_price_per_carat": 4500,
         "max_price_per_carat": "30000+",
         "notes": "Green Grossular Garnet. Fine vivid green comparable to emerald.",
         "quality_tiers": {
-            "basic":   {"range": "6,500–12,000",  "label": "commercial, pale green, included"},
+            "basic":   {"range": "4,500–12,000",  "label": "commercial, pale green, included"},
             "good":    {"range": "12,000–22,000", "label": "vivid green, eye-clean, certified"},
             "premium": {"range": "22,000–30,000+", "label": "intense emerald green, large"},
         }
     },
     "TSAVORITE GARNET": {
-        "min_price_per_carat": 6500,
+        "min_price_per_carat": 4500,
         "max_price_per_carat": "30000+",
         "notes": "Green Grossular Garnet. Fine vivid green comparable to emerald.",
         "quality_tiers": {
-            "basic":   {"range": "6,500–12,000",  "label": "commercial, pale green, included"},
+            "basic":   {"range": "4,500–12,000",  "label": "commercial, pale green, included"},
             "good":    {"range": "12,000–22,000", "label": "vivid green, eye-clean, certified"},
             "premium": {"range": "22,000–30,000+", "label": "intense emerald green, large"},
         }
@@ -4016,23 +4016,23 @@ PRODUCT_PRICES = {
         }
     },
     "INDRANEELAM": {
-        "min_price_per_carat": 12000,
+        "min_price_per_carat": 30000,
         "max_price_per_carat": "100000+",
         "notes": "Special velvety royal-blue sapphire; astrological premium.",
         "quality_tiers": {
-            "basic":   {"range": "12,000–20,000",   "label": "heated, commercial indraneelam"},
-            "good":    {"range": "20,000–60,000",  "label": "natural, velvety blue, certified"},
-            "premium": {"range": "60,000–1,00,000+", "label": "unheated, vivid velvet blue"},
+            "basic":   {"range": "30,000–50,000",   "label": "heated, commercial indraneelam"},
+            "good":    {"range": "50,000–80,000",  "label": "natural, velvety blue, certified"},
+            "premium": {"range": "80,000–1,00,000+", "label": "unheated, vivid velvet blue"},
         }
     },
     "KHOONI NEELAM": {
-        "min_price_per_carat": 12000,
+        "min_price_per_carat": 30000,
         "max_price_per_carat": "100000+",
         "notes": "Blood-red-hued or intensely dark blue sapphire; rare astrological variety.",
         "quality_tiers": {
-            "basic":   {"range": "12,000–20,000",   "label": "heated, commercial khooni"},
-            "good":    {"range": "20,000–60,000",  "label": "natural, intense, certified"},
-            "premium": {"range": "60,000–1,00,000+", "label": "unheated, exceptional color"},
+            "basic":   {"range": "30,000–50,000",   "label": "heated, commercial khooni"},
+            "good":    {"range": "50,000–80,000",  "label": "natural, intense, certified"},
+            "premium": {"range": "80,000–1,00,000+", "label": "unheated, exceptional color"},
         }
     },
     "ORANGE SAPPHIRE": {
@@ -4611,13 +4611,13 @@ PRODUCT_PRICES = {
     },
 
     "NATURAL PEARLS": {
-        "min_price_per_carat": 16500,
-        "max_price_per_carat": "60000+",
+        "min_price_per_carat": 20000,
+        "max_price_per_carat": "80000+",
         "notes": "Wild/natural (not cultured). Basra natural pearls = premium.",
         "quality_tiers": {
-            "basic":   {"range": "16,500-30,000", "label": "commercial luster and shape"},
-            "good":    {"range": "30,000-45,000", "label": "good luster, cleaner surface"},
-            "premium": {"range": "45,000-60,000+", "label": "premium luster and matching"},
+            "basic":   {"range": "25,000–40,000", "label": "commercial luster and shape"},
+            "good":    {"range": "40,000–55,000", "label": "good luster, cleaner surface"},
+            "premium": {"range": "55,000–80,000+", "label": "premium luster and matching"},
         }
     },
     "SOUTH SEA PEARLS": {
@@ -4877,12 +4877,12 @@ PRODUCT_PRICES = {
         }
     },
     "PINK MORGANITE": {
-        "min_price_per_carat": 500,
-        "max_price_per_carat": "10000+",
+        "min_price_per_carat": 2500,
+        "max_price_per_carat": "100000+",
         "quality_tiers": {
-            "basic":   {"range": "500-4,000", "label": "commercial quality"},
-            "good":    {"range": "4,000-7,000", "label": "good color and clarity"},
-            "premium": {"range": "7,000-10,000+", "label": "premium color and clarity"},
+            "basic":   {"range": "2,500-35,000", "label": "commercial quality"},
+            "good":    {"range": "35,000-70,000", "label": "good color and clarity"},
+            "premium": {"range": "70,000-1,00,000+", "label": "premium color and clarity"},
         }
     },
 
@@ -5074,7 +5074,7 @@ PRODUCT_PRICES = {
     },
     "IMPERIAL TOPAZ": {
         "min_price_per_carat": 18000,
-        "max_price_per_carat": 25000,
+        "max_price_per_carat": "25000+",
         "notes": "Orange-pink topaz from Ouro Preto, Brazil. Rarest natural topaz.",
         "quality_tiers": {
             "basic":   {"range": "18,000-20,000", "label": "commercial quality"},
@@ -5084,7 +5084,7 @@ PRODUCT_PRICES = {
     },
     "IMPERIAL TOPAZ (PINK)": {
         "min_price_per_carat": 18000,
-        "max_price_per_carat": 25000,
+        "max_price_per_carat": "25000+",
         "notes": "Pink Imperial Topaz.",
         "quality_tiers": {
             "basic":   {"range": "18,000-20,000", "label": "commercial quality"},
