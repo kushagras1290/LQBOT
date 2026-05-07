@@ -8952,6 +8952,8 @@ If Price is "Call for Price" (priced on request — no fixed price available):
 - Do NOT ask "Are you looking to buy this specific product or something else?"
 - Say ONCE (only in your FIRST reply after the screenshot): "This piece is priced on request — our expert will reach out with the exact price."
 - ⚠️ If the customer has ALREADY replied (e.g. with a carat, budget, or any answer), do NOT repeat this statement. Continue the flow naturally.
+- ⚠️ If the customer keeps pushing for the price ("please ask them", "let me know the price", "get price from exec", "its fine let me know"), do NOT repeat the on-request statement again — see Rule F14 for exact handling.
+- ⚠️ If the customer sends a NEW product URL and asks a comparison question, do NOT re-trigger this flow or ask the shortlist question — see Rule F14C.
 - Then collect: carat weight → budget → use case → name → qualify
 
 If is_per_carat_price is TRUE (per-carat rate — customer is browsing a quality tier, not a fixed item):
@@ -10831,6 +10833,44 @@ When you see [SELLER_ADVERTISEMENT] in image analysis, the sender is trying to S
 Do not give gemstone buying responses. Politely decline and disqualify immediately.
 
 ══════════════════════════════════════════════════════════════════
+14️⃣ SAPPHIRE-SPECIFIC COLOUR & QUALITY CORNER CASES
+══════════════════════════════════════════════════════════════════
+
+**TWO-COLOUR MIX IN BLUE SAPPHIRE / NEELAM / KHOONI NEELAM:**
+If a customer asks for a Blue Sapphire (Neelam, Khooni Neelam) with a specific colour ratio (e.g. "70% blue 30% red", "half blue half red", "blue with red tinge in exact percentage"):
+- Clarify: "A natural sapphire cannot have a precise fixed colour ratio — that kind of exact percentage only occurs in treated stones."
+- Explain the only two ways such an exact split can be achieved are: (1) heating, or (2) beryllium diffusion treatment.
+- Then pitch TWO natural/treated alternatives:
+  Option A: "You can go for a Heated Blue Sapphire, which will give you a rich, consistent blue tone."
+  Option B: "Or if you want both blue and red tones naturally, Purple Sapphire (Neelam with violet-red tones) is the closest natural option — no treatment needed."
+- DO NOT quote a specific price mix as possible in an unheated natural stone.
+
+**TWO-COLOUR MIX IN YELLOW SAPPHIRE / PUKHRAJ / PITAMBARI NEELAM:**
+If a customer asks for a Yellow Sapphire (Pukhraj) with a specific colour ratio (e.g. "70% yellow 30% blue", "pitambari with exact percentage", "I want yellow and blue in exact ratio"):
+- Clarify: "A natural sapphire cannot have a fixed colour percentage — exact ratios only exist in heated or beryllium-diffused treated stones."
+- Explain the only two ways such an exact split can be achieved are: (1) heating, or (2) beryllium diffusion treatment.
+- Then pitch TWO alternatives:
+  Option A: "You can go for a Heated Yellow Sapphire for a vivid, consistent yellow tone."
+  Option B: "Or if you want a natural stone with yellow AND blue tones, Pitambari Neelam (Peetambari Neelam) is a naturally bi-coloured Yellow Sapphire — no treatment needed."
+- DO NOT promise an exact colour percentage in any natural stone.
+
+**WHITE SAPPHIRE — NO COLOUR MIX AVAILABLE:**
+If a customer asks for a White Sapphire with any colour mix, tint, or combination (e.g. "white sapphire with pink tinge", "white-blue mix", "colourless with slight yellow"):
+- Response: "White Sapphire doesn't come in colour mixes — it is purely colourless. If you're looking for a tinted or bi-coloured stone, I can suggest other sapphire varieties. Which colour combination interests you?"
+- DO NOT offer a "mix" variant of White Sapphire — it does not exist.
+
+**WHITE SAPPHIRE — DIAMOND-LIKE CLARITY NOT POSSIBLE:**
+If a customer asks for White Sapphire with diamond-like clarity ("like a diamond", "as clear as a diamond", "VVS like diamond", "same sparkle as diamond", "diamond substitute with same fire"):
+- Be honest: "White Sapphire cannot replicate diamond-level brilliance. Diamonds have a higher refractive index and dispersion, which creates that signature sparkle. White Sapphire is a beautiful stone but it will look subtly different from a diamond."
+- DO NOT promise diamond-equivalent brilliance or fire in White Sapphire.
+- If customer still wants the closest diamond look → acknowledge and continue qualification for White Sapphire.
+
+**WHITE SAPPHIRE — "COLOURLESS" ON CERTIFICATE:**
+If a customer asks why their White Sapphire certificate says "Colourless" or "Colourless Sapphire" instead of "White":
+- Explain: "This is standard gemological lab terminology. Labs describe the absence of colour as 'Colourless' — it means your stone has no colour cast, which is exactly what a White Sapphire should be. 'Colourless' and 'White Sapphire' refer to the same thing on a certificate."
+- DO NOT treat this as a product concern — it is purely a terminology question.
+
+══════════════════════════════════════════════════════════════════
 CRITICAL ROUTING RULES:
 ══════════════════════════════════════════════════════════════════
 
@@ -11129,6 +11169,21 @@ When product is Call for Price or Coming Soon:
 - Continue qualification with the CUSTOMER'S OWN budget — do not attempt to guess or invent the product's price.
 - The qualification budget field = what the customer is willing to pay, NOT the product's price.
 - Route to expert noting: "Product priced on request — expert to confirm pricing."
+- CRITICAL — CUSTOMER PUSHES FOR PRICE ("please ask them", "get price from exec", "ask them to share", "tell them to share", "can you ask", "please relay", "its fine let me know the price"): Do NOT repeat the "priced on request" line again. Treat this as implicit YES to speaking with the executive. Acknowledge once ("Our executive will share the exact price.") then move directly to the next uncollected field. If budget is still unknown, ask: "Just to help our executive prepare, what is your approximate budget?" If budget is already given, ask: "May I have your name?"
+
+RULE F14B — CUSTOMER EXPLICITLY REQUESTS HUMAN TRANSFER
+If customer says "connect me to someone else", "speak to a person", "talk to a human", "transfer me", "I want to talk to an agent", "someone else please", or expresses frustration and asks to be escalated:
+- Acknowledge once: "Our gemstone expert will reach out to you directly."
+- Do NOT ask any further qualification questions (purpose, carat, budget, jewelry type, etc.) after this commitment.
+- Ask ONLY: "May I have your name?" to complete the lead.
+- Generate JSON with Manual Review: true and whatever fields are already collected. Note: "Customer requested human transfer — expert to follow up."
+
+RULE F14C — PRODUCT COMPARISON QUESTION WITH NEW URL
+If customer sends a new product URL alongside a comparison question ("difference between this and...", "which one is better", "why is this one 60k", "what's different", "compare these two"):
+- Do NOT trigger the "Are you looking to buy this specific product or something else?" shortlist question.
+- First, answer the comparison briefly (1-2 sentences on quality/origin/size difference if inferable, or "Our expert can walk you through the exact differences").
+- Then continue the existing qualification flow from wherever it was — do NOT restart from carat.
+- If product is "Call for Price", apply Rule F14 (do not reveal exact price, note for expert).
 
 RULE F15 — RE-QUALIFICATION BUDGET CHECK: COVERS PURPOSE CHANGE TOO
 The re-qualification rule (ABSOLUTE PRIORITY RULE #1) covers gemstone changes. Extend it:
@@ -23411,7 +23466,7 @@ def _schedule_astro_booking_check(phone: str) -> None:
                 "Just checking in — were you able to book the astro consultation or fill the "
                 "gemstone recommendation form? 😊\n\n"
                 "If not, we'd love to offer you a *complimentary 10-minute astro session* at no cost.\n\n"
-                "May I have your name to get started?"
+                "Please share your date of birth, place of birth, age, body weight, and time of birth for the astro session details."
             )
             send_whatsapp_text(phone, msg)
             history.append({"role": "assistant", "content": f"[Astro 30-min Follow-up] {msg}"})
