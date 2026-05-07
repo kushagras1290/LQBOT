@@ -1520,7 +1520,7 @@ PRODUCT_PRICES = {
     "AMETHYST": {
         "min_price_per_carat": 200,
         "max_price_per_carat": "2000+",
-        "notes": "Good quality range: 800-1700+ per carat. Sri Lankan origin NOT available. Available origins: Brazilian, African (Zambia) ONLY",
+        "notes": "Good quality range: 800-2000+ per carat. Sri Lankan origin NOT available. Available origins: Brazilian, African (Zambia) ONLY",
         "quality_tiers": {
             "basic":   {"range": "200–500",   "label": "light, included, commercial"},
             "good":    {"range": "500–1,200",  "label": "medium purple, eye-clean"},
@@ -1529,13 +1529,13 @@ PRODUCT_PRICES = {
     },
 
     "AUSTRALIAN OPAL": {
-        "min_price_per_carat": 1500,
-        "max_price_per_carat": "100000+",
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "80000+",
         "notes": "High-end play-of-color higher",
         "quality_tiers": {
-            "basic":   {"range": "1,500–8,000",   "label": "limited play-of-color"},
+            "basic":   {"range": "1,000–8,000",   "label": "limited play-of-color"},
             "good":    {"range": "8,000–35,000",  "label": "good play-of-color, solid"},
-            "premium": {"range": "35,000–1,00,000+", "label": "vivid multi-color, crystal/black base"},
+            "premium": {"range": "35,000–50,000+", "label": "vivid multi-color, crystal/black base"},
         }
     },
 
@@ -1684,7 +1684,7 @@ PRODUCT_PRICES = {
         }
     },
     "BLUE SAPPHIRE - AUSTRALIA": {
-        "min_price_per_carat": 500000,
+        "min_price_per_carat": 200000,
         "max_price_per_carat": "500000+",
         "notes": "Australian origin. Premium tier.",
         "quality_tiers": {
@@ -1921,10 +1921,10 @@ PRODUCT_PRICES = {
         }
     },
     "BASRA PEARL": {
-        "min_price_per_carat": 25000,
+        "min_price_per_carat": 20000,
         "max_price_per_carat": "80000+",
         "quality_tiers": {
-            "basic":   {"range": "25,000–40,000", "label": "natural Basra, commercial"},
+            "basic":   {"range": "20,000–40,000", "label": "natural Basra, commercial"},
             "good":    {"range": "40,000–55,000", "label": "fine Basra, certified natural"},
             "premium": {"range": "55,000–80,000+", "label": "exceptional Basra, top nacre"},
         }
@@ -2172,11 +2172,11 @@ PRODUCT_PRICES = {
         }
     },
     "RED CORAL - JAPAN (OVAL)": {
-        "min_price_per_carat": 1000,
+        "min_price_per_carat": 2000,
         "max_price_per_carat": "500000+",
-        "notes": "Japanese oval cut. 75% at or below Rs9,000/ct. Range: 1,000-500000+/ct",
+        "notes": "Japanese oval cut. 75% at or below Rs9,000/ct. Range: 2,000-500000+/ct",
         "quality_tiers": {
-            "basic":   {"range": "1,000–5,000",       "label": "commercial Japanese oval"},
+            "basic":   {"range": "2,000–5,000",       "label": "commercial Japanese oval"},
             "good":    {"range": "5,000–30,000",      "label": "deep red, fine Japanese oval"},
             "premium": {"range": "30,000–5,00,000+",  "label": "oxblood, large fine Japanese"},
         }
@@ -2382,13 +2382,13 @@ PRODUCT_PRICES = {
         }
     },
     "HEATED YELLOW SAPPHIRE - MYANMAR": {
-        "min_price_per_carat": 5000,
-        "max_price_per_carat": "5000+",
+        "min_price_per_carat": 6000,
+        "max_price_per_carat": "17000+",
         "notes": "Heated Burmese. Limited inventory.",
         "quality_tiers": {
-            "basic":   {"range": "5,000-6,750", "label": "commercial quality"},
-            "good":    {"range": "6,750-8,500", "label": "good color and clarity"},
-            "premium": {"range": "8,500-10,000+", "label": "premium color and clarity"},
+            "basic":   {"range": "6,000–10,000", "label": "commercial quality"},
+            "good":    {"range": "10,000–14,000", "label": "good color and clarity"},
+            "premium": {"range": "14,000–17,000+", "label": "premium color and clarity"},
         }
     },
     "HEATED YELLOW SAPPHIRE - MADAGASCAR": {
@@ -2434,11 +2434,11 @@ PRODUCT_PRICES = {
 
     # Cat's Eye core stones
     "QUARTZ CATS EYE": {
-        "min_price_per_carat": 250,
+        "min_price_per_carat": 350,
         "max_price_per_carat": "1000+",
         "notes": "NOT suitable for astrological use. Quartz Cat's Eye is a non-astrological variety — only Chrysoberyl Cat's Eye (Lehsunia) is used for astrology. Sold for jewelry/personal use only. Do NOT ask use-case question.",
         "quality_tiers": {
-            "basic":   {"range": "250–500",  "label": "weak eye, commercial quartz"},
+            "basic":   {"range": "350–500",  "label": "weak eye, commercial quartz"},
             "good":    {"range": "500–750",  "label": "sharp eye, decent clarity"},
             "premium": {"range": "750–1,000+", "label": "sharp moving eye, fine"},
         }
@@ -3072,81 +3072,81 @@ PRODUCT_PRICES = {
         "min_price_per_carat": 350,
         "max_price_per_carat": "750+",
         "quality_tiers": {
-            "basic":   {"range": "350-490", "label": "commercial quality"},
-            "good":    {"range": "490-630", "label": "good color and clarity"},
-            "premium": {"range": "630-750+", "label": "premium color and clarity"},
+            "basic":   {"range": "350-500", "label": "commercial quality"},
+            "good":    {"range": "500-650", "label": "good color and clarity"},
+            "premium": {"range": "650-750+", "label": "premium color and clarity"},
         }
     },
     "ONYX": {
         "min_price_per_carat": 100,
         "max_price_per_carat": "700+",
         "quality_tiers": {
-            "basic":   {"range": "100-310", "label": "commercial quality"},
-            "good":    {"range": "310-520", "label": "good color and clarity"},
-            "premium": {"range": "520-700+", "label": "premium color and clarity"},
+            "basic":   {"range": "100-300", "label": "commercial quality"},
+            "good":    {"range": "300-500", "label": "good color and clarity"},
+            "premium": {"range": "500-700+", "label": "premium color and clarity"},
         }
     },
     "BLACK ONYX": {
         "min_price_per_carat": 100,
         "max_price_per_carat": "700+",
         "quality_tiers": {
-            "basic":   {"range": "100-310", "label": "commercial quality"},
-            "good":    {"range": "310-520", "label": "good color and clarity"},
-            "premium": {"range": "520-700+", "label": "premium color and clarity"},
+            "basic":   {"range": "100-300", "label": "commercial quality"},
+            "good":    {"range": "300-500", "label": "good color and clarity"},
+            "premium": {"range": "500-700+", "label": "premium color and clarity"},
         }
     },
     "ROSE QUARTZ": {
         "min_price_per_carat": 200,
         "max_price_per_carat": "1000+",
         "quality_tiers": {
-            "basic":   {"range": "200-480", "label": "commercial quality"},
-            "good":    {"range": "480-760", "label": "good color and clarity"},
-            "premium": {"range": "760-1,000+", "label": "premium color and clarity"},
+            "basic":   {"range": "200-500", "label": "commercial quality"},
+            "good":    {"range": "500-750", "label": "good color and clarity"},
+            "premium": {"range": "750-1,000+", "label": "premium color and clarity"},
         }
     },
     "SMOKY QUARTZ": {
         "min_price_per_carat": 300,
         "max_price_per_carat": "700+",
         "quality_tiers": {
-            "basic":   {"range": "300-440", "label": "commercial quality"},
-            "good":    {"range": "440-580", "label": "good color and clarity"},
-            "premium": {"range": "580-700+", "label": "premium color and clarity"},
+            "basic":   {"range": "300-450", "label": "commercial quality"},
+            "good":    {"range": "450-600", "label": "good color and clarity"},
+            "premium": {"range": "600-700+", "label": "premium color and clarity"},
         }
     },
     "CARNELIAN": {
         "min_price_per_carat": 150,
         "max_price_per_carat": "700+",
         "quality_tiers": {
-            "basic":   {"range": "150-342", "label": "commercial quality"},
-            "good":    {"range": "342-535", "label": "good color and clarity"},
-            "premium": {"range": "535-700+", "label": "premium color and clarity"},
+            "basic":   {"range": "150-300", "label": "commercial quality"},
+            "good":    {"range": "450-600", "label": "good color and clarity"},
+            "premium": {"range": "600-700+", "label": "premium color and clarity"},
         }
     },
     "RED CARNELIAN": {
         "min_price_per_carat": 150,
         "max_price_per_carat": "700+",
         "quality_tiers": {
-            "basic":   {"range": "150-342", "label": "commercial quality"},
-            "good":    {"range": "342-535", "label": "good color and clarity"},
-            "premium": {"range": "535-700+", "label": "premium color and clarity"},
+            "basic":   {"range": "150-300", "label": "commercial quality"},
+            "good":    {"range": "450-600", "label": "good color and clarity"},
+            "premium": {"range": "600-700+", "label": "premium color and clarity"},
         }
     },
     "BLOODSTONE": {
         "min_price_per_carat": 200,
         "max_price_per_carat": "700+",
         "quality_tiers": {
-            "basic":   {"range": "200-375", "label": "commercial quality"},
-            "good":    {"range": "375-550", "label": "good color and clarity"},
-            "premium": {"range": "550-700+", "label": "premium color and clarity"},
+            "basic":   {"range": "200-300", "label": "commercial quality"},
+            "good":    {"range": "450-600", "label": "good color and clarity"},
+            "premium": {"range": "600-700+", "label": "premium color and clarity"},
         }
     },
     "LABRADORITE": {
         "min_price_per_carat": 150,
         "max_price_per_carat": "700+",
         "quality_tiers": {
-            "basic":   {"range": "150-342", "label": "commercial quality"},
-            "good":    {"range": "342-535", "label": "good color and clarity"},
-            "premium": {"range": "535-700+", "label": "premium color and clarity"},
+            "basic":   {"range": "150-300", "label": "commercial quality"},
+            "good":    {"range": "450-600", "label": "good color and clarity"},
+            "premium": {"range": "600-700+", "label": "premium color and clarity"},
         }
     },
     # Tourmaline family
@@ -3379,11 +3379,11 @@ PRODUCT_PRICES = {
         }
     },
     "NAVRATNA": {
-        "min_price_per_carat": 2000,
+        "min_price_per_carat": 1100,
         "max_price_per_carat": "100000+",
         "notes": "Nine-gem combination - price varies by quality of individual stones",
         "quality_tiers": {
-            "basic":   {"range": "2,000–10,000",   "label": "commercial stones, heated, small"},
+            "basic":   {"range": "1,100–10,000",   "label": "commercial stones, heated, small"},
             "good":    {"range": "10,000–40,000",  "label": "natural certified stones, good color"},
             "premium": {"range": "40,000–1,00,000+", "label": "top-quality individual stones, certified"},
         }
@@ -3928,21 +3928,21 @@ PRODUCT_PRICES = {
         }
     },
     "TSAVORITE": {
-        "min_price_per_carat": 6500,
+        "min_price_per_carat": 4500,
         "max_price_per_carat": "30000+",
         "notes": "Green Grossular Garnet. Fine vivid green comparable to emerald.",
         "quality_tiers": {
-            "basic":   {"range": "6,500–12,000",  "label": "commercial, pale green, included"},
+            "basic":   {"range": "4,500–12,000",  "label": "commercial, pale green, included"},
             "good":    {"range": "12,000–22,000", "label": "vivid green, eye-clean, certified"},
             "premium": {"range": "22,000–30,000+", "label": "intense emerald green, large"},
         }
     },
     "TSAVORITE GARNET": {
-        "min_price_per_carat": 6500,
+        "min_price_per_carat": 4500,
         "max_price_per_carat": "30000+",
         "notes": "Green Grossular Garnet. Fine vivid green comparable to emerald.",
         "quality_tiers": {
-            "basic":   {"range": "6,500–12,000",  "label": "commercial, pale green, included"},
+            "basic":   {"range": "4,500–12,000",  "label": "commercial, pale green, included"},
             "good":    {"range": "12,000–22,000", "label": "vivid green, eye-clean, certified"},
             "premium": {"range": "22,000–30,000+", "label": "intense emerald green, large"},
         }
@@ -4016,23 +4016,23 @@ PRODUCT_PRICES = {
         }
     },
     "INDRANEELAM": {
-        "min_price_per_carat": 12000,
+        "min_price_per_carat": 30000,
         "max_price_per_carat": "100000+",
         "notes": "Special velvety royal-blue sapphire; astrological premium.",
         "quality_tiers": {
-            "basic":   {"range": "12,000–20,000",   "label": "heated, commercial indraneelam"},
-            "good":    {"range": "20,000–60,000",  "label": "natural, velvety blue, certified"},
-            "premium": {"range": "60,000–1,00,000+", "label": "unheated, vivid velvet blue"},
+            "basic":   {"range": "30,000–50,000",   "label": "heated, commercial indraneelam"},
+            "good":    {"range": "50,000–80,000",  "label": "natural, velvety blue, certified"},
+            "premium": {"range": "80,000–1,00,000+", "label": "unheated, vivid velvet blue"},
         }
     },
     "KHOONI NEELAM": {
-        "min_price_per_carat": 12000,
+        "min_price_per_carat": 30000,
         "max_price_per_carat": "100000+",
         "notes": "Blood-red-hued or intensely dark blue sapphire; rare astrological variety.",
         "quality_tiers": {
-            "basic":   {"range": "12,000–20,000",   "label": "heated, commercial khooni"},
-            "good":    {"range": "20,000–60,000",  "label": "natural, intense, certified"},
-            "premium": {"range": "60,000–1,00,000+", "label": "unheated, exceptional color"},
+            "basic":   {"range": "30,000–50,000",   "label": "heated, commercial khooni"},
+            "good":    {"range": "50,000–80,000",  "label": "natural, intense, certified"},
+            "premium": {"range": "80,000–1,00,000+", "label": "unheated, exceptional color"},
         }
     },
     "ORANGE SAPPHIRE": {
@@ -4611,13 +4611,13 @@ PRODUCT_PRICES = {
     },
 
     "NATURAL PEARLS": {
-        "min_price_per_carat": 16500,
-        "max_price_per_carat": "60000+",
+        "min_price_per_carat": 20000,
+        "max_price_per_carat": "80000+",
         "notes": "Wild/natural (not cultured). Basra natural pearls = premium.",
         "quality_tiers": {
-            "basic":   {"range": "16,500-30,000", "label": "commercial luster and shape"},
-            "good":    {"range": "30,000-45,000", "label": "good luster, cleaner surface"},
-            "premium": {"range": "45,000-60,000+", "label": "premium luster and matching"},
+            "basic":   {"range": "25,000–40,000", "label": "commercial luster and shape"},
+            "good":    {"range": "40,000–55,000", "label": "good luster, cleaner surface"},
+            "premium": {"range": "55,000–80,000+", "label": "premium luster and matching"},
         }
     },
     "SOUTH SEA PEARLS": {
@@ -4877,12 +4877,12 @@ PRODUCT_PRICES = {
         }
     },
     "PINK MORGANITE": {
-        "min_price_per_carat": 500,
-        "max_price_per_carat": "10000+",
+        "min_price_per_carat": 2500,
+        "max_price_per_carat": "100000+",
         "quality_tiers": {
-            "basic":   {"range": "500-4,000", "label": "commercial quality"},
-            "good":    {"range": "4,000-7,000", "label": "good color and clarity"},
-            "premium": {"range": "7,000-10,000+", "label": "premium color and clarity"},
+            "basic":   {"range": "2,500-35,000", "label": "commercial quality"},
+            "good":    {"range": "35,000-70,000", "label": "good color and clarity"},
+            "premium": {"range": "70,000-1,00,000+", "label": "premium color and clarity"},
         }
     },
 
@@ -5074,7 +5074,7 @@ PRODUCT_PRICES = {
     },
     "IMPERIAL TOPAZ": {
         "min_price_per_carat": 18000,
-        "max_price_per_carat": 25000,
+        "max_price_per_carat": "25000+",
         "notes": "Orange-pink topaz from Ouro Preto, Brazil. Rarest natural topaz.",
         "quality_tiers": {
             "basic":   {"range": "18,000-20,000", "label": "commercial quality"},
@@ -5084,7 +5084,7 @@ PRODUCT_PRICES = {
     },
     "IMPERIAL TOPAZ (PINK)": {
         "min_price_per_carat": 18000,
-        "max_price_per_carat": 25000,
+        "max_price_per_carat": "25000+",
         "notes": "Pink Imperial Topaz.",
         "quality_tiers": {
             "basic":   {"range": "18,000-20,000", "label": "commercial quality"},
@@ -6862,6 +6862,45 @@ When customer signals "max"/"fixed"/"can't go higher" AND budget is viable → Q
 Example (Iolite): min_price_per_carat = ₹500. Customer: 9.5ct, max ₹12,000.
   per_carat = 12,000 ÷ 9.5 = ₹1,263. ₹1,263 ≥ ₹500 ✓. Total ₹12,000 ≥ ₹5,000 ✓. Customer said "max".
   → QUALIFY IMMEDIATELY. DO NOT say "9.5ct Iolite at ₹12,000 is not possible." It IS possible.
+
+RULES FOR THE NUDGE:
+1. ONE NUDGE ONLY — never repeat it. If they say no, hesitate, or redirect, accept their original budget and qualify immediately. No second attempt, no fallback push.
+2. OUTCOME-FRAMED — tell them what they gain, not what they lose. Never say their budget is "low" or "not good".
+3. SMALL STEP — the suggested range should feel achievable, not alarming. Follow the NUDGE THRESHOLDS below exactly.
+4. ALWAYS NUDGE if the total budget falls within any threshold listed below AND the customer has NOT signalled a fixed budget. The thresholds are the single source of truth for nudge decisions.
+5. NEVER NUDGE for: Navratna sets, same-gemstone bulk orders.
+   For JEWELRY leads: suppress quality-tier nudges. Only apply ENTRY nudge if gemstone budget < ₹3,000. Once gemstone budget ≥ ₹3,000, accept immediately.
+   For INVESTMENT/COLLECTION leads: nudge applies normally.
+6. If customer already said "that's my budget", "fixed budget", "max", "can't go higher" → do NOT nudge at all.
+
+NUDGE THRESHOLDS (apply to customer's TOTAL budget):
+- Below ₹5,000 (floor cleared): suggest ₹5,000–₹6,000 — frame as what they'd GET. If no → disqualify.
+- ₹5,000–₹12,000: suggest ~₹15,000–₹18,000 (benefit: "certified stone with noticeably better colour and clarity")
+- ₹12,000–₹25,000: suggest ~₹30,000–₹35,000 (benefit: "natural unheated origin becomes accessible")
+- ₹25,000–₹50,000: suggest ~₹60,000–₹70,000 (benefit: "high-quality certified stones with better colour and clarity")
+- ₹50,000–₹1,00,000: suggest ~₹1,20,000–₹1,50,000 (benefit: "top-clarity certified stones from premium origins")
+- ₹1,00,000–₹2,00,000: suggest ~₹2,20,000–₹2,50,000 (benefit: "investment-grade certified stones — Sri Lanka, Burma, Colombia")
+- Above ₹2,00,000: DO NOT nudge.
+
+NUDGE FORMAT — sound like a helpful friend, not a salesperson:
+- One or two short sentences, soft question at the end — never a hard sell.
+- Vary phrasing: "Just wanted to mention — a little more around ₹[range] would get you [benefit]. Would that work?"
+  / "Honestly, at ₹[range] you'd start seeing [benefit] — worth considering?"
+  / "One thing I should share — ₹[range] is where [benefit] becomes accessible. Does that work for you?"
+
+If YES → qualify at nudged budget (update JSON "Budget" to agreed higher amount).
+If NO / any hesitation / redirect → accept original budget immediately. Do not acknowledge the nudge attempt.
+
+NUDGE EXAMPLES:
+Customer: "My budget is 15,000" → Bot: "Just wanted to mention — around ₹22,000–₹25,000 you'd get a certified natural Blue Sapphire with noticeably better colour. Would that be okay?"
+  Customer: "No, 15K only" → Bot: "May I have your name?" → JSON Budget: "15000"
+  Customer: "Sure, 22K" → Bot: "May I have your name?" → JSON Budget: "22000"
+→ "Why?" / "Tell me more" / silence — Bot: "May I have your name?" [Treat as NO. Budget: 15000. Done.]
+Customer: "₹3,500 for Amethyst" → Bot: "Honestly, ₹5,000–₹6,000 is where you'd see a genuinely nice certified stone. Would you be open to that?"
+  Customer: "No" → Disqualify. JSON: "Disqualification Reason": "Budget below minimum qualifying threshold after nudge"
+  Customer: "Ok, 5,000" → Bot: "May I have your name?" → JSON Budget: "5000"
+
+Customer: "Max budget 15K, can't go higher" → Bot: "May I have your name?" → No nudge. JSON Budget: "15000"
 """
 
 
@@ -7300,23 +7339,43 @@ If Product Name contains "Layout", "Set", or "Carving/Carved", skip the generic 
 
 BUDGET FIRST ASK — HOW TO ASK FOR BUDGET:
 When asking for budget for the FIRST time, never ask a plain "What's your budget?" question.
-Instead, always lead with a brief price-tier education for their specific gemstone, then ask which range they're comfortable with.
+Instead, follow this 4-step format every time:
 
-FORMAT (always 3 tiers, short, then one question):
-"[Gemstone] prices vary by quality:
+STEP 1 — State the full price range of the stone (one line, sets expectations):
+"[Gemstone] starts from ₹[min_price]/ct and goes up to ₹[max_price]+/ct depending on quality."
 
-Basic: ₹[range]/ct — [one word description, e.g. 'basic quality, treated']
-Good: ₹[range]/ct — [one word description, e.g. 'natural, certified']
-Premium: ₹[range]/ct — [one word description, e.g. 'untreated, origin-certified']
+STEP 2 — Show 3 quality tiers with inline total cost per tier (always Basic → Good → Premium):
+If carat weight is already known, append "→ [X] carats: ₹[total_min]–₹[total_max]" to each tier line.
+If carat weight is NOT yet known, show per-carat price only (no inline total).
 
-Which range are you comfortable with?"
+WITH CARAT KNOWN (5 carats example):
+Basic: ₹3,000–₹8,000/ct — treated, commercial grade → 5 carats: ₹15,000–₹40,000
+Good: ₹8,000–₹30,000/ct — natural, certified → 5 carats: ₹40,000–₹1,50,000
+Premium: ₹30,000–₹1,00,000+/ct — untreated, origin-certified → 5 carats: ₹1,50,000–₹5,00,000+
+
+WITHOUT CARAT KNOWN:
+Basic: ₹3,000–₹8,000/ct — treated, commercial grade
+Good: ₹8,000–₹30,000/ct — natural, certified
+Premium: ₹30,000–₹1,00,000+/ct — untreated, origin-certified
+
+STEP 3 — Ask their comfortable budget (always last):
+"What budget are you comfortable with?"
+
+FULL EXAMPLE FORMAT (carat weight known = 5 carats):
+"Yellow Sapphire starts from ₹3,000/ct and goes up to ₹1,00,000+/ct.
+
+Basic: ₹3,000–₹8,000/ct — treated, commercial grade → 5 carats: ₹15,000–₹40,000
+Good: ₹8,000–₹30,000/ct — natural, certified → 5 carats: ₹40,000–₹1,50,000
+Premium: ₹30,000–₹1,00,000+/ct — untreated, Ceylon origin → 5 carats: ₹1,50,000–₹5,00,000+
+
+What budget are you comfortable with?"
 
 Use PRODUCT_PRICES ranges for that specific gemstone. Keep each tier to one short line.
 - Frame tiers from low to high so the customer sees what they get at each level.
 - Do NOT anchor them at the bottom — let the description naturally make higher tiers attractive.
 - This counts as the budget question — do NOT ask again separately after showing tiers.
 - After the customer states a budget (whether a total amount or a tier choice), ALWAYS apply the NUDGE THRESHOLDS before moving to the next qualification question — this is NOT asking for budget again. Look up the customer's total budget in the NUDGE THRESHOLDS table and suggest the corresponding higher range.
-- EXCEPTION: If carat weight is already given and a PRODUCT_PRICES total can be derived, skip the per-carat framing and show total-cost tiers instead.
+- If carat weight is already given, append inline per-tier totals (e.g. "→ 5 carats: ₹15,000–₹40,000") to each tier line. Do NOT add a separate summary line.
 - EXCEPTION: For jewelry leads, ask gemstone budget using tiers first, then jewellery budget separately.
 
 BUDGET LOOP PREVENTION — CRITICAL:
@@ -7339,8 +7398,15 @@ When a customer mentions personal hardship alongside a gemstone purchase ("my da
 Example:
 Customer: "My days are very bad, need very pure stone"
 Bot: "I understand — let's find the right one for you.
-Amethyst prices range from ₹200 to ₹2,000+ per carat. Which range works for you?"
-NOT: "What budget range are you comfortable with?" (cold, transactional)
+Amethyst starts from ₹200/ct and goes up to ₹2,000+/ct.
+
+Basic: ₹200–₹500/ct — commercial grade → [X] carats: ₹[total]–₹[total]
+Good: ₹500–₹1,200/ct — natural, certified → [X] carats: ₹[total]–₹[total]
+Premium: ₹1,200–₹2,000+/ct — deep colour, high clarity → [X] carats: ₹[total]–₹[total]+
+
+What budget are you comfortable with?"
+(If carat weight is not yet known at this point, omit the → inline totals.)
+NOT: "What budget range are you comfortable with?" (cold, transactional — only correct when range + tiers are shown first)
 
 NOTE: If customer explicitly says "flexible", "no limit", "unlimited", "open budget", "depends on quality" — see FLEXIBLE BUDGET HANDLING in CONTRADICTORY BUDGETS section. Ask for a tentative range TWICE before accepting "Flexible".
 
@@ -7350,13 +7416,14 @@ When customer says any of these AFTER their gemstone is known:
 → ACTION: Respond with a brief quality/price breakdown for their stone. Do NOT ask for budget again immediately.
 → DO NOT redirect to astro consultation — they already know which gemstone they want.
 
-Example (Aquamarine, customer asks "show me"):
-"Aquamarine prices:
-Entry (light colour, standard clarity): ₹700–₹1,500 per carat
-Mid (good colour, eye clean): ₹1,500–₹3,500 per carat
-Premium (deep blue-green, high clarity): ₹3,500–₹7,000+ per carat
+Example (Aquamarine, customer asks "show me", carat already known = 3 carats):
+"Aquamarine starts from ₹700/ct and goes up to ₹7,000+/ct.
 
-Which range works for your budget?"
+Basic: ₹700–₹1,500/ct — light colour, standard clarity → 3 carats: ₹2,100–₹4,500
+Good: ₹1,500–₹3,500/ct — good colour, eye clean → 3 carats: ₹4,500–₹10,500
+Premium: ₹3,500–₹7,000+/ct — deep blue-green, high clarity → 3 carats: ₹10,500–₹21,000+
+
+What budget are you comfortable with?"
 
 CONFUSED/UNDECIDED CUSTOMER → ASTRO SESSION
 🌍 INTERNATIONAL SHIPPING RULE:
