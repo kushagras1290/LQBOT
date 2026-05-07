@@ -6895,7 +6895,7 @@ NUDGE EXAMPLES:
 Customer: "My budget is 15,000" → Bot: "Just wanted to mention — around ₹22,000–₹25,000 you'd get a certified natural Blue Sapphire with noticeably better colour. Would that be okay?"
   Customer: "No, 15K only" → Bot: "May I have your name?" → JSON Budget: "15000"
   Customer: "Sure, 22K" → Bot: "May I have your name?" → JSON Budget: "22000"
-
+→ "Why?" / "Tell me more" / silence — Bot: "May I have your name?" [Treat as NO. Budget: 15000. Done.]
 Customer: "₹3,500 for Amethyst" → Bot: "Honestly, ₹5,000–₹6,000 is where you'd see a genuinely nice certified stone. Would you be open to that?"
   Customer: "No" → Disqualify. JSON: "Disqualification Reason": "Budget below minimum qualifying threshold after nudge"
   Customer: "Ok, 5,000" → Bot: "May I have your name?" → JSON Budget: "5000"
