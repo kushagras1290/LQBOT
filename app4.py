@@ -1330,7 +1330,7 @@ stream_handler = logging.StreamHandler()
 stream_handler.setFormatter(formatter)
 logger.addHandler(stream_handler)
 
-
+"""
 def _register_exotel_routes_if_enabled():
     if os.getenv("EXOTEL_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
         return
@@ -1354,7 +1354,7 @@ def _register_exotel_routes_if_enabled():
 
 
 _register_exotel_routes_if_enabled()
-
+"""
 # Also configure gunicorn's error logger to use our format
 gunicorn_logger = logging.getLogger("gunicorn.error")
 if gunicorn_logger.handlers:
