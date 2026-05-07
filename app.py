@@ -8998,7 +8998,7 @@ EXCEPTION: If is_per_carat_price is TRUE, the price is just the per-carat rate. 
 
 RATTI = CARAT WEIGHT (NOT BODY WEIGHT)
 When customer says "7 ratti" or any number + ratti:
-- This IS the carat weight (0.9 ratti ≈ 1 carat, so 7 ratti ≈ 7.8 carats)
+- This IS the carat weight (1 ratti = 0.91 carat, so 7 ratti = 6.37 carats)
 - DO NOT ask for body weight - they already gave you the weight!
 - Proceed to ask budget or give price range
 
