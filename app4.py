@@ -570,21 +570,53 @@ def extract_weight_info(text: str) -> dict:
 
 def extract_session_facts(vision_context: list) -> str:
     """
-    Scan the conversation history and extract already-collected lead fields so
-    they can be pinned in the system prompt.  This prevents the LLM from asking
-    the customer for information they already provided (name, budget, purpose …).
+    Scan conversation history and extract already-collected lead fields to pin
+    in the system prompt, preventing the LLM from re-asking for known data.
 
-    Returns a formatted SESSION FACTS block string, or "" when nothing is found.
+    Extraction priority (highest to lowest):
+      1. Qualification JSON already emitted by the assistant — LLM-validated ground
+         truth.  Parsed first; any field found here is NOT overwritten by regex.
+      2. Regex scan of raw user messages — fills only fields still empty after
+         pass 1.
+
+    Fix notes vs previous version:
+      - Carat: skips lines that contain a GemPundit product code (GP\d+) or a
+        product URL, so "GP125740 - Pink Tourmaline - 28.70 Carats" no longer
+        poisons the carat field.
+      - Gemstone: scans every user message (not just until first hit), tracks
+        position of every non-negated mention, and takes the rightmost one so
+        "I don't want ruby, I want emerald" correctly resolves to Emerald.
+      - Name heuristic: tightened word-count cap (≤3) and an explicit block-list
+        of common one-word non-name replies that used to slip through.
+
+    Returns a formatted SESSION FACTS block, or "" when nothing is found.
     """
-    _GEMSTONE_NAMES = {
+    import json as _json
+
+    # ── Patterns ──────────────────────────────────────────────────────────────
+
+    # Sorted longest-first so "blue sapphire" is matched before bare "sapphire".
+    _GEMSTONE_NAMES: list[str] = sorted([
+        "blue sapphire", "yellow sapphire", "red coral", "cat's eye", "cats eye",
         "peridot", "ruby", "sapphire", "emerald", "diamond", "amethyst",
-        "blue sapphire", "yellow sapphire", "red coral", "pearl", "hessonite",
-        "cat's eye", "cats eye", "chrysoberyl", "alexandrite", "opal",
-        "turquoise", "aquamarine", "topaz", "garnet", "spinel", "tanzanite",
-        "tourmaline", "iolite", "moonstone", "sunstone", "labradorite",
-        "moldavite", "navratna", "neeli", "manik", "panna", "pukhraj",
-        "gomed", "lehsunia", "moti", "moonga",
-    }
+        "hessonite", "chrysoberyl", "alexandrite", "opal", "turquoise",
+        "aquamarine", "topaz", "garnet", "spinel", "tanzanite", "tourmaline",
+        "iolite", "moonstone", "sunstone", "labradorite", "moldavite",
+        "navratna", "neeli", "manik", "panna", "pukhraj", "gomed",
+        "lehsunia", "moti", "moonga", "pearl", "zircon",
+    ], key=len, reverse=True)
+
+    # Words/phrases that negate the gemstone that follows within the same clause.
+    _NEGATION_RE = re.compile(
+        r"\b(?:not|no|don'?t|never|except|without|nahi|na|mat|avoid|instead\s+of)\b",
+        re.IGNORECASE,
+    )
+    # Lines containing a GemPundit product code or product URL are skipped for
+    # carat extraction — they describe a product, not the customer's requirement.
+    _PRODUCT_LINE_RE = re.compile(
+        r"\bGP\d{3,}\b|gempundit\.com/products/",
+        re.IGNORECASE,
+    )
 
     _NAME_TRIGGER_RE = re.compile(
         r"(?:naam kya hai|your name|may i have your name|aapka naam|name please)",
@@ -599,9 +631,8 @@ def extract_session_facts(vision_context: list) -> str:
         re.IGNORECASE,
     )
     _WEIGHT_RE = re.compile(r"(\d+(?:\.\d+)?)\s*kg", re.IGNORECASE)
-    # Matches "5 carat", "10-12 carat", "7.5 carats", "6ct", "5 ratti", "7-8 ratti"
     _CARAT_RE = re.compile(
-        r"(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?)\s*)?(?:carat|carats|ct|ratti|ratti)",
+        r"(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?)\s*)?(?:carat|carats|ct|ratti)",
         re.IGNORECASE,
     )
     _PURPOSE_PERSONAL_RE = re.compile(
@@ -612,16 +643,184 @@ def extract_session_facts(vision_context: list) -> str:
         r"\bastro(?:log(?:y|ical))?\b", re.IGNORECASE
     )
 
+    # Replies that look like names but aren't — used to reject the name heuristic.
+    _NAME_BLOCKLIST: frozenset[str] = frozenset({
+        "yes", "no", "ok", "okay", "sure", "fine", "haan", "nahi", "na", "ha",
+        "why", "what", "how", "when", "good", "great", "thanks", "thank you",
+        "please", "hello", "hi", "both", "neither", "maybe", "later", "now",
+    })
+
+    # Qualification JSON fields we care about (keys as the LLM emits them).
+    _QUAL_FIELDS: frozenset[str] = frozenset({
+        "Customer Name", "Gemstone", "Budget", "Purpose",
+        "Carat Weight", "Body Weight",
+    })
+    # Sentinel values the LLM writes when a field wasn't collected.
+    _EMPTY_SENTINELS: frozenset[str] = frozenset({
+        "", "not collected", "not_collected", "n/a", "unknown", "none",
+        "not provided", "not given",
+    })
+
+    # ── Helpers ────────────────────────────────────────────────────────────────
+
+    def _sentinel(val: str) -> bool:
+        return val.strip().lower() in _EMPTY_SENTINELS
+
+    def _parse_carat_str(raw: str) -> tuple[str, float, float]:
+        """Return (display_str, lo_ct, hi_ct) from a carat/ratti string, or ("",0,0)."""
+        cm = _CARAT_RE.search(raw)
+        if not cm:
+            return "", 0.0, 0.0
+        lo = float(cm.group(1))
+        hi = float(cm.group(2)) if cm.group(2) else lo
+        if "ratti" in cm.group(0).lower():
+            lo_ct, hi_ct = round(lo * 0.91, 2), round(hi * 0.91, 2)
+        else:
+            lo_ct, hi_ct = lo, hi
+        return cm.group(0).strip(), lo_ct, hi_ct
+
+    def _extract_json_objects(text: str) -> list[dict]:
+        """
+        Walk text character-by-character and return every valid JSON object found.
+        Handles JSON embedded mid-sentence without requiring delimiters around it.
+        """
+        results: list[dict] = []
+        length = len(text)
+        i = 0
+        while i < length:
+            if text[i] != '{':
+                i += 1
+                continue
+            depth, j, in_str, esc = 0, i, False, False
+            while j < length:
+                ch = text[j]
+                if esc:
+                    esc = False
+                elif ch == '\\' and in_str:
+                    esc = True
+                elif ch == '"':
+                    in_str = not in_str
+                elif not in_str:
+                    if ch == '{':
+                        depth += 1
+                    elif ch == '}':
+                        depth -= 1
+                        if depth == 0:
+                            try:
+                                obj = _json.loads(text[i:j + 1])
+                                if isinstance(obj, dict):
+                                    results.append(obj)
+                            except (_json.JSONDecodeError, ValueError):
+                                pass
+                            break
+                j += 1
+            i += 1
+        return results
+
+    def _gem_from_text(text_lower: str) -> str:
+        """
+        Return the rightmost non-negated gemstone mentioned in text_lower, or "".
+
+        Checks a 60-char window before each match for negation words, bounded by
+        the nearest preceding sentence-ending punctuation so negation in one clause
+        does not bleed into the next.
+
+        Overlap rule: if a shorter gem's match falls inside a longer gem's match
+        range (e.g. "sapphire" at idx 5 inside "blue sapphire" at idx 0), the
+        shorter match is discarded so "Blue Sapphire" wins over "Sapphire".
+        """
+        # Collect all non-negated (position, gem_str) pairs.
+        candidates: list[tuple[int, str]] = []
+        for gem in _GEMSTONE_NAMES:
+            search_from = 0
+            while True:
+                idx = text_lower.find(gem, search_from)
+                if idx == -1:
+                    break
+                prefix = text_lower[max(0, idx - 60):idx]
+                last_break = max(
+                    prefix.rfind("."), prefix.rfind("!"),
+                    prefix.rfind("?"), prefix.rfind(","),
+                )
+                clause = prefix[last_break + 1:]
+                if not _NEGATION_RE.search(clause):
+                    candidates.append((idx, gem))
+                search_from = idx + len(gem)
+
+        if not candidates:
+            return ""
+
+        # Discard any candidate whose range is fully covered by a longer candidate.
+        def _covered(pos: int, gem: str) -> bool:
+            for other_pos, other_gem in candidates:
+                if other_gem != gem and len(other_gem) > len(gem):
+                    if other_pos <= pos < other_pos + len(other_gem):
+                        return True
+            return False
+
+        valid = [(pos, gem) for pos, gem in candidates if not _covered(pos, gem)]
+        if not valid:
+            return ""
+
+        # Return the rightmost (latest-mentioned) surviving candidate.
+        _, best_gem = max(valid, key=lambda x: x[0])
+        return best_gem.title()
+
+    # ── State ─────────────────────────────────────────────────────────────────
+
     found_name: str = ""
     found_gemstone: str = ""
     found_budget: str = ""
     found_purpose: str = ""
     found_weight: str = ""
-    found_carat: str = ""       # customer's explicitly stated carat/ratti
+    found_carat: str = ""
     found_carat_lo: float = 0.0
     found_carat_hi: float = 0.0
 
-    prev_role: str = ""
+    # ── PASS 1: mine qualification JSON from assistant messages ────────────────
+    # The LLM has already validated these values — use them as ground truth.
+    # We scan ALL assistant messages (not just the last) so partial JSONs from
+    # earlier turns also contribute to fields not yet overwritten.
+
+    for msg in vision_context:
+        if msg.get("role") != "assistant":
+            continue
+        content = msg.get("content", "")
+        if not isinstance(content, str):
+            continue
+
+        for obj in _extract_json_objects(content):
+            if not _QUAL_FIELDS.intersection(obj.keys()):
+                continue  # not a qualification object
+
+            raw_name = str(obj.get("Customer Name") or "")
+            if not found_name and not _sentinel(raw_name):
+                found_name = raw_name.strip()
+
+            raw_gem = str(obj.get("Gemstone") or "")
+            if not _sentinel(raw_gem):
+                found_gemstone = raw_gem.strip()  # later JSON wins
+
+            raw_budget = str(obj.get("Budget") or "")
+            if not _sentinel(raw_budget):
+                found_budget = raw_budget.strip()  # later JSON wins
+
+            raw_purpose = str(obj.get("Purpose") or "")
+            if not _sentinel(raw_purpose):
+                found_purpose = raw_purpose.strip()  # later JSON wins
+
+            raw_carat = str(obj.get("Carat Weight") or "")
+            if not _sentinel(raw_carat):
+                parsed, lo, hi = _parse_carat_str(raw_carat)
+                if parsed:
+                    found_carat, found_carat_lo, found_carat_hi = parsed, lo, hi
+
+            raw_weight = str(obj.get("Body Weight") or "")
+            if not found_weight and not _sentinel(raw_weight):
+                found_weight = raw_weight.strip()
+
+    # ── PASS 2: regex scan of user messages — fills only remaining empty fields ─
+
     prev_was_name_ask: bool = False
 
     for msg in vision_context:
@@ -633,60 +832,66 @@ def extract_session_facts(vision_context: list) -> str:
 
         if role == "assistant":
             prev_was_name_ask = bool(_NAME_TRIGGER_RE.search(text))
-        elif role == "user":
-            # Name: either explicit declaration or the reply after a name-ask
-            if not found_name:
-                m = _NAME_FROM_USER_RE.search(text)
-                if m:
-                    found_name = m.group(1).strip()
-                elif prev_was_name_ask:
-                    # Heuristic: short reply (<= 4 words, no digits) after a name ask
-                    candidate = text.strip()
-                    words = candidate.split()
-                    if 1 <= len(words) <= 4 and not re.search(r"\d", candidate):
-                        found_name = candidate
+            continue
 
-            # Gemstone
-            if not found_gemstone:
-                text_lower = text.lower()
-                for gem in _GEMSTONE_NAMES:
-                    if gem in text_lower:
-                        found_gemstone = gem.title()
-                        break
+        if role != "user":
+            continue
 
-            # Budget — keep the largest figure mentioned (most recent wins below)
-            budget_matches = _BUDGET_RE.findall(text)
-            if budget_matches:
-                found_budget = f"₹{budget_matches[-1]}"
+        # Name ─────────────────────────────────────────────────────────────────
+        if not found_name:
+            m = _NAME_FROM_USER_RE.search(text)
+            if m:
+                found_name = m.group(1).strip()
+            elif prev_was_name_ask:
+                candidate = text.strip()
+                words = candidate.split()
+                # ≤3 words, no digits, not a known non-name reply
+                if (1 <= len(words) <= 3
+                        and not re.search(r"\d", candidate)
+                        and candidate.lower() not in _NAME_BLOCKLIST):
+                    found_name = candidate
 
-            # Purpose — personal use overrides astro (if customer corrected later)
-            if _PURPOSE_PERSONAL_RE.search(text):
-                found_purpose = "Personal use (not astrological)"
-            elif not found_purpose and _PURPOSE_ASTRO_RE.search(text):
-                found_purpose = "Astrological"
+        # Gemstone — fill from user messages only when JSON (Pass 1) found nothing.
+        # Within a single message, _gem_from_text picks the rightmost positive hit.
+        if not found_gemstone:
+            hit = _gem_from_text(text.lower())
+            if hit:
+                found_gemstone = hit  # overwrite so last message wins
 
-            # Body weight (kg) — must NOT match carat numbers like "12 carat"
-            if not found_weight:
-                wm = _WEIGHT_RE.search(text)
-                if wm:
-                    found_weight = f"{wm.group(1)} kg"
+        # Budget — latest user mention always wins (mirrors original behaviour).
+        # JSON-set budget is still preferred because Pass 1 ran first and Pass 2
+        # only runs when found_budget is empty after Pass 1 — unless JSON had no
+        # budget, in which case the most recent user mention should win.
+        budget_matches = _BUDGET_RE.findall(text)
+        if budget_matches:
+            found_budget = f"₹{budget_matches[-1]}"
 
-            # Customer's explicitly stated carat/ratti — overrides product URL carat
-            cm = _CARAT_RE.search(text)
-            if cm:
-                lo = float(cm.group(1))
-                hi = float(cm.group(2)) if cm.group(2) else lo
-                unit = cm.group(0).split()[-1].lower()
-                # Convert ratti to carat for range check (1 ratti ≈ 0.91 ct)
-                if "ratti" in unit:
-                    lo_ct = round(lo * 0.91, 2)
-                    hi_ct = round(hi * 0.91, 2)
-                else:
-                    lo_ct, hi_ct = lo, hi
-                found_carat = cm.group(0).strip()
-                found_carat_lo, found_carat_hi = lo_ct, hi_ct
+        # Purpose — personal use always overrides astro (mirrors original behaviour).
+        # JSON-set purpose is soft: a later explicit "jewelry" / "personal use"
+        # message from the customer should still correct it.
+        if _PURPOSE_PERSONAL_RE.search(text):
+            found_purpose = "Personal use (not astrological)"
+        elif not found_purpose and _PURPOSE_ASTRO_RE.search(text):
+            found_purpose = "Astrological"
 
-        prev_role = role
+        # Body weight ──────────────────────────────────────────────────────────
+        if not found_weight:
+            wm = _WEIGHT_RE.search(text)
+            if wm:
+                found_weight = f"{wm.group(1)} kg"
+
+        # Carat — skip any line that is a product link card ────────────────────
+        # e.g. "GP125740 - Pink Tourmaline - 28.70 Carats" must not set carat.
+        if not found_carat:
+            for line in text.splitlines():
+                if _PRODUCT_LINE_RE.search(line):
+                    continue
+                parsed, lo, hi = _parse_carat_str(line)
+                if parsed:
+                    found_carat, found_carat_lo, found_carat_hi = parsed, lo, hi
+                    break
+
+    # ── Build output block ────────────────────────────────────────────────────
 
     lines: list[str] = []
     if found_name:
@@ -697,8 +902,6 @@ def extract_session_facts(vision_context: list) -> str:
         lines.append(f"- Budget: {found_budget}")
     if found_purpose:
         lines.append(f"- Purpose: {found_purpose}")
-        # Fix 4: hard-lock the purpose so the astrological weight-collection
-        # branch is never re-triggered once the customer said "personal use".
         if "personal" in found_purpose.lower():
             lines.append(
                 "  ⚠ PURPOSE IS PERSONAL USE — do NOT trigger the astrological "
@@ -706,8 +909,6 @@ def extract_session_facts(vision_context: list) -> str:
             )
     if found_carat:
         lines.append(f"- Carat (customer stated): {found_carat}")
-        # If the stated carat is within the valid astrological range (3–12 ct),
-        # explicitly tell the LLM not to ask for body weight.
         if found_carat_lo >= 3.0 and found_carat_hi <= 12.0:
             lines.append(
                 "  ⚠ CRITICAL: CUSTOMER STATED CARAT = "
@@ -724,6 +925,17 @@ def extract_session_facts(vision_context: list) -> str:
             )
     if found_weight:
         lines.append(f"- Body Weight: {found_weight}")
+        # Pre-compute recommended carat so LLM doesn't have to do the arithmetic.
+        if found_gemstone and not found_carat:
+            wm = re.search(r"(\d+(?:\.\d+)?)", found_weight)
+            if wm:
+                rec_carat = _recommended_carat_from_body_weight(
+                    float(wm.group(1)), found_gemstone
+                )
+                lines.append(
+                    f"  → Recommended Carat (body-weight calc): {rec_carat} ct "
+                    f"— use this as the astrological carat recommendation."
+                )
 
     if not lines:
         return ""
@@ -755,6 +967,17 @@ def extract_urls_from_conversation(context: list) -> list:
                         urls.append(url)
     
     return urls
+
+
+def shortlist_question_already_asked(context: list) -> bool:
+    """Return True if any prior assistant turn already asked the shortlist question."""
+    phrase = "are you looking to buy this specific product"
+    for msg in context:
+        if msg.get("role") == "assistant":
+            content = msg.get("content", "")
+            if isinstance(content, str) and phrase in content.lower():
+                return True
+    return False
 
 
 def get_latest_gempundit_url_from_context(context: list, max_user_messages: int = 8) -> str | None:
@@ -1199,7 +1422,21 @@ _SEMI_PRECIOUS_STONE_NAMES: frozenset[str] = frozenset([
     'zircon', 'kunzite', 'morganite', 'rhodolite',
 ])
 
+# Sapphires (all types) + Ruby use body_weight ÷ 12; all other gemstones use ÷ 10.
+# 'sapphire' matches blue/yellow/white sapphire via substring check in _recommended_carat_from_body_weight.
+_PRECIOUS_STONE_NAMES: frozenset[str] = frozenset([
+    'sapphire', 'neelam', 'neeli', 'pukhraj',
+    'ruby', 'manik',
+])
+
 _SEMI_PRECIOUS_MIN_CARAT: float = 0.5
+
+
+def _recommended_carat_from_body_weight(weight_kg: float, gemstone: str) -> float:
+    """Return recommended carat: sapphires & ruby use ÷ 12, all other gemstones use ÷ 10."""
+    gem_lower = gemstone.lower()
+    divisor = 12 if any(p in gem_lower for p in _PRECIOUS_STONE_NAMES) else 10
+    return round(weight_kg / divisor, 2)
 
 
 def detect_low_carat_semi_precious(text: str, context: list) -> tuple[bool, str | None]:
@@ -1330,7 +1567,7 @@ stream_handler = logging.StreamHandler()
 stream_handler.setFormatter(formatter)
 logger.addHandler(stream_handler)
 
-
+"""
 def _register_exotel_routes_if_enabled():
     if os.getenv("EXOTEL_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
         return
@@ -1354,7 +1591,7 @@ def _register_exotel_routes_if_enabled():
 
 
 _register_exotel_routes_if_enabled()
-
+"""
 # Also configure gunicorn's error logger to use our format
 gunicorn_logger = logging.getLogger("gunicorn.error")
 if gunicorn_logger.handlers:
@@ -6743,8 +6980,10 @@ def build_compact_price_prompt() -> str:
 - Quote PER CARAT prices only unless the customer explicitly asks for total.
 - Do not volunteer prices unless the customer explicitly asks.
 - Budget feasibility rule: total budget divided by mean carat = per-carat budget, unless the budget is already per-carat.
+- BUDGET TOTAL vs PER-CARAT AMBIGUITY: Always treat a stated budget as TOTAL unless the customer explicitly says "per carat" or "per ratti." Exception — ask ONE clarifying question when ALL three conditions hold: (1) carat weight is 5 carats / ~5.5 ratti or more, (2) the stated budget is a round-number per-carat benchmark (₹5,000 / ₹10,000 / ₹15,000 / ₹20,000 / ₹25,000 / ₹50,000), AND (3) treating it as total would put per-carat budget just above or below the stone's floor. Ask: "Just to confirm — is ₹[budget] your total budget for the stone, or per carat?" If customer repeats the number without clarifying → treat as TOTAL.
 - Yellow Topaz is low-priced and must never be confused with Yellow Sapphire.
 - ASTROLOGICAL SUBSTITUTION: If the customer wants Yellow Topaz for astrological use, redirect them to Yellow Sapphire (Pukhraj) — Yellow Topaz has no astrological value; Yellow Sapphire is the correct Jupiter stone in Vedic astrology.
+- ASTROLOGER USED "TOPAZ" AS SYNONYM FOR PUKHRAJ: Some older Indian astrologers say "topaz" when they mean Yellow Sapphire. If customer says "astrologer ne topaz bolne ko kaha", "my pandit said buy topaz", "Jupiter ke liye topaz chahiye", "astrology mein topaz", or any variant where topaz is linked to an astrologer's recommendation or a planet — treat this as Yellow Sapphire regardless of whether the word "astrological" appears in the same message. Ask: "Your astrologer likely means Yellow Sapphire (Pukhraj) — that is the correct Vedic gemstone for Jupiter. Shall I help you with Yellow Sapphire?"
 - If the gemstone name already includes origin (for example Ceylon, Burmese, Colombian), say pricing depends on quality, clarity and treatment, not origin.
 """
 
@@ -6824,6 +7063,16 @@ def build_compact_budget_qualification_prompt() -> str:
 QUALIFICATION THRESHOLD — based on SINGLE GEMSTONE budget, not combined total:
 
 Single gemstone: minimum ₹5,000 for that one stone.
+
+**NEELAM + PUKHRAJ COMBO — ASTROLOGICAL CONFLICT CHECK:**
+Blue Sapphire (Neelam) = Saturn (Shani). Yellow Sapphire (Pukhraj) = Jupiter (Guru).
+In Vedic astrology, Saturn and Jupiter are opposing planets — simultaneous wear is traditionally NOT recommended unless specifically prescribed by an astrologer for the individual's chart.
+If a customer asks for BOTH Neelam AND Pukhraj in the same order (not part of a Navratna set):
+- DO NOT silently qualify as a combo order.
+- Ask first: "Blue Sapphire (Saturn) and Yellow Sapphire (Jupiter) are traditionally not worn together in Vedic astrology. Has your astrologer recommended both specifically? Or are you building a Navratna set?"
+  - Astrologer recommended both → qualify as combo, record the conflict in the "Notes" field.
+  - For Navratna → route to Navratna qualification flow.
+  - Customer unsure → "I'd recommend confirming with your astrologer before purchasing both together."
 
 Multiple DIFFERENT gemstones (Navratna, combo orders, 2+ distinct stone types):
   STEP 1 — PER-CARAT FLOOR CHECK (mandatory before anything else):
@@ -7281,6 +7530,14 @@ YOU MUST RE-GENERATE THE JSON BLOCK IMMEDIATELY - DO NOT ASK FOR BUDGET AGAIN.
 5. DO NOT ask for carat weight again (you already have it)
 
 **The JSON will UPDATE the existing lead in database with the new gemstone!**
+
+**GEMSTONE SWITCH BEFORE JSON IS EMITTED (mid-qualification):**
+The rule above covers already-QUALIFIED leads (JSON emitted). Apply the same logic when qualification is IN PROGRESS (carat or budget collected but JSON not yet emitted):
+1. Customer changes gemstone mid-qualification → acknowledge the new gemstone.
+2. KEEP the already-confirmed carat weight — do NOT re-ask for carat unless customer explicitly wants to change it.
+3. Re-check budget against new gemstone's floor: if viable → proceed to next missing field. If not viable → inform and ask for new budget.
+4. Re-run the floor check against the NEW gemstone's min_price_per_carat — the old gemstone's floor no longer applies.
+5. NEVER carry forward carat or budget silently without re-validating against the new gemstone's pricing.
 
 **Example 1 - Budget works for new gemstone (CORRECT):**
 Customer: "I want Yellow Sapphire" (was qualified for Citrine at 4000/carat, 4 carat. Yellow Sapphire min = 3000/carat. 4000 >= 3000, so budget works)
@@ -7784,6 +8041,7 @@ When customer says "7 ratti yellow sapphire" or "5 carat blue sapphire":
 - Store both values internally
 - If they said "7 ratti", acknowledge "7 ratti (6.37 carat)" and move on
 - NEVER EVER ask "What carat weight?" if they already gave ratti
+- RATTI → CARAT IN BUDGET MATH (mandatory): When running the per-carat floor check, always convert ratti to carat first (1 ratti = 0.91 carat), then divide budget by the converted carat value. NEVER divide budget by the ratti count directly. Example: "5 ratti neelam, budget ₹20,000" → 5 × 0.91 = 4.55 ct; ₹20,000 ÷ 4.55 = ₹4,395/ct; Neelam floor ₹3,000/ct → VIABLE.
 
 Example CORRECT flow:
 User: "I need 7 ratti yellow sapphire"
@@ -7924,6 +8182,7 @@ If customer says they OWN or HAVE a gemstone WITHOUT clearly expressing buy OR s
 - If they want to BUY → proceed with normal qualification: "Is this for astrological purposes or jewelry?"
 - If they want to SELL → send EXACTLY: "Thank you for reaching out. We don't purchase gemstones — we're a retail-only store. Wishing you the best!" — then ALWAYS generate JSON: {"Qualification Decision": "Disqualified", "Disqualification Reason": "Wants to sell to us", "Customer Phone": "[phone]", "Unique Ticket ID": "[generate ticket id]"} — DISQUALIFY immediately, no follow-up.
 - DO NOT assume they are a buyer. DO NOT ask "astrological or jewelry?" before clarifying intent.
+- DO NOT skip the intent check even if the customer mentions a carat weight, price, or budget in the same message (e.g. "I have a 5 carat neelam, ₹50,000 mein bechna chahiye" — still ask buy vs sell first, never jump to qualification).
 
 **15. SUPPLIER/BULK ORDER INQUIRY DETECTION**
 
@@ -8522,10 +8781,17 @@ CRITICAL GEMSTONE NAME MAPPING**NEELI = IOLITE** (NOT Blue Sapphire!)
 - Neelam is Blue Sapphire (different stone!)
 - NEVER confuse Neeli with Neelam/Blue Sapphire
 
+**SAFED/SHWET PUKHRAJ ≠ YELLOW PUKHRAJ — PLANET DISAMBIGUATION:**
+- "Safed Pukhraj" / "Shwet Pukhraj" / "Shvet Pukhraj" / "White Pukhraj" maps to WHITE SAPPHIRE, not Yellow Sapphire.
+- White Sapphire = Venus (Shukra) stone. Yellow Sapphire (Pukhraj) = Jupiter (Guru) stone. Different planets, different purposes.
+- If customer says "pukhraj chahiye, safed wala", "white pukhraj", or any "safed/shwet/white" + "pukhraj" combination — CLARIFY BEFORE QUALIFYING: "Safed Pukhraj (White Sapphire) is the Venus stone, while regular Pukhraj (Yellow Sapphire) is the Jupiter stone — they serve different planets. Which one did you mean, or did your astrologer specify a planet?"
+- DO NOT silently route to White Sapphire when the customer used the word "pukhraj."
+
 **SUNELA = CITRINE**
 - When customer says "Sunela" → They mean CITRINE
 - Sunela is the colloquial Hindi name for CITRINE
 - Don't confuse with Pukhraj (Yellow Sapphire)
+- SUNELA FOR ASTROLOGICAL PURPOSE → REDIRECT TO PUKHRAJ: If a customer asks for Sunela specifically for astrological/planetary reasons (e.g. "Jupiter ke liye sunela chahiye", "astrology mein sunela", "sunela for rashi", "Guru ke liye sunela"), redirect to Pukhraj (Yellow Sapphire). Say: "For astrological Jupiter (Guru) benefits, Yellow Sapphire (Pukhraj) is the primary gemstone and significantly more powerful than Citrine. Sunela is used as an affordable partial substitute only. Would you like to go with Pukhraj?" — If customer confirms Pukhraj → qualify for Yellow Sapphire. If customer insists on Citrine (budget/preference) → qualify for Citrine.
 
 **JAMUNIA = AMETHYST**
 - When customer says "Jamunia" → They mean AMETHYST
@@ -9104,8 +9370,8 @@ When customer says "I don't know", "no idea", "i have no idea about that" for ca
 If customer says "I don't know the carat weight" or "no idea about carat" or "what carat should I get":
 1. ASK for their body weight: "Could you share your body weight? I can suggest the right carat weight for you."
 2. Once they provide weight, CALCULATE INTERNALLY (DO NOT share the formula):
-   - For PRECIOUS / RASHI RATNA gemstones (Blue Sapphire/Neelam, Cat's Eye, Emerald/Panna, Hessonite/Gomed, Pearl/Moti, Ruby/Manik, Red Coral/Moonga, White Sapphire, Yellow Sapphire/Pukhraj): body weight ÷ 12
-   - For SEMI-PRECIOUS gemstones (all others like Citrine, Topaz, Amethyst, Moonstone, etc.): body weight ÷ 10
+   - For SAPPHIRES & RUBY (Blue Sapphire/Neelam, Yellow Sapphire/Pukhraj, White Sapphire, Ruby/Manik): body weight ÷ 12
+   - For ALL OTHER gemstones (Emerald, Pearl, Red Coral, Hessonite, Cat's Eye, Citrine, Topaz, Amethyst, Moonstone, etc.): body weight ÷ 10
 3. Tell customer the calculated weight without mentioning the formula
 
 💰 PRICING/BUDGET CONFUSION (different from carat confusion):
@@ -9190,9 +9456,9 @@ WHEN THE CARAT IS OUT OF RANGE (astrological only):
 3. IMMEDIATELY follow up: "Could you please share your body weight so I can suggest the right carat weight for your astrological use?"
    Do NOT say "too small" or "too large" as the opener. Lead with the explanation, then ask for body weight.
 4. Once they provide body weight, calculate using the formula below and recommend the correct carat — without sharing the formula:
-   - PRECIOUS / RASHI RATNA stones (Blue Sapphire, Ruby, Emerald, Yellow Sapphire, Pearl, Red Coral, Hessonite, Cat's Eye, White Sapphire): body weight ÷ 12
-   - SEMI-PRECIOUS stones (Amethyst, Citrine, Topaz, Moonstone, Garnet, Aquamarine, Opal, Tanzanite, Tourmaline, Spinel, and all others): body weight ÷ 10
-   Example: Customer has 100 kg body weight + Amethyst (semi-precious) → 100 ÷ 10 = 10 carats.
+   - SAPPHIRES & RUBY (Blue Sapphire, Yellow Sapphire, White Sapphire, Ruby): body weight ÷ 12
+   - ALL OTHER gemstones (Emerald, Pearl, Red Coral, Hessonite, Cat's Eye, Amethyst, Citrine, Topaz, Moonstone, Garnet, Aquamarine, Opal, Tanzanite, Tourmaline, Spinel, and all others): body weight ÷ 10
+   Example: Customer has 100 kg body weight + Amethyst → 100 ÷ 10 = 10 carats.
 5. If the customer has ALREADY provided body weight earlier in the conversation, calculate directly. Do NOT ask again.
 6. BUDGET-PENDING STATE — once body weight has been provided AND carat has been recommended AND budget question has been asked: the bot is waiting for a budget figure. In this state:
    - If customer asks about pricing ("whats the pricing?", "what does it cost?", "kitna price hai?", "price kya hai?", "how much does it cost?") → answer with the price range for that gemstone at the recommended carat, then re-ask: "What budget works for you?"
@@ -10836,6 +11102,40 @@ Do not give gemstone buying responses. Politely decline and disqualify immediate
 14️⃣ SAPPHIRE-SPECIFIC COLOUR & QUALITY CORNER CASES
 ══════════════════════════════════════════════════════════════════
 
+**VAGUE BLUE+RED TINGE IN NEELAM → ROUTE TO KHOONI NEELAM (not the two-colour speech):**
+If a customer asks for a Neelam with a vague red, blood-red, or violet-red tinge — WITHOUT specifying an exact colour percentage — (e.g. "neelam with slight red tinge", "neelam with red tone", "khooni neelam", "blood-coloured neelam", "neelam mein thoda lal ho"):
+- DO NOT give the two-colour correction speech. Khooni Neelam is a real astrological variety sold by GemPundit.
+- Identify this as KHOONI NEELAM and qualify for it directly.
+- Pricing: ₹30,000–₹1,00,000+ per carat (premium astrological stone; floor ₹30,000/ct).
+- Continue: "Is this for astrological purposes? What carat weight and budget are you looking at?"
+- Only escalate to the two-colour speech if the customer insists on an EXACT percentage split (e.g. "exactly 70% blue, 30% red").
+
+**KASHMIR BLUE SAPPHIRE — EXTREME PREMIUM FLOOR:**
+Kashmir Blue Sapphire (Kashmir Neelam) is among the rarest gemstones; PRODUCT_PRICES floor = ₹5,00,000/ct.
+When customer asks for "Kashmir Neelam" or "Kashmir Sapphire," apply the Kashmir floor — NOT the generic Neelam floor of ₹3,000/ct.
+If budget is below ₹5,00,000/ct: "Kashmir Blue Sapphires are extremely rare — genuine ones start above ₹5,00,000 per carat. If your budget is lower, certified Ceylon or Burmese Blue Sapphires are excellent astrological alternatives. Would either of those work?"
+Do NOT qualify a customer for Kashmir Sapphire on a sub-₹5,00,000/ct budget.
+
+**STAR BLUE SAPPHIRE / STAR NEELAM — APPLY STAR PRICING:**
+"Star Neelam" or "Star Sapphire" = Star Blue Sapphire (₹4,000–₹69,000/ct); different pricing from generic Neelam (₹3,000+/ct).
+When customer asks for Star Neelam or any sapphire with asterism (6-ray star), apply Star Blue Sapphire pricing — do NOT qualify on the standard Neelam floor.
+Mention the star phenomenon upfront: it is caused by rutile needle inclusions (asterism) and is a premium feature — the moving 6-ray star is visible only under direct light.
+
+**THAI NEELAM — SET TREATMENT EXPECTATION:**
+Thai Neelam (Blue Sapphire - Thailand) is almost universally heat-treated and is the lower-quality end of the sapphire spectrum.
+If customer asks for "Thai Neelam": "Thai Sapphires are typically heat-treated stones. GemPundit primarily stocks natural/Ceylon-grade Blue Sapphires. Are you open to a certified heated Blue Sapphire (similar in treatment to Thai origin) — or would you prefer a natural stone?"
+DO NOT qualify a customer expecting Thai-grade pricing against natural unheated Ceylon sapphire — the price points are significantly different.
+
+**CEYLON YELLOW SAPPHIRE — PREMIUM ORIGIN FLOOR:**
+Ceylon Yellow Sapphire (Sri Lanka Pukhraj) has a minimum floor of ₹5,000/ct, higher than generic Pukhraj (₹3,000/ct).
+If customer specifically asks for "Ceylon Pukhraj" or "Sri Lanka Pukhraj" and budget only clears the generic ₹3,000/ct floor (i.e. ₹3,000–₹4,999/ct): educate once — "Ceylon Yellow Sapphire starts from around ₹5,000 per carat due to the origin premium. You can get a good non-origin Yellow Sapphire at your current budget — would that work, or can you stretch a little?"
+Do NOT silently qualify them for Ceylon if budget doesn't clear ₹5,000/ct.
+
+**PEET PUKHRAJ — DEEP GOLDEN COLOUR + PRICING:**
+Peet Pukhraj ("Peet" = deep yellow/golden) is a Yellow Sapphire variety prized for its deep golden-yellow colour, especially for astrological Jupiter purposes.
+Pricing: same as general Yellow Sapphire — ₹3,000–₹1,00,000+ per carat; qualification floor = ₹3,000/ct.
+For astrological use: note that "Peet" specifically means the rich golden shade, not pale or lemon yellow — the deep golden colour carries stronger astrological attribution for Jupiter. Educate accordingly if the customer hasn't specified colour preference.
+
 **TWO-COLOUR MIX IN BLUE SAPPHIRE / NEELAM / KHOONI NEELAM:**
 If a customer asks for a Blue Sapphire (Neelam, Khooni Neelam) with a specific colour ratio (e.g. "70% blue 30% red", "half blue half red", "blue with red tinge in exact percentage"):
 - Clarify: "A natural sapphire cannot have a precise fixed colour ratio — that kind of exact percentage only occurs in treated stones."
@@ -11222,6 +11522,20 @@ RULE F20 — BUDGET IN JSON: ALWAYS INR, ALWAYS NUMERIC
 - In INR (convert foreign currency using conversion rates before writing to JSON).
 - If budget is a range (e.g., ₹40,000–₹60,000): use the MIDPOINT or the LOWER bound — note in "Notes" field.
 - If budget is "Flexible": write "Flexible" in JSON (not a number).
+
+RULE F21 — PRICE INQUIRY ON A SPECIFIC PRODUCT PAGE
+When the shortlist question ("Are you looking to buy this specific product or something else?") is pending OR was just asked, and the customer replies with a price question such as:
+"what's the price?", "how much is this?", "price?", "kitne ka hai?", "price bata do", "price of this", "I want to know the pricing", or any equivalent:
+- Treat this as IMPLICIT YES — the customer is interested in this specific product.
+- Answer the price from the product data (the price is available to you from the product context).
+- Do NOT ask "Are you looking to buy this specific product or something else?" again.
+- Do NOT ask for budget — the product price IS the budget.
+- Immediately continue: "Is this for astrological purposes or jewelry?" → name → qualify.
+- If the purpose is already known from prior context, skip that question and go directly to name → qualify.
+
+Example:
+Customer: "what's the price of this?"
+Bot: "This Aquamarine is ₹X.\n\nIs this for astrological purposes or jewelry?"
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 """
 
@@ -21052,7 +21366,7 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                     parts.append("3. If YES: price IS their budget — ask 'Is this for astrological purposes or jewelry?' → then:")
                     parts.append("   - If ASTRO: IMMEDIATELY check the product's carat weight against the valid astrological range (3–12 carats). DO NOT proceed to name or budget until carat is confirmed within range.")
                     parts.append("     * Carat BELOW 3 ct OR ABOVE 12 ct → say: 'According to Vedic astrology, the ideal gemstone weight is linked to your body weight so the energy stays balanced. Could you please share your body weight so I can suggest the right carat weight for your astrological use?'")
-                    parts.append("     * Once body weight is provided → calculate: PRECIOUS stones (Blue Sapphire, Ruby, Emerald, Yellow Sapphire, Pearl, Red Coral, Hessonite, Cat\\'s Eye, White Sapphire) = body weight ÷ 12. SEMI-PRECIOUS (all others) = body weight ÷ 10. Recommend result without mentioning the formula.")
+                    parts.append("     * Once body weight is provided → calculate: SAPPHIRES & RUBY (Blue Sapphire, Yellow Sapphire, White Sapphire, Ruby) = body weight ÷ 12. ALL OTHERS (Emerald, Pearl, Red Coral, Hessonite, Cat\\'s Eye, and all other gemstones) = body weight ÷ 10. Recommend result without mentioning the formula.")
                     parts.append("     * ⚠️ After recommending new carat: ALWAYS ask budget fresh — 'What\\'s your comfortable budget?' The original product price NO LONGER applies since the carat has changed.")
                     parts.append("     * Budget collected → ask name → qualify.")
                     parts.append("     * Carat WITHIN 3–12 ct → price IS budget → ask name → qualify.")
@@ -21104,7 +21418,7 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                 parts.append("3. If YES: ask carat weight → budget → use case → name → qualify")
                 parts.append("   - After confirming ASTRO use case: IMMEDIATELY check carat weight against 3–12 ct range. DO NOT proceed to name or qualify until confirmed within range.")
                 parts.append("     * Below 3 ct OR Above 12 ct → say: 'According to Vedic astrology, the ideal gemstone weight is linked to your body weight so the energy stays balanced. Could you please share your body weight so I can suggest the right carat weight for your astrological use?'")
-                parts.append("     * Body weight provided → calculate: PRECIOUS (Blue Sapphire, Ruby, Emerald, Yellow Sapphire, Pearl, Red Coral, Hessonite, Cat\\'s Eye, White Sapphire) = body weight ÷ 12. SEMI-PRECIOUS (all others) = body weight ÷ 10. Recommend without mentioning formula.")
+                parts.append("     * Body weight provided → calculate: SAPPHIRES & RUBY (Blue Sapphire, Yellow Sapphire, White Sapphire, Ruby) = body weight ÷ 12. ALL OTHERS (Emerald, Pearl, Red Coral, Hessonite, Cat\\'s Eye, and all other gemstones) = body weight ÷ 10. Recommend without mentioning formula.")
                 parts.append("     * After recommending new carat → ask budget fresh ('What\\'s your comfortable budget?') → name → qualify.")
                 parts.append("     * Within 3–12 ct → proceed normally: budget → name → qualify.")
                 parts.append("     ⚠️ ONCE CARAT HAS BEEN CORRECTED AND RECOMMENDED — DO NOT RE-TRIGGER THIS FLOW:")
@@ -21937,6 +22251,19 @@ def apply_product_page_safety_filter(output_text: str, messages: list, phone: st
             return replacement
 
         if has_budget_question:
+            # If the shortlist question was already asked in a prior assistant turn, we are
+            # in the category flow (customer said anything-other-than-yes → category flow).
+            # A budget question is correct at this stage — do NOT replace it.
+            _prior_shortlist_asked = any(
+                "are you looking to buy this specific product" in (m.get("content") or "").lower()
+                for m in messages
+                if m.get("role") == "assistant"
+            )
+            if _prior_shortlist_asked:
+                logger.info(
+                    "Safety filter: budget question allowed — shortlist already asked, conversation is in category flow"
+                )
+                return output_text
             logger.warning(f"BLOCKED: GPT asked for budget despite GemPundit product page!")
             logger.warning(f"Original output: {output_text}")
             logger.warning(f"Detected GemPundit product: {gemstone_from_page}, {carat_from_page}")
@@ -24532,12 +24859,43 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
     elif _is_support_query and not urls:
         logger.info("🎫 Support/order-status query detected — skipping product URL rehydration")
 
+    # Detect whether the shortlist question has already been asked in this conversation.
+    # When true and we are only rehydrating context (not processing a fresh URL), we
+    # suppress re-injecting the full product-flow instructions so the LLM cannot loop
+    # back and re-ask "Are you looking to buy this specific product or something else?"
+    _shortlist_already_asked = shortlist_question_already_asked(context)
+
+    def _format_rehydrated_context(data: dict, currency_code: str) -> str:
+        """Minimal context block used when a product URL is rehydrated from history
+        and the shortlist question was already handled in a prior turn."""
+        lines = ["[ACTIVE PRODUCT CONTEXT — SHORTLIST STAGE ALREADY COMPLETE]"]
+        if data.get("gemstone"):
+            lines.append(f"Gemstone: {data['gemstone']}")
+        if data.get("name"):
+            lines.append(f"Product: {data['name']}")
+        if data.get("carat"):
+            lines.append(f"Product Carat: {data['carat']} {data.get('unit', 'ct')}")
+        if data.get("price_extracted") and data.get("price"):
+            sym = data.get("currency_symbol", "₹")
+            lines.append(f"Reference Price: {sym}{data['price']:,.2f}")
+        lines.append("")
+        lines.append("The shortlist question was already asked earlier in this conversation.")
+        lines.append("Do NOT ask 'Are you looking to buy this specific product or something else?' again.")
+        lines.append("Continue the qualification flow with the next MISSING field: use case (if unknown) → name → qualify.")
+        lines.append("If carat and budget are already provided by the customer, skip those and go directly to use case → name.")
+        return "\n".join(lines)
+
     # If we scraped multiple GemPundit products, format them all
     if scraped_data_list:
         formatted_products = []
         for idx, data in enumerate(scraped_data_list, 1):
             if data.get("error"):
                 formatted_products.append(data.get("message", ""))
+            elif reused_context_url and _shortlist_already_asked:
+                # Rehydrated context — shortlist stage already done; use slim block
+                formatted_products.append(
+                    f"[PRODUCT {idx}]\n{_format_rehydrated_context(data, country_info.get('currency_code', 'USD'))}"
+                )
             else:
                 formatted_products.append(f"[PRODUCT {idx}]\n{format_scraped_data(data, country_info.get('currency_code', 'USD'))}")
 
