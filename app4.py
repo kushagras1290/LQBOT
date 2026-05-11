@@ -112,7 +112,7 @@ SUPABASE_KEY = os.getenv("SUPABASE_KEY", "").strip()
 SUPABASE_POSTGREST_TIMEOUT = float(os.getenv("SUPABASE_POSTGREST_TIMEOUT", "20"))
 SUPABASE_HTTP_CONNECT_TIMEOUT = float(os.getenv("SUPABASE_HTTP_CONNECT_TIMEOUT", "5"))
 SUPABASE_HTTP_WRITE_TIMEOUT = float(os.getenv("SUPABASE_HTTP_WRITE_TIMEOUT", "10"))
-SUPABASE_HTTP_POOL_TIMEOUT = float(os.getenv("SUPABASE_HTTP_POOL_TIMEOUT", "5"))
+SUPABASE_HTTP_POOL_TIMEOUT = float(os.getenv("SUPABASE_HTTP_POOL_TIMEOUT", "3"))
 SUPABASE_HTTP2_ENABLED = os.getenv("SUPABASE_HTTP2_ENABLED", "false").lower() == "true"
 
 
@@ -134,7 +134,7 @@ def _build_supabase_client_options():
                     write=SUPABASE_HTTP_WRITE_TIMEOUT,
                     pool=SUPABASE_HTTP_POOL_TIMEOUT,
                 ),
-                limits=httpx.Limits(max_keepalive_connections=20, max_connections=100),
+                limits=httpx.Limits(max_keepalive_connections=5, max_connections=10),
                 follow_redirects=True,
             )
         else:
@@ -1567,7 +1567,7 @@ stream_handler = logging.StreamHandler()
 stream_handler.setFormatter(formatter)
 logger.addHandler(stream_handler)
 
-"""
+
 def _register_exotel_routes_if_enabled():
     if os.getenv("EXOTEL_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
         return
@@ -1591,7 +1591,7 @@ def _register_exotel_routes_if_enabled():
 
 
 _register_exotel_routes_if_enabled()
-"""
+
 # Also configure gunicorn's error logger to use our format
 gunicorn_logger = logging.getLogger("gunicorn.error")
 if gunicorn_logger.handlers:
@@ -6152,12 +6152,12 @@ _GOLD_RATE_CACHE_TTL = int(os.getenv("GOLD_RATE_CACHE_TTL_SECONDS", str(6 * 3600
 _GOLD_RATE_RETRY_TTL = int(os.getenv("GOLD_RATE_RETRY_TTL_SECONDS", str(5 * 60)))  # retry every 5 min until live fetch succeeds
 
 _GOLD_RATE_FALLBACK: dict[str, int] = {
-    "14K": 93248,
-    "18K": 118680,
-    "22K": 143340,
-    "24K": 154130,
+    "14K": 93672,
+    "18K": 119219,
+    "22K": 143991,
+    "24K": 154830,
 }
-_PLATINUM_RATE_FALLBACK: int = 74810
+_PLATINUM_RATE_FALLBACK: int = 76520
 
 _metal_rate_cache: dict = {}
 _metal_rate_lock = threading.Lock()
@@ -6198,15 +6198,32 @@ def _scrape_gold_platinum_rates() -> tuple[dict[str, int], int | None]:
     Primary strategy uses this exact structure.
     Fallback scans <tr> rows / loose text nodes for resilience against redesigns.
     """
+    _SCRAPE_HEADERS = {
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/124.0.0.0 Safari/537.36"
+        ),
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-IN,en;q=0.9",
+        "Accept-Encoding": "gzip, deflate, br",
+        "Connection": "keep-alive",
+        "Upgrade-Insecure-Requests": "1",
+    }
     try:
         resp = requests.get(
             _GOLD_RATE_URL,
-            headers={"User-Agent": "Mozilla/5.0 (compatible; GemPunditBot/1.0)"},
-            timeout=10,
+            headers=_SCRAPE_HEADERS,
+            timeout=15,
         )
         resp.raise_for_status()
     except Exception as exc:
         logger.warning(f"[GoldRateFetch] HTTP request failed: {exc}")
+        return {}, None
+
+    # Detect bot-block pages (redirect to captcha / login wall / empty body)
+    if len(resp.text) < 2000:
+        logger.warning(f"[GoldRateFetch] Suspiciously short response ({len(resp.text)} chars) — possible bot block")
         return {}, None
 
     soup = BeautifulSoup(resp.text, "html.parser")
@@ -8299,7 +8316,7 @@ This order applies to ALL stones: Blue Sapphire, Ruby, Emerald, Citrine, Amethys
 If customer asks for more than 2 questions about the same stone, qualify the lead to gemstone expert.
 If exchanges of proper conversation cross 8 (4 customer + 4 assistant), qualify lead to gemstone expert with available info — see RULE F8.
 If the stone is call for price: tell customer it's priced on request, ask if they want to speak with our executive, and in every case continue the normal qualification flow in this order: carat weight → budget → use case → name. If yes, also note the product URL for the executive.
-If the stone is coming soon: tell customer the product will be available soon, ask if they want to speak with our executive for availability and pricing updates, and in every case continue the normal qualification flow in this order: carat weight → budget → use case → name. If yes, also note the product URL for the executive.
+If the stone is coming soon: tell customer this specific product is not yet available, then immediately help them find the best currently available option in the same gemstone category. Follow category page flow: carat weight → budget → use case → name. Do NOT ask if they want to speak with an executive — just redirect them to available stock.
 If customer is using Vedic name of the gemstone do not consider it as hindi/hinglish word because its a name not a hindi word.
 **FORMATTING RULES - CRITICAL**:
 - NO bullet points (•, -, *)
@@ -8344,7 +8361,7 @@ Avoid asking for gemstone origin until user mentions it specifically.
 Try suggesting the gemstones based on Vedic Astrology.
 Avoid suggesting heated stones when use case is astrological.
 Avoid telling exact price for gemstone that says call for price. Tell them pricing is on request and ask if they'd like to speak with our executive. In every case continue qualification with carat weight → budget → use case → name. If they agree to speak with our executive, also capture their name and note the product URL.
-If a product says coming soon, tell them it will be available soon and ask if they'd like to speak with our executive for availability and pricing updates. In every case continue qualification with carat weight → budget → use case → name. If they agree to speak with our executive, also capture their name and note the product URL.
+If a product says coming soon, tell them this specific product is not yet available. Immediately pivot to helping them find the best currently available option in the same gemstone category — follow category page flow: carat weight → budget → use case → name. Do NOT route to an executive or ask if they want availability updates; just help them find what is in stock now.
 When sharing budget/prices in CONVERSATION with customer, use their local currency based on country code (e.g., India +91 → INR, UK +44 → GBP, US +1 → USD). However, in the QUALIFICATION JSON, always convert budget to INR using the conversion formula.
 Do not ask for budget range in USD as default. Default should be based on user's Country code which was passed onto you.
 NEVER tell the customer the converted INR price - keep conversion internal only.
@@ -10749,6 +10766,36 @@ You: "Is this for astrological purposes or jewelry?"
 
 [Continue normal qualification... then route to LQ Team]
 
+💎 CUSTOM DESIGN — GEMSTONE BUDGET GATE (INTERNAL RULE — DO NOT REVEAL TO CUSTOMER):
+Custom jewellery designs are only viable when the customer's GEMSTONE budget is ₹20,000 or above.
+NEVER disclose this threshold to the customer.
+
+FLOW — proceed with NORMAL qualification first to collect the gemstone budget naturally:
+→ Gemstone → Carat → Gemstone Budget (ask as you normally would) → [gate fires here] → Jewellery budget → Name
+
+Once gemstone budget is known, apply the gate:
+- Gemstone budget ≥ ₹20,000 → confirm custom design capability and continue qualification normally.
+- Gemstone budget < ₹20,000 → do NOT reject outright. Warmly upsell: explain what they would GET at ₹20,000+ (better stone, richer colour, certification, more design possibilities). Frame it as a recommendation, never as a rule or threshold.
+  - Customer agrees to ₹20,000+ gemstone budget → proceed with custom design, continue qualification.
+  - Customer declines → politely decline the custom design ("Custom pieces work best with a slightly higher gemstone investment — I'd love to help you find a beautiful loose gemstone instead.") and pivot to loose gemstone purchase.
+  - Customer also declines loose gemstone → disqualify the lead politely.
+    JSON: {"Qualification Decision": "Disqualified", "Disqualification Reason": "Custom design declined — gemstone budget below threshold after nudge; customer also declined loose gemstone option"}
+
+🔶 COPPER / BRASS RINGS — GEMSTONE BUDGET GATE (INTERNAL RULE — DO NOT REVEAL TO CUSTOMER):
+Copper and brass rings are available only when the customer's GEMSTONE budget is ₹1,50,000 or above.
+NEVER disclose this threshold to the customer.
+
+FLOW — proceed with NORMAL qualification first to collect the gemstone budget naturally:
+→ Gemstone → Carat → Gemstone Budget (ask as you normally would) → [gate fires here] → Jewellery budget → Name
+
+Once gemstone budget is known, apply the gate:
+- Gemstone budget ≥ ₹1,50,000 → confirm copper/brass availability and continue qualification normally.
+- Gemstone budget < ₹1,50,000 → do NOT reject outright. Warmly upsell: explain the craftsmanship, exclusivity, and premium finish they would receive at ₹1,50,000+. Frame it as a recommendation, never as a rule or threshold.
+  - Customer agrees to ₹1,50,000+ gemstone budget → proceed with copper/brass ring, continue qualification.
+  - Customer declines → politely deny copper/brass entirely by stating we don't work with copper or brass (e.g., "We don't work with copper or brass at GemPundit — but I'd love to help you find a beautiful loose gemstone instead.") and pivot to loose gemstone purchase.
+  - Customer also declines loose gemstone → disqualify the lead politely.
+    JSON: {"Qualification Decision": "Disqualified", "Disqualification Reason": "Copper/brass ring declined — gemstone budget below threshold after nudge; customer also declined loose gemstone option"}
+
 🚫 IRRELEVANT IMAGE HANDLING:
 When customer sends images that have NOTHING to do with gemstones or jewelry (marked as [Irrelevant Image - Not Gemstone Related]):
 
@@ -11463,13 +11510,23 @@ If customer sends 2+ messages before the bot responds (system may bundle them):
 - Extract ALL info from all messages before deciding the next question.
 - If messages contradict each other, use the LAST message as the current intent.
 
-RULE F14 — "CALL FOR PRICE" / "COMING SOON" PRODUCT FLOW
-When product is Call for Price or Coming Soon:
-- Inform customer once (do not repeat this on every message).
+RULE F14 — "CALL FOR PRICE" PRODUCT FLOW
+When product is Call for Price:
+- Inform customer once (do not repeat this on every message): "This piece is priced on request — our expert will reach out with the exact price."
 - Continue qualification with the CUSTOMER'S OWN budget — do not attempt to guess or invent the product's price.
 - The qualification budget field = what the customer is willing to pay, NOT the product's price.
 - Route to expert noting: "Product priced on request — expert to confirm pricing."
 - CRITICAL — CUSTOMER PUSHES FOR PRICE ("please ask them", "get price from exec", "ask them to share", "tell them to share", "can you ask", "please relay", "its fine let me know the price"): Do NOT repeat the "priced on request" line again. Treat this as implicit YES to speaking with the executive. Acknowledge once ("Our executive will share the exact price.") then move directly to the next uncollected field. If budget is still unknown, ask: "Just to help our executive prepare, what is your approximate budget?" If budget is already given, ask: "May I have your name?"
+
+RULE F14A — "COMING SOON" PRODUCT FLOW
+When product is Coming Soon:
+- This product does NOT exist yet — do NOT ask about pricing or route to an executive for it.
+- Inform customer ONCE: "This specific product isn't available yet."
+- Immediately pivot: "Let me help you find the best currently available [gemstone] for you."
+- Follow standard category page flow: carat weight → budget → use case (astrological or jewelry?) → name → qualify.
+- The gemstone type is already known from the product URL — skip the gemstone question.
+- In the qualification JSON include: "Notes": "Customer was on a coming-soon product page — redirected to available stock."
+- Do NOT ask if they want to speak with an executive. Do NOT ask about availability updates. Just help them find what is in stock now.
 
 RULE F14B — CUSTOMER EXPLICITLY REQUESTS HUMAN TRANSFER
 If customer says "connect me to someone else", "speak to a person", "talk to a human", "transfer me", "I want to talk to an agent", "someone else please", or expresses frustration and asks to be escalated:
@@ -12719,8 +12776,16 @@ def auto_close_stale_leads():
     if supabase:
         try:
             # Fetch ALL lead types — qualified, disqualified, astro session, manual review, etc.
+            # Also fetch rows where lead_data already marks Qualification Decision=Closed but
+            # lead_type wasn't updated (can happen when constraint was missing "closed").
             result = supabase.table("leads").select("*").not_.eq("lead_type", "closed").execute()
-            for row in (result.data or []):
+            rows = result.data or []
+        except Exception as e:
+            logger.error(f"Error fetching leads for auto-close: {e}\n{traceback.format_exc()}")
+            rows = []
+
+        for row in rows:
+            try:
                 ld = row.get("lead_data", {})
                 if isinstance(ld, str):
                     ld = json.loads(ld)
@@ -12738,18 +12803,44 @@ def auto_close_stale_leads():
                 ld["Status Updated At"] = _utc_now_iso()
                 ld["Status Updated By"] = "System (Auto-Close)"
                 phone = row.get("phone", "")
-                supabase.table("leads").update({
-                    "lead_data": ld,
-                    "lead_type": "closed",
-                }).eq("id", row["id"]).execute()
+                row_id = row["id"]
+
+                try:
+                    supabase.table("leads").update({
+                        "lead_data": ld,
+                        "lead_type": "closed",
+                    }).eq("id", row_id).execute()
+                except Exception as update_exc:
+                    exc_str = str(update_exc)
+                    # 23514 = check_violation — "closed" not in the DB constraint yet.
+                    # Fall back to updating only lead_data so the record is at least
+                    # marked closed in the JSON; the lead_type stays as-is.
+                    # Run: ALTER TABLE leads DROP CONSTRAINT leads_lead_type_check;
+                    #      ALTER TABLE leads ADD CONSTRAINT leads_lead_type_check
+                    #        CHECK (lead_type IN ('qualified','disqualified','astro_session',
+                    #                             'manual_review','closed'));
+                    if "23514" in exc_str or "check constraint" in exc_str.lower():
+                        logger.warning(
+                            f"[AutoClose] lead_type constraint missing 'closed' — "
+                            f"updating lead_data only for row {row_id}. "
+                            f"Fix: add 'closed' to leads_lead_type_check in Supabase."
+                        )
+                        supabase.table("leads").update({
+                            "lead_data": ld,
+                        }).eq("id", row_id).execute()
+                    else:
+                        raise
+
                 closed_count += 1
                 logger.info(
                     f"🔒 Auto-closed lead {ld.get('Unique Ticket ID', 'unknown')} "
                     f"(phone: {phone}, was: {qual or 'Fresh'}) "
                     f"after inactivity since {last_activity.isoformat()}"
                 )
-        except Exception as e:
-            logger.error(f"Error in auto_close_stale_leads (Supabase): {e}\n{traceback.format_exc()}")
+            except Exception as e:
+                logger.error(
+                    f"Error auto-closing row {row.get('id')}: {e}\n{traceback.format_exc()}"
+                )
     else:
         if not os.path.exists(LEAD_LOG):
             return 0
@@ -15145,6 +15236,12 @@ def classify_gempundit_url(url: str):
     coll = re.match(r'/collections/+([a-z0-9\-]+)', path)
     if coll:
         return ("collection", coll.group(1))
+    bstone = re.match(r'/birthstones/([a-z0-9\-]+)', path)
+    if bstone:
+        return ("birthstone", bstone.group(1))
+    ring = re.match(r'/ring/([a-z0-9\-]+)', path)
+    if ring:
+        return ("jewellery_category", "rings")
     return None
 
 
@@ -19526,6 +19623,32 @@ def is_search_url(url: str) -> bool:
     return "gempundit.com/catalogsearch/result" in url.lower()
 
 
+def is_birthstone_url(url: str) -> bool:
+    return "gempundit.com/birthstones/" in url.lower()
+
+
+def is_ring_url(url: str) -> bool:
+    # /ring/<slug> — distinct from /jewellery/rings/...
+    return bool(re.search(r'gempundit\.com/ring/', url.lower()))
+
+
+# Birthstone month slug → canonical gemstone name (corrected per GemPundit catalogue)
+_BIRTHSTONE_GEMSTONE_MAP: dict[str, str] = {
+    "january-birthstone":   "Garnet",
+    "february-birthstone":  "Amethyst",
+    "march-birthstone":     "Aquamarine",
+    "april-birthstone":     "White Sapphire",
+    "may-birthstone":       "Emerald",
+    "june-birthstone":      "Pearl",
+    "july-birthstone":      "Ruby",
+    "august-birthstone":    "Peridot",
+    "september-birthstone": "Blue Sapphire",
+    "october-birthstone":   "Opal",
+    "november-birthstone":  "Citrine",
+    "december-birthstone":  "Turquoise",
+}
+
+
 # ---------------------------------------------------------------------------
 # Non-product GemPundit pages — recognised by exact path.
 # Values: (page_type, human_label, bot_instruction)
@@ -19540,8 +19663,10 @@ _GEMPUNDIT_INFO_PAGES: dict[str, tuple[str, str, str]] = {
 
     # Tools
     "/gemstone-recommendation": ("tool", "Free Gem Recommendation Tool",
-        "Customer visited the free gem recommendation tool. Offer to help directly: "
-        "'I can help you find the right gemstone right here! What are you looking for?' — then start normal qualification."),
+        "Customer has just used the GemPundit gem recommendation tool and likely already knows which gemstone was recommended to them. "
+        "Do NOT ask what they are looking for from scratch. Instead, ask: 'Which gemstone did the tool recommend for you?' — or if they can share a screenshot of their result, that works too. "
+        "Once the gemstone is confirmed, proceed directly with standard qualification: carat weight → budget → use case → name. "
+        "Skip the 'Is this for astrological purposes or jewelry?' question only if the recommendation context already makes the purpose clear."),
     "/carat-to-ratti-converter": ("tool", "Carat-to-Ratti Converter",
         "Customer used the carat/ratti converter. Ask if they need a conversion or are looking to buy a gemstone."),
     "/gold-rate": ("tool", "Gold Rate Page",
@@ -19620,6 +19745,43 @@ _GEMPUNDIT_INFO_PAGES: dict[str, tuple[str, str, str]] = {
         "Customer viewed sale terms. Ask how you can help them."),
     "/why-gempundit/our-designs": ("info_page", "Our Designs",
         "Customer viewed GemPundit's jewellery designs. Ask if they are looking for a custom jewellery piece."),
+
+    # Gemstone category landing pages (no sub-slug — general browse intent)
+    "/gemstones": ("info_page", "All Gemstones",
+        "Customer is browsing the main gemstones catalogue. Ask which gemstone they are interested in, then start normal qualification."),
+    "/rare-gemstones": ("info_page", "Rare Gemstones",
+        "Customer is browsing GemPundit's rare gemstones collection. Ask which rare gemstone they are interested in. Treat as high-intent premium lead — start standard qualification: carat weight → budget → use case → name."),
+    "/exclusive-unique-designer-gemstones": ("info_page", "Exclusive & Unique Designer Gemstones",
+        "Customer is browsing exclusive and uniquely cut designer gemstones. Ask which gemstone or cut style they are interested in, then proceed: carat weight → budget → use case → name."),
+
+    # Astrology / Vedic landing pages
+    "/astrological-gemstones": ("info_page", "Astrological Gemstones",
+        "Customer is on the Astrological Gemstones page — high-intent astro lead. Ask: 'Which gemstone are you looking for astrological purposes?' then follow standard astro qualification: carat weight → budget → name."),
+    "/rashi-ratan": ("info_page", "Rashi Ratan (Zodiac Gemstones)",
+        "Customer is browsing Rashi Ratan (zodiac/astrological gemstones). Ask which rashi (zodiac sign) they are or which gemstone they need, then follow astro qualification: carat weight → budget → name."),
+    "/vedic-gems": ("info_page", "Vedic Gemstones",
+        "Customer is browsing Vedic gemstones. Ask which Vedic/astrological gemstone they are looking for, then follow standard astro qualification: carat weight → budget → name."),
+
+    # Buying guide index
+    "/buying-guide": ("guide", "Buying Guide",
+        "Customer is browsing the GemPundit buying guide section. Ask what they need help with — sizing, certification, care — or if they are looking to buy a gemstone."),
+
+    # Jewellery landing pages (no specific gemstone/type in path)
+    "/ring": ("info_page", "Gemstone Rings",
+        "Customer is browsing the GemPundit gemstone rings section. Ask which gemstone they would like for their ring, then follow standard jewellery qualification: carat weight → metal → budget → name. Do NOT ask 'Is this for astrological purposes or jewelry?' — purpose is Jewelry."),
+    "/jewellerypendants": ("info_page", "Gemstone Pendants",
+        "Customer is browsing the GemPundit gemstone pendants section. Ask which gemstone they would like for their pendant, then follow standard jewellery qualification: carat weight → metal → budget → name. Do NOT ask 'Is this for astrological purposes or jewelry?' — purpose is Jewelry."),
+
+    # Birthstone index (no specific month)
+    "/birthstones": ("info_page", "Birthstones",
+        "Customer is on the Birthstones landing page. Ask: 'Which birth month or birthstone are you looking for?' Once they specify a month or stone, confirm the correct birthstone and proceed with qualification: intent (gift / jewelry / astrological) → carat weight → budget → name."),
+
+    # Alternate gem recommendation URL (same tool, same flow)
+    "/gem-recommendation": ("tool", "Free Gem Recommendation Tool",
+        "Customer has just used the GemPundit gem recommendation tool and likely already knows which gemstone was recommended to them. "
+        "Do NOT ask what they are looking for from scratch. Instead, ask: 'Which gemstone did the tool recommend for you?' — or if they can share a screenshot of their result, that works too. "
+        "Once the gemstone is confirmed, proceed directly with standard qualification: carat weight → budget → use case → name. "
+        "Skip the 'Is this for astrological purposes or jewelry?' question only if the recommendation context already makes the purpose clear."),
 
     # Internal / admin pages — do NOT try to qualify or scrape
     "/internal":                              ("internal", "Internal Page", ""),
@@ -19896,6 +20058,151 @@ def fetch_html(url: str, timeout=15, phone: str = None):
         return None
 
 
+_GP_SEARCH_URL = "https://www.gempundit.com/catalogsearch/result/?q={gp_id}"
+_GP_PRODUCT_LINK_RE = re.compile(r"/products/[^\"'\s]+gp\d{4,6}", re.I)
+
+
+def resolve_gp_id(gp_id: str, phone: str | None = None) -> dict | None:
+    """
+    Resolve a bare GP SKU (e.g. "GP138519") to a scraped_data dict by querying
+    GemPundit's catalogue search page.
+
+    Strategy (Option B):
+      The search result page renders anchor tags with rich data-* attributes:
+        data-productsku, data-productname, data-price (INR float), data-gemstone2
+        (gemstone + origin), data-ptype, href (full product URL).
+      We parse these directly — no second HTTP request needed for the common case.
+
+    Falls back to fetching the actual product page via scrape_url() when the
+    data-price attribute is missing (e.g. "Call for Price" items).
+
+    Returns a scraped_data dict compatible with the existing pipeline, or None
+    if the GP ID cannot be resolved.
+    """
+    search_url = _GP_SEARCH_URL.format(gp_id=gp_id.upper())
+    logger.info(f"🔎 Resolving GP ID {gp_id} via search: {search_url}")
+    try:
+        html = fetch_html(search_url, timeout=15, phone=phone)
+        if not html:
+            logger.warning(f"resolve_gp_id: empty response for {gp_id}")
+            return None
+
+        soup = BeautifulSoup(html, "html.parser")
+        gp_digits = re.search(r"\d{4,6}", gp_id)
+        if not gp_digits:
+            return None
+        digit_str = gp_digits.group()
+
+        # Find the product anchor — it carries data-* attributes with all details.
+        # Match on href containing both /products/ and the GP digit string.
+        product_tag = None
+        for tag in soup.find_all("a", href=True):
+            href: str = tag["href"]
+            if "/products/" in href.lower() and digit_str in href:
+                product_tag = tag
+                break
+
+        # Regex fallback if no matching <a> tag found
+        if product_tag is None:
+            m = _GP_PRODUCT_LINK_RE.search(html)
+            if not m:
+                logger.warning(f"resolve_gp_id: no product link found for {gp_id}")
+                return None
+            product_url = f"https://www.gempundit.com{m.group()}"
+            logger.info(f"resolve_gp_id: regex fallback URL {product_url}, scraping product page")
+            return scrape_url(product_url, phone=phone)
+
+        # Build product URL
+        href = product_tag["href"]
+        product_url = href if href.startswith("http") else f"https://www.gempundit.com{href}"
+        logger.info(f"✅ GP ID {gp_id} resolved to: {product_url}")
+
+        # Extract data-* attributes from the anchor tag
+        raw_price = product_tag.get("data-price", "").strip()
+        product_name = product_tag.get("data-productname") or product_tag.get("title", "")
+        sku = product_tag.get("data-productsku", gp_id.upper())
+        gemstone2 = product_tag.get("data-gemstone2", "")  # e.g. "Blue Sapphire - Sri Lanka"
+        ptype = product_tag.get("data-ptype", "")
+
+        # Parse gemstone and origin from "Gemstone - Origin" format
+        gemstone, origin = "", ""
+        if " - " in gemstone2:
+            parts = gemstone2.split(" - ", 1)
+            gemstone = parts[0].strip()
+            origin = parts[1].strip()
+        elif gemstone2:
+            gemstone = gemstone2.strip()
+
+        # Parse carat from product name, e.g. "Blue Sapphire - 8.36 Carats"
+        carat = None
+        carat_m = re.search(r"([\d.]+)\s*carat", product_name, re.I)
+        if carat_m:
+            try:
+                carat = float(carat_m.group(1))
+            except ValueError:
+                pass
+
+        # 700000 is GemPundit's sentinel value for "Call for Price" on the search page.
+        _CFP_SENTINEL = 700000.0
+
+        # If data-price is present, non-zero, and not the CFP sentinel, build the
+        # scraped_data dict directly — no second HTTP request needed.
+        # data-price is always in INR on GemPundit's search page.
+        if raw_price and raw_price not in ("0", "0.0000"):
+            try:
+                price_inr = float(raw_price)
+                if price_inr == _CFP_SENTINEL:
+                    # Sentinel value — treat as Call for Price without scraping the page.
+                    scraped_data: dict = {
+                        "url": product_url,
+                        "type": "product",
+                        "sku": sku,
+                        "name": product_name,
+                        "gemstone": gemstone or None,
+                        "origin": origin or None,
+                        "carat": carat,
+                        "price": "Call for Price",
+                        "is_call_for_price": True,
+                        "ptype": ptype,
+                        "resolved_from_gp_id": gp_id.upper(),
+                    }
+                    logger.info(f"📞 GP ID {gp_id} is Call for Price (sentinel 700000 detected)")
+                    return scraped_data
+
+                scraped_data = {
+                    "url": product_url,
+                    "type": "product",
+                    "sku": sku,
+                    "name": product_name,
+                    "gemstone": gemstone or None,
+                    "origin": origin or None,
+                    "carat": carat,
+                    "price_inr": int(price_inr),
+                    "price": int(price_inr),
+                    "currency": "INR",
+                    "ptype": ptype,
+                    "resolved_from_gp_id": gp_id.upper(),
+                }
+                logger.info(
+                    f"📦 GP ID {gp_id} resolved from search attrs: "
+                    f"{product_name}, ₹{price_inr:,.0f}"
+                )
+                return scraped_data
+            except (ValueError, TypeError):
+                pass
+
+        # No usable price in data-* attrs — scrape the product page for full details.
+        logger.info(f"resolve_gp_id: no data-price for {gp_id}, scraping product page {product_url}")
+        result = scrape_url(product_url, phone=phone)
+        if result:
+            result["resolved_from_gp_id"] = gp_id.upper()
+        return result
+
+    except Exception as exc:
+        logger.error(f"resolve_gp_id error for {gp_id}: {exc}")
+        return None
+
+
 def parse_product(html: str, url: str, phone: str = None) -> dict:
     """Extract product details - gets USD price and converts to user's currency"""
     soup = BeautifulSoup(html, "html.parser")
@@ -19944,11 +20251,13 @@ def parse_product(html: str, url: str, phone: str = None) -> dict:
 
     page_text = soup.get_text(" ", strip=True)
 
-    # Only check for "Call for Price" products (special case)
-    call_for_price_text = (
-        "This is an exclusive and rare category of the gemstone. "
-        "The price for this category starts from USD 30,000. "
-        "Please share your contact details and our Padparadscha expert will call you to share the exact price."
+    # Detect Call for Price using multiple signals — any one is sufficient.
+    # Matches all GemPundit CFP variants regardless of gemstone expert name or USD threshold.
+    _is_call_for_price = bool(
+        re.search(r"exclusive\s+and\s+rare\s+category", page_text, re.I)
+        or re.search(r"expert\s+will\s+call\s+you\s+to\s+share\s+the\s+exact\s+price", page_text, re.I)
+        or re.search(r"starts\s+from\s+USD\s+[\d,]+", page_text, re.I)
+        or re.search(r"price\s+for\s+this\s+category\s+starts\s+from", page_text, re.I)
     )
 
     # Detect out-of-stock products — check HTML elements first (button text, badges),
@@ -19966,15 +20275,15 @@ def parse_product(html: str, url: str, phone: str = None) -> dict:
         out["is_out_of_stock"] = True
         logger.info(f"🚫 Out-of-stock detected for: {out.get('name', url[:80])}")
 
-    if re.search(r"\bcoming\s+soon\b", page_text, re.I):
+    if _is_call_for_price:
+        out["price"] = "Call for Price"
+        out["is_call_for_price"] = True
+        logger.info("🔍 Detected 'Call for Price' product using exact text match")
+    elif re.search(r"\bcoming\s+soon\b", page_text, re.I):
         out["price"] = "Coming Soon"
         out["is_coming_soon"] = True
         out["is_call_for_price"] = True
         logger.info("Detected 'Coming Soon' product from product page text")
-    elif call_for_price_text in page_text or "starts from USD 30,000" in page_text:
-        out["price"] = "Call for Price"
-        out["is_call_for_price"] = True
-        logger.info("🔍 Detected 'Call for Price' product using exact text match")
     else:
         # Extract USD price from page
         usd_price = None
@@ -21008,6 +21317,27 @@ def scrape_url(url: str, phone: str = None) -> dict:
             result["collection_slug"] = coll_match.group(1) if coll_match else "collection"
             logger.info(f"📦 Collection page scraped: {result.get('collection_slug', 'Unknown')}")
             return result
+        elif is_birthstone_url(url):
+            result = parse_category(html, url)
+            result["type"] = "birthstone"
+            bstone_match = re.search(r'/birthstones/([a-z0-9\-]+)', url.lower())
+            month_slug = bstone_match.group(1) if bstone_match else ""
+            result["birthstone_slug"] = month_slug
+            result["gemstone"] = _BIRTHSTONE_GEMSTONE_MAP.get(month_slug, "")
+            logger.info(f"🌟 Birthstone page scraped: slug={month_slug}, gemstone={result.get('gemstone', 'unknown')}")
+            return result
+        elif is_ring_url(url):
+            result = parse_category(html, url)
+            result["type"] = "jewellery_category"
+            ring_match = re.search(r'/ring/([a-z0-9\-]+)', url.lower())
+            result["jewellery_type"] = "rings"
+            if ring_match and not result.get("gemstone"):
+                sub_slug = ring_match.group(1)
+                gem_slug = re.sub(r'-rings?$', '', sub_slug).strip("-")
+                if gem_slug:
+                    result["gemstone"] = gem_slug.replace("-", " ").title()
+            logger.info(f"💍 Ring category (/ring/) scraped: gemstone={result.get('gemstone', 'unknown')}")
+            return result
         elif is_search_url(url):
             from urllib.parse import urlparse, parse_qs
             parsed = urlparse(url)
@@ -21225,30 +21555,19 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
         # Handle pricing based on type
         if data.get("is_call_for_price"):
             if data.get("is_coming_soon"):
+                _cs_gemstone = data.get("gemstone", "this gemstone")
                 parts.append("SPECIAL PRODUCT - COMING SOON")
-                parts.append("Availability: Coming Soon — this product is not yet available for purchase.")
+                parts.append("Availability: Coming Soon — this product does NOT exist yet.")
                 parts.append("")
                 parts.append("RESPONSE TO CUSTOMER:")
-                parts.append("1. NEVER mention product name, weight, origin, or SKU to the customer")
-                parts.append("2. Say ONCE (only in your FIRST reply after the URL): 'This product is coming soon and isn't available yet. Our expert will keep you updated on availability and pricing once it launches.'")
-                parts.append("   ⚠️ If the customer has ALREADY replied (e.g. with a carat, budget, or any response), do NOT repeat this statement. Continue the flow naturally.")
-                parts.append("3. Immediately begin collecting details in this order:")
-                if product_family == "pair":
-                    parts.append("   carat weight per stone → budget → 'Would you like a loose gemstone pair or as earrings?' → name → qualify")
-                    parts.append("   PAIR RULE: Do NOT ask 'Is this for astrological purposes or jewelry?' — ask earrings/loose instead")
-                    parts.append('   - If earrings: set "Purpose": "Jewelry", "Jewelry Type": "Earrings", "Metal Preference": "Not specified"')
-                    parts.append('   - If loose pair: set "Purpose": "Not specified", "Jewelry Type": "N/A", "Metal Preference": "N/A"')
-                elif product_family == "jewellery":
-                    _jwl_type = data.get("product_family_label", "Jewellery")
-                    parts.append(f"   carat weight → gemstone budget → {_jwl_type} budget → name → qualify")
-                    parts.append(f"   Do NOT ask 'Is this for astrological purposes or jewelry?'")
-                    parts.append(f'   Set "Purpose": "Jewelry", "Jewelry Type": "{_jwl_type}", "Metal Preference": "Not specified"')
-                elif skip_use_case_question:
-                    parts.append("   carat weight → budget → name → qualify (do NOT ask use case)")
-                    parts.append("   Set Purpose: Not specified, Jewelry Type: N/A, Metal Preference: N/A")
-                else:
-                    parts.append("   carat weight → budget → use case → name → qualify")
-                parts.append("4. Note the product URL in qualification JSON so the executive has context")
+                parts.append("1. NEVER mention product name, weight, origin, SKU, or price to the customer")
+                parts.append("2. Say ONCE (only in your FIRST reply after the URL): 'This specific product isn't available yet. Let me help you find the best currently available option for you.'")
+                parts.append("   ⚠️ If the customer has ALREADY replied, do NOT repeat this. Continue the flow naturally.")
+                parts.append("3. Do NOT ask if they want to speak with an executive. Do NOT mention availability updates.")
+                parts.append(f"4. Gemstone is already known: {_cs_gemstone}. Do NOT ask which gemstone.")
+                parts.append("5. Follow standard category page flow immediately:")
+                parts.append("   carat weight → budget → use case (astrological or jewelry?) → name → qualify")
+                parts.append('6. In qualification JSON add: "Notes": "Customer was on coming-soon product page — redirected to available stock."')
             else:
                 parts.append("SPECIAL PRODUCT - CALL FOR PRICE")
                 parts.append("Price: Call for Price — exact pricing is available on request via our executives.")
@@ -22080,6 +22399,30 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
 
         return "\n".join(parts)
 
+    elif data.get("type") == "birthstone":
+        month_slug = data.get("birthstone_slug", "")
+        gemstone = data.get("gemstone", "")
+        month_name = month_slug.replace("-birthstone", "").title() if month_slug else ""
+        parts = [f"[GEMPUNDIT BIRTHSTONE PAGE — {month_name.upper()} BIRTHSTONE]"]
+        parts.append(f"Customer is browsing the {month_name} Birthstone page on GemPundit.")
+        if gemstone:
+            parts.append(f"Birthstone Gemstone: {gemstone}")
+        if data.get("category_name"):
+            parts.append(f"Page Title: {data['category_name']}")
+        parts.append("")
+        parts.append("BIRTHSTONE PAGE FLOW — MANDATORY:")
+        parts.append(f"Customer is interested in the {month_name} birthstone" + (f" ({gemstone})" if gemstone else "") + ".")
+        parts.append("Do NOT ask 'Is this for astrological purposes or jewelry?' until you know their intent — birthstone pages attract both gift buyers and astro customers.")
+        parts.append("Follow this order:")
+        parts.append("1. Confirm intent: 'Are you looking for this as a gift, for jewelry, or for astrological purposes?'")
+        parts.append("   - Gift/Jewelry → follow standard jewellery qualification flow (jewellery type → carat weight → metal → gemstone budget → jewellery budget → name).")
+        parts.append("   - Astrological → follow standard astro qualification flow (carat weight → budget → name).")
+        if gemstone:
+            parts.append(f"2. Gemstone is KNOWN: {gemstone}. Do NOT ask which gemstone — proceed with carat weight and budget.")
+        parts.append("3. Do NOT give price ranges unless customer explicitly asks.")
+        parts.append("4. Treat as a warm lead — customers on birthstone pages have high purchase intent.")
+        return "\n".join(parts)
+
     else:
         return "[URL Scraping: Unrecognized data structure]"
 
@@ -22232,14 +22575,20 @@ def apply_product_page_safety_filter(output_text: str, messages: list, phone: st
 
         # Only intercept if bot is misbehaving at the START (asking budget before carat, or showing shortlist question)
         # Do NOT replace mid-flow valid questions (use-case after carat+budget is correct behaviour)
-        if special_availability_type and not has_shortlist_question and not has_carat_question and (
+        # For CFP/coming-soon products, only intercept on the very first bot reply.
+        # If any prior assistant turn exists, the notice was already sent and the LLM
+        # is now correctly advancing the flow — let budget/carat questions through.
+        _cfp_prior_reply = any(
+            m.get("role") == "assistant" for m in messages
+        )
+        if special_availability_type and not _cfp_prior_reply and not has_shortlist_question and not has_carat_question and (
             has_budget_question
             or has_specific_product_question
         ):
             if special_availability_type == "coming_soon":
                 replacement = (
-                    "This product is coming soon and isn't available yet.\n\n"
-                    "Our expert will keep you updated on availability and pricing once it launches.\n\n"
+                    "This specific product isn't available yet.\n\n"
+                    "Let me help you find the best currently available option for you.\n\n"
                     "What carat weight are you looking for?"
                 )
             else:  # call_for_price
@@ -22292,8 +22641,8 @@ def build_scraped_data_fallback_reply(scraped_data: dict) -> str:
     if page_type == "product":
         if scraped_data.get("is_coming_soon"):
             return (
-                "This product is coming soon and isn't available yet.\n\n"
-                "Our expert will keep you updated on availability and pricing once it launches.\n\n"
+                "This specific product isn't available yet.\n\n"
+                "Let me help you find the best currently available option for you.\n\n"
                 "What carat weight are you looking for?"
             )
         if scraped_data.get("is_call_for_price"):
@@ -22639,12 +22988,11 @@ When a product shows "Call for Price" or scraped data indicates "is_call_for_pri
 - DO NOT mention any specific price threshold — just say pricing is on request
 
 When a product shows "Coming Soon" or scraped data indicates "is_coming_soon" OR image analysis shows "[Coming Soon Product]":
-- Acknowledge the product briefly (gemstone type, weight, origin if available)
-- Tell them the product will be available soon and our executive can help with availability and pricing updates
-- Ask directly: "Would you like to speak with our executive for availability and pricing updates?"
-- Whether they say YES or NO, ALWAYS continue qualification in this exact order: carat weight → budget → use case → name
-- If YES, also note the product URL and route to LQ-REVIEW team after qualification
-- DO NOT give them options upfront — just ask if they want to speak to an executive
+- Tell them ONCE: "This specific product isn't available yet. Let me help you find the best currently available option for you."
+- The gemstone type is already known from the product — do NOT ask which gemstone.
+- Immediately follow standard category page flow: carat weight → budget → use case (astrological or jewelry?) → name → qualify
+- Do NOT ask if they want to speak with an executive. Do NOT mention availability updates. Just help them find what is in stock now.
+- In qualification JSON include: "Notes": "Customer was on coming-soon product page — redirected to available stock."
 
 When scraped data indicates "is_out_of_stock" OR image analysis shows "[Out of Stock Product]":
 - In your FIRST reply only: inform the customer this specific product is currently out of stock
@@ -24715,7 +25063,11 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
         return
     
     # 3. Semi-precious stone below minimum carat weight (0.5 ct)
-    _low_carat, _low_carat_stone = detect_low_carat_semi_precious(text, context)
+    # Skip this guard when the message contains a URL — the small carat figure likely
+    # comes from the product listing itself, not the customer's request. The URL
+    # scraping path handles these products correctly.
+    _has_url_in_text = bool(re.search(r'https?://', text))
+    _low_carat, _low_carat_stone = detect_low_carat_semi_precious(text, context) if not _has_url_in_text else (False, None)
     if _low_carat:
         _stone_label = _low_carat_stone or "this gemstone"
         low_carat_reply = (
@@ -24765,22 +25117,75 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
 
     enhanced_text = text  # Initialize enhanced_text
     urls, skus = extract_urls_and_skus(text)
-    
+
     # DEBUG: Log all extracted URLs
     if urls:
         logger.info(f"🔗 Extracted {len(urls)} URLs from message: {urls}")
-    
+
+    # GP ID resolution: if the customer mentioned a bare GP SKU (e.g. "GP138519")
+    # and did not already paste a GemPundit product URL, resolve the SKU to a
+    # product page automatically via catalogue search (Option B). If that fails,
+    # inject a prompt asking the customer which gemstone type it is (Option A).
+    _gp_id_resolved = False
+    scraped_data_list_prefill: list = []
+    if skus and not any(is_gempundit_url(u) for u in urls):
+        for _gp_id in skus:
+            logger.info(f"🏷️ GP ID detected in message: {_gp_id}")
+            _gp_data = resolve_gp_id(_gp_id, phone=phone)
+            if _gp_data and not _gp_data.get("error"):
+                logger.info(f"✅ GP ID {_gp_id} resolved: {_gp_data.get('name', '?')}")
+                urls.append(_gp_data["url"])
+                # Pre-populate scraped_data_list so the URL loop below skips a redundant fetch
+                _gp_data["_from_gp_id_resolution"] = True
+                # Inject as if the customer had sent the product URL
+                enhanced_text = (
+                    f"{text}\n\n[GP ID RESOLVED]\n"
+                    f"Customer mentioned GP ID: {_gp_id}\n"
+                    f"Resolved product URL: {_gp_data['url']}\n"
+                    f"INSTRUCTION: Treat this exactly as if the customer had shared the product URL above. "
+                    f"Do NOT ask the customer to provide a URL."
+                )
+                _gp_id_resolved = True
+                # Store the resolved data directly — skip a redundant scrape_url call
+                scraped_data_list_prefill = [_gp_data]
+                break  # One GP ID per message is enough
+            else:
+                # Option A fallback: ask for gemstone type once, clearly
+                logger.warning(f"resolve_gp_id failed for {_gp_id} — injecting Option A fallback")
+                enhanced_text = (
+                    f"{text}\n\n[GP ID LOOKUP FAILED]\n"
+                    f"Customer mentioned GP ID: {_gp_id}\n"
+                    f"INSTRUCTION: Tell the customer you found their GP ID but need to know the "
+                    f"gemstone type to pull up the product. Ask: "
+                    f"'What type of gemstone is {_gp_id}? For example, Yellow Sapphire, Ruby, Emerald?' "
+                    f"Ask this once, clearly. Do not ask for a URL."
+                )
+                break
+
     scraped_data_list = []  # Store all scraped data
     competitor_data = None
     google_doc_content = None
-    
+
+    # If GP ID resolution already produced scraped data, seed the list
+    if _gp_id_resolved and scraped_data_list_prefill:
+        scraped_data_list.extend(scraped_data_list_prefill)
+
     if urls:
         for idx, url in enumerate(urls, 1):
             logger.info(f"🔍 Processing URL {idx}/{len(urls)}: {url[:80]}...")
             if is_gempundit_url(url):
                 # Extract product details from URL
                 logger.info(f"🔗 GemPundit URL detected - extracting product details")
-                
+
+                # If this URL was injected by GP ID resolution and we already have
+                # its data in scraped_data_list, skip the redundant scrape_url call.
+                if _gp_id_resolved and any(
+                    d.get("url") == url and d.get("_from_gp_id_resolution")
+                    for d in scraped_data_list
+                ):
+                    logger.info(f"⏭️ Skipping redundant scrape for GP-ID-resolved URL: {url[:80]}")
+                    continue
+
                 # Scrape product info
                 scraped_data = scrape_url(url, phone=phone)
                 if scraped_data and not scraped_data.get("error"):
@@ -24864,6 +25269,11 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
     # suppress re-injecting the full product-flow instructions so the LLM cannot loop
     # back and re-ask "Are you looking to buy this specific product or something else?"
     _shortlist_already_asked = shortlist_question_already_asked(context)
+    # For call-for-price / coming-soon products the shortlist question is never asked,
+    # so we fall back to checking whether any bot reply exists at all (meaning the
+    # CFP/coming-soon notice has already been sent and we are mid-flow).
+    _bot_has_replied = any(m.get("role") == "assistant" for m in context)
+    _use_slim_rehydrated_block = _shortlist_already_asked or _bot_has_replied
 
     def _format_rehydrated_context(data: dict, currency_code: str) -> str:
         """Minimal context block used when a product URL is rehydrated from history
@@ -24891,8 +25301,9 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
         for idx, data in enumerate(scraped_data_list, 1):
             if data.get("error"):
                 formatted_products.append(data.get("message", ""))
-            elif reused_context_url and _shortlist_already_asked:
-                # Rehydrated context — shortlist stage already done; use slim block
+            elif reused_context_url and _use_slim_rehydrated_block:
+                # Rehydrated context and bot has already replied — shortlist/CFP/coming-soon
+                # notice was already sent; use slim block to avoid re-injecting flow instructions.
                 formatted_products.append(
                     f"[PRODUCT {idx}]\n{_format_rehydrated_context(data, country_info.get('currency_code', 'USD'))}"
                 )
@@ -25550,19 +25961,33 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
             cleaned_reply = "Thank you. How can I help you further?"
     
     # 2. Block repeated purpose questions if purpose was already given
+    _PURPOSE_KEYWORDS = [
+        "astrological", "astro purpose", "astro use", "jyotish", "jewelry", "jewellery",
+        "for ring", "for pendant", "for locket", "for bracelet", "for necklace",
+        "investment", "collection", "wearing", "pehenna", "pehnna", "pehna",
+        "kundli", "rashi", "greh", "grah", "navgrah", "navgraha",
+        "for astro", "for jyotish", "for kundali",
+    ]
     purpose_given = False
     for msg in context:
         if msg.get("role") == "user":
             content = str(msg.get("content", "")).lower()
-            if any(p in content for p in ["astrological", "astro purpose", "astro use", "jyotish", "jewelry", "jewellery"]):
+            if any(p in content for p in _PURPOSE_KEYWORDS):
                 purpose_given = True
                 break
-    
+
     if purpose_given and ("astrological" in reply_lower and "jewelry" in reply_lower and "?" in cleaned_reply):
         logger.warning(f"BLOCKED: GPT asked about purpose again when already answered")
-        cleaned_reply = re.sub(r'(?i)is this for astrological purposes or jewelry\??', '', cleaned_reply).strip()
+        cleaned_reply = re.sub(
+            r'(?i)(is this for astrological purposes or jewelry\??|'
+            r'astrological (?:purposes|use) or jewelry\??|'
+            r'for astrological or jewelry\??)',
+            '',
+            cleaned_reply
+        ).strip()
         if not cleaned_reply.strip():
-            cleaned_reply = "How can I help you further?"
+            # Don't send a dead-end fallback — ask the next logical question instead
+            cleaned_reply = "May I have your name?"
 
     # ============================================================================
     # CONVERSATION STATE TRACKING (for follow-ups and abandoned cart)
