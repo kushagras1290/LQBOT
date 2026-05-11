@@ -5,11 +5,13 @@ import os
 # Server socket
 bind = f"0.0.0.0:{os.getenv('PORT', '5000')}"
 # Worker processes
-workers = multiprocessing.cpu_count() * 2 + 1
+# Kept low intentionally: each worker holds its own supabase httpx connection pool.
+# More workers = more threads competing for the pool lock = silent deadlocks.
+workers = 2
 worker_class = 'sync'
-# Timeout settings
-timeout = 120  # 120 seconds (was 30 by default) - allows slow OpenAI calls
-graceful_timeout = 120
+# Timeout settings — must be higher than SUPABASE_POSTGREST_TIMEOUT (20s) + headroom
+timeout = 60
+graceful_timeout = 60
 keepalive = 5
 # Logging
 accesslog = '-'  # Log to stdout
