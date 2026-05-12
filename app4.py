@@ -1567,7 +1567,7 @@ stream_handler = logging.StreamHandler()
 stream_handler.setFormatter(formatter)
 logger.addHandler(stream_handler)
 
-
+"""
 def _register_exotel_routes_if_enabled():
     if os.getenv("EXOTEL_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
         return
@@ -1591,7 +1591,7 @@ def _register_exotel_routes_if_enabled():
 
 
 _register_exotel_routes_if_enabled()
-
+"""
 # Also configure gunicorn's error logger to use our format
 gunicorn_logger = logging.getLogger("gunicorn.error")
 if gunicorn_logger.handlers:
@@ -1736,21 +1736,21 @@ PRODUCT_PRICES = {
     # Core premium and collector gemstones
     "ALEXANDRITE": {
         "min_price_per_carat": 100000,
-        "max_price_per_carat": "500000+",
+        "max_price_per_carat": "3000000+",
         "notes": "Ultra-premium. 94.8% of catalogue is unpriced (1L+). IQR: 1.8L-5L/ct.",
         "quality_tiers": {
-            "basic":   {"range": "1,00,000–1,50,000",   "label": "weak color change, commercial"},
-            "good":    {"range": "1,50,000–3,00,000", "label": "clear color change, certified"},
-            "premium": {"range": "3,00,000–5,00,000+", "label": "vivid color change, rare"},
+            "basic":   {"range": "1,00,000–3,00,000+",   "label": "weak color change, commercial"},
+            "good":    {"range": "3,00,000–10,00,000+", "label": "clear color change, certified"},
+            "premium": {"range": "10,00,000–30,00,000+", "label": "rare color change, very rare quality"},
         }
     },
     "ALEXANDRITE CATS EYE": {
         "min_price_per_carat": 20000,
         "max_price_per_carat": "500000+",
         "quality_tiers": {
-            "basic":   {"range": "20,000–80,000",     "label": "weak chatoyancy, fair color change"},
-            "good":    {"range": "80,000–2,00,000",   "label": "sharp eye, clear color change"},
-            "premium": {"range": "2,00,000–5,00,000+", "label": "vivid change + sharp eye, certified"},
+            "basic":   {"range": "20,000–1,00,000+",     "label": "weak chatoyancy, fair color change"},
+            "good":    {"range": "1,00,000–3,00,000+",   "label": "sharp eye, clear color change"},
+            "premium": {"range": "3,00,000–5,00,000+", "label": "vivid change + sharp eye, certified"},
         }
     },
 
@@ -1810,32 +1810,39 @@ PRODUCT_PRICES = {
         }
     },
     "KASHMIR BLUE SAPPHIRE": {
-        "min_price_per_carat": 500000,
-        "max_price_per_carat": "1000000+",
-        "quality_tiers": {
-            "basic":   {"range": "5,00,000–7,00,000",   "label": "Kashmir origin, commercial quality"},
-            "good":    {"range": "7,00,000–9,00,000",   "label": "velvet blue, certified"},
-            "premium": {"range": "9,00,000–10,00,000+", "label": "exceptional Kashmir velvet, collector"},
+        "min_price_per_carat": 300000,
+        "max_price_per_carat": "3000000+",
+        "luxury_only": True,
+        "notes": "LUXURY QUALITY ONLY. Kashmir origin. Price scales with carat weight — the larger the stone, the higher the per-carat price.",
+        "carat_weight_tiers": {
+            "1_to_3ct": {"range": "3,00,000–10,00,000+", "label": "1–3 carats"},
+            "3_to_5ct": {"range": "5,00,000–20,00,000+", "label": "3–5 carats"},
+            "5_to_7ct": {"range": "7,00,000–30,00,000+", "label": "5–7 carats"},
+            "7ct_plus": {"range": "10,00,000–50,00,000+", "label": "7+ carats"},
         }
     },
     "CORN FLOWER BLUE SAPPHIRE": {
-        "min_price_per_carat": 150000,
-        "max_price_per_carat": "500000+",
-        "notes": "Cornflower Blue Sapphire premium band.",
-        "quality_tiers": {
-            "basic":   {"range": "1,50,000–2,50,000",  "label": "cornflower designation, heated"},
-            "good":    {"range": "2,50,000–4,00,000",  "label": "strong cornflower blue, certified"},
-            "premium": {"range": "4,00,000–5,00,000+", "label": "vivid unheated, top-lab certified"},
+        "min_price_per_carat": 300000,
+        "max_price_per_carat": "2000000+",
+        "luxury_only": True,
+        "notes": "LUXURY QUALITY ONLY. Price scales with carat weight — the larger the stone, the higher the per-carat price.",
+        "carat_weight_tiers": {
+            "1_to_3ct": {"range": "3,00,000–10,00,000+", "label": "1–3 carats"},
+            "3_to_5ct": {"range": "5,00,000–15,00,000+", "label": "3–5 carats"},
+            "5_to_7ct": {"range": "10,00,000–20,00,000+", "label": "5–7 carats"},
+            "7ct_plus": {"range": "12,00,000–20,00,000+", "label": "7+ carats"},
         }
     },
     "CORNFLOWER BLUE SAPPHIRE": {
-        "min_price_per_carat": 150000,
-        "max_price_per_carat": "500000+",
-        "notes": "Cornflower Blue Sapphire premium band.",
-        "quality_tiers": {
-            "basic":   {"range": "1,50,000–2,50,000",  "label": "cornflower designation, heated"},
-            "good":    {"range": "2,50,000–4,00,000",  "label": "strong cornflower blue, certified"},
-            "premium": {"range": "4,00,000–5,00,000+", "label": "vivid unheated, top-lab certified"},
+        "min_price_per_carat": 300000,
+        "max_price_per_carat": "2000000+",
+        "luxury_only": True,
+        "notes": "LUXURY QUALITY ONLY. Price scales with carat weight — the larger the stone, the higher the per-carat price.",
+        "carat_weight_tiers": {
+            "1_to_3ct": {"range": "3,00,000–10,00,000+", "label": "1–3 carats"},
+            "3_to_5ct": {"range": "5,00,000–15,00,000+", "label": "3–5 carats"},
+            "5_to_7ct": {"range": "10,00,000–20,00,000+", "label": "5–7 carats"},
+            "7ct_plus": {"range": "12,00,000–20,00,000+", "label": "7+ carats"},
         }
     },
     "CEYLON BLUE SAPPHIRE": {
@@ -2026,12 +2033,13 @@ PRODUCT_PRICES = {
     # Emerald core and customer aliases
     "COLOMBIAN EMERALD": {
         "min_price_per_carat": 5000,
-        "max_price_per_carat": "100000+",
+        "max_price_per_carat": "500000+",
         "notes": "Converted from USD 13,919/ct",
         "quality_tiers": {
-            "basic":   {"range": "5,000–20,000",   "label": "commercial, oiled, included"},
-            "good":    {"range": "20,000–60,000",  "label": "fine color, oiled, certified"},
-            "premium": {"range": "60,000–1,00,000+", "label": "no oil/minor, vivid green, GRS/GIA"},
+            "basic":   {"range": "5,000–1,00,000",   "label": "commercial, oiled, included"},
+            "premium":    {"range": "1,00,000–3,00,000+",  "label": "fine color, oiled, certified"},
+            "Luxury": {"range": "3,00,000–5,00,000+", "label": "minor/moderate oil, no oil, vivid green, GRS/GIA"},
+
         }
     },
     "ZAMBIAN EMERALD": {
@@ -2050,7 +2058,7 @@ PRODUCT_PRICES = {
         "quality_tiers": {
             "basic":   {"range": "3,000–12,000",   "label": "commercial, oiled, commercial origin"},
             "good":    {"range": "12,000–45,000",  "label": "fine color, oiled, certified origin"},
-            "premium": {"range": "45,000–1,00,000+", "label": "no oil, Colombian/Panjshir, vivid"},
+            "premium": {"range": "45,000–1,00,000+", "label": "minor/moderate oil, Colombian/Panjshir, vivid"},
         }
     },
     "EMERALD (PANNA)": {
@@ -2060,7 +2068,7 @@ PRODUCT_PRICES = {
         "quality_tiers": {
             "basic":   {"range": "3,000–12,000",   "label": "commercial, oiled, commercial origin"},
             "good":    {"range": "12,000–45,000",  "label": "fine color, oiled, certified origin"},
-            "premium": {"range": "45,000–1,00,000+", "label": "no oil, Colombian/Panjshir, vivid"},
+            "premium": {"range": "45,000–1,00,000+", "label": "minor/moderate oil, Colombian/Panjshir, vivid"},
         }
     },
 
@@ -2086,13 +2094,13 @@ PRODUCT_PRICES = {
         }
     },
     "EMERALD - COLOMBIA": {
-        "min_price_per_carat": 3000,
+        "min_price_per_carat": 5000,
         "max_price_per_carat": "500000+",
-        "notes": "Colombian origin. 75% of stock at or below ₹62,000/ct. Range: 3,000–500000+/ct",
+        "notes": "Converted from USD 13,919/ct",
         "quality_tiers": {
-            "basic":   {"range": "3,000–15,000",      "label": "commercial Colombian, oiled"},
-            "good":    {"range": "15,000–80,000",     "label": "fine Colombian, certified"},
-            "premium": {"range": "80,000–5,00,000+",  "label": "vivid/no oil Colombian, GRS"},
+            "basic":   {"range": "5,000–1,00,000",   "label": "commercial, oiled, included"},
+            "premium":    {"range": "1,00,000–3,00,000+",  "label": "fine color, oiled, certified"},
+            "Luxury": {"range": "3,00,000–5,00,000+", "label": "minor/moderate oil, vivid green, GRS/GIA"},
         }
     },
     "EMERALD - ETHIOPIA": {
@@ -2116,13 +2124,13 @@ PRODUCT_PRICES = {
         }
     },
     "EMERALD - AFGHANISTAN": {
-        "min_price_per_carat": 50000,
-        "max_price_per_carat": "500000+",
+        "min_price_per_carat": 30000,
+        "max_price_per_carat": "1000000+",
         "notes": "Afghan/Panjshir origin. 75% of stock at or below ₹300,000/ct. Range: 22,000–500000+/ct",
         "quality_tiers": {
-            "basic":   {"range": "50,000–1,00,000",   "label": "commercial Panjshir, oiled"},
-            "good":    {"range": "1,00,000–2,50,000", "label": "fine Panjshir, certified"},
-            "premium": {"range": "2,50,000–5,00,000+", "label": "vivid Panjshir, no oil"},
+            "basic":   {"range": "30,000–1,00,000",   "label": "commercial Panjshir, oiled"},
+            "premium":    {"range": "1,00,000–3,00,000", "label": "fine Panjshir, certified"},
+            "Luxury": {"range": "3,00,000–10,00,000+", "label": "vivid Panjshir, minor/moderate oil, no oil"},
         }
     },
     "EMERALD - OTHERS": {
@@ -2448,14 +2456,18 @@ PRODUCT_PRICES = {
         }
     },
     "PIGEON BLOOD RUBY": {
-        "min_price_per_carat": 400000,
-        "max_price_per_carat": "1000000+",
-        "quality_tiers": {
-            "basic":   {"range": "4,00,000–6,00,000",  "label": "certified pigeon blood designation"},
-            "good":    {"range": "6,00,000–8,00,000",  "label": "intense color, top-lab certified"},
-            "premium": {"range": "8,00,000–10,00,000+", "label": "exceptional, collector grade"},
+        "min_price_per_carat": 300000,
+        "max_price_per_carat": "3000000+",
+        "luxury_only": True,
+        "notes": "LUXURY QUALITY ONLY. Price scales with carat weight — the larger the stone, the higher the per-carat price.",
+        "carat_weight_tiers": {
+            "1_to_3ct": {"range": "3,00,000–20,00,000+", "label": "1–3 carats"},
+            "3_to_5ct": {"range": "10,00,000–30,00,000+", "label": "3–5 carats"},
+            "5_to_7ct": {"range": "20,00,000–50,00,000+", "label": "5–7 carats"},
+            "7ct_plus": {"range": "35,00,000–50,00,000+", "label": "7+ carats"},
         }
     },
+
     "BURMESE RUBY": {
         "min_price_per_carat": 10000,
         "max_price_per_carat": "100000+",
@@ -2477,12 +2489,50 @@ PRODUCT_PRICES = {
     },
 
     "TANZANITE": {
-        "min_price_per_carat": 2000,
-        "max_price_per_carat": "100000+",
-        "quality_tiers": {
-            "basic":   {"range": "2,000–10,000",   "label": "pale, included, commercial"},
-            "good":    {"range": "10,000–40,000",  "label": "vivid blue-violet, certified"},
-            "premium": {"range": "40,000–1,00,000+", "label": "AAA+ vivid blue, large, GIA"},
+        "min_price_per_carat": 5000,
+        "max_price_per_carat": "50000+",
+        "notes": "Grade-based pricing. Each grade has carat-weight tiers — price rises with carat size within each grade.",
+        "grade_carat_tiers": {
+            "A": {
+                "label": "A Grade",
+                "overall_range": "5,000–30,000+",
+                "carat_tiers": {
+                    "1_to_3ct": {"range": "5,000–20,000+",  "label": "1–3 carats"},
+                    "3_to_5ct": {"range": "20,000–30,000+", "label": "3–5 carats"},
+                    "5_to_7ct": {"range": "30,000+",        "label": "5–7 carats"},
+                    "7ct_plus": {"range": "30,000+",        "label": "7+ carats"},
+                }
+            },
+            "AA": {
+                "label": "AA Grade",
+                "overall_range": "7,500–30,000+",
+                "carat_tiers": {
+                    "1_to_3ct": {"range": "7,500–20,000+",  "label": "1–3 carats"},
+                    "3_to_5ct": {"range": "20,000–30,000+", "label": "3–5 carats"},
+                    "5_to_7ct": {"range": "30,000+",        "label": "5–7 carats"},
+                    "7ct_plus": {"range": "30,000+",        "label": "7+ carats"},
+                }
+            },
+            "AAA": {
+                "label": "AAA Grade",
+                "overall_range": "15,000–35,000+",
+                "carat_tiers": {
+                    "1_to_3ct": {"range": "15,000–25,000+", "label": "1–3 carats"},
+                    "3_to_5ct": {"range": "25,000–35,000+", "label": "3–5 carats"},
+                    "5_to_7ct": {"range": "35,000+",        "label": "5–7 carats"},
+                    "7ct_plus": {"range": "35,000+",        "label": "7+ carats"},
+                }
+            },
+            "DELUXE": {
+                "label": "Deluxe Grade",
+                "overall_range": "20,000–50,000+",
+                "carat_tiers": {
+                    "1_to_3ct": {"range": "20,000–30,000+", "label": "1–3 carats"},
+                    "3_to_5ct": {"range": "30,000–40,000+", "label": "3–5 carats"},
+                    "5_to_7ct": {"range": "40,000–50,000+", "label": "5–7 carats"},
+                    "7ct_plus": {"range": "40,000–50,000+", "label": "7+ carats"},
+                }
+            },
         }
     },
 
@@ -2699,83 +2749,83 @@ PRODUCT_PRICES = {
             "good":    {"range": "1,000–2,500", "label": "clean, good honey color"},
             "premium": {"range": "2,500–4,000+", "label": "exceptional clarity, vivid honey"},
         }
+        
     },
 
     # Colored sapphires and Paraiba tourmalines
     "PINK SAPPHIRE": {
         "min_price_per_carat": 2000,
-        "max_price_per_carat": "100000+",
+        "max_price_per_carat": "200000+",
         "quality_tiers": {
-            "basic":   {"range": "2,000–8,000",    "label": "heated, pale pink, commercial"},
-            "good":    {"range": "8,000–40,000",   "label": "natural, vivid pink, certified"},
-            "premium": {"range": "40,000–1,00,000+", "label": "unheated, intense pink, top origin"},
+            "basic":   {"range": "2,000–1,00,000",    "label": "natural, pale pink, commercial"},
+            "good":    {"range": "1,00,000–3,00,000",   "label": "natural, vivid pink, certified"},
+            "premium": {"range": "3,00,000–10,00,000+", "label": "unheated, intense pink, top origin"},
         }
     },
 
     "PADPARADSCHA SAPPHIRE": {
-        "min_price_per_carat": 200000,
-        "max_price_per_carat": "800000+",
-        "quality_tiers": {
-            "basic":   {"range": "2,00,000–4,00,000",  "label": "padparadscha hue, heated, certified"},
-            "good":    {"range": "4,00,000–6,00,000",  "label": "vivid padparadscha, natural"},
-            "premium": {"range": "6,00,000–8,00,000+", "label": "unheated, GRS padparadscha cert"},
+        "min_price_per_carat": 150000,
+        "max_price_per_carat": "2000000+",
+        "luxury_only": True,
+        "notes": "LUXURY QUALITY ONLY. Price scales with carat weight — the larger the stone, the higher the per-carat price.",
+        "carat_weight_tiers": {
+            "1_to_3ct": {"range": "1,50,000–10,00,000+", "label": "1–3 carats"},
+            "3_to_5ct": {"range": "5,00,000–15,00,000+", "label": "3–5 carats"},
+            "5_to_7ct": {"range": "10,00,000–20,00,000+", "label": "5–7 carats"},
+            "7ct_plus": {"range": "10,00,000–20,00,000+", "label": "7+ carats"},
         }
     },
 
     "PARAIBA TOURMALINE": {
-        "min_price_per_carat": 5000,
-        "max_price_per_carat": "100000+",
-        "notes": "Yellow: 6,000-12,000/ct. Green: 5,000-50000+/ct. Blue: 10000-500000+/ct. Intense: 42,000-50,000+/ct. Pastel: 5,00,000-10,00,000+/ct.",
+        "min_price_per_carat": 10000,
+        "max_price_per_carat": "500000+",
         "quality_tiers": {
-            "basic":   {"range": "5,000–15,000",   "label": "weak neon, commercial quality"},
-            "good":    {"range": "15,000–50,000",  "label": "vivid neon, eye-clean, certified"},
-            "premium": {"range": "50,000–1,00,000+", "label": "intense neon blue/green, GRS/GIA"},
+            "basic":   {"range": "10,000–2,00,000+",      "label": "light colour with inclusions, commercial"},
+            "good":    {"range": "2,00,000–5,00,000",   "label": "good colours with inclusions, certified"},
+            "premium": {"range": "5,00,000–30,00,000+", "label": "intense neon/electric colours, GRS/GIA"},
         }
     },
     "YELLOW PARAIBA TOURMALINE": {
-        "min_price_per_carat": 6000,
+        "min_price_per_carat": 10000,
         "max_price_per_carat": "100000+",
         "quality_tiers": {
-            "basic":   {"range": "6,000–20,000",   "label": "pale yellow neon, commercial"},
-            "good":    {"range": "20,000–50,000",  "label": "vivid yellow, certified"},
-            "premium": {"range": "50,000–1,00,000+", "label": "intense neon yellow, top clarity"},
+            "good":   {"range": "10,000–2,00,000+",   "label": "pale yellow neon, commercial"},
+            "premium":    {"range": "2,00,000–5,00,000",  "label": "vivid yellow, certified"},
         }
     },
     "GREEN PARAIBA TOURMALINE": {
-        "min_price_per_carat": 3000,
-        "max_price_per_carat": "100000+",
+        "min_price_per_carat": 10000,
+        "max_price_per_carat": "500000+",
         "quality_tiers": {
-            "basic":   {"range": "3,000–15,000",   "label": "mild neon green, commercial"},
-            "good":    {"range": "15,000–50,000",  "label": "vivid neon green, certified"},
-            "premium": {"range": "50,000–1,00,000+", "label": "intense neon green, GRS/GIA"},
+            "basic":   {"range": "10,000–2,00,000+",      "label": "light green, commercial"},
+            "good":    {"range": "2,00,000–5,00,000",   "label": "good green colour, certified"},
+            "premium": {"range": "5,00,000–30,00,000+", "label": "intense neon green, GRS/GIA"},
         }
     },
     "BLUE PARAIBA TOURMALINE": {
-        "min_price_per_carat": 8500,
+        "min_price_per_carat": 10000,
         "max_price_per_carat": "500000+",
         "quality_tiers": {
-            "basic":   {"range": "8,500–30,000",      "label": "pale neon blue, commercial"},
-            "good":    {"range": "30,000–1,50,000",   "label": "vivid neon blue, certified"},
-            "premium": {"range": "1,50,000–5,00,000+", "label": "intense electric blue, GRS/GIA"},
+            "basic":   {"range": "10,000–2,00,000+",      "label": "light blue, commercial"},
+            "good":    {"range": "2,00,000–5,00,000",   "label": "good blue colour, certified"},
+            "premium": {"range": "5,00,000–30,00,000+", "label": "intense neon blue/electric blue, GRS/GIA"},
         }
     },
     "PARAIBA TOURMALINE INTENSE": {
-        "min_price_per_carat": 40000,
+        "min_price_per_carat": 10000,
         "max_price_per_carat": "500000+",
         "quality_tiers": {
-            "basic":   {"range": "40,000–1,00,000",   "label": "intense neon, commercial grade"},
-            "good":    {"range": "1,00,000–2,50,000", "label": "exceptional intense, certified"},
-            "premium": {"range": "2,50,000–5,00,000+", "label": "top-intensity neon, GRS/GIA"},
+            "basic":   {"range": "10,000–2,00,000+",      "label": "light blue/green colour, commercial"},
+            "good":    {"range": "2,00,000–5,00,000",   "label": "good blue/green colour, certified"},
+            "premium": {"range": "5,00,000–30,00,000+", "label": "intense neon blue/green colour, GRS/GIA"},
         }
     },
     "PASTEL PARAIBA TOURMALINE": {
-        "min_price_per_carat": 500000,
+        "min_price_per_carat": 10000,
         "max_price_per_carat": "500000+",
-        "notes": "Pastel Blue = 5,00,000+. Pastel Green seen at 9,67,143/ct.",
         "quality_tiers": {
-            "basic":   {"range": "5,00,000–7,00,000",   "label": "pastel neon, certified"},
-            "good":    {"range": "7,00,000–9,00,000",   "label": "vivid pastel, top clarity"},
-            "premium": {"range": "9,00,000–10,00,000+", "label": "exceptional pastel Paraiba"},
+            "good":   {"range": "10,000–2,00,000+",      "label": "light colours, commercial"},
+            "premium":    {"range": "2,00,000–5,00,000+",   "label": "good colour with clarity, certified"},
         }
     },
 
@@ -3645,35 +3695,41 @@ PRODUCT_PRICES = {
         }
     },
     "ROYAL BLUE SAPPHIRE": {
-        "min_price_per_carat": 200000,
-        "max_price_per_carat": "500000+",
-        "notes": "Royal Blue Sapphire premium band.",
-        "quality_tiers": {
-            "basic":   {"range": "2,00,000–3,00,000",   "label": "royal blue designation, heated"},
-            "good":    {"range": "3,00,000–4,00,000", "label": "vivid royal blue, natural, certified"},
-            "premium": {"range": "4,00,000–5,00,000+", "label": "unheated royal blue, GRS/GIA"},
+        "min_price_per_carat": 300000,
+        "max_price_per_carat": "2000000+",
+        "luxury_only": True,
+        "notes": "LUXURY QUALITY ONLY. Price scales with carat weight — the larger the stone, the higher the per-carat price.",
+        "carat_weight_tiers": {
+            "1_to_3ct": {"range": "3,00,000–10,00,000+", "label": "1–3 carats"},
+            "3_to_5ct": {"range": "5,00,000–15,00,000+", "label": "3–5 carats"},
+            "5_to_7ct": {"range": "10,00,000–20,00,000+", "label": "5–7 carats"},
+            "7ct_plus": {"range": "12,00,000–20,00,000+", "label": "7+ carats"},
         }
     },
 
     # ── Royal Blue Sapphire — Origin Subcategories ───────────────────────────
     "ROYAL BLUE SAPPHIRE - SRI LANKA": {
-        "min_price_per_carat": 200000,
-        "max_price_per_carat": "500000+",
-        "notes": "Royal Blue Ceylon. 75% at or below ₹500000+/ct. Range: 207,000–500000+/ct",
-        "quality_tiers": {
-            "basic":   {"range": "2,00,000–3,00,000",  "label": "royal blue Ceylon, unheated"},
-            "good":    {"range": "3,00,000–4,00,000",  "label": "vivid royal blue, certified"},
-            "premium": {"range": "4,00,000–5,00,000+", "label": "exceptional royal blue Ceylon"},
+        "min_price_per_carat": 300000,
+        "max_price_per_carat": "2000000+",
+        "luxury_only": True,
+        "notes": "LUXURY QUALITY ONLY. Sri Lanka origin. Price scales with carat weight — the larger the stone, the higher the per-carat price.",
+        "carat_weight_tiers": {
+            "1_to_3ct": {"range": "3,00,000–10,00,000+", "label": "1–3 carats"},
+            "3_to_5ct": {"range": "5,00,000–15,00,000+", "label": "3–5 carats"},
+            "5_to_7ct": {"range": "10,00,000–20,00,000+", "label": "5–7 carats"},
+            "7ct_plus": {"range": "12,00,000–20,00,000+", "label": "7+ carats"},
         }
     },
     "ROYAL BLUE SAPPHIRE - MADAGASCAR": {
-        "min_price_per_carat": 400000,
-        "max_price_per_carat": "800000+",
-        "notes": "Royal Blue Madagascar. 75% at or below ₹800000+/ct. Range: 400,000–800,000+/ct",
-        "quality_tiers": {
-            "basic":   {"range": "4,00,000–5,00,000",  "label": "royal blue Madagascar"},
-            "good":    {"range": "5,00,000–6,50,000",  "label": "vivid, certified Madagascar"},
-            "premium": {"range": "6,50,00０–8,5０,０００+", "label": "exceptional royal blue Madagascar"},
+        "min_price_per_carat": 300000,
+        "max_price_per_carat": "2000000+",
+        "luxury_only": True,
+        "notes": "LUXURY QUALITY ONLY. Madagascar origin. Price scales with carat weight — the larger the stone, the higher the per-carat price.",
+        "carat_weight_tiers": {
+            "1_to_3ct": {"range": "3,00,000–10,00,000+", "label": "1–3 carats"},
+            "3_to_5ct": {"range": "5,00,000–15,00,000+", "label": "3–5 carats"},
+            "5_to_7ct": {"range": "10,00,000–20,00,000+", "label": "5–7 carats"},
+            "7ct_plus": {"range": "12,00,000–20,00,000+", "label": "7+ carats"},
         }
     },
     "ROYAL BLUE SAPPHIRE - MYANMAR": {
@@ -3719,23 +3775,27 @@ PRODUCT_PRICES = {
 
     # ── Cornflower Blue Sapphire — Origin Subcategories ──────────────────────
     "CORNFLOWER BLUE SAPPHIRE - SRI LANKA": {
-        "min_price_per_carat": 175000,
-        "max_price_per_carat": "500000+",
-        "notes": "Cornflower Ceylon. 75% at or below ₹500000+/ct. Range: 175,000–500000+/ct",
-        "quality_tiers": {
-            "basic":   {"range": "1,75,000–2,50,000",  "label": "cornflower Ceylon, natural"},
-            "good":    {"range": "2,50,000–3,80,000",  "label": "vivid cornflower, certified"},
-            "premium": {"range": "3,80,000–5,00,000+", "label": "exceptional unheated cornflower"},
+        "min_price_per_carat": 300000,
+        "max_price_per_carat": "2000000+",
+        "luxury_only": True,
+        "notes": "LUXURY QUALITY ONLY. Sri Lanka origin. Price scales with carat weight — the larger the stone, the higher the per-carat price.",
+        "carat_weight_tiers": {
+            "1_to_3ct": {"range": "3,00,000–10,00,000+", "label": "1–3 carats"},
+            "3_to_5ct": {"range": "5,00,000–15,00,000+", "label": "3–5 carats"},
+            "5_to_7ct": {"range": "10,00,000–20,00,000+", "label": "5–7 carats"},
+            "7ct_plus": {"range": "12,00,000–20,00,000+", "label": "7+ carats"},
         }
     },
     "CORNFLOWER BLUE SAPPHIRE - MADAGASCAR": {
-        "min_price_per_carat": 500000,
-        "max_price_per_carat": "1000000+",
-        "notes": "Cornflower Madagascar. Premium tier.",
-        "quality_tiers": {
-            "basic":   {"range": "5,00,000–6,00,000",  "label": "cornflower Madagascar, premium"},
-            "good":    {"range": "6,00,000–8,00,000",  "label": "vivid cornflower, certified"},
-            "premium": {"range": "8,00,000–10,00,000+", "label": "exceptional cornflower"},
+        "min_price_per_carat": 300000,
+        "max_price_per_carat": "2000000+",
+        "luxury_only": True,
+        "notes": "LUXURY QUALITY ONLY. Madagascar origin. Price scales with carat weight — the larger the stone, the higher the per-carat price.",
+        "carat_weight_tiers": {
+            "1_to_3ct": {"range": "3,00,000–10,00,000+", "label": "1–3 carats"},
+            "3_to_5ct": {"range": "5,00,000–15,00,000+", "label": "3–5 carats"},
+            "5_to_7ct": {"range": "10,00,000–20,00,000+", "label": "5–7 carats"},
+            "7ct_plus": {"range": "12,00,000–20,00,000+", "label": "7+ carats"},
         }
     },
     "CORNFLOWER BLUE SAPPHIRE - MYANMAR": {
@@ -3771,23 +3831,25 @@ PRODUCT_PRICES = {
 
     # Premium Emerald specials
     "NO OIL EMERALD": {
-        "min_price_per_carat": 100000,
-        "max_price_per_carat": "500000+",
-        "notes": "Untreated emerald - commands significant premium",
-        "quality_tiers": {
-            "basic":   {"range": "1,00,000–2,00,000",  "label": "no oil, commercial color, certified"},
-            "good":    {"range": "2,00,000–3,50,000",  "label": "vivid green, no oil, GRS/GIA"},
-            "premium": {"range": "3,50,000–5,00,000+", "label": "Colombian/Panjshir, vivid, no oil"},
+        "min_price_per_carat": 1000000,
+        "max_price_per_carat": "3000000+",
+        "luxury_only": True,
+        "notes": "LUXURY QUALITY ONLY. Untreated emerald. Price scales with carat weight — the larger the stone, the higher the per-carat price.",
+        "carat_weight_tiers": {
+            "1_to_3ct": {"range": "10,00,000–25,00,000+", "label": "1–3 carats"},
+            "3_to_5ct": {"range": "20,00,000–30,00,000+", "label": "3–5 carats"},
+            "5_to_7ct": {"range": "30,00,000+",           "label": "5–7 carats"},
+            "7ct_plus": {"range": "30,00,000+",           "label": "7+ carats"},
         }
     },
     "PANJSHIR EMERALD": {
-        "min_price_per_carat": 50000,
-        "max_price_per_carat": "500000+",
-        "notes": "Afghan origin, highly sought after",
+        "min_price_per_carat": 30000,
+        "max_price_per_carat": "1000000+",
+        "notes": "Afghan/Panjshir origin. 75% of stock at or below ₹300,000/ct. Range: 22,000–500000+/ct",
         "quality_tiers": {
-            "basic":   {"range": "50,000–1,00,000",   "label": "commercial Panjshir, minor oil"},
-            "good":    {"range": "1,00,000–2,50,000", "label": "fine Panjshir, certified"},
-            "premium": {"range": "2,50,000–5,00,000+", "label": "no oil Panjshir, vivid green"},
+            "basic":   {"range": "30,000–1,00,000+",   "label": "commercial Panjshir, oiled"},
+            "premium":    {"range": "1,00,000–3,00,000+", "label": "fine Panjshir, certified"},
+            "Luxury": {"range": "3,00,000–10,00,000+", "label": "vivid Panjshir, minor/moderate oil, no oil"},
         }
     },
     "VIVID GREEN EMERALD": {
@@ -3857,13 +3919,12 @@ PRODUCT_PRICES = {
     },
     # ── Cats Eye — Type Subcategories ────────────────────────────────────────
     "CATS EYE - ALEXANDRITE": {
-        "min_price_per_carat": 17000,
-        "max_price_per_carat": "150000+",
-        "notes": "Alexandrite cats eye. 75% at or below Rs64,000/ct. Range: 17,000-150,000/ct",
+        "min_price_per_carat": 20000,
+        "max_price_per_carat": "500000+",
         "quality_tiers": {
-            "basic":   {"range": "17,000–40,000",    "label": "weak color change + eye"},
-            "good":    {"range": "40,000–80,000",    "label": "clear change + sharp eye"},
-            "premium": {"range": "80,000–1,50,000+", "label": "vivid change + milk-and-honey eye"},
+            "basic":   {"range": "20,000–1,00,000+",     "label": "weak chatoyancy, fair color change"},
+            "good":    {"range": "1,00,000–3,00,000+",   "label": "sharp eye, clear color change"},
+            "premium": {"range": "3,00,000–5,00,000+", "label": "vivid change + sharp eye, certified"},
         }
     },
     "CATS EYE - CHRYSOBERYL": {
@@ -4291,13 +4352,15 @@ PRODUCT_PRICES = {
         }
     },
     "PEACOCK TANZANITE": {
-        "min_price_per_carat": 3000,
-        "max_price_per_carat": "100000+",
-        "notes": "Vivid blue-green tanzanite variety.",
-        "quality_tiers": {
-            "basic":   {"range": "3,000–10,000",   "label": "pale peacock, commercial"},
-            "good":    {"range": "10,000–40,000",  "label": "vivid blue-green, certified"},
-            "premium": {"range": "40,000–1,00,000+", "label": "intense peacock blue-green, AAA+"},
+        "min_price_per_carat": 20000,
+        "max_price_per_carat": "50000+",
+        "luxury_only": True,
+        "notes": "LUXURY QUALITY ONLY. Vivid blue-green tanzanite variety. Price scales with carat weight — the larger the stone, the higher the per-carat price.",
+        "carat_weight_tiers": {
+            "1_to_3ct": {"range": "20,000–30,000+", "label": "1–3 carats"},
+            "3_to_5ct": {"range": "30,000–40,000+", "label": "3–5 carats"},
+            "5_to_7ct": {"range": "40,000–50,000+", "label": "5–7 carats"},
+            "7ct_plus": {"range": "40,000–50,000+", "label": "7+ carats"},
         }
     },
     "PURPLE SAPPHIRE": {
@@ -4646,23 +4709,27 @@ PRODUCT_PRICES = {
     },
     # ── Pigeon Blood Ruby — Origin Subcategories ─────────────────────────────
     "PIGEON BLOOD RUBY - AFRICA": {
-        "min_price_per_carat": 200000,
-        "max_price_per_carat": "1000000+",
-        "notes": "Pigeon Blood African. Range: 200,000-1000000+/ct",
-        "quality_tiers": {
-            "basic":   {"range": "2,00,000–5,00,000",  "label": "pigeon blood, African origin"},
-            "good":    {"range": "5,00,000–7,50,000",  "label": "intense color, certified"},
-            "premium": {"range": "7,50,000–10,00,000+", "label": "exceptional, collector grade"},
+        "min_price_per_carat": 300000,
+        "max_price_per_carat": "3000000+",
+        "luxury_only": True,
+        "notes": "LUXURY QUALITY ONLY. Africa origin. Price scales with carat weight — the larger the stone, the higher the per-carat price.",
+        "carat_weight_tiers": {
+            "1_to_3ct": {"range": "3,00,000–20,00,000+", "label": "1–3 carats"},
+            "3_to_5ct": {"range": "10,00,000–30,00,000+", "label": "3–5 carats"},
+            "5_to_7ct": {"range": "20,00,000–50,00,000+", "label": "5–7 carats"},
+            "7ct_plus": {"range": "35,00,000–50,00,000+", "label": "7+ carats"},
         }
     },
     "PIGEON BLOOD RUBY - MOZAMBIQUE": {
-        "min_price_per_carat": 250000,
-        "max_price_per_carat": "1000000+",
-        "notes": "Pigeon Blood Mozambique. Range: 250,000-1000000+/ct",
-        "quality_tiers": {
-            "basic":   {"range": "2,50,000–5,00,000",  "label": "pigeon blood, Mozambique"},
-            "good":    {"range": "5,50,000–7,50,000",  "label": "intense color, certified"},
-            "premium": {"range": "7,50,000–10,00,000+", "label": "exceptional collector grade"},
+        "min_price_per_carat": 300000,
+        "max_price_per_carat": "3000000+",
+        "luxury_only": True,
+        "notes": "LUXURY QUALITY ONLY. Mozambique origin. Price scales with carat weight — the larger the stone, the higher the per-carat price.",
+        "carat_weight_tiers": {
+            "1_to_3ct": {"range": "3,00,000–20,00,000+", "label": "1–3 carats"},
+            "3_to_5ct": {"range": "10,00,000–30,00,000+", "label": "3–5 carats"},
+            "5_to_7ct": {"range": "20,00,000–50,00,000+", "label": "5–7 carats"},
+            "7ct_plus": {"range": "35,00,000–50,00,000+", "label": "7+ carats"},
         }
     },
     "PIGEON BLOOD RUBY - MYANMAR BURMA": {
@@ -4676,13 +4743,15 @@ PRODUCT_PRICES = {
         }
     },
     "PIGEON BLOOD RUBY - MADAGASCAR": {
-        "min_price_per_carat": 500000,
-        "max_price_per_carat": "1000000+",
-        "notes": "Pigeon Blood Madagascar. Premium tier.",
-        "quality_tiers": {
-            "basic":   {"range": "5,00,000-6,50,000", "label": "pigeon blood color, commercial quality"},
-            "good":    {"range": "6,50,000-8,50,000", "label": "intense color, certified quality"},
-            "premium": {"range": "8,50,000-10,00,000+", "label": "exceptional pigeon blood quality"},
+        "min_price_per_carat": 300000,
+        "max_price_per_carat": "3000000+",
+        "luxury_only": True,
+        "notes": "LUXURY QUALITY ONLY. Madagascar origin. Price scales with carat weight — the larger the stone, the higher the per-carat price.",
+        "carat_weight_tiers": {
+            "1_to_3ct": {"range": "3,00,000–20,00,000+", "label": "1–3 carats"},
+            "3_to_5ct": {"range": "10,00,000–30,00,000+", "label": "3–5 carats"},
+            "5_to_7ct": {"range": "20,00,000–50,00,000+", "label": "5–7 carats"},
+            "7ct_plus": {"range": "35,00,000–50,00,000+", "label": "7+ carats"},
         }
     },
     "HEATED PIGEON BLOOD RUBY - AFRICA": {
@@ -4766,13 +4835,13 @@ PRODUCT_PRICES = {
         }
     },
     "INSIGNIFICANT OIL EMERALD": {
-        "min_price_per_carat": 5000,
-        "max_price_per_carat": "100000+",
+        "min_price_per_carat": 500000,
+        "max_price_per_carat": "3000000+",
         "notes": "Minor clarity enhancement only. Commands premium over oiled stones.",
         "quality_tiers": {
-            "basic":   {"range": "5,000-40,000", "label": "commercial emerald quality"},
-            "good":    {"range": "40,000-70,000", "label": "fine green color, certified quality"},
-            "premium": {"range": "70,000-1,00,000+", "label": "premium vivid green quality"},
+            "basic":   {"range": "5,00,000-15,00,000+", "label": "commercial emerald quality"},
+            "premium":    {"range": "10,00,000-25,00,000+", "label": "fine green color, certified quality"},
+            "luxury": {"range": "15,00,000-35,00,000+", "label": "premium vivid green quality"},
         }
     },
     "PAKISTAN EMERALD": {
@@ -5125,13 +5194,15 @@ PRODUCT_PRICES = {
 
     # ── Alexandrite variants ───────────────────────────────────────────────────
     "RUSSIAN ALEXANDRITE": {
-        "min_price_per_carat": 100000,
-        "max_price_per_carat": "500000+",
-        "notes": "Finest alexandrite origin. Strong colour change commands extreme premium.",
-        "quality_tiers": {
-            "basic":   {"range": "1,00,000-2,50,000", "label": "commercial quality"},
-            "good":    {"range": "2,50,000-4,00,000", "label": "good color and clarity"},
-            "premium": {"range": "4,00,000-5,00,000+", "label": "premium color and clarity"},
+        "min_price_per_carat": 500000,
+        "max_price_per_carat": "3000000+",
+        "luxury_only": True,
+        "notes": "LUXURY QUALITY ONLY. Russian origin. Price scales with carat weight — the larger the stone, the higher the per-carat price.",
+        "carat_weight_tiers": {
+            "1_to_3ct": {"range": "5,00,000–20,00,000+", "label": "1–3 carats"},
+            "3_to_5ct": {"range": "10,00,000–30,00,000+", "label": "3–5 carats"},
+            "5_to_7ct": {"range": "20,00,000–40,00,000+", "label": "5–7 carats"},
+            "7ct_plus": {"range": "30,00,000–50,00,000+", "label": "7+ carats"},
         }
     },
 
@@ -6870,23 +6941,26 @@ def get_product_price_info(gemstone_name, currency_code="INR"):
         return None
 
     product = PRODUCT_PRICES[gemstone_upper]
-    
+
     min_price = product["min_price_per_carat"]
     max_price = product["max_price_per_carat"]
     notes = product.get("notes", "")
-    
+    luxury_only = product.get("luxury_only", False)
+    carat_weight_tiers = product.get("carat_weight_tiers")
+    grade_carat_tiers = product.get("grade_carat_tiers")
+
     # Convert prices to target currency
     if currency_code != "INR":
         if isinstance(min_price, (int, float)):
             min_price_converted = convert_inr_to_currency(min_price, currency_code)
         else:
             min_price_converted = min_price
-        
+
         if isinstance(max_price, (int, float)):
             max_price_converted = convert_inr_to_currency(max_price, currency_code)
         else:
             max_price_converted = max_price
-        
+
         return {
             "gemstone": gemstone_upper,
             "min_price": min_price_converted,
@@ -6894,7 +6968,10 @@ def get_product_price_info(gemstone_name, currency_code="INR"):
             "currency": currency_code,
             "original_min_inr": min_price,
             "original_max_inr": max_price,
-            "notes": notes
+            "notes": notes,
+            "luxury_only": luxury_only,
+            "carat_weight_tiers": carat_weight_tiers,
+            "grade_carat_tiers": grade_carat_tiers,
         }
     else:
         return {
@@ -6902,13 +6979,32 @@ def get_product_price_info(gemstone_name, currency_code="INR"):
             "min_price": min_price,
             "max_price": max_price,
             "currency": "INR",
-            "notes": notes
+            "notes": notes,
+            "luxury_only": luxury_only,
+            "carat_weight_tiers": carat_weight_tiers,
+            "grade_carat_tiers": grade_carat_tiers,
         }
+
+
+def _fmt_inr(n: int | float) -> str:
+    """Format a number in Indian numbering style (e.g. 300000 → 3,00,000)."""
+    n = int(n)
+    s = str(n)
+    if len(s) <= 3:
+        return s
+    result = s[-3:]
+    s = s[:-3]
+    while len(s) > 2:
+        result = s[-2:] + "," + result
+        s = s[:-2]
+    if s:
+        result = s + "," + result
+    return result
 
 
 def format_price_range(price_info, include_origin_notes=False):
     """Format price range nicely for display
-    
+
     Args:
         price_info: Dictionary with pricing information
         include_origin_notes: If False, filter out origin-related notes from output
@@ -6945,15 +7041,66 @@ def format_price_range(price_info, include_origin_notes=False):
         except (ValueError, AttributeError):
             price_text = f"{currency} {min_price_num:,.0f}+ per carat"
     
+    luxury_only = price_info.get("luxury_only", False)
+    carat_weight_tiers = price_info.get("carat_weight_tiers")
+    grade_carat_tiers = price_info.get("grade_carat_tiers")
+
+    if grade_carat_tiers:
+        grades = list(grade_carat_tiers.values())
+        first_overall = grades[0]["overall_range"].split("–")[0].strip()
+        last_overall = grades[-1]["overall_range"].split("–")[-1].strip()
+        result = (
+            f"{gemstone}\n"
+            f"Pricing: GRADE-BASED + CARAT-WEIGHT — price depends on both grade and carat size\n"
+            f"Overall range: ₹{first_overall} – ₹{last_overall} per carat\n"
+            f"Grade pricing table:\n"
+        )
+        for grade in grades:
+            result += f"  {grade['label']} (₹{grade['overall_range']}/ct overall):\n"
+            for ct in grade["carat_tiers"].values():
+                result += f"    • {ct['label']}: ₹{ct['range']}/ct\n"
+        result += (
+            "FLOW RULE (GRADE-CARAT STONE): "
+            "Step 1: Show the grade table above so customer sees all options. "
+            "Step 2: In the SAME message, ask BOTH grade AND carat weight together — e.g. 'Which grade interests you, and how many carats are you looking for?' "
+            "Step 3: Once both are known → quote the exact tier price + total estimate, then ask budget. "
+            "If customer gives only one → acknowledge and ask for the missing one. "
+            "EXCEPTION: If both grade and carat are already known → skip the table, quote the exact tier + total, ask budget only. "
+            f"Budget floor = ₹{first_overall}/ct × carat weight (min_price_per_carat)."
+        )
+        return result
+
+    if carat_weight_tiers:
+        tiers_list = list(carat_weight_tiers.values())
+        first_range_start = tiers_list[0]["range"].split("–")[0].strip()
+        last_range_end = tiers_list[-1]["range"].split("–")[-1].strip()
+        result = (
+            f"{gemstone}\n"
+            f"Pricing: LUXURY QUALITY ONLY — price scales with carat weight (larger = higher per-carat rate)\n"
+            f"Overall range: ₹{first_range_start} – ₹{last_range_end} per carat\n"
+            f"Carat-weight price tiers:\n"
+        )
+        for tier_val in tiers_list:
+            result += f"  • {tier_val['label']}: ₹{tier_val['range']}/ct\n"
+        result += (
+            "FLOW RULE (LUXURY STONE — special flow): "
+            "Step 1: Once the gemstone is confirmed, present ALL carat-weight tiers above in one message so the customer can see the full pricing landscape. "
+            "Step 2: In the SAME message, ask BOTH carat weight AND budget together — e.g. 'How many carats are you considering, and what is your budget?' "
+            "Step 3: If the customer answers both → pick the matching tier, confirm total estimate, qualify. "
+            "If they answer only one → acknowledge it and ask for the other. "
+            "EXCEPTION: If carat is ALREADY known from an earlier message → skip showing all tiers. Quote only the matching tier + total cost estimate, then ask budget only. "
+            "No quality tiers exist — all stones are luxury grade only. "
+            "Budget floor = ₹3,00,000 × carat weight."
+        )
+        return result
+
     result = f"{gemstone}\nPrice Range: {price_text}"
-    
+
     # Only include notes if they don't contain origin info OR include_origin_notes is True
-    # This prevents bot from mentioning origin when customer didn't ask about it
     if notes and include_origin_notes:
         result += f"\nNote: {notes}"
     elif notes:
-        # Filter out origin-related notes
-        origin_keywords = ["origin", "sri lankan", "ceylon", "burma", "kashmir", "brazilian", "zambian", "african", "uruguayan", "colombian"]
+        origin_keywords = ["origin", "sri lankan", "ceylon", "burma", "kashmir", "brazilian", "zambian", "african", "uruguayan", "colombian", "luxury quality only", "madagascar"]
         notes_lower = notes.lower()
         has_origin_info = any(keyword in notes_lower for keyword in origin_keywords)
         if not has_origin_info:
@@ -7002,6 +7149,26 @@ def build_compact_price_prompt() -> str:
 - ASTROLOGICAL SUBSTITUTION: If the customer wants Yellow Topaz for astrological use, redirect them to Yellow Sapphire (Pukhraj) — Yellow Topaz has no astrological value; Yellow Sapphire is the correct Jupiter stone in Vedic astrology.
 - ASTROLOGER USED "TOPAZ" AS SYNONYM FOR PUKHRAJ: Some older Indian astrologers say "topaz" when they mean Yellow Sapphire. If customer says "astrologer ne topaz bolne ko kaha", "my pandit said buy topaz", "Jupiter ke liye topaz chahiye", "astrology mein topaz", or any variant where topaz is linked to an astrologer's recommendation or a planet — treat this as Yellow Sapphire regardless of whether the word "astrological" appears in the same message. Ask: "Your astrologer likely means Yellow Sapphire (Pukhraj) — that is the correct Vedic gemstone for Jupiter. Shall I help you with Yellow Sapphire?"
 - If the gemstone name already includes origin (for example Ceylon, Burmese, Colombian), say pricing depends on quality, clarity and treatment, not origin.
+- GRADE-CARAT PRICING — SPECIAL FLOW: Some stones (e.g. Tanzanite) carry "Pricing: GRADE-BASED + CARAT-WEIGHT" in their injected block. These have both a grade axis (A / AA / AAA / Deluxe) and a carat-weight axis within each grade:
+  • STANDARD FLOW (grade and/or carat unknown):
+      1. Show the full grade table from the injected block in one message.
+      2. In the SAME message, ask BOTH grade AND carat weight together: "Which grade are you interested in, and how many carats?"
+      3. Once both known → quote only the matching cell (grade × carat tier) + total cost estimate → ask budget.
+         If only one is known → acknowledge it and ask for the other.
+  • SHORTCUT (both grade and carat already known): Skip the table. Quote exact tier price + total, ask budget only.
+  • Budget floor = min_price_per_carat (entry-level grade) × carat weight.
+
+- LUXURY CARAT-WEIGHT PRICING — SPECIAL FLOW: Some stones (e.g. Royal Blue Sapphire) carry "Pricing: LUXURY QUALITY ONLY" in their injected block. These follow a different qualification flow from regular gemstones:
+  • There are NO quality tiers (basic/good/premium). Never mention or ask about quality grades.
+  • Price is entirely determined by carat weight — the larger the stone, the higher the per-carat price.
+  • STANDARD FLOW (carat not yet known):
+      1. Once the gemstone is confirmed, show ALL carat-weight tiers from the injected block in one message.
+      2. In the SAME message, ask BOTH carat weight AND budget together: "How many carats are you considering, and what is your budget?"
+      3. Customer answers both → match the tier, show total cost estimate, proceed to qualification.
+         Customer answers only one → acknowledge and ask for the missing one.
+  • SHORTCUT (carat already known from earlier in conversation):
+      Skip showing all tiers. Quote ONLY the matching tier + total cost example, then ask budget only.
+  • Budget qualification floor = ₹3,00,000 × carat weight (min_price_per_carat).
 """
 
 
@@ -7612,13 +7779,13 @@ If Product Name contains "Pair", skip generic use case and ask "Would you like i
 If Product Name contains "Layout", "Set", or "Carving/Carved", skip the generic use-case question for that product.
 
 BUDGET FIRST ASK — HOW TO ASK FOR BUDGET:
-When asking for budget for the FIRST time, never ask a plain "What's your budget?" question.
-Instead, follow this 4-step format every time:
+⚠️ MANDATORY — NO EXCEPTIONS: When asking for budget for the FIRST time in a conversation, you MUST show ALL THREE steps below in a SINGLE message. Skipping STEP 2 (quality tiers) is FORBIDDEN, even for returning customers, even when carat is known, even if customer mentioned a previous purchase. The 3 quality tier lines are ALWAYS required.
 
 STEP 1 — State the full price range of the stone (one line, sets expectations):
 "[Gemstone] starts from ₹[min_price]/ct and goes up to ₹[max_price]+/ct depending on quality."
 
-STEP 2 — Show 3 quality tiers with inline total cost per tier (always Basic → Good → Premium):
+STEP 2 — ⚠️ MANDATORY: Show 3 quality tiers (NEVER skip this step):
+Always output all 3 tier lines: Basic → Good → Premium.
 If carat weight is already known, append "→ [X] carats: ₹[total_min]–₹[total_max]" to each tier line.
 If carat weight is NOT yet known, show per-carat price only (no inline total).
 
@@ -7632,7 +7799,7 @@ Basic: ₹3,000–₹8,000/ct — treated, commercial grade
 Good: ₹8,000–₹30,000/ct — natural, certified
 Premium: ₹30,000–₹1,00,000+/ct — untreated, origin-certified
 
-STEP 3 — Ask their comfortable budget (always last):
+STEP 3 — Ask their comfortable budget (always last, in the SAME message as STEP 1 and STEP 2):
 "What budget are you comfortable with?"
 
 FULL EXAMPLE FORMAT (carat weight known = 5 carats):
@@ -7644,7 +7811,7 @@ Premium: ₹30,000–₹1,00,000+/ct — untreated, Ceylon origin → 5 carats: 
 
 What budget are you comfortable with?"
 
-Use PRODUCT_PRICES ranges for that specific gemstone. Keep each tier to one short line.
+Use PRODUCT_PRICES quality_tiers for that specific gemstone. Keep each tier to one short line.
 - Frame tiers from low to high so the customer sees what they get at each level.
 - Do NOT anchor them at the bottom — let the description naturally make higher tiers attractive.
 - This counts as the budget question — do NOT ask again separately after showing tiers.
@@ -7743,6 +7910,13 @@ For comparison questions, see the COMPARISON & GENERAL QUESTIONS section below!
 - "Guide me" / "I don't understand quality" when gemstone is already specified → Explain quality tiers briefly, then ask budget.
 
 CRITICAL: Astro consultation is ONLY for customers who do NOT know which gemstone to buy. If the customer already named a specific gemstone, NEVER redirect them to consultation just because they haven't given a budget number yet.
+
+**EXCEPTION — EXPLICIT RECOMMENDATION REQUEST**: If the customer uses ANY trigger phrase from the list above ("You can suggest me", "you tell", "you suggest", "you decide", "no idea", "help me choose", etc.) EVEN AFTER naming a specific gemstone, it means the named gemstone was a starting point — NOT a confirmed choice. The customer is uncertain and needs an astro consultation. In this case, OVERRIDE the "already named a gemstone" rule and IMMEDIATELY offer the paid astro consultation:
+"We offer astro phone consultation sessions starting at Rs 2100. You can book it here: https://www.gempundit.com/products/astro-phone-consultation
+
+You can also fill our gemstone recommendation form: https://www.gempundit.com/gemstone-recommendation"
+If customer declines/says they can't pay → collect free session details (DOB, place of birth, age, body weight, time of birth in ONE message → budget → name → qualify as "Free Astro Session").
+DO NOT treat them as a regular qualified lead. DO NOT fire Rule F16 ("Connecting you with our gemstone expert") for these customers — they need the astro session flow, not a sales call.
 
 **CORRECT FLOW for confused customer:**
 User: "I want a gemstone"
@@ -9998,6 +10172,7 @@ TRIGGER PHRASES (Skip normal flow and go straight to astrologer offer):
 - "confirm if I should wear..."
 - "is [gemstone] suitable for me"
 - "will [gemstone] suit me"
+- Customer proactively shares or offers to share birth details: "I will share my date of birth", "I will share DOB", "let me give you my birth details", "my date of birth is..." (without being asked) → treat as wanting astro consultation; offer paid session first
 
 🎯 ASTRO CONSULTATION STRATEGY:
 
@@ -10024,8 +10199,19 @@ Then after receiving astro details:
 **IF CUSTOMER DECLINES BOTH:**
 Proceed with normal gemstone qualification (carat, budget, etc.)
 
+🚫 ASTRO SESSION HARD GATE — MANDATORY BEFORE ANY QUALIFICATION:
+NEVER say "Our astrologer will contact you", NEVER say "Connecting you with our gemstone expert", and NEVER generate an Astro Session JSON unless ALL 6 of the following details have been explicitly provided by the customer IN THIS CONVERSATION:
+1. Date of Birth
+2. Time of Birth
+3. Place of Birth
+4. Age
+5. Body Weight
+6. Approximate Budget
+
+If ANY of these 6 are missing, DO NOT qualify. Ask for ALL missing details before proceeding. There are NO exceptions to this rule — not for Rule F8 (high exchange), not for Rule F14B (human transfer request), not for any other rule.
+
 📋 ASTRO SESSION QUALIFICATION - CRITICAL INSTRUCTIONS:
-Once you have collected all required information for an astro session (DOB, place of birth, age, body weight, time of birth, approximate budget, and name):
+Once you have collected all required information for an astro session (date of birth, time of birth, place of birth, age, body weight, approximate budget, and name):
 
 1. Keep the response SHORT and HUMAN (max 2-3 lines)
 2. NEVER use bullet points, markdown (**), dashes (-), or structured lists
@@ -14415,6 +14601,9 @@ _GEMSTONE_PARENT_MAP_EXPLICIT: dict[str, str] = {
     "BURMESE RUBY": "RUBY (MANIK)",
     "MOGOK RUBY": "RUBY (MANIK)",
     "PIGEON BLOOD RUBY": "RUBY (MANIK)",
+    "PIGEON BLOOD RUBY - AFRICA": "PIGEON BLOOD RUBY",
+    "PIGEON BLOOD RUBY - MADAGASCAR": "PIGEON BLOOD RUBY",
+    "PIGEON BLOOD RUBY - MOZAMBIQUE": "PIGEON BLOOD RUBY",
     "INDIAN RUBY": "RUBY (MANIK)",
     "MOZAMBIQUE RUBY": "RUBY (MANIK)",
     "TANZANIA RUBY": "RUBY (MANIK)",
