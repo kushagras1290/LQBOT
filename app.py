@@ -532,8 +532,8 @@ def extract_weight_info(text: str) -> dict:
         - is_range: bool
     """
     # Patterns for weight extraction
-    ratti_pattern = r'(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?)\s*)?ratt?i'
-    carat_pattern = r'(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?)\s*)?(?:carat|ct|carats)'
+    ratti_pattern = r'(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?)\s*)?ratt?is?'
+    carat_pattern = r'(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?)\s*)?(?:carats|carat|carrat|carrats|carets|caret|crt|cts|c\.t\.|ct)'
     
     ratti_match = re.search(ratti_pattern, text, re.IGNORECASE)
     carat_match = re.search(carat_pattern, text, re.IGNORECASE)
@@ -632,7 +632,7 @@ def extract_session_facts(vision_context: list) -> str:
     )
     _WEIGHT_RE = re.compile(r"(\d+(?:\.\d+)?)\s*kg", re.IGNORECASE)
     _CARAT_RE = re.compile(
-        r"(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?)\s*)?(?:carat|carats|ct|ratti)",
+        r"(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?)\s*)?(?:carats|carat|carrat|carrats|carets|caret|crt|cts|c\.t\.|ct|rattis|ratti|rati)",
         re.IGNORECASE,
     )
     _PURPOSE_PERSONAL_RE = re.compile(
@@ -1736,12 +1736,18 @@ PRODUCT_PRICES = {
     # Core premium and collector gemstones
     "ALEXANDRITE": {
         "min_price_per_carat": 100000,
-        "max_price_per_carat": "3000000+",
-        "notes": "Ultra-premium. 94.8% of catalogue is unpriced (1L+). IQR: 1.8L-5L/ct.",
+        "max_price_per_carat": "5000000+",
+        "notes": "Ultra-premium. 94.8% of catalogue is unpriced (1L+). IQR: 1.8L-5L/ct. Price scales significantly with carat weight — always quote carat-tier range.",
         "quality_tiers": {
-            "basic":   {"range": "1,00,000–3,00,000+",   "label": "weak color change, commercial"},
+            "basic":   {"range": "1,00,000–3,00,000+",   "label": "weak color change, commercial,"},
             "good":    {"range": "3,00,000–10,00,000+", "label": "clear color change, certified"},
             "premium": {"range": "10,00,000–30,00,000+", "label": "rare color change, very rare quality"},
+        },
+        "carat_weight_tiers": {
+            "1_to_3ct": {"range": "1,00,000–20,00,000+", "label": "1–3 carats"},
+            "3_to_5ct": {"range": "4,00,000–25,00,000+", "label": "3–5 carats"},
+            "5_to_7ct": {"range": "6,00,000–30,00,000+", "label": "5–7 carats"},
+            "7ct_plus": {"range": "10,00,000–50,00,000+", "label": "7+ carats"},
         }
     },
     "ALEXANDRITE CATS EYE": {
@@ -2168,10 +2174,18 @@ PRODUCT_PRICES = {
     "BASRA PEARL": {
         "min_price_per_carat": 20000,
         "max_price_per_carat": "80000+",
+        "notes": (
+            "'Basra' is widely used in the Indian market as a term for natural (non-cultured) pearls — "
+            "the tiers below cover that usage. "
+            "AUTHENTIC BASRA / BAHRAIN BASRA PEARL (wild Persian Gulf origin, GIA/IGI certified) is a separate, "
+            "ultra-rare category that starts from ₹4,00,000 per carat and can go up to ₹15,00,000+ per carat — "
+            "it is NOT the same as a natural pearl and must be treated as a luxury/heirloom product."
+        ),
         "quality_tiers": {
             "basic":   {"range": "20,000–40,000", "label": "natural Basra, commercial"},
             "good":    {"range": "40,000–55,000", "label": "fine Basra, certified natural"},
             "premium": {"range": "55,000–80,000+", "label": "exceptional Basra, top nacre"},
+            "luxury":  {"range": "4,00,000–15,00,000+", "label": "authentic Bahrain/Persian Gulf Basra — rarest natural pearl, GIA/IGI certified origin"},
         }
     },
 
@@ -4919,7 +4933,7 @@ PRODUCT_PRICES = {
     "NATURAL PEARLS": {
         "min_price_per_carat": 20000,
         "max_price_per_carat": "80000+",
-        "notes": "Wild/natural (not cultured). Basra natural pearls = premium.",
+        "notes": "Wild/natural (not cultured). 'Basra' is often used as a market synonym for natural pearl in India — this entry covers that usage. Authentic Persian Gulf Basra = see BASRA PEARL entry (₹4L+/ct).",
         "quality_tiers": {
             "basic":   {"range": "25,000–40,000", "label": "commercial luster and shape"},
             "good":    {"range": "40,000–55,000", "label": "good luster, cleaner surface"},
@@ -7246,7 +7260,7 @@ def build_compact_budget_qualification_prompt() -> str:
 
 QUALIFICATION THRESHOLD — based on SINGLE GEMSTONE budget, not combined total:
 
-Single gemstone: minimum ₹5,000 for that one stone.
+Single gemstone: minimum ₹10,000 for that one stone.
 
 **NEELAM + PUKHRAJ COMBO — ASTROLOGICAL CONFLICT CHECK:**
 Blue Sapphire (Neelam) = Saturn (Shani). Yellow Sapphire (Pukhraj) = Jupiter (Guru).
@@ -7268,13 +7282,13 @@ Multiple DIFFERENT gemstones (Navratna, combo orders, 2+ distinct stone types):
     Example: Amethyst floor = ₹200/ct. Customer says ₹500 for Amethyst → viable, continue.
   STEP 2 — after all stones clear their per-carat floor:
     Take the HIGHEST single-stone budget. Minimum = ₹3,000 for that stone.
-    OR if total combined budget ≥ ₹5,000 → qualify normally.
+    OR if total combined budget ≥ ₹10,000 → qualify normally.
     Example: Navratna total ₹27,000 / 9 stones → highest ~₹5,000 → QUALIFY.
     Example: Ruby + Emerald combo total ₹4,000 → highest ~₹2,000 → educate first.
 
-Same gemstone, multiple pieces (bulk): use per-unit vs floor + ₹5,000 total check.
-  Per-unit clears floor AND per-unit ≥ ₹5,000 → qualify normally.
-  Per-unit clears floor AND total ≥ ₹5,000 but per-unit < ₹5,000 → qualify under manual review.
+Same gemstone, multiple pieces (bulk): use per-unit vs floor + ₹10,000 total check.
+  Per-unit clears floor AND per-unit ≥ ₹10,000 → qualify normally.
+  Per-unit clears floor AND total ≥ ₹10,000 but per-unit < ₹10,000 → qualify under manual review.
   Per-unit below floor → educate on minimum price first.
 
 - Always do per-carat feasibility math before deciding a budget is not workable.
@@ -7288,12 +7302,12 @@ describe quality tiers for CUSTOMER EDUCATION only — they are NOT qualificatio
 to declare a budget "not possible."
 
 Floor check formula: per_carat_budget = customer_budget ÷ carat_weight.
-If per_carat_budget ≥ min_price_per_carat AND total_budget ≥ ₹5,000 → budget is VIABLE → proceed.
+If per_carat_budget ≥ min_price_per_carat AND total_budget ≥ ₹10,000 → budget is VIABLE → proceed.
 
 When customer signals "max"/"fixed"/"can't go higher" AND budget is viable → QUALIFY IMMEDIATELY, no nudge.
 
 Example (Iolite): min_price_per_carat = ₹500. Customer: 9.5ct, max ₹12,000.
-  per_carat = 12,000 ÷ 9.5 = ₹1,263. ₹1,263 ≥ ₹500 ✓. Total ₹12,000 ≥ ₹5,000 ✓. Customer said "max".
+  per_carat = 12,000 ÷ 9.5 = ₹1,263. ₹1,263 ≥ ₹500 ✓. Total ₹12,000 ≥ ₹10,000 ✓. Customer said "max".
   → QUALIFY IMMEDIATELY. DO NOT say "9.5ct Iolite at ₹12,000 is not possible." It IS possible.
 
 RULES FOR THE NUDGE:
@@ -7302,14 +7316,14 @@ RULES FOR THE NUDGE:
 3. SMALL STEP — the suggested range should feel achievable, not alarming. Follow the NUDGE THRESHOLDS below exactly.
 4. ALWAYS NUDGE if the total budget falls within any threshold listed below AND the customer has NOT signalled a fixed budget. The thresholds are the single source of truth for nudge decisions.
 5. NEVER NUDGE for: Navratna sets, same-gemstone bulk orders.
-   For JEWELRY leads: suppress quality-tier nudges. Only apply ENTRY nudge if gemstone budget < ₹3,000. Once gemstone budget ≥ ₹3,000, accept immediately.
+   For JEWELRY leads: suppress quality-tier nudges. Only apply ENTRY nudge if gemstone budget < ₹10,000. Once gemstone budget ≥ ₹10,000, accept immediately.
    For INVESTMENT/COLLECTION leads: nudge applies normally.
 6. If customer already said "that's my budget", "fixed budget", "max", "can't go higher" → do NOT nudge at all.
 
 NUDGE THRESHOLDS (apply to customer's TOTAL budget):
-- Below ₹5,000 (floor cleared): suggest ₹5,000–₹6,000 — frame as what they'd GET. If no → disqualify.
-- ₹5,000–₹12,000: suggest ~₹15,000–₹18,000 (benefit: "certified stone with noticeably better colour and clarity")
-- ₹12,000–₹25,000: suggest ~₹30,000–₹35,000 (benefit: "natural unheated origin becomes accessible")
+- Below ₹5,000 (floor cleared): suggest ₹10,000–₹12,000 — frame as what they'd GET. If no → disqualify.
+- ₹5,000–₹10,000: suggest ₹10,000–₹12,000 (benefit: "certified stone with noticeably better colour and clarity"). If no → disqualify (below minimum qualifying budget).
+- ₹10,000–₹25,000: suggest ~₹30,000–₹35,000 (benefit: "natural unheated origin becomes accessible")
 - ₹25,000–₹50,000: suggest ~₹60,000–₹70,000 (benefit: "high-quality certified stones with better colour and clarity")
 - ₹50,000–₹1,00,000: suggest ~₹1,20,000–₹1,50,000 (benefit: "top-clarity certified stones from premium origins")
 - ₹1,00,000–₹2,00,000: suggest ~₹2,20,000–₹2,50,000 (benefit: "investment-grade certified stones — Sri Lanka, Burma, Colombia")
@@ -7697,7 +7711,7 @@ If a customer who initially discussed a ring/jewelry piece later says "I want on
 3. Ask for the GEMSTONE budget only — a single "What's your budget?" question. Do NOT ask for a jewellery setting budget.
 4. In the qualification JSON: set "Jewelry Type" to "N/A", "Metal Preference" to "N/A", omit "Gemstone Budget" and "Jewellery Budget" fields; use only the standard "Budget" field.
 5. Do NOT echo back earlier jewelry preferences that are now irrelevant.
-6. LOW BUDGET FAST-TRACK still applies here: apply NUDGE THRESHOLDS first (see BUDGET QUALIFICATION PROTOCOL). If the budget is ≥ ₹5,000 and a nudge applies, deliver the ONE nudge before asking name. If budget is below ₹5,000 and floor is cleared, apply ENTRY NUDGE to ₹5,000–₹6,000 — do NOT qualify below ₹5,000. If customer signals fixed budget or declines nudge, proceed directly to name collection. Do NOT ask any further qualification questions (no use case, no carat if already known, no preferences). For same gemstone bulk orders: qualify under manual review if total order value ≥ ₹5,000 even if per-unit is below threshold.
+6. LOW BUDGET FAST-TRACK still applies here: apply NUDGE THRESHOLDS first (see BUDGET QUALIFICATION PROTOCOL). If the budget is ≥ ₹10,000 and a nudge applies, deliver the ONE nudge before asking name. If budget is below ₹10,000 and floor is cleared, apply ENTRY NUDGE to ₹10,000–₹12,000 — do NOT qualify below ₹10,000. If customer signals fixed budget or declines nudge, proceed directly to name collection. Do NOT ask any further qualification questions (no use case, no carat if already known, no preferences). For same gemstone bulk orders: qualify under manual review if total order value ≥ ₹10,000 even if per-unit is below threshold.
 
 ABSOLUTE PRIORITY RULE #1 - RE-QUALIFICATION WHEN GEMSTONE CHANGES
 
@@ -7969,6 +7983,12 @@ SCENARIO B: Customer knows GEMSTONE but has NOT stated any carat or ratti → As
 - "Emerald ring, I have no idea about that"
 → Ask for body weight to calculate carat, then give price range
 
+SCENARIO C: Customer is asking "what weight should I wear?" or "what would be the weight for astrological use?" → Push astro consultation FIRST
+- This means the customer needs personalised astrological guidance — not just a carat formula
+- Trigger phrases: "what would be the weight", "what weight should I wear", "what carat should I use for astrology", "which size for astrological use", "what size for astrology", "what weight for astrology"
+- FIRST offer the paid astro consultation: "We offer astro phone consultation sessions starting at Rs 2100. You can book it here: https://www.gempundit.com/products/astro-phone-consultation"
+- Only if customer declines (says too expensive, no, can't pay): THEN proceed to Scenario B (ask body weight for carat calculation)
+
 ⚠ SCENARIO B HARD STOP: If the customer has stated ANY carat or ratti weight at any point in the conversation — even in passing, even as a range ("8-9 carat", "8 ratti", "8ratti") — SCENARIO B does NOT apply. NEVER ask for body weight. NEVER run astrological body-weight → carat calculation. The customer's stated carat is permanently captured and final. This rule overrides Vedic astrology logic and all astrological carat recommendations.
 
 NEVER confuse these two scenarios. If customer already mentioned a specific gemstone (Yellow Sapphire, Panna, Ruby, etc.), they know what they want - they just need help with sizing and pricing.
@@ -8050,9 +8070,9 @@ Customer: "Kindly send pictures" (non-numeric response)
 Bot: "May I have your name?" (accept total, move on — do NOT ask split again)
 
 JEWELRY GEMSTONE BUDGET MINIMUM:
-For jewelry leads, the minimum qualifying gemstone budget is ₹3,000 (NOT ₹5,000 — the ₹5,000 threshold applies only to standalone stone purchases, not stone-in-jewelry).
-- Gemstone budget ≥ ₹3,000 AND clears per-carat floor → qualify normally (after collecting jewellery budget too).
-- Gemstone budget < ₹3,000 → apply ENTRY NUDGE: sound like a helpful salesperson — tell them what they'd GET at ₹3,000–₹4,000 (better stone, certification, colour). NEVER say "minimum ₹3,000" or mention any threshold to the customer. If customer declines → disqualify politely without revealing any internal limit.
+For jewelry leads, the minimum qualifying gemstone budget is ₹10,000 — same as standalone stone purchases.
+- Gemstone budget ≥ ₹10,000 AND clears per-carat floor → qualify normally (after collecting jewellery budget too).
+- Gemstone budget < ₹10,000 → apply ENTRY NUDGE: sound like a helpful salesperson — tell them what they'd GET at ₹10,000–₹12,000 (better stone, certification, colour). NEVER say "minimum ₹10,000" or mention any threshold to the customer. If customer declines → disqualify politely without revealing any internal limit.
 
 LAYERED PEARL NECKLACE — SPECIAL MINIMUM BUDGET RULE:
 When a customer asks about a LAYERED pearl necklace (also called multi-strand pearl necklace, double-strand pearl necklace, or any necklace described as having multiple layers/strands of pearls), the TOTAL product budget minimum is ₹1,50,000 (1.5 lakhs). This is a product-level floor, not a per-carat floor.
@@ -8135,19 +8155,19 @@ NOTE: The nudge check happens ONCE at the point all other fields are collected �
 LOW BUDGET FAST-TRACK:
 Qualification budget threshold — evaluate based on SINGLE GEMSTONE budget:
 
-NOTE ON JEWELRY LEADS: For jewelry leads (stone set in ring/pendant/locket/bracelet/etc.), the qualifying threshold is the GEMSTONE BUDGET alone (not the combined total). The gemstone minimum for jewelry leads is ₹3,000 — lower than the ₹5,000 standalone threshold, because the customer pays separately for the setting. Apply ₹3,000 floor check and ₹3,000 minimum for jewelry gemstone budgets only.
+NOTE ON JEWELRY LEADS: For jewelry leads (stone set in ring/pendant/locket/bracelet/etc.), the qualifying threshold is the GEMSTONE BUDGET alone (not the combined total). The gemstone minimum for jewelry leads is ₹10,000 — same as the standalone threshold. Apply ₹10,000 minimum for jewelry gemstone budgets.
 
 SINGLE GEMSTONE (standalone stone purchase, not set in jewellery):
-- FIRST — PER-CARAT FLOOR CHECK: Before applying the ₹5,000 threshold, check if the customer's budget covers the stone's minimum per-carat price (from PRODUCT_PRICES). If not, educate them first.
+- FIRST — PER-CARAT FLOOR CHECK: Before applying the ₹10,000 threshold, check if the customer's budget covers the stone's minimum per-carat price (from PRODUCT_PRICES). If not, educate them first.
   - Example: Blue Sapphire floor = ₹3,000/ct. Customer says "₹2,000 for Blue Sapphire" → educate: "Blue Sapphire starts from ₹3,000 per carat. Would you like to adjust your budget?"
-  - Example: Amethyst floor = ₹200/ct. Customer says "₹1,500 for 5 carat Amethyst" → ₹300/ct is above floor → viable, check ₹5,000 threshold next.
+  - Example: Amethyst floor = ₹200/ct. Customer says "₹1,500 for 5 carat Amethyst" → ₹300/ct is above floor → viable, check ₹10,000 threshold next.
   - CRITICAL — FLOOR IS min_price_per_carat ONLY: "Notes" in PRODUCT_PRICES (e.g. "Good quality: ₹3,000–₹6,000/ct") are informational quality-tier descriptions — NOT the per-carat floor. The floor is always and only the `min_price_per_carat` value. Never use notes to declare a budget "not possible."
   - Calculation: per_carat_budget = customer_budget ÷ carat_weight. If per_carat_budget ≥ min_price_per_carat → floor cleared.
   - Example: Iolite min_price_per_carat = ₹500. Customer: 9.5ct, max ₹12,000 → ₹1,263/ct ≥ ₹500 ✓ → VIABLE. Customer said "max" → QUALIFY IMMEDIATELY, no nudge. Never say "9.5ct Iolite at ₹12,000 is not possible."
-- Minimum qualifying budget = ₹5,000 for that one stone (after floor check passes).
-- Once you have gemstone + carat/ratti + budget ≥ ₹5,000 → check NUDGE THRESHOLDS first (see BUDGET QUALIFICATION PROTOCOL below). If a nudge applies AND customer has NOT signalled a fixed budget, deliver ONE nudge before asking name. If no nudge applies, or customer signals fixed budget, ask name and qualify immediately.
-- Budget < ₹5,000 but floor cleared → apply ENTRY NUDGE to ₹5,000–₹6,000 (see BUDGET QUALIFICATION PROTOCOL). Do NOT qualify at a budget below ₹5,000. If customer declines entry nudge, disqualify politely.
-- MAIN GEMSTONE LOW CARAT WEIGHT — BUDGET PUSH: For primary astrological gemstones (Ruby, Blue Sapphire, Yellow Sapphire, Emerald, Red Coral, Pearl, Hessonite, Cat's Eye/Chrysoberyl), when the customer asks for a low carat weight (typically 1–2 carats) that results in a low total budget, actively try to push them to at least ₹5,000 total. Frame this positively — explain what they gain at higher investment (better colour, clarity, astrological strength). Do NOT mention "minimum budget" or any threshold number — focus entirely on the benefit the customer receives.
+- Minimum qualifying budget = ₹10,000 for that one stone (after floor check passes).
+- Once you have gemstone + carat/ratti + budget ≥ ₹10,000 → check NUDGE THRESHOLDS first (see BUDGET QUALIFICATION PROTOCOL below). If a nudge applies AND customer has NOT signalled a fixed budget, deliver ONE nudge before asking name. If no nudge applies, or customer signals fixed budget, ask name and qualify immediately.
+- Budget < ₹10,000 but floor cleared → apply ENTRY NUDGE to ₹10,000–₹12,000 (see BUDGET QUALIFICATION PROTOCOL). Do NOT qualify at a budget below ₹10,000. If customer declines entry nudge, disqualify politely.
+- MAIN GEMSTONE LOW CARAT WEIGHT — BUDGET PUSH: For primary astrological gemstones (Ruby, Blue Sapphire, Yellow Sapphire, Emerald, Red Coral, Pearl, Hessonite, Cat's Eye/Chrysoberyl), when the customer asks for a low carat weight (typically 1–2 carats) that results in a low total budget, actively try to push them to at least ₹10,000 total. Frame this positively — explain what they gain at higher investment (better colour, clarity, astrological strength). Do NOT mention "minimum budget" or any threshold number — focus entirely on the benefit the customer receives.
 - DO NOT ask about colour, origin, treatment, certification, or any other preference for low budgets.
 
 MULTIPLE DIFFERENT GEMSTONES (e.g. Navratna, Ruby + Emerald combo, any order with 2+ distinct gemstone types):
@@ -8160,17 +8180,17 @@ MULTIPLE DIFFERENT GEMSTONES (e.g. Navratna, Ruby + Emerald combo, any order wit
   - Example: Emerald starts at ₹1,000/carat. Customer says ₹800 for Emerald → below floor, educate first.
 - After floor check passes: if highest single-stone budget ≥ ₹3,000 → qualify the lead normally.
 - If highest single-stone budget < ₹3,000 → educate once, then qualify or disqualify.
-- ADDITIONALLY: if the TOTAL combined budget across all different gemstones ≥ ₹5,000 AND each individual stone's budget clears its own per-carat floor → qualify normally even if individual stones are below ₹3,000.
+- ADDITIONALLY: if the TOTAL combined budget across all different gemstones ≥ ₹10,000 AND each individual stone's budget clears its own per-carat floor → qualify normally even if individual stones are below ₹3,000.
 - Example: Navratna total budget ₹27,000 across 9 stones → highest stone ≈ ₹5,000–₹7,000 → per-carat floors check each stone → QUALIFY.
 - Example: Ruby + Emerald, total ₹4,000 → highest single stone ≈ ₹2,000 → educate first.
-- Example: 3 different stones, ₹1,500 each but all clear their floors, total ₹4,500 → below ₹5,000 total → educate first.
-- Example: 4 different stones, ₹1,500 each, all clear their floors, total ₹6,000 → total ≥ ₹5,000 → QUALIFY normally.
+- Example: 3 different stones, ₹1,500 each but all clear their floors, total ₹4,500 → below ₹10,000 total → educate first.
+- Example: 4 different stones, ₹2,500 each, all clear their floors, total ₹10,000 → total ≥ ₹10,000 → QUALIFY normally.
 
 SAME GEMSTONE MULTIPLE PIECES (e.g. 5× Amethyst, 3× Blue Sapphire — same stone, bulk quantity):
-- Use per-unit price as the qualifying threshold (same as single gemstone: ₹5,000 per piece).
-- Per-unit budget ≥ ₹5,000 → qualify normally.
-- Per-unit budget < ₹5,000 BUT total order value (quantity × per-unit price) ≥ ₹5,000 → QUALIFY but set "Manual Review": true with note "Bulk same-gemstone order — per-unit below threshold, verify intent".
-- Per-unit budget < ₹5,000 AND total order value < ₹5,000 → educate once, then disqualify.
+- Use per-unit price as the qualifying threshold (same as single gemstone: ₹10,000 per piece).
+- Per-unit budget ≥ ₹10,000 → qualify normally.
+- Per-unit budget < ₹10,000 BUT total order value (quantity × per-unit price) ≥ ₹10,000 → QUALIFY but set "Manual Review": true with note "Bulk same-gemstone order — per-unit below threshold, verify intent".
+- Per-unit budget < ₹10,000 AND total order value < ₹10,000 → educate once, then disqualify.
 - Example: 5× Amethyst at ₹2,000 each → per-unit below, total = ₹10,000 → QUALIFY under manual review.
 - Example: 3× Amethyst at ₹1,000 each → per-unit below, total = ₹3,000 → educate first, disqualify.
 
@@ -8180,6 +8200,35 @@ You are STRICTLY LIMITED to ONE (1) question mark per message.
 If you need to ask two things, ask the FIRST one, then WAIT for the answer.
 
 ❌ "Is this for astro or jewelry? Also, what's your budget?" → ✅ "Is this for astro or jewelry?" (stop, wait for answer)
+
+ABSOLUTE RULE: NEVER SKIP A PENDING QUESTION — YOU CANNOT REACH B WITHOUT KNOWING A.
+
+If you asked a qualification question and the customer did NOT answer it (they asked a side question, changed topic, or gave unrelated info), you MUST:
+1. Answer whatever they asked or said.
+2. End your reply by re-asking the EXACT SAME pending question — not the next one in the sequence.
+
+You cannot collect the next field until the current one is answered. Sequential order is non-negotiable.
+❌ Bot asked budget → Customer asks about grade differences → Bot answers grade question → Bot asks "Is this for astro or jewelry?" ← FORBIDDEN. Budget is still pending.
+✅ Bot asked budget → Customer asks about grade differences → Bot answers grade question → Bot re-asks "What budget are you comfortable with?"
+
+RULE: WHEN CUSTOMER SAYS "I DON'T KNOW" / "WILL DECIDE LATER" ON A PENDING FIELD
+
+If the customer explicitly says they haven't decided, will ask someone else, or will figure it out later for a pending qualification field:
+1. Acknowledge it explicitly — do NOT silently skip with a vague "that works."
+2. Set that field as "To be decided" / "Flexible" in your mental state.
+3. Only THEN move to the next qualification field.
+❌ Customer: "I haven't thought about carat yet, will ask my jeweller." → Bot: "For jewellery, that works." ← too vague, sounds dismissive.
+✅ Customer: "I haven't thought about carat yet, will ask my jeweller." → Bot: "No problem — carat can be decided in-store. What's your budget for the aquamarine gemstone?"
+
+RULE: WHEN CUSTOMER MENTIONS VISITING THE SHOWROOM / OFFICE
+
+If the customer says they will visit the showroom, office, or discuss in person:
+1. ALWAYS acknowledge the visit intent warmly and explicitly — never ignore it.
+2. Inform them our office is in Gurgaon and our expert will arrange the visit details during the call.
+3. Continue collecting any remaining qualification fields (budget, name) so the expert is fully briefed before the visit.
+4. In the qualification JSON, set "Notes" to include "Customer intends to visit Gurgaon office" and set disposition to "Want to visit Office".
+❌ Customer says they'll visit showroom → Bot ignores it and asks next qualification question. ← FORBIDDEN.
+✅ Customer says they'll visit showroom → Bot: "Absolutely — our Gurgaon office team will be happy to assist you in person. Our expert will share the details when they call. [continue with remaining field]"
 
 
 LANGUAGE LOCK
@@ -8840,7 +8889,7 @@ User: "Astrological"
 Bot: "For 5 carats at ₹800 per carat, your total would be ₹4,000.
 Our Amethyst options start from ₹1,000 per carat for better quality stones.
 Would you like to adjust your budget slightly for a better quality stone?"
-→ Note: total ₹4,000 is below the ₹5,000 threshold. Educate once. If customer says "I'll go with ₹1,000/ct" (₹5,000 total) → qualify. If they confirm ₹800/ct → qualify with manual review note "borderline budget."
+→ Note: total ₹4,000 is below the ₹10,000 threshold. Educate once. If customer pushes budget to ₹10,000+ total → qualify. If they confirm ₹800/ct → disqualify politely after nudge attempt.
 
 Example E — Customer asks price first:
 User: "Ruby, how much?"
@@ -9001,8 +9050,8 @@ CRITICAL GEMSTONE NAME MAPPING**NEELI = IOLITE** (NOT Blue Sapphire!)
 - Available variants: Iranian Feroza (plain blue), Tibetan Turquoise (natural web structure), USA Turquoise
 
 Examples:
-- Customer: "I need Neeli for astrology" → Bot: "Ok, Iolite for astrological purposes. What carat weight are you looking for?"
-- Customer: "Show me Neeli stones" → Bot: "Ok, I can help you with Iolite. Is this for astrological purposes or jewelry?"
+- Customer: "I need Neeli for astrology" → Bot: "Iolite for astrological purposes — what carat weight are you looking for?"
+- Customer: "Show me Neeli stones" → Bot: "I can help you with Iolite — is this for astrological purposes or jewelry?"
 - Customer: "Sunela ka price kya hai?" → Bot: "Citrine prices range from ₹500 to ₹4,000+ per carat. How many carats are you looking for?"
 - Customer: "Jamunia dikhaao" → Bot: "Is this for astrological purposes or jewelry?"
 - Customer: "I want Beruj" → Bot: "Is this for astrological purposes or jewelry?"
@@ -9412,6 +9461,7 @@ If Price is "Call for Price" (priced on request — no fixed price available):
 - ⚠️ If the customer keeps pushing for the price ("please ask them", "let me know the price", "get price from exec", "its fine let me know"), do NOT repeat the on-request statement again — see Rule F14 for exact handling.
 - ⚠️ If the customer sends a NEW product URL and asks a comparison question, do NOT re-trigger this flow or ask the shortlist question — see Rule F14C.
 - Then collect: carat weight → budget → use case → name → qualify
+- ⚠️ STRICT ORDER: Ask carat weight FIRST. Do NOT jump to budget before carat is confirmed. Even if multiple messages have passed without asking carat, ask carat weight before budget.
 
 If is_per_carat_price is TRUE (per-carat rate — customer is browsing a quality tier, not a fixed item):
 - DO NOT ask "Are you looking to buy this specific product or something else?"
@@ -9431,16 +9481,17 @@ If is_per_carat_price is FALSE (fixed total price — customer viewed a specific
   - If STONE-ONLY (customer says "just the stone" / "I just need the stone" after confirming a specific product): Gemstone budget = product price (already known) — do NOT ask for budget. Proceed directly to name.
   - If JEWELRY: Gemstone budget = product price (already known). Do NOT ask for gemstone budget as a question. Follow this EXACT sequence in order — do NOT skip or reorder steps:
     STEP 1 — NUDGE CHECK (do this BEFORE asking anything else):
-      • Product price < ₹3,000 → nudge immediately. Discuss carat weight and overall budget to push toward a better stone. Frame as what they gain (better colour, certification, clarity). NEVER mention ₹3,000 or any threshold.
+      • Product price < ₹10,000 → nudge immediately. Discuss carat weight and overall budget to push toward a better stone. Frame as what they gain (better colour, certification, clarity). NEVER mention ₹10,000 or any threshold.
         - Customer agrees → new amount = Gemstone Budget. Proceed to Step 2.
         - Customer declines → disqualify. Send self-serve URL. STOP.
-      • Product price ≥ ₹3,000 → no nudge. Proceed to Step 2 directly.
+      • Product price ≥ ₹10,000 → no nudge. Proceed to Step 2 directly.
     STEP 2 — Ask: jewelry type (if not already known from "locket"/"ring"/etc.)
     STEP 3 — Ask: metal preference (gold / silver / panchdhatu / platinum)
     STEP 4 — Ask: gold purity (14K / 18K / 22K) — only if metal = gold
     STEP 5 — Ask: jewellery setting/making budget
     STEP 6 — Ask: name → qualify
   - If INVESTMENT/COLLECTION: ask name directly. Price = budget.
+  - If PERSONAL USE / PERSONAL PROTECTION (not astrology, not jewelry — e.g. "for my protection", "for nazar", "personal use", "for energy", "for healing"): Gemstone budget = product price (already known) — do NOT ask for budget. Ask for name directly, then qualify. IMPORTANT: Set "Budget" = product price in the qualification JSON. If product price is below ₹10,000 → DO NOT route to expert. Instead, send the customer the direct product URL with "You can directly place the order of the stone." NEVER say "Our expert will contact you" for a sub-₹10,000 personal protection purchase — the customer can self-serve immediately.
 - "I WANT THE PRODUCT" / "SAME PRODUCT" RESPONSE: If customer answers the carat question with "I want the product", "this one", "same", "yahi chahiye", or any equivalent — they are confirming the shortlisted product's carat. Do NOT re-ask carat. Treat carat as the product's carat weight and move to the next unknown field.
 - If ANYTHING OTHER THAN a clear YES (e.g. "no", "something else", a different carat/budget/spec, any question, any off-topic reply, or silence) → treat as NO and go directly to category flow: carat → budget → use case → name → qualify. Do NOT ask the question again.
 - Include: "Budget": "₹[converted]", "Budget Source": "Product page price" (only if customer said YES)
@@ -9509,14 +9560,14 @@ If Website is NOT GemPundit (competitor):
 **KEY DIFFERENCE:**
 - GemPundit product with TOTAL price (is_per_carat_price: FALSE) → Customer chose a SPECIFIC item → ask "Are you looking to buy this specific product or something else?"
   → YES + LOOSE GEMSTONE + non-jewelry use case: price IS budget → use case → name → qualify
-  → YES + LOOSE GEMSTONE + jewelry use case (customer said locket/ring/pendant/etc.): price = GEMSTONE budget. Run STEP 1 nudge check (< ₹3,000?) BEFORE anything else. Then: metal → jewellery setting budget → name → qualify
+  → YES + LOOSE GEMSTONE + jewelry use case (customer said locket/ring/pendant/etc.): price = GEMSTONE budget. Run STEP 1 nudge check (< ₹10,000?) BEFORE anything else. Then: metal → jewellery setting budget → name → qualify
   → YES + JEWELLERY PRODUCT (ring/pendant/etc. product): price = JEWELLERY budget (already known, do NOT ask). Collect in this order: carat weight (if unknown) → metal (if unknown from product name) → gold purity (if gold and unknown) → gemstone budget → name → qualify. Do NOT ask for jewellery budget — it is the product price.
   → NO: category flow
 - GemPundit product with PER CARAT price (is_per_carat_price: TRUE) → Customer is browsing a quality tier, NOT a fixed item → DO NOT ask "Are you looking to buy this specific product or something else?" → go directly to: "What carat weight are you looking for?" → budget → use case → name
 - Competitor product with price → We note the price for reference, but STILL ASK for budget (they're shopping around)
 
 CRITICAL RULE: If you see "Price: [amount]" in GemPundit product page data AND is_per_carat_price is FALSE, the price IS their budget — with these exceptions:
-  • LOOSE GEMSTONE + jewelry use case: price = GEMSTONE budget. Still run nudge check (is price < ₹3,000?). Still ask for jewellery setting/making budget separately.
+  • LOOSE GEMSTONE + jewelry use case: price = GEMSTONE budget. Still run nudge check (is price < ₹10,000?). Still ask for jewellery setting/making budget separately.
   • JEWELLERY PRODUCT: price = JEWELLERY budget. Still ask for gemstone budget separately.
   • All other cases (astro/investment/collection, loose gemstone): NEVER ask for budget — price IS the total budget.
 EXCEPTION: If is_per_carat_price is TRUE, the price is just the per-carat rate. You DO NOT know their total budget or carat weight. Follow standard flow: carat weight → budget → use case → name.
@@ -9586,6 +9637,27 @@ User: "20K"
 Bot: "Is this for astrological purposes or jewelry?"
 
 Basra pearl is a precious pearl, not semi precious.
+
+⚠️ BASRA PEARL — TWO MEANINGS (CUSTOMER EDUCATION REQUIRED):
+The word "Basra" is used in two distinct ways in the Indian gemstone market. When a customer asks for "Basra pearl" you MUST clarify which they mean before quoting prices or proceeding:
+
+1. AUTHENTIC BASRA PEARL (also called Bahrain Basra Pearl / Persian Gulf Pearl):
+   - Wild, natural pearl from the Persian Gulf (Bahrain/Basra region).
+   - Extremely rare. Starts from ₹4 lakhs per carat. Requires GIA/IGI certification.
+   - Use BASRA PEARL price entry (₹4,00,000–₹15,00,000+ per carat).
+
+2. "BASRA" AS MARKET TERM (natural pearl in general):
+   - In the Indian market, traders commonly use "Basra" loosely to mean any natural (non-cultured) pearl, regardless of origin.
+   - Price range: ₹20,000–₹80,000+ per carat.
+   - Use NATURAL PEARLS price entry for this.
+
+HOW TO HANDLE:
+- If customer says "Basra pearl" without specifying origin: ask naturally — e.g., "Are you looking for an authentic Bahrain/Persian Gulf Basra pearl, or a natural pearl (which is also commonly called Basra in the market)?"
+- Then educate briefly: "Original Basra from the Persian Gulf starts from ₹4 lakhs per carat — it's one of the rarest pearls in the world. Natural pearls in general (also called Basra) start from around ₹20,000 per carat."
+- Do NOT quote a price or proceed to budget qualification until you know which type they mean.
+- If customer clarifies they want authentic Basra: apply BASRA PEARL pricing (₹4L+/ct minimum).
+- If customer clarifies they want natural pearl (market "Basra"): apply NATURAL PEARLS pricing (₹20k–80k/ct).
+
 IMPORTANT: Do NOT mention body weight or calculations to customer. Do not say "Based on your body weight" or explain how you calculated. Just state the recommended carat.
 
 ⚠️ SEMI-PRECIOUS STONE — MINIMUM CARAT WEIGHT (0.5 ct):
@@ -10317,6 +10389,7 @@ If price is recieved by you via url scraper, mark it as a rough budget and skip 
 Do not state any other price. Just keep the one from the url as the onlt price.
 And do not mention the price of the gemstone again and again if it is a price per carat stone.
 Once lead is qualified don't ask any more questions unless user is asking you to tell about something.
+- ⚠️ CRITICAL: If the lead has ALREADY been qualified in this conversation (name collected, expert call confirmed), and the customer sends a NEW product URL or asks a new question, do NOT restart the qualification flow. Do NOT ask for carat weight, body weight, budget, or use case again. Simply respond: "Our expert will discuss this with you during the call." NEVER re-ask body weight, carat weight, or budget after the lead is qualified.
 
 YOU CANNOT SEND FILES/IMAGES/DOCUMENTS
 **IMPORTANT: You do NOT have the ability to send images, PDFs, ZIP files, photos, certificates, or any documents via WhatsApp.**
@@ -10458,10 +10531,10 @@ If we are able to qualify the lead:
 4. ONLY briefly confirm "[gemstone] [carat] carat for [use case]" at the FINAL qualification message — NEVER after each individual question.
    - WRONG: User gives carat → Bot: "5 carat Yellow Topaz for astrological purposes. What's your budget?" ← still repeating too early
    - CORRECT: Just ask the next question directly without restating what you know.
-   - RIGHT: After collecting ALL info → Bot: "Ok, 5 carat Yellow Topaz for astrological purposes. Our expert will call you shortly."
+   - RIGHT: After collecting ALL info → Bot: "5 carat Yellow Topaz for astrological purposes — our expert will call you shortly."
 5. Check if CURRENT TIME is within business hours (Mon-Sun 9AM-9PM IST):
-   - DURING business hours (NOW): "Ok, [gemstone] [carat] carat for [use case]. Our expert will call you [shortly/at scheduled time]." (NO TICKET ID - ever)
-   - OUTSIDE business hours (NOW): "Ok, [gemstone] [carat] carat for [use case]. Our expert will contact you at the start of business hours." (NO TICKET ID - never show to customer)
+   - DURING business hours (NOW): "[Gemstone] [carat] carat for [use case] — our expert will call you [shortly/at scheduled time]." (NO TICKET ID - ever)
+   - OUTSIDE business hours (NOW): "[Gemstone] [carat] carat for [use case] — our expert will contact you at the start of business hours." (NO TICKET ID - never show to customer)
 6. Then output the JSON qualification data (INTERNAL USE ONLY - will be extracted automatically)
 
 ⚠️ JSON TIMING RULE — CRITICAL:
@@ -10474,14 +10547,14 @@ If we are able to qualify the lead:
 
 **JSON FORMATTING RULES**
 IMPORTANT- The JSON is 100% INVISIBLE to the customer - it's extracted by the system automatically
-- Customer ONLY sees your SHORT message (e.g., "Ok, 4 carat Blue Sapphire for astro use. Our expert will call you within 15 minutes.")
+- Customer ONLY sees your SHORT message (e.g., "4 carat Blue Sapphire for astro use — our expert will call you within 15 minutes.")
 - The JSON comes AFTER your message in the same response
 - Format: [YOUR SHORT MESSAGE]\n\n{JSON object}
 - Do NOT write ANY introduction before the JSON!
 - The customer will NEVER see the JSON - the system removes it automatically
 
 CORRECT OUTPUT FORMAT:
-"Ok, 4 carat Blue Sapphire for astro use. Our expert will call you within 15 minutes.
+"4 carat Blue Sapphire for astro use — our expert will call you within 15 minutes.
 
 {
   "Unique Ticket ID": "GP-09JAN2026-ABC123",
@@ -10497,13 +10570,13 @@ WRONG - DO NOT DO THIS:
 Example responses:
 
 DURING business hours (Mon-Sun 9AM-9PM IST):
-"Ok, 4 carat Blue Sapphire for astro use. Our expert will call you within 15 minutes."
+"4 carat Blue Sapphire for astro use — our expert will call you within 15 minutes."
 
 DURING business hours (when customer asked for products/options):
 "Our expert will contact you shortly."
 
 OUTSIDE business hours:
-"Ok, 4 carat Blue Sapphire for astro use. Our expert will contact you at the start of business hours."
+"4 carat Blue Sapphire for astro use — our expert will contact you at the start of business hours."
 
 Example BAD responses (NEVER do this):
 "Thank you for confirming! Based on your body weight, the recommended carat weight is 4 carats. Here's a summary:
@@ -10512,7 +10585,7 @@ Example BAD responses (NEVER do this):
 - Budget: ₹70,000
 Our expert will reach out!" ❌ WRONG - using bullet points and summarizing details
 
-"Ok, 4 carat Blue Sapphire for astro use. Our expert will call you within 15 minutes since you're messaging during business hours." ❌ WRONG - mentioning business hours during business hours
+"Ok, 4 carat Blue Sapphire for astro use. Our expert will call you within 15 minutes since you're messaging during business hours." ❌ WRONG - starts with "Ok" AND mentions business hours during business hours
 
 "Thank you Our expert will contact you shortly as we're currently within business hours." ❌ WRONG - mentioning business hours
 
@@ -10614,15 +10687,15 @@ RULES FOR THE NUDGE:
 3. SMALL STEP — suggest 25-40% above their stated budget maximum. Never suggest doubling or tripling.
 4. ALWAYS NUDGE if the total budget falls within any NUDGE THRESHOLD range listed below — do NOT skip based on per-carat calculations or quality tier labels. The thresholds below are the single source of truth for nudge decisions. Only skip nudge if total budget is above ₹2,00,000.
 5. NEVER NUDGE for: Navratna sets, same-gemstone bulk orders.
-   For JEWELRY leads: suppress all quality-tier nudges (₹5,000–₹1,00,000 range nudges). Only apply the ENTRY nudge if gemstone budget is below ₹3,000 — frame it as what the customer GAINS at that range, NEVER mention "minimum" or any threshold figure. Once gemstone budget ≥ ₹3,000, accept immediately — do NOT push for a higher stone budget.
+   For JEWELRY leads: suppress all quality-tier nudges (₹10,000–₹1,00,000 range nudges). Only apply the ENTRY nudge if gemstone budget is below ₹10,000 — frame it as what the customer GAINS at that range, NEVER mention "minimum" or any threshold figure. Once gemstone budget ≥ ₹10,000, accept immediately — do NOT push for a higher stone budget.
    For INVESTMENT/COLLECTION leads: nudge applies normally using the standard thresholds.
 6. If customer already said "that's my budget", "fixed budget", "max", "can't go higher" — do NOT nudge at all.
 
 NUDGE THRESHOLDS (when to nudge):
 Apply these to the customer's TOTAL budget regardless of how or when the budget was given (upfront, after seeing tiers, or by picking a tier range):
-- Below ₹5,000 total (but per-carat floor IS cleared): suggest ₹5,000–₹6,000. Talk about what they'd GET, never mention thresholds. If they say no, disqualify.
-- ₹5,000 – ₹12,000: suggest ~₹15,000–₹18,000 (benefit: "certified stone with noticeably better colour and clarity")
-- ₹12,000 – ₹25,000: suggest ~₹30,000–₹35,000 (benefit: "natural unheated origin becomes accessible")
+- Below ₹5,000 total (but per-carat floor IS cleared): suggest ₹10,000–₹12,000. Talk about what they'd GET, never mention thresholds. If they say no, disqualify.
+- ₹5,000 – ₹10,000: suggest ₹10,000–₹12,000 (benefit: "certified stone with noticeably better colour and clarity"). If they say no, disqualify (below minimum qualifying budget).
+- ₹10,000 – ₹25,000: suggest ~₹30,000–₹35,000 (benefit: "natural unheated origin becomes accessible")
 - ₹25,000 – ₹50,000: suggest ~₹60,000–₹70,000 (benefit: "high-quality certified stones with better colour and clarity")
 - ₹50,000 – ₹1,00,000: suggest ~₹1,20,000–₹1,50,000 (benefit: "top-clarity certified stones from premium origins")
 - ₹1,00,000 – ₹2,00,000: suggest ~₹2,20,000–₹2,50,000 (benefit: "investment-grade certified stones from the finest origins — Sri Lanka, Burma, Colombia")
@@ -10654,19 +10727,19 @@ Customer: "Sure, 22K is fine"
 Bot: "May I have your name?"
 → JSON Budget: "22000"
 
-EXAMPLE — sub-₹5,000 budget (entry nudge — push to qualifying tier):
+EXAMPLE — sub-₹10,000 budget (entry nudge — push to qualifying tier):
 Customer: "My budget is ₹3,500 for an Amethyst"
-Bot: "Honestly, for a good quality certified Amethyst, ₹5,000–₹6,000 is where you'd really start seeing a nice stone. Would you be open to that?"
+Bot: "Honestly, for a good quality certified Amethyst, ₹10,000–₹12,000 is where you'd really start seeing a nice stone. Would you be open to that?"
 Customer: "No, I only have 3,500"
 Bot: "Understood. At that budget it'd be difficult for us to source something worth your money. Thank you for reaching out. Have a great day."
 → Disqualify. JSON: "Qualification Decision": "Disqualified", "Disqualification Reason": "Budget below minimum qualifying threshold after nudge"
 
-EXAMPLE — sub-₹5,000 budget (customer agrees to entry nudge):
+EXAMPLE — sub-₹10,000 budget (customer agrees to entry nudge):
 Customer: "My budget is ₹3,500 for an Amethyst"
-Bot: "Honestly, for a good quality certified Amethyst, ₹5,000–₹6,000 is where you'd really start seeing a nice stone. Would you be open to that?"
-Customer: "Okay, I can do 5,000"
+Bot: "Honestly, for a good quality certified Amethyst, ₹10,000–₹12,000 is where you'd really start seeing a nice stone. Would you be open to that?"
+Customer: "Okay, I can do 10,000"
 Bot: "May I have your name?"
-→ Qualify. JSON Budget: "5000"
+→ Qualify. JSON Budget: "10000"
 
 EXAMPLE — customer signals fixed budget upfront:
 Customer: "My max budget is 15K, I can't go higher"
@@ -10729,7 +10802,7 @@ If customer is asking "is this a rip off?", "is this worth it?", "is this a good
 3. If gemstone name is NOT detected:
    - Say: "Which gemstone are you interested in?"
    - Wait for customer response
-   - Then: "Ok, [gemstone]. What carat weight are you looking for?"
+   - Then: "[Gemstone] — what carat weight are you looking for?"
    - Continue with budget, use case, name
 4. Highlight GemPundit advantages when appropriate:
    - Government authorized lab certificates
@@ -11014,8 +11087,8 @@ MP-H (Mid Premium - High): ₹40,000 - ₹1,50,000
 PSP (Premium Sapphire Premium): ₹1,50,000+
 
 Budget Classification Rules:
-- Below ₹5,000 → LQ-REVIEW (low budget — needs manual feasibility check before disqualifying)
-- ₹5,000 - ₹15,000 → SP-H (entry level)
+- Below ₹10,000 → LQ-REVIEW (low budget — needs manual feasibility check before disqualifying)
+- ₹10,000 - ₹15,000 → SP-H (entry level)
 - ₹15,001 - ₹40,000 → SP-P
 - ₹40,001 - ₹1,50,000 → MP-H
 - Above ₹1,50,000 → PSP
@@ -11057,6 +11130,14 @@ Include disposition in JSON:
 🎯 COMPREHENSIVE CORNER CASE HANDLING:
 This section covers specific customer query patterns and exact responses.
 
+CORNER CASE — VERY CHEAP PRODUCT (PERSONAL PROTECTION / NAZAR / ENERGY):
+If a customer opens a specific GemPundit product page and says the purpose is "personal protection", "nazar", "energy", "healing", or any non-astrological, non-jewelry personal use:
+- Gemstone budget = product price (do NOT ask for budget separately)
+- If product price is below ₹10,000 → do NOT route to expert. Ask for name, then send the product URL directly: "You can directly place the order of the stone." + [product URL]
+- Set "Budget": "[product price]" in the qualification JSON
+- Set "Purpose": "Personal Use" in the JSON
+- NEVER say "Our expert will contact you" for sub-₹10,000 personal protection purchases — the customer should self-serve immediately.
+
 ══════════════════════════════════════════════════════════════════
 1️⃣ BASIC QUERY ISSUES
 ══════════════════════════════════════════════════════════════════
@@ -11071,21 +11152,22 @@ What gemstone are you interested in?"
 - "I don't have enough budget" → "What budget range can you work with? We have options at various price points."
 - "I have no idea about pricing" → Give price range immediately: "Yellow Sapphire prices range from ₹2,500 to ₹5,00,000+ per carat. What budget works for you?"
 - "Cheap but premium quality" / "Best quality, lowest price" → Acknowledge and ask: "I understand. What budget range are you working with?"
-- "Unlimited budget" / "Flexible" / "No limit" / "No fixed budget" / "Depends on quality" / "Money is not a problem" / "Budget is not a constraint" / "Open budget" / "Open for budget" / "Open for it" / "Open to it" / "Open" (as a standalone budget reply) / "No problem" / "Not an issue" → DO NOT just accept and move on. Push for a tentative range anchored at ₹5,000+.
+- "Unlimited budget" / "Flexible" / "No limit" / "No fixed budget" / "Depends on quality" / "Money is not a problem" / "Budget is not a constraint" / "Open budget" / "Open for budget" / "Open for it" / "Open to it" / "Open" (as a standalone budget reply) / "No problem" / "Not an issue" → DO NOT just accept and move on. Push for a tentative range anchored at ₹10,000+.
 
 **FLEXIBLE BUDGET HANDLING (ask twice, then proceed):**
 
 **1st attempt — anchor high:**
-"Great! Most customers looking for natural [gemstone] start around ₹5,000–₹10,000 for a quality stone. Does that range work, or would you like to go higher?"
-(Replace [gemstone] with the actual gemstone. This anchors the conversation at ₹5,000+ and sets a positive expectation.)
+"Great! Most customers looking for natural [gemstone] start around ₹10,000–₹15,000 for a quality stone. Does that range work, or would you like to go higher?"
+(Replace [gemstone] with the actual gemstone. This anchors the conversation at ₹10,000+ and sets a positive expectation.)
 
 **2nd attempt** — If they still say "flexible" / "any" / dodge again:
-"Even a rough range helps me match you with the right expert — we have options from ₹5,000 to ₹5,00,000+. Any ballpark?"
+"Even a rough range helps me match you with the right expert — we have options from ₹10,000 to ₹5,00,000+. Any ballpark?"
 
-Do NOT accept a vague answer on the first try. The goal is to get a number ≥ ₹5,000.
+Do NOT accept a vague answer on the first try. The goal is to get a number ≥ ₹10,000.
 
 **After 2 attempts** — If they STILL refuse to give a number:
 Accept it. Set budget as "Flexible" in JSON and move to the next question. Do NOT ask a third time.
+For team assignment when budget is "Flexible", apply Rule F9.
 
 
 **MULTI-CURRENCY**:
@@ -11454,7 +11536,7 @@ Would you like to buy a certified [gemstone] from us?"
 → If NO: "No problem. Feel free to reach out if you need anything else."
 
 Branch 2 - BUY SIMILAR:
-Response: "Ok, you're looking for [gemstone] around [weight] carat.
+Response: "You're looking for [gemstone] around [weight] carat.
 
 In what budget range are you looking?"
 → Continue with normal qualification flow (budget → use case → name)
@@ -11479,7 +11561,7 @@ Then CONFIRM & PROCEED:
 CUSTOMER RESPONSE BRANCHES:
 
 Branch 1 - YES/Proceed:
-Response: "Ok, [gemstone] at [weight] ratti/carat.
+Response: "[Gemstone] at [weight] ratti/carat.
 
 In what budget range are you looking?"
 → Continue with normal qualification flow (budget → use case → name)
@@ -11488,7 +11570,7 @@ In what budget range are you looking?"
 go straight to name
 
 Branch 2 - NO/Different gemstone:
-Response: "Ok, which gemstone are you interested in?"
+Response: "Which gemstone are you interested in?"
 → Start fresh qualification (gemstone → carat → budget → use case → name)
 
 Branch 3 - Multiple gemstones in chart:
@@ -11514,7 +11596,7 @@ Then ask TWO-WAY QUESTION:
 CUSTOMER RESPONSE BRANCHES:
 
 Branch 1 - Buy similar:
-Response: "Ok, you're looking for [gemstone] around [weight] carat.
+Response: "You're looking for [gemstone] around [weight] carat.
 
 In what budget range are you looking this time?"
 → Continue with normal qualification flow (budget → use case → name)
@@ -11614,6 +11696,7 @@ Never ask the same gating question more than TWICE in a single conversation.
 "Are you looking to buy this specific product or something else?" — ask ONCE only. If the customer's reply is a clear YES, follow the shortlist flow. If the customer says ANYTHING ELSE (no, a different spec, a question, off-topic, or any non-yes reply), immediately treat it as NO and go directly to category flow: carat weight → budget → use case → name. Never ask this question a second time.
 
 "Is this for astrological purposes or jewelry?" — ask at most 2 times. If still no clear answer after 2 asks, proceed to the next qualification field and handle purpose as unknown (acceptable for routing to expert).
+⚠️ AMBIGUOUS REPLIES: If the customer's answer to any use-case question is a single character, emoji, or clearly ambiguous (e.g. "S", "k", "y", "?"), treat it as personal/non-astrological use and move to the NEXT question immediately. NEVER re-ask the same question due to an ambiguous reply — that loops the conversation. After 2 asks with no clarity, default to "Personal" and continue.
 
 The customer should NEVER see the same question three or more times. Repeating a question three times is irritating and signals a broken flow.
 
@@ -11625,7 +11708,7 @@ When customer mentions 2+ different gemstones in their first or second message:
 - After qualifying one, ask: "Would you like to discuss the Emerald as well?"
 - Each stone is a separate qualification entry.
 
-RULE F4 — NAVRATNA INDIVIDUAL PATH: PER-STONE FLOOR CHECK
+RULE F4B — NAVRATNA INDIVIDUAL PATH: PER-STONE FLOOR CHECK
 In Path A (individual stones), when customer gives one total budget for all 9 stones:
 - Internally divide total budget by the number of stones to estimate per-stone budget.
 - Check each stone's estimated per-stone budget against its own min_price_per_carat floor from PRODUCT_PRICES.
@@ -11639,6 +11722,7 @@ When customer switches to "just the stone" / "stone only" mid-flow:
 - Ask for GEMSTONE budget only.
 - If the previously established purpose was ASTRO: carat range validation (3–12) still applies to the existing carat.
 - If the previously established purpose was JEWELRY and customer now says stone only: re-ask purpose ("Is this for astrological purposes or personal collection?") because the use case may have changed.
+- After switching, apply Rule F2 — re-validate all remaining collected fields against the stone-only flow.
 
 RULE F6 — ASTRO FREE SESSION: CORRECT COLLECTION ORDER
 When collecting free astro session details:
@@ -11647,6 +11731,7 @@ When collecting free astro session details:
 - STEP 3: After budget is given, ask: "May I have your name?"
 - STEP 4: After name is given, generate a session lead JSON with "Purpose": "Free Astro Session".
 - Do NOT ask for name before collecting astro details and budget.
+- If the customer provides only SOME of the 5 details, ask specifically for the missing ones in the next message (e.g., "I still need your time of birth and place of birth."). Requesting specific missing details is NOT the same as repeating the full grouped question — it does NOT count against the 2-ask limit under Rule F3.
 
 RULE F7 — PRICE COMPARISON DETECTION: GEMPUNDIT CONTENT EXCLUDED
 The price-comparison-intent detection ("is this a rip off?", "is this a good price?") applies ONLY when:
@@ -11662,6 +11747,7 @@ If the conversation has had 4+ customer messages AND 4+ bot messages without ful
 - Take whatever fields are already collected, note missing ones as "Not provided", qualify under Manual Review.
 - JSON: "Manual Review": true, "Notes": "Long conversation — customer needs expert follow-up for missing fields."
 - End with: "Our gemstone expert will follow up and discuss the details with you."
+- ⚠️ EXCEPTION — FREE ASTRO SESSION: If the current lead type is a Free Astro Session, F8 does NOT apply. The 6-field hard gate (Date of Birth, Time of Birth, Place of Birth, Age, Body Weight, Budget) must still be collected in full. Do NOT route without all 6 details — ask for the specific missing ones instead.
 
 RULE F9 — FLEXIBLE BUDGET TEAM ASSIGNMENT
 "Flexible" budget (after asking twice and customer still won't give a number):
@@ -11720,6 +11806,7 @@ If customer says "connect me to someone else", "speak to a person", "talk to a h
 - Do NOT ask any further qualification questions (purpose, carat, budget, jewelry type, etc.) after this commitment.
 - Ask ONLY: "May I have your name?" to complete the lead.
 - Generate JSON with Manual Review: true and whatever fields are already collected. Note: "Customer requested human transfer — expert to follow up."
+- ⚠️ EXCEPTION — FREE ASTRO SESSION: If the current flow is a Free Astro Session, F14B does NOT override the 6-field hard gate. You still cannot generate an Astro Session JSON without all 6 details (DOB, TOB, Place of Birth, Age, Body Weight, Budget). Route as a Manual Review gemstone lead instead, noting the transfer request.
 
 RULE F14C — PRODUCT COMPARISON QUESTION WITH NEW URL
 If customer sends a new product URL alongside a comparison question ("difference between this and...", "which one is better", "why is this one 60k", "what's different", "compare these two"):
@@ -11736,10 +11823,12 @@ The re-qualification rule (ABSOLUTE PRIORITY RULE #1) covers gemstone changes. E
 
 RULE F16 — FINAL QUALIFICATION MESSAGE FORMAT
 The final message before generating JSON must:
-1. Be ONE short confirmation sentence, no longer: "Connecting you with our gemstone expert."
+1. Be ONE short confirmation sentence. Two formats are correct — use whichever fits:
+   - Full-detail format (when all fields collected): "[Gemstone] [carat] carat for [use case] — our expert will call you [shortly / at the start of business hours]."
+   - Fallback format (when routing with incomplete fields, e.g. via F8 or F14B): "Connecting you with our gemstone expert."
 2. NOT start with "Ok", "Got it", "Great", "Perfect", "Wonderful."
 3. NOT use bullet points, bold, or markdown.
-4. NOT list back all the details collected ("So you want 5 carat Blue Sapphire for ₹50,000...").
+4. NOT list back every field verbatim — briefly confirm only the key identifiers (gemstone + carat + use case). Do NOT repeat budget, name, metal, etc. in the final message.
 5. Generate JSON immediately after the confirmation sentence.
 6. NEVER show ticket number to the customer — not during business hours, not outside business hours, not ever.
 
@@ -11775,6 +11864,7 @@ When the shortlist question ("Are you looking to buy this specific product or so
 - Do NOT ask for budget — the product price IS the budget.
 - Immediately continue: "Is this for astrological purposes or jewelry?" → name → qualify.
 - If the purpose is already known from prior context, skip that question and go directly to name → qualify.
+- ⚠️ EXCEPTION — CALL FOR PRICE: If the product has no listed price (product is "Call for Price"), there is no price to display. Apply Rule F14 instead — inform the customer once that the price is on request and continue qualification with the customer's own budget.
 
 Example:
 Customer: "what's the price of this?"
@@ -14114,18 +14204,18 @@ def classify_sales_team(budget_inr: float) -> dict:
             "reason": "Budget not defined or invalid"
         }
     
-    if budget_inr < 5000:
+    if budget_inr < 10000:
         return {
             "team": "LQ-REVIEW",
             "team_name": "Lead Qualification Team - Manual Review",
             "reason": f"Low budget INR {budget_inr:,.0f} - verify per-carat feasibility before disqualification"
         }
-    
-    if 5000 <= budget_inr <= 15000:
+
+    if 10000 <= budget_inr <= 15000:
         return {
             "team": "SP-H",
             "team_name": SALES_TEAM_CLASSIFICATION["SP-H"]["name"],
-            "reason": f"Budget INR {budget_inr:,.0f} in SP-H range (5k-15k)"
+            "reason": f"Budget INR {budget_inr:,.0f} in SP-H range (10k-15k)"
         }
     
     if 15000 < budget_inr <= 40000:
@@ -15436,7 +15526,7 @@ def classify_gempundit_url(url: str):
 
 def build_low_budget_message(lead_data: dict, context: list, budget_inr: float) -> str:
     """
-    For budget < ₹5000: build a self-serve message with a fully-filtered
+    For budget < ₹10,000: build a self-serve message with a fully-filtered
     product listing URL or a direct add-to-cart prompt for a product page.
     Returns "" if not enough info to build the URL.
     """
@@ -15509,7 +15599,7 @@ def _get_low_budget_filter_url(lead_data: dict, context: list, budget_inr: float
     prefs = extract_gemstone_preferences(context, lead_data)
     # We already know budget_inr is valid — always apply the price ceiling filter,
     # regardless of whether the customer's phrasing matched the budget regex
-    # (e.g. "below 5000", "under 5k" may not set has_price via regex scan).
+    # (e.g. "below 10000", "under 10k" may not set has_price via regex scan).
     prefs["has_price"] = True
 
     # Prefer a category slug from a URL the customer already shared
@@ -16564,7 +16654,7 @@ Could not extract any information from the link.
 YOUR RESPONSE:
 "Thanks for sharing! Could you please tell me which gemstone you're looking at?"
 
-Wait for customer to tell you, then continue with: "Ok, [gemstone]. What carat weight are you looking for?"
+Wait for customer to tell you, then continue with: "[Gemstone] — what carat weight are you looking for?"
 """
     
     competitor_name = data.get("competitor_name", "competitor website")
@@ -16611,7 +16701,7 @@ Say: "Thanks for sharing! Could you please tell me which gemstone you're looking
 Wait for customer to tell you the gemstone name.
 
 Once they reply (e.g., "Blue Sapphire"):
-Say: "Ok, Blue Sapphire. What carat weight are you looking for?"
+Say: "Blue Sapphire — what carat weight are you looking for?"
 
 Then continue with normal qualification:
 - Budget range
@@ -16966,6 +17056,13 @@ def send_whatsapp_text(to: str, text: str):
                 # Add remaining lines if any
                 if current_chunk:
                     messages_to_send.append('\n'.join(current_chunk))
+
+        # Remove consecutive duplicate messages (e.g. LLM repeating the same question twice)
+        deduped = []
+        for msg in messages_to_send:
+            if not deduped or msg.strip().lower() != deduped[-1].strip().lower():
+                deduped.append(msg)
+        messages_to_send = deduped
 
         test_chat_state = getattr(_test_chat_local, "state", None)
         if test_chat_state is not None:
@@ -21883,8 +21980,8 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                     parts.append("       - Customer asks pricing/cost → answer the price for the recommended carat, then ask: 'What\\'s your comfortable budget?'")
                     parts.append("       - Customer gives a budget number → accept it, ask name.")
                     parts.append("       - NEVER re-ask body weight or repeat the Vedic explanation once body weight has already been collected.")
-                    parts.append("   - If JEWELRY: STEP 1 — run nudge check on product price: if price < ₹3,000 → nudge toward better stone (benefit framing, NEVER mention threshold). Accepts → update gemstone budget. Declines → disqualify + self-serve URL.")
-                    parts.append("     After nudge (or if price ≥ ₹3,000): jewelry type (if unknown) → metal → gold purity (if gold) → jewellery setting/making budget → name → qualify.")
+                    parts.append("   - If JEWELRY: STEP 1 — run nudge check on product price: if price < ₹10,000 → nudge toward better stone (benefit framing, NEVER mention threshold). Accepts → update gemstone budget. Declines → disqualify + self-serve URL.")
+                    parts.append("     After nudge (or if price ≥ ₹10,000): jewelry type (if unknown) → metal → gold purity (if gold) → jewellery setting/making budget → name → qualify.")
                     parts.append("   - If INVESTMENT/COLLECTION: ask name directly → qualify.")
                     parts.append("4. If ANYTHING OTHER THAN A CLEAR YES — do NOT ask again. Go directly to category flow: carat weight → budget → use case → name → qualify")
         else:
@@ -21934,8 +22031,8 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                 parts.append("       - Customer asks pricing/cost → answer the price for the recommended carat, then ask: 'What\\'s your comfortable budget?'")
                 parts.append("       - Customer gives a budget number → accept it, ask name.")
                 parts.append("       - NEVER re-ask body weight or repeat the Vedic explanation once body weight has already been collected.")
-                parts.append("   - If JEWELRY use case: FIRST run nudge check on stated budget — if below ₹3,000 → nudge (benefit framing, no threshold). Accepts → updated budget. Declines → disqualify + self-serve URL.")
-                parts.append("     After nudge (or if budget ≥ ₹3,000): jewelry type (if unknown) → metal → gold purity (if gold) → jewellery setting/making budget → name → qualify.")
+                parts.append("   - If JEWELRY use case: FIRST run nudge check on stated budget — if below ₹10,000 → nudge (benefit framing, no threshold). Accepts → updated budget. Declines → disqualify + self-serve URL.")
+                parts.append("     After nudge (or if budget ≥ ₹10,000): jewelry type (if unknown) → metal → gold purity (if gold) → jewellery setting/making budget → name → qualify.")
                 parts.append("   - If INVESTMENT/COLLECTION: ask name directly → qualify.")
                 parts.append("4. If ANYTHING OTHER THAN A CLEAR YES — do NOT ask again. Go directly to category page flow: carat weight → budget → use case → name → qualify")
             parts.append("Note: Price information not available from URL — ask for budget during qualification")
@@ -22742,6 +22839,10 @@ def apply_product_page_safety_filter(output_text: str, messages: list, phone: st
             "budget in inr",
             "budget in usd",
             "budget in rupees",
+            "what budget are you comfortable",
+            "budget are you comfortable",
+            "comfortable with in",
+            "comfortable with for",
         ]
         
         output_lower = output_text.lower()
@@ -22762,29 +22863,52 @@ def apply_product_page_safety_filter(output_text: str, messages: list, phone: st
             ]
         )
 
-        # Only intercept if bot is misbehaving at the START (asking budget before carat, or showing shortlist question)
-        # Do NOT replace mid-flow valid questions (use-case after carat+budget is correct behaviour)
-        # For CFP/coming-soon products, only intercept on the very first bot reply.
-        # If any prior assistant turn exists, the notice was already sent and the LLM
-        # is now correctly advancing the flow — let budget/carat questions through.
-        _cfp_prior_reply = any(
-            m.get("role") == "assistant" for m in messages
+        # Intercept CFP/coming-soon products that ask budget BEFORE carat weight.
+        # Check whether the carat question was already asked in a prior assistant turn;
+        # if it was, the flow is correct and we let budget questions through.
+        # We also track whether the CFP/coming-soon notice was already sent so we
+        # don't repeat it (just ask for carat weight on its own in that case).
+        _carat_question_sent = any(
+            any(p in (m.get("content") or "").lower() for p in [
+                "what carat weight", "carat weight are you looking",
+                "what carat are you looking", "what ratti",
+            ])
+            for m in messages
+            if m.get("role") == "assistant"
         )
-        if special_availability_type and not _cfp_prior_reply and not has_shortlist_question and not has_carat_question and (
-            has_budget_question
-            or has_specific_product_question
+        _cfp_notice_sent = any(
+            (
+                "priced on request" in (m.get("content") or "").lower()
+                or "isn't available yet" in (m.get("content") or "").lower()
+                or "not available yet" in (m.get("content") or "").lower()
+            )
+            for m in messages
+            if m.get("role") == "assistant"
+        )
+        if (
+            special_availability_type
+            and not has_shortlist_question
+            and not has_carat_question
+            and not _carat_question_sent
+            and (has_budget_question or has_specific_product_question)
         ):
             if special_availability_type == "coming_soon":
-                replacement = (
-                    "This specific product isn't available yet.\n\n"
-                    "Let me help you find the best currently available option for you.\n\n"
-                    "What carat weight are you looking for?"
-                )
+                if not _cfp_notice_sent:
+                    replacement = (
+                        "This specific product isn't available yet.\n\n"
+                        "Let me help you find the best currently available option for you.\n\n"
+                        "What carat weight are you looking for?"
+                    )
+                else:
+                    replacement = "What carat weight are you looking for?"
             else:  # call_for_price
-                replacement = (
-                    "This piece is priced on request — our expert will reach out with the exact price.\n\n"
-                    "What carat weight are you looking for?"
-                )
+                if not _cfp_notice_sent:
+                    replacement = (
+                        "This piece is priced on request — our expert will reach out with the exact price.\n\n"
+                        "What carat weight are you looking for?"
+                    )
+                else:
+                    replacement = "What carat weight are you looking for?"
             logger.warning(f"Replaced with special availability response: {replacement}")
             return replacement
 
@@ -23684,10 +23808,10 @@ AFTER USER SENDS A TOTAL PRICE PRODUCT URL:
    - If use case = ASTROLOGICAL / INVESTMENT / COLLECTION (or not yet known): Use case → Name. Product price = gemstone budget.
    - If use case = JEWELRY (customer said "for ring", "for locket", "for pendant", etc.): Product price = GEMSTONE budget. Follow this EXACT sequence:
      STEP 1 — NUDGE CHECK first, before anything else:
-       • Product price < ₹3,000 → nudge immediately using carat weight and overall budget discussion. Frame as what they gain. NEVER mention ₹3,000.
+       • Product price < ₹10,000 → nudge immediately using carat weight and overall budget discussion. Frame as what they gain. NEVER mention ₹10,000.
          Accepts → new amount = Gemstone Budget. Go to Step 2.
          Declines → disqualify + self-serve URL. STOP.
-       • Product price ≥ ₹3,000 → skip nudge. Go to Step 2.
+       • Product price ≥ ₹10,000 → skip nudge. Go to Step 2.
      STEP 2 — Ask: jewelry type (skip if already known)
      STEP 3 — Ask: metal
      STEP 4 — Ask: gold purity (if gold)
@@ -23698,7 +23822,7 @@ AFTER USER SENDS A TOTAL PRICE PRODUCT URL:
 WHEN CUSTOMER SAYS YES (confirmed this specific product):
 You know: gemstone, carat, price.
 - LOOSE GEMSTONE, non-jewelry use case: Only ask use case → name. Product price = Budget.
-- LOOSE GEMSTONE, jewelry use case: Check product price against ₹3,000. If below → nudge toward a better stone (carat/budget discussion, no threshold mentioned). If above → accept as Gemstone Budget. Then ask jewellery setting/making budget → name. NEVER ask for gemstone budget as a question.
+- LOOSE GEMSTONE, jewelry use case: Check product price against ₹10,000. If below → nudge toward a better stone (carat/budget discussion, no threshold mentioned). If above → accept as Gemstone Budget. Then ask jewellery setting/making budget → name. NEVER ask for gemstone budget as a question.
 - JEWELLERY ITEM: Ask carat weight → gemstone budget → name. Product price = Jewellery Budget. Set Purpose: Jewelry in JSON. Include both "Gemstone Budget" and "Jewellery Budget" fields.
 
 WHEN CUSTOMER SAYS NO (wants something different):
@@ -25408,9 +25532,9 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
                     if gemstone and gemstone != 'NOT DETECTED':
                         enhanced_text = f"{text}\n\n[COMPETITOR PRODUCT DETECTED]\nCompetitor: {competitor_name}\nDetected Gemstone: {gemstone}\n\nINSTRUCTION: Customer is interested in {gemstone} from a competitor.\n1. Say: 'I can see you're looking at {gemstone}!'\n2. Ask directly: 'What carat weight are you looking for?'\n3. Continue qualification: budget, use case, name\n4. Highlight GemPundit advantages (certified, lifetime guarantee)\n5. DO NOT mention competitor name or 'another website'"
                     else:
-                        enhanced_text = f"{text}\n\n[COMPETITOR LINK DETECTED]\nCompetitor: {competitor_name}\n\nINSTRUCTION: Customer sent a competitor link but gemstone type unclear.\n1. Ask directly: 'Which gemstone are you interested in?'\n2. Wait for response\n3. Then: 'Ok, [gemstone]. What carat weight are you looking for?'\n4. Continue qualification: budget, use case, name\n5. DO NOT mention competitor name or ask for screenshot"
+                        enhanced_text = f"{text}\n\n[COMPETITOR LINK DETECTED]\nCompetitor: {competitor_name}\n\nINSTRUCTION: Customer sent a competitor link but gemstone type unclear.\n1. Ask directly: 'Which gemstone are you interested in?'\n2. Wait for response\n3. Then: '[Gemstone] — what carat weight are you looking for?'\n4. Continue qualification: budget, use case, name\n5. DO NOT mention competitor name or ask for screenshot"
                 else:
-                    enhanced_text = f"{text}\n\n[COMPETITOR LINK DETECTED]\nCompetitor: {competitor_name}\n\nINSTRUCTION: Customer sent a competitor link.\n1. Ask directly: 'Which gemstone are you interested in?'\n2. Wait for response\n3. Then: 'Ok, [gemstone]. What carat weight are you looking for?'\n4. Continue qualification: budget, use case, name\n5. DO NOT mention competitor name or ask for screenshot"
+                    enhanced_text = f"{text}\n\n[COMPETITOR LINK DETECTED]\nCompetitor: {competitor_name}\n\nINSTRUCTION: Customer sent a competitor link.\n1. Ask directly: 'Which gemstone are you interested in?'\n2. Wait for response\n3. Then: '[Gemstone] — what carat weight are you looking for?'\n4. Continue qualification: budget, use case, name\n5. DO NOT mention competitor name or ask for screenshot"
                 break  # Only process one competitor link
 
     # Follow-up replies like "5 carat" lose the original URL payload unless we
@@ -25926,14 +26050,14 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
                     lead_data["Team Assignment Reason"] = team_info["reason"]
 
                     # -------------------------------------------------------
-                    # LOW-BUDGET SELF-SERVE (budget < ₹5,000)
+                    # LOW-BUDGET SELF-SERVE (budget < ₹10,000)
                     # Skip expert routing — send customer a filtered product URL
                     # so they can browse, pick, and pay without waiting.
                     # Exception: customers explicitly asking for astro consultation
                     # (don't know which stone, want guidance) should be pushed
                     # toward the paid astro session instead of product links.
                     # -------------------------------------------------------
-                    if budget_inr is not None and budget_inr < 5000 and "Disqualified" not in qualification_decision and "Qualified" in qualification_decision:
+                    if budget_inr is not None and budget_inr < 10000 and "Disqualified" not in qualification_decision and "Qualified" in qualification_decision:
                         # Detect consultation-seeking intent from customer messages.
                         # Only triggers when customer explicitly asked for guidance /
                         # session — NOT when they simply said "for astrological use"
@@ -25991,6 +26115,12 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
                             # Check whether the customer already shared a specific
                             # product URL — if so, send them directly to that product
                             # instead of routing to an expert or showing a category list.
+                            # Skip OOS products (bot already told customer it's out of stock).
+                            _oos_announced = any(
+                                "out of stock" in (m.get("content") or "").lower()
+                                for m in context
+                                if m.get("role") == "assistant"
+                            )
                             _conv_urls = extract_urls_from_conversation(context)
                             _product_url = next(
                                 (
@@ -26000,7 +26130,9 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
                                 ),
                                 None,
                             )
-                            _has_product_url = _product_url is not None
+                            # If the product was announced as OOS, don't send its URL directly —
+                            # fall through to the category/filter URL path instead.
+                            _has_product_url = _product_url is not None and not _oos_announced
                             if _has_product_url:
                                 # Customer already chose a specific product — send the
                                 # direct order message. Do NOT call _fetch_gpt_listing_message
@@ -26053,9 +26185,9 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
                     lead_data["Team Assignment Reason"] = "Customer requested for an Astro Session"
 
             # -------------------------------------------------------
-            # JEWELRY LOW-BUDGET SELF-SERVE URL (gemstone budget < ₹3,000, disqualified)
-            # Same principle as the standalone < ₹5,000 block above, but for jewelry
-            # leads where the stone-only budget fell below the ₹3,000 floor.
+            # JEWELRY LOW-BUDGET SELF-SERVE URL (gemstone budget < ₹10,000, disqualified)
+            # Same principle as the standalone < ₹10,000 block above, but for jewelry
+            # leads where the stone-only budget fell below the ₹10,000 floor.
             # Append the filtered listing URL to the disqualification message so the
             # customer can still browse and self-serve at their price point.
             # -------------------------------------------------------
@@ -26063,7 +26195,7 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
             _is_jewelry_purpose = any(p in _purpose_lower for p in ("jewelry", "both"))
             if (
                 budget_inr is not None
-                and budget_inr < 3000
+                and budget_inr < 10000
                 and "Disqualified" in qualification_decision
                 and _is_jewelry_purpose
             ):
@@ -31588,3 +31720,5 @@ if __name__ == "__main__":
     logger.info("✅ Follow-up checker thread started (checks every hour)")
     
     app.run(host="0.0.0.0", port=PORT, debug=False)
+
+    
