@@ -7969,6 +7969,12 @@ SCENARIO B: Customer knows GEMSTONE but has NOT stated any carat or ratti → As
 - "Emerald ring, I have no idea about that"
 → Ask for body weight to calculate carat, then give price range
 
+SCENARIO C: Customer is asking "what weight should I wear?" or "what would be the weight for astrological use?" → Push astro consultation FIRST
+- This means the customer needs personalised astrological guidance — not just a carat formula
+- Trigger phrases: "what would be the weight", "what weight should I wear", "what carat should I use for astrology", "which size for astrological use", "what size for astrology", "what weight for astrology"
+- FIRST offer the paid astro consultation: "We offer astro phone consultation sessions starting at Rs 2100. You can book it here: https://www.gempundit.com/products/astro-phone-consultation"
+- Only if customer declines (says too expensive, no, can't pay): THEN proceed to Scenario B (ask body weight for carat calculation)
+
 ⚠ SCENARIO B HARD STOP: If the customer has stated ANY carat or ratti weight at any point in the conversation — even in passing, even as a range ("8-9 carat", "8 ratti", "8ratti") — SCENARIO B does NOT apply. NEVER ask for body weight. NEVER run astrological body-weight → carat calculation. The customer's stated carat is permanently captured and final. This rule overrides Vedic astrology logic and all astrological carat recommendations.
 
 NEVER confuse these two scenarios. If customer already mentioned a specific gemstone (Yellow Sapphire, Panna, Ruby, etc.), they know what they want - they just need help with sizing and pricing.
@@ -9001,8 +9007,8 @@ CRITICAL GEMSTONE NAME MAPPING**NEELI = IOLITE** (NOT Blue Sapphire!)
 - Available variants: Iranian Feroza (plain blue), Tibetan Turquoise (natural web structure), USA Turquoise
 
 Examples:
-- Customer: "I need Neeli for astrology" → Bot: "Ok, Iolite for astrological purposes. What carat weight are you looking for?"
-- Customer: "Show me Neeli stones" → Bot: "Ok, I can help you with Iolite. Is this for astrological purposes or jewelry?"
+- Customer: "I need Neeli for astrology" → Bot: "Iolite for astrological purposes — what carat weight are you looking for?"
+- Customer: "Show me Neeli stones" → Bot: "I can help you with Iolite — is this for astrological purposes or jewelry?"
 - Customer: "Sunela ka price kya hai?" → Bot: "Citrine prices range from ₹500 to ₹4,000+ per carat. How many carats are you looking for?"
 - Customer: "Jamunia dikhaao" → Bot: "Is this for astrological purposes or jewelry?"
 - Customer: "I want Beruj" → Bot: "Is this for astrological purposes or jewelry?"
@@ -9412,6 +9418,7 @@ If Price is "Call for Price" (priced on request — no fixed price available):
 - ⚠️ If the customer keeps pushing for the price ("please ask them", "let me know the price", "get price from exec", "its fine let me know"), do NOT repeat the on-request statement again — see Rule F14 for exact handling.
 - ⚠️ If the customer sends a NEW product URL and asks a comparison question, do NOT re-trigger this flow or ask the shortlist question — see Rule F14C.
 - Then collect: carat weight → budget → use case → name → qualify
+- ⚠️ STRICT ORDER: Ask carat weight FIRST. Do NOT jump to budget before carat is confirmed. Even if multiple messages have passed without asking carat, ask carat weight before budget.
 
 If is_per_carat_price is TRUE (per-carat rate — customer is browsing a quality tier, not a fixed item):
 - DO NOT ask "Are you looking to buy this specific product or something else?"
@@ -9441,6 +9448,7 @@ If is_per_carat_price is FALSE (fixed total price — customer viewed a specific
     STEP 5 — Ask: jewellery setting/making budget
     STEP 6 — Ask: name → qualify
   - If INVESTMENT/COLLECTION: ask name directly. Price = budget.
+  - If PERSONAL USE / PERSONAL PROTECTION (not astrology, not jewelry — e.g. "for my protection", "for nazar", "personal use", "for energy", "for healing"): Gemstone budget = product price (already known) — do NOT ask for budget. Ask for name directly, then qualify. IMPORTANT: Set "Budget" = product price in the qualification JSON. If product price is below ₹3,000 → DO NOT route to expert. Instead, send the customer the direct product URL with "You can directly place the order of the stone." NEVER say "Our expert will contact you" for a sub-₹3,000 personal protection purchase — the customer can self-serve immediately.
 - "I WANT THE PRODUCT" / "SAME PRODUCT" RESPONSE: If customer answers the carat question with "I want the product", "this one", "same", "yahi chahiye", or any equivalent — they are confirming the shortlisted product's carat. Do NOT re-ask carat. Treat carat as the product's carat weight and move to the next unknown field.
 - If ANYTHING OTHER THAN a clear YES (e.g. "no", "something else", a different carat/budget/spec, any question, any off-topic reply, or silence) → treat as NO and go directly to category flow: carat → budget → use case → name → qualify. Do NOT ask the question again.
 - Include: "Budget": "₹[converted]", "Budget Source": "Product page price" (only if customer said YES)
@@ -10317,6 +10325,7 @@ If price is recieved by you via url scraper, mark it as a rough budget and skip 
 Do not state any other price. Just keep the one from the url as the onlt price.
 And do not mention the price of the gemstone again and again if it is a price per carat stone.
 Once lead is qualified don't ask any more questions unless user is asking you to tell about something.
+- ⚠️ CRITICAL: If the lead has ALREADY been qualified in this conversation (name collected, expert call confirmed), and the customer sends a NEW product URL or asks a new question, do NOT restart the qualification flow. Do NOT ask for carat weight, body weight, budget, or use case again. Simply respond: "Our expert will discuss this with you during the call." NEVER re-ask body weight, carat weight, or budget after the lead is qualified.
 
 YOU CANNOT SEND FILES/IMAGES/DOCUMENTS
 **IMPORTANT: You do NOT have the ability to send images, PDFs, ZIP files, photos, certificates, or any documents via WhatsApp.**
@@ -10458,10 +10467,10 @@ If we are able to qualify the lead:
 4. ONLY briefly confirm "[gemstone] [carat] carat for [use case]" at the FINAL qualification message — NEVER after each individual question.
    - WRONG: User gives carat → Bot: "5 carat Yellow Topaz for astrological purposes. What's your budget?" ← still repeating too early
    - CORRECT: Just ask the next question directly without restating what you know.
-   - RIGHT: After collecting ALL info → Bot: "Ok, 5 carat Yellow Topaz for astrological purposes. Our expert will call you shortly."
+   - RIGHT: After collecting ALL info → Bot: "5 carat Yellow Topaz for astrological purposes — our expert will call you shortly."
 5. Check if CURRENT TIME is within business hours (Mon-Sun 9AM-9PM IST):
-   - DURING business hours (NOW): "Ok, [gemstone] [carat] carat for [use case]. Our expert will call you [shortly/at scheduled time]." (NO TICKET ID - ever)
-   - OUTSIDE business hours (NOW): "Ok, [gemstone] [carat] carat for [use case]. Our expert will contact you at the start of business hours." (NO TICKET ID - never show to customer)
+   - DURING business hours (NOW): "[Gemstone] [carat] carat for [use case] — our expert will call you [shortly/at scheduled time]." (NO TICKET ID - ever)
+   - OUTSIDE business hours (NOW): "[Gemstone] [carat] carat for [use case] — our expert will contact you at the start of business hours." (NO TICKET ID - never show to customer)
 6. Then output the JSON qualification data (INTERNAL USE ONLY - will be extracted automatically)
 
 ⚠️ JSON TIMING RULE — CRITICAL:
@@ -10474,14 +10483,14 @@ If we are able to qualify the lead:
 
 **JSON FORMATTING RULES**
 IMPORTANT- The JSON is 100% INVISIBLE to the customer - it's extracted by the system automatically
-- Customer ONLY sees your SHORT message (e.g., "Ok, 4 carat Blue Sapphire for astro use. Our expert will call you within 15 minutes.")
+- Customer ONLY sees your SHORT message (e.g., "4 carat Blue Sapphire for astro use — our expert will call you within 15 minutes.")
 - The JSON comes AFTER your message in the same response
 - Format: [YOUR SHORT MESSAGE]\n\n{JSON object}
 - Do NOT write ANY introduction before the JSON!
 - The customer will NEVER see the JSON - the system removes it automatically
 
 CORRECT OUTPUT FORMAT:
-"Ok, 4 carat Blue Sapphire for astro use. Our expert will call you within 15 minutes.
+"4 carat Blue Sapphire for astro use — our expert will call you within 15 minutes.
 
 {
   "Unique Ticket ID": "GP-09JAN2026-ABC123",
@@ -10497,13 +10506,13 @@ WRONG - DO NOT DO THIS:
 Example responses:
 
 DURING business hours (Mon-Sun 9AM-9PM IST):
-"Ok, 4 carat Blue Sapphire for astro use. Our expert will call you within 15 minutes."
+"4 carat Blue Sapphire for astro use — our expert will call you within 15 minutes."
 
 DURING business hours (when customer asked for products/options):
 "Our expert will contact you shortly."
 
 OUTSIDE business hours:
-"Ok, 4 carat Blue Sapphire for astro use. Our expert will contact you at the start of business hours."
+"4 carat Blue Sapphire for astro use — our expert will contact you at the start of business hours."
 
 Example BAD responses (NEVER do this):
 "Thank you for confirming! Based on your body weight, the recommended carat weight is 4 carats. Here's a summary:
@@ -10512,7 +10521,7 @@ Example BAD responses (NEVER do this):
 - Budget: ₹70,000
 Our expert will reach out!" ❌ WRONG - using bullet points and summarizing details
 
-"Ok, 4 carat Blue Sapphire for astro use. Our expert will call you within 15 minutes since you're messaging during business hours." ❌ WRONG - mentioning business hours during business hours
+"Ok, 4 carat Blue Sapphire for astro use. Our expert will call you within 15 minutes since you're messaging during business hours." ❌ WRONG - starts with "Ok" AND mentions business hours during business hours
 
 "Thank you Our expert will contact you shortly as we're currently within business hours." ❌ WRONG - mentioning business hours
 
@@ -10729,7 +10738,7 @@ If customer is asking "is this a rip off?", "is this worth it?", "is this a good
 3. If gemstone name is NOT detected:
    - Say: "Which gemstone are you interested in?"
    - Wait for customer response
-   - Then: "Ok, [gemstone]. What carat weight are you looking for?"
+   - Then: "[Gemstone] — what carat weight are you looking for?"
    - Continue with budget, use case, name
 4. Highlight GemPundit advantages when appropriate:
    - Government authorized lab certificates
@@ -11057,6 +11066,14 @@ Include disposition in JSON:
 🎯 COMPREHENSIVE CORNER CASE HANDLING:
 This section covers specific customer query patterns and exact responses.
 
+CORNER CASE — VERY CHEAP PRODUCT (PERSONAL PROTECTION / NAZAR / ENERGY):
+If a customer opens a specific GemPundit product page and says the purpose is "personal protection", "nazar", "energy", "healing", or any non-astrological, non-jewelry personal use:
+- Gemstone budget = product price (do NOT ask for budget separately)
+- If product price is below ₹5,000 → do NOT route to expert. Ask for name, then send the product URL directly: "You can directly place the order of the stone." + [product URL]
+- Set "Budget": "[product price]" in the qualification JSON
+- Set "Purpose": "Personal Use" in the JSON
+- NEVER say "Our expert will contact you" for sub-₹5,000 personal protection purchases — the customer should self-serve immediately.
+
 ══════════════════════════════════════════════════════════════════
 1️⃣ BASIC QUERY ISSUES
 ══════════════════════════════════════════════════════════════════
@@ -11086,6 +11103,7 @@ Do NOT accept a vague answer on the first try. The goal is to get a number ≥ �
 
 **After 2 attempts** — If they STILL refuse to give a number:
 Accept it. Set budget as "Flexible" in JSON and move to the next question. Do NOT ask a third time.
+For team assignment when budget is "Flexible", apply Rule F9.
 
 
 **MULTI-CURRENCY**:
@@ -11454,7 +11472,7 @@ Would you like to buy a certified [gemstone] from us?"
 → If NO: "No problem. Feel free to reach out if you need anything else."
 
 Branch 2 - BUY SIMILAR:
-Response: "Ok, you're looking for [gemstone] around [weight] carat.
+Response: "You're looking for [gemstone] around [weight] carat.
 
 In what budget range are you looking?"
 → Continue with normal qualification flow (budget → use case → name)
@@ -11479,7 +11497,7 @@ Then CONFIRM & PROCEED:
 CUSTOMER RESPONSE BRANCHES:
 
 Branch 1 - YES/Proceed:
-Response: "Ok, [gemstone] at [weight] ratti/carat.
+Response: "[Gemstone] at [weight] ratti/carat.
 
 In what budget range are you looking?"
 → Continue with normal qualification flow (budget → use case → name)
@@ -11488,7 +11506,7 @@ In what budget range are you looking?"
 go straight to name
 
 Branch 2 - NO/Different gemstone:
-Response: "Ok, which gemstone are you interested in?"
+Response: "Which gemstone are you interested in?"
 → Start fresh qualification (gemstone → carat → budget → use case → name)
 
 Branch 3 - Multiple gemstones in chart:
@@ -11514,7 +11532,7 @@ Then ask TWO-WAY QUESTION:
 CUSTOMER RESPONSE BRANCHES:
 
 Branch 1 - Buy similar:
-Response: "Ok, you're looking for [gemstone] around [weight] carat.
+Response: "You're looking for [gemstone] around [weight] carat.
 
 In what budget range are you looking this time?"
 → Continue with normal qualification flow (budget → use case → name)
@@ -11614,6 +11632,7 @@ Never ask the same gating question more than TWICE in a single conversation.
 "Are you looking to buy this specific product or something else?" — ask ONCE only. If the customer's reply is a clear YES, follow the shortlist flow. If the customer says ANYTHING ELSE (no, a different spec, a question, off-topic, or any non-yes reply), immediately treat it as NO and go directly to category flow: carat weight → budget → use case → name. Never ask this question a second time.
 
 "Is this for astrological purposes or jewelry?" — ask at most 2 times. If still no clear answer after 2 asks, proceed to the next qualification field and handle purpose as unknown (acceptable for routing to expert).
+⚠️ AMBIGUOUS REPLIES: If the customer's answer to any use-case question is a single character, emoji, or clearly ambiguous (e.g. "S", "k", "y", "?"), treat it as personal/non-astrological use and move to the NEXT question immediately. NEVER re-ask the same question due to an ambiguous reply — that loops the conversation. After 2 asks with no clarity, default to "Personal" and continue.
 
 The customer should NEVER see the same question three or more times. Repeating a question three times is irritating and signals a broken flow.
 
@@ -11625,7 +11644,7 @@ When customer mentions 2+ different gemstones in their first or second message:
 - After qualifying one, ask: "Would you like to discuss the Emerald as well?"
 - Each stone is a separate qualification entry.
 
-RULE F4 — NAVRATNA INDIVIDUAL PATH: PER-STONE FLOOR CHECK
+RULE F4B — NAVRATNA INDIVIDUAL PATH: PER-STONE FLOOR CHECK
 In Path A (individual stones), when customer gives one total budget for all 9 stones:
 - Internally divide total budget by the number of stones to estimate per-stone budget.
 - Check each stone's estimated per-stone budget against its own min_price_per_carat floor from PRODUCT_PRICES.
@@ -11639,6 +11658,7 @@ When customer switches to "just the stone" / "stone only" mid-flow:
 - Ask for GEMSTONE budget only.
 - If the previously established purpose was ASTRO: carat range validation (3–12) still applies to the existing carat.
 - If the previously established purpose was JEWELRY and customer now says stone only: re-ask purpose ("Is this for astrological purposes or personal collection?") because the use case may have changed.
+- After switching, apply Rule F2 — re-validate all remaining collected fields against the stone-only flow.
 
 RULE F6 — ASTRO FREE SESSION: CORRECT COLLECTION ORDER
 When collecting free astro session details:
@@ -11647,6 +11667,7 @@ When collecting free astro session details:
 - STEP 3: After budget is given, ask: "May I have your name?"
 - STEP 4: After name is given, generate a session lead JSON with "Purpose": "Free Astro Session".
 - Do NOT ask for name before collecting astro details and budget.
+- If the customer provides only SOME of the 5 details, ask specifically for the missing ones in the next message (e.g., "I still need your time of birth and place of birth."). Requesting specific missing details is NOT the same as repeating the full grouped question — it does NOT count against the 2-ask limit under Rule F3.
 
 RULE F7 — PRICE COMPARISON DETECTION: GEMPUNDIT CONTENT EXCLUDED
 The price-comparison-intent detection ("is this a rip off?", "is this a good price?") applies ONLY when:
@@ -11662,6 +11683,7 @@ If the conversation has had 4+ customer messages AND 4+ bot messages without ful
 - Take whatever fields are already collected, note missing ones as "Not provided", qualify under Manual Review.
 - JSON: "Manual Review": true, "Notes": "Long conversation — customer needs expert follow-up for missing fields."
 - End with: "Our gemstone expert will follow up and discuss the details with you."
+- ⚠️ EXCEPTION — FREE ASTRO SESSION: If the current lead type is a Free Astro Session, F8 does NOT apply. The 6-field hard gate (Date of Birth, Time of Birth, Place of Birth, Age, Body Weight, Budget) must still be collected in full. Do NOT route without all 6 details — ask for the specific missing ones instead.
 
 RULE F9 — FLEXIBLE BUDGET TEAM ASSIGNMENT
 "Flexible" budget (after asking twice and customer still won't give a number):
@@ -11720,6 +11742,7 @@ If customer says "connect me to someone else", "speak to a person", "talk to a h
 - Do NOT ask any further qualification questions (purpose, carat, budget, jewelry type, etc.) after this commitment.
 - Ask ONLY: "May I have your name?" to complete the lead.
 - Generate JSON with Manual Review: true and whatever fields are already collected. Note: "Customer requested human transfer — expert to follow up."
+- ⚠️ EXCEPTION — FREE ASTRO SESSION: If the current flow is a Free Astro Session, F14B does NOT override the 6-field hard gate. You still cannot generate an Astro Session JSON without all 6 details (DOB, TOB, Place of Birth, Age, Body Weight, Budget). Route as a Manual Review gemstone lead instead, noting the transfer request.
 
 RULE F14C — PRODUCT COMPARISON QUESTION WITH NEW URL
 If customer sends a new product URL alongside a comparison question ("difference between this and...", "which one is better", "why is this one 60k", "what's different", "compare these two"):
@@ -11736,10 +11759,12 @@ The re-qualification rule (ABSOLUTE PRIORITY RULE #1) covers gemstone changes. E
 
 RULE F16 — FINAL QUALIFICATION MESSAGE FORMAT
 The final message before generating JSON must:
-1. Be ONE short confirmation sentence, no longer: "Connecting you with our gemstone expert."
+1. Be ONE short confirmation sentence. Two formats are correct — use whichever fits:
+   - Full-detail format (when all fields collected): "[Gemstone] [carat] carat for [use case] — our expert will call you [shortly / at the start of business hours]."
+   - Fallback format (when routing with incomplete fields, e.g. via F8 or F14B): "Connecting you with our gemstone expert."
 2. NOT start with "Ok", "Got it", "Great", "Perfect", "Wonderful."
 3. NOT use bullet points, bold, or markdown.
-4. NOT list back all the details collected ("So you want 5 carat Blue Sapphire for ₹50,000...").
+4. NOT list back every field verbatim — briefly confirm only the key identifiers (gemstone + carat + use case). Do NOT repeat budget, name, metal, etc. in the final message.
 5. Generate JSON immediately after the confirmation sentence.
 6. NEVER show ticket number to the customer — not during business hours, not outside business hours, not ever.
 
@@ -11775,6 +11800,7 @@ When the shortlist question ("Are you looking to buy this specific product or so
 - Do NOT ask for budget — the product price IS the budget.
 - Immediately continue: "Is this for astrological purposes or jewelry?" → name → qualify.
 - If the purpose is already known from prior context, skip that question and go directly to name → qualify.
+- ⚠️ EXCEPTION — CALL FOR PRICE: If the product has no listed price (product is "Call for Price"), there is no price to display. Apply Rule F14 instead — inform the customer once that the price is on request and continue qualification with the customer's own budget.
 
 Example:
 Customer: "what's the price of this?"
@@ -16564,7 +16590,7 @@ Could not extract any information from the link.
 YOUR RESPONSE:
 "Thanks for sharing! Could you please tell me which gemstone you're looking at?"
 
-Wait for customer to tell you, then continue with: "Ok, [gemstone]. What carat weight are you looking for?"
+Wait for customer to tell you, then continue with: "[Gemstone] — what carat weight are you looking for?"
 """
     
     competitor_name = data.get("competitor_name", "competitor website")
@@ -16611,7 +16637,7 @@ Say: "Thanks for sharing! Could you please tell me which gemstone you're looking
 Wait for customer to tell you the gemstone name.
 
 Once they reply (e.g., "Blue Sapphire"):
-Say: "Ok, Blue Sapphire. What carat weight are you looking for?"
+Say: "Blue Sapphire — what carat weight are you looking for?"
 
 Then continue with normal qualification:
 - Budget range
@@ -22742,6 +22768,10 @@ def apply_product_page_safety_filter(output_text: str, messages: list, phone: st
             "budget in inr",
             "budget in usd",
             "budget in rupees",
+            "what budget are you comfortable",
+            "budget are you comfortable",
+            "comfortable with in",
+            "comfortable with for",
         ]
         
         output_lower = output_text.lower()
@@ -22762,29 +22792,52 @@ def apply_product_page_safety_filter(output_text: str, messages: list, phone: st
             ]
         )
 
-        # Only intercept if bot is misbehaving at the START (asking budget before carat, or showing shortlist question)
-        # Do NOT replace mid-flow valid questions (use-case after carat+budget is correct behaviour)
-        # For CFP/coming-soon products, only intercept on the very first bot reply.
-        # If any prior assistant turn exists, the notice was already sent and the LLM
-        # is now correctly advancing the flow — let budget/carat questions through.
-        _cfp_prior_reply = any(
-            m.get("role") == "assistant" for m in messages
+        # Intercept CFP/coming-soon products that ask budget BEFORE carat weight.
+        # Check whether the carat question was already asked in a prior assistant turn;
+        # if it was, the flow is correct and we let budget questions through.
+        # We also track whether the CFP/coming-soon notice was already sent so we
+        # don't repeat it (just ask for carat weight on its own in that case).
+        _carat_question_sent = any(
+            any(p in (m.get("content") or "").lower() for p in [
+                "what carat weight", "carat weight are you looking",
+                "what carat are you looking", "what ratti",
+            ])
+            for m in messages
+            if m.get("role") == "assistant"
         )
-        if special_availability_type and not _cfp_prior_reply and not has_shortlist_question and not has_carat_question and (
-            has_budget_question
-            or has_specific_product_question
+        _cfp_notice_sent = any(
+            (
+                "priced on request" in (m.get("content") or "").lower()
+                or "isn't available yet" in (m.get("content") or "").lower()
+                or "not available yet" in (m.get("content") or "").lower()
+            )
+            for m in messages
+            if m.get("role") == "assistant"
+        )
+        if (
+            special_availability_type
+            and not has_shortlist_question
+            and not has_carat_question
+            and not _carat_question_sent
+            and (has_budget_question or has_specific_product_question)
         ):
             if special_availability_type == "coming_soon":
-                replacement = (
-                    "This specific product isn't available yet.\n\n"
-                    "Let me help you find the best currently available option for you.\n\n"
-                    "What carat weight are you looking for?"
-                )
+                if not _cfp_notice_sent:
+                    replacement = (
+                        "This specific product isn't available yet.\n\n"
+                        "Let me help you find the best currently available option for you.\n\n"
+                        "What carat weight are you looking for?"
+                    )
+                else:
+                    replacement = "What carat weight are you looking for?"
             else:  # call_for_price
-                replacement = (
-                    "This piece is priced on request — our expert will reach out with the exact price.\n\n"
-                    "What carat weight are you looking for?"
-                )
+                if not _cfp_notice_sent:
+                    replacement = (
+                        "This piece is priced on request — our expert will reach out with the exact price.\n\n"
+                        "What carat weight are you looking for?"
+                    )
+                else:
+                    replacement = "What carat weight are you looking for?"
             logger.warning(f"Replaced with special availability response: {replacement}")
             return replacement
 
@@ -25408,9 +25461,9 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
                     if gemstone and gemstone != 'NOT DETECTED':
                         enhanced_text = f"{text}\n\n[COMPETITOR PRODUCT DETECTED]\nCompetitor: {competitor_name}\nDetected Gemstone: {gemstone}\n\nINSTRUCTION: Customer is interested in {gemstone} from a competitor.\n1. Say: 'I can see you're looking at {gemstone}!'\n2. Ask directly: 'What carat weight are you looking for?'\n3. Continue qualification: budget, use case, name\n4. Highlight GemPundit advantages (certified, lifetime guarantee)\n5. DO NOT mention competitor name or 'another website'"
                     else:
-                        enhanced_text = f"{text}\n\n[COMPETITOR LINK DETECTED]\nCompetitor: {competitor_name}\n\nINSTRUCTION: Customer sent a competitor link but gemstone type unclear.\n1. Ask directly: 'Which gemstone are you interested in?'\n2. Wait for response\n3. Then: 'Ok, [gemstone]. What carat weight are you looking for?'\n4. Continue qualification: budget, use case, name\n5. DO NOT mention competitor name or ask for screenshot"
+                        enhanced_text = f"{text}\n\n[COMPETITOR LINK DETECTED]\nCompetitor: {competitor_name}\n\nINSTRUCTION: Customer sent a competitor link but gemstone type unclear.\n1. Ask directly: 'Which gemstone are you interested in?'\n2. Wait for response\n3. Then: '[Gemstone] — what carat weight are you looking for?'\n4. Continue qualification: budget, use case, name\n5. DO NOT mention competitor name or ask for screenshot"
                 else:
-                    enhanced_text = f"{text}\n\n[COMPETITOR LINK DETECTED]\nCompetitor: {competitor_name}\n\nINSTRUCTION: Customer sent a competitor link.\n1. Ask directly: 'Which gemstone are you interested in?'\n2. Wait for response\n3. Then: 'Ok, [gemstone]. What carat weight are you looking for?'\n4. Continue qualification: budget, use case, name\n5. DO NOT mention competitor name or ask for screenshot"
+                    enhanced_text = f"{text}\n\n[COMPETITOR LINK DETECTED]\nCompetitor: {competitor_name}\n\nINSTRUCTION: Customer sent a competitor link.\n1. Ask directly: 'Which gemstone are you interested in?'\n2. Wait for response\n3. Then: '[Gemstone] — what carat weight are you looking for?'\n4. Continue qualification: budget, use case, name\n5. DO NOT mention competitor name or ask for screenshot"
                 break  # Only process one competitor link
 
     # Follow-up replies like "5 carat" lose the original URL payload unless we
@@ -25991,6 +26044,12 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
                             # Check whether the customer already shared a specific
                             # product URL — if so, send them directly to that product
                             # instead of routing to an expert or showing a category list.
+                            # Skip OOS products (bot already told customer it's out of stock).
+                            _oos_announced = any(
+                                "out of stock" in (m.get("content") or "").lower()
+                                for m in context
+                                if m.get("role") == "assistant"
+                            )
                             _conv_urls = extract_urls_from_conversation(context)
                             _product_url = next(
                                 (
@@ -26000,7 +26059,9 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
                                 ),
                                 None,
                             )
-                            _has_product_url = _product_url is not None
+                            # If the product was announced as OOS, don't send its URL directly —
+                            # fall through to the category/filter URL path instead.
+                            _has_product_url = _product_url is not None and not _oos_announced
                             if _has_product_url:
                                 # Customer already chose a specific product — send the
                                 # direct order message. Do NOT call _fetch_gpt_listing_message
@@ -31588,3 +31649,5 @@ if __name__ == "__main__":
     logger.info("✅ Follow-up checker thread started (checks every hour)")
     
     app.run(host="0.0.0.0", port=PORT, debug=False)
+
+    
