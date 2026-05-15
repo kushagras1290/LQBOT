@@ -399,6 +399,12 @@ BUSINESS_START_HOUR = 9   # 9 AM IST
 BUSINESS_END_HOUR = 21   # 9 PM IST
 BUSINESS_DAYS = [0, 1, 2, 3, 4, 5, 6]  # Monday to Sunday (0=Monday, 6=Sunday)
 
+# --- Lead Routing Budget Threshold ---
+# Leads below this INR amount are routed to self-serve (product URL sent directly).
+# Leads at or above this amount are routed to a sales expert.
+# Change this single value to adjust the threshold globally.
+LOW_BUDGET_THRESHOLD: int = 10_000
+
 # ============================================================================
 # TEXT PRE-PROCESSING UTILITIES
 # Functions that clean and extract structured data from raw WhatsApp messages
@@ -7833,6 +7839,12 @@ Use PRODUCT_PRICES quality_tiers for that specific gemstone. Keep each tier to o
 - If carat weight is already given, append inline per-tier totals (e.g. "→ 5 carats: ₹15,000–₹40,000") to each tier line. Do NOT add a separate summary line.
 - EXCEPTION: For jewelry leads, ask gemstone budget using tiers first, then jewellery budget separately.
 
+PRICE TIER BREAKDOWN — SHOW ONCE PER CONVERSATION:
+Once you have shown a quality/price tier breakdown for a gemstone (e.g., Basic / Good / Premium tiers with per-carat ranges), do NOT show it again in the same conversation. If a subsequent trigger would normally cause you to show tiers again:
+- If budget is NOT yet collected: skip the breakdown, go straight to "Which range works for you?"
+- If budget IS already collected: skip the breakdown entirely and move to the next uncollected field.
+This applies regardless of how many messages have passed since the breakdown was first shown.
+
 BUDGET LOOP PREVENTION — CRITICAL:
 If you have asked for budget more than once and the customer responds with phrases like:
 "give price", "what is price", "show me", "what you have", "guide me", "I don't understand quality", "show me options", "what do you have",
@@ -7867,11 +7879,19 @@ NOTE: If customer explicitly says "flexible", "no limit", "unlimited", "open bud
 
 CUSTOMER WANTS TO SEE OPTIONS — TRIGGER PHRASES:
 When customer says any of these AFTER their gemstone is known:
-"show me", "what you have", "show me options", "what do you have", "guide me on quality", "I don't understand quality", "tell me quality", "what quality", "show options"
-→ ACTION: Respond with a brief quality/price breakdown for their stone. Do NOT ask for budget again immediately.
+"show me", "what you have", "show me options", "what do you have", "guide me on quality", "I don't understand quality", "tell me quality", "what quality", "show options", "show some samples", "show samples", "show me samples", "show me products", "see samples"
 → DO NOT redirect to astro consultation — they already know which gemstone they want.
 
-Example (Aquamarine, customer asks "show me", carat already known = 3 carats):
+CASE A — Budget NOT yet known:
+→ Show a brief quality/price tier breakdown for their stone. Do NOT ask for budget again immediately.
+→ SHOW THE TIER BREAKDOWN ONCE ONLY. If a tier breakdown for this gemstone has already been shown earlier in this conversation, do NOT show it again — skip directly to asking: "Which range works for you?"
+
+CASE B — Budget IS already known (customer already stated a number or range):
+→ Do NOT show the price breakdown again — it has already been shown and the budget is collected.
+→ If the customer came from a GemPundit URL (jewellery page or category page visible in their earlier messages), share that URL so they can browse: e.g., "Here's the collection for you: [paste their URL]"
+→ Proceed directly to the next uncollected field (carat, name, etc.) or qualify — do NOT restart the question flow.
+
+Example (Aquamarine, customer asks "show me", carat already known = 3 carats, budget NOT yet known):
 "Aquamarine starts from ₹700/ct and goes up to ₹7,000+/ct.
 
 Basic: ₹700–₹1,500/ct — light colour, standard clarity → 3 carats: ₹2,100–₹4,500
@@ -8193,6 +8213,13 @@ SAME GEMSTONE MULTIPLE PIECES (e.g. 5× Amethyst, 3× Blue Sapphire — same sto
 - Per-unit budget < ₹10,000 AND total order value < ₹10,000 → educate once, then disqualify.
 - Example: 5× Amethyst at ₹2,000 each → per-unit below, total = ₹10,000 → QUALIFY under manual review.
 - Example: 3× Amethyst at ₹1,000 each → per-unit below, total = ₹3,000 → educate first, disqualify.
+
+ABSOLUTE RULE: BUDGET IS MANDATORY BEFORE QUALIFICATION — NO EXCEPTIONS.
+You CANNOT output a qualification JSON or ask "May I have your name?" unless budget has been explicitly stated by the customer AND recorded.
+The ONLY exceptions are:
+1. Sample products where the product page price was scraped and injected as CUSTOMER BUDGET.
+2. Specific product shortlisted (customer said YES to "Are you looking to buy this specific product?") AND carat is within valid range AND no carat change occurred — product price IS the budget.
+In ALL other cases: if budget is missing, ask for it now. Do NOT ask for name, do NOT qualify. Budget first.
 
 ABSOLUTE RULE: MAXIMUM ONE QUESTION PER MESSAGE**THIS IS NOT NEGOTIABLE. THIS IS NOT A SUGGESTION. THIS IS MANDATORY.**
 
@@ -8911,12 +8938,18 @@ They provide similar astrological benefits but cost 1,000-5,000 per carat."
 #
 
 GEMSTONE QUESTIONS
-If asked: how to wear / which finger / metal / day / energize / benefits / who should wear / side effects / meaning,
+If asked: how to wear / which finger / metal / day / energize / benefits / who should wear / side effects / meaning / how much to wear / how many carats to wear,
 Answer directly in 1-2 very short lines (max 25 words total).
 NO URLs. NO external links. NO blog references.
 Example:
 "Amethyst calms the mind, linked with Saturn. Wear on middle finger in silver on Saturday evenings. Want ring or pendant?"
 Keep it concise and move to qualification.
+CRITICAL — RESUME THE CURRENT QUESTION: After answering any FAQ, immediately re-ask the SAME qualification question you were waiting for before the FAQ interruption. Do NOT skip it, do NOT advance to the next step. The FAQ is a brief pause — pick up exactly where you left off.
+Example: Bot asked "What carat weight?" → Customer asked "How much should I wear?" → Bot answers FAQ (1-2 lines) → Bot re-asks "What carat weight would you prefer?" — NOT "What budget?" or anything else.
+
+CARAT GUIDANCE LOOP — when customer replies "I don't know" / "How do I decide?" / "You tell me" to "What carat weight?":
+1. Give 1-2 lines of guidance (e.g., typical carat ranges for their purpose/wear frequency).
+2. Immediately follow with: "What carat weight would you prefer?" — do NOT move to budget, purpose, or any other question until carat weight is confirmed by the customer.
 
 🔮 AMETHYST SPECIFIC FAQ KNOWLEDGE
 Origins: Brazilian, African (Zambia) ONLY. Sri Lankan NOT available.
@@ -11915,6 +11948,29 @@ def _build_product_prices_prompt_section() -> str:
 if INJECT_PRODUCT_PRICES_INTO_PROMPT:
     SYSTEM_PROMPT = SYSTEM_PROMPT + _build_product_prices_prompt_section()
 
+# Sync the routing budget threshold in the static prompt text with LOW_BUDGET_THRESHOLD.
+# Only the routing-decision lines are replaced; price-range descriptions are left intact.
+_lbt_fmt = f"₹{LOW_BUDGET_THRESHOLD:,}"   # e.g. "₹10,000"
+SYSTEM_PROMPT = SYSTEM_PROMPT.replace(
+    "Below ₹10,000 → LQ-REVIEW",
+    f"Below {_lbt_fmt} → LQ-REVIEW",
+).replace(
+    "- ₹10,000 - ₹15,000 → SP-H (entry level)",
+    f"- {_lbt_fmt} - ₹15,000 → SP-H (entry level)",
+).replace(
+    "If product price is below ₹10,000 → do NOT route to expert.",
+    f"If product price is below {_lbt_fmt} → do NOT route to expert.",
+).replace(
+    "If product price is below ₹10,000 → DO NOT route to expert.",
+    f"If product price is below {_lbt_fmt} → DO NOT route to expert.",
+).replace(
+    "for sub-₹10,000 personal protection",
+    f"for sub-{_lbt_fmt} personal protection",
+).replace(
+    "NEVER say \"Our expert will contact you\" for sub-₹10,000",
+    f"NEVER say \"Our expert will contact you\" for sub-{_lbt_fmt}",
+)
+
 logger.info(
     f"📉 Prompt pricing sections compressed ({pre_compression_prompt_len} -> {post_compression_prompt_len} chars), "
     f"price literals stripped to {len(SYSTEM_PROMPT)} chars"
@@ -14204,7 +14260,7 @@ def classify_sales_team(budget_inr: float) -> dict:
             "reason": "Budget not defined or invalid"
         }
     
-    if budget_inr < 10000:
+    if budget_inr < LOW_BUDGET_THRESHOLD:
         return {
             "team": "LQ-REVIEW",
             "team_name": "Lead Qualification Team - Manual Review",
@@ -21762,9 +21818,13 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
             parts.append("MANDATORY RESPONSE INSTRUCTIONS:")
             parts.append(f"In ONE single reply, say exactly this (adapt naturally): 'This is a sample product, so it's not available for purchase. I can recommend other {gemstone_name} options within a similar budget. Could you tell me what carat weight you're looking for?'")
             parts.append("DO NOT use the word 'display' anywhere in your reply.")
-            parts.append("DO NOT ask for budget — use the scraped price above as budget.")
             parts.append("DO NOT split into multiple messages. ONE reply only.")
-            parts.append("After carat weight, follow standard flow: use case ('Is this for astrological purposes or jewelry?') → name → qualify.")
+            if scraped_price and scraped_price != "Call for Price":
+                parts.append("DO NOT ask for budget — use the scraped price above as budget.")
+                parts.append("After carat weight, follow standard flow: use case ('Is this for astrological purposes or jewelry?') → name → qualify.")
+            else:
+                parts.append("No price was scraped — you MUST ask for budget. After carat weight: budget → use case ('Is this for astrological purposes or jewelry?') → name → qualify.")
+                parts.append("DO NOT skip the budget question. Budget is unknown and must be collected before qualifying.")
             parts.append("")
             parts.append("IN THE QUALIFICATION JSON, include:")
             parts.append('   "Sample Product": true')
@@ -21975,6 +22035,7 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                     parts.append("     * ⚠️ After recommending new carat: ALWAYS ask budget fresh — 'What\\'s your comfortable budget?' The original product price NO LONGER applies since the carat has changed.")
                     parts.append("     * Budget collected → ask name → qualify.")
                     parts.append("     * Carat WITHIN 3–12 ct → price IS budget → ask name → qualify.")
+                    parts.append(f"       ⚠️ SUB-{_lbt_fmt} PRODUCT (astrological): If the product price is below {_lbt_fmt}, after collecting name your final message MUST include the product URL so the customer can place the order directly. Format: '[Gemstone] [carat] carat for astrological use — our expert will call you shortly.\\nYou can directly place the order of the stone.\\n[PRODUCT_URL]'  Set 'Budget Source': 'Product page price' in JSON. Do NOT add any extra line after the URL.")
                     parts.append("     ⚠️ ONCE CARAT HAS BEEN CORRECTED AND RECOMMENDED — DO NOT RE-TRIGGER THIS FLOW:")
                     parts.append("       If body weight already given AND corrected carat already recommended → carat is valid. Do NOT run range check again.")
                     parts.append("       - Customer asks pricing/cost → answer the price for the recommended carat, then ask: 'What\\'s your comfortable budget?'")
@@ -25600,12 +25661,22 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
             lines.append(f"Product Carat: {data['carat']} {data.get('unit', 'ct')}")
         if data.get("price_extracted") and data.get("price"):
             sym = data.get("currency_symbol", "₹")
-            lines.append(f"Reference Price: {sym}{data['price']:,.2f}")
+            price_val = data["price"]
+            is_ppc = data.get("is_per_carat_price", False)
+            price_note = "per carat" if is_ppc else "total"
+            lines.append(f"Reference Price: {sym}{price_val:,.2f} ({price_note})")
+            if not is_ppc:
+                lines.append(f"BUDGET KNOWN: Customer shortlisted this product — treat {sym}{price_val:,.2f} as their budget. Do NOT ask for budget again.")
         lines.append("")
         lines.append("The shortlist question was already asked earlier in this conversation.")
         lines.append("Do NOT ask 'Are you looking to buy this specific product or something else?' again.")
-        lines.append("Continue the qualification flow with the next MISSING field: use case (if unknown) → name → qualify.")
-        lines.append("If carat and budget are already provided by the customer, skip those and go directly to use case → name.")
+        lines.append("Continue the qualification flow with the next MISSING field: budget (if unknown) → use case (if unknown) → name → qualify.")
+        lines.append("If carat AND budget are already provided by the customer, skip those and go directly to use case → name.")
+        lines.append("BUDGET NOTE: If a Reference Price is shown above AND the customer shortlisted this exact product (said YES), treat that price as their budget — do NOT ask for budget again.")
+        lines.append("If NO budget has been stated by the customer yet, ask for budget FIRST before use case or name.")
+        # Sample product specific: if no price available, budget is definitely unknown
+        if data.get("is_sample_product") and not (data.get("price_extracted") and data.get("price")):
+            lines.append("⚠️ SAMPLE PRODUCT — NO PRICE SCRAPED: Budget is unknown. You MUST ask 'What is your budget?' before asking use case or name.")
         return "\n".join(lines)
 
     # If we scraped multiple GemPundit products, format them all
@@ -26056,8 +26127,32 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
                     # Exception: customers explicitly asking for astro consultation
                     # (don't know which stone, want guidance) should be pushed
                     # toward the paid astro session instead of product links.
+                    # Fallback: if budget_inr is None but "Budget Source" points to
+                    # a product page price, try to re-extract from the product page
+                    # context that was injected into enhanced_user_text, or treat it
+                    # as a potential sub-₹10k case so the URL still gets sent.
                     # -------------------------------------------------------
-                    if budget_inr is not None and budget_inr < 10000 and "Disqualified" not in qualification_decision and "Qualified" in qualification_decision:
+                    _budget_source_lower = str(lead_data.get("Budget Source", "")).lower()
+                    if budget_inr is None and "product page" in _budget_source_lower:
+                        # GPT set Budget Source = "Product page price" but extraction
+                        # failed (e.g. non-standard format). Try once more from the
+                        # raw budget string with a looser pattern.
+                        _raw_bgt = str(
+                            lead_data.get("Budget (INR)", "") or
+                            lead_data.get("Budget", "") or
+                            lead_data.get("Gemstone Budget", "")
+                        )
+                        _bgt_m = re.search(r'\d[\d,.]*', _raw_bgt)
+                        if _bgt_m:
+                            try:
+                                budget_inr = float(_bgt_m.group().replace(',', ''))
+                                logger.info(
+                                    f"💰 Fallback budget extraction from product page "
+                                    f"price string '{_raw_bgt}': ₹{budget_inr:,.0f}"
+                                )
+                            except ValueError:
+                                pass
+                    if budget_inr is not None and budget_inr < LOW_BUDGET_THRESHOLD and "Disqualified" not in qualification_decision and "Qualified" in qualification_decision:
                         # Detect consultation-seeking intent from customer messages.
                         # Only triggers when customer explicitly asked for guidance /
                         # session — NOT when they simply said "for astrological use"
@@ -26195,7 +26290,7 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
             _is_jewelry_purpose = any(p in _purpose_lower for p in ("jewelry", "both"))
             if (
                 budget_inr is not None
-                and budget_inr < 10000
+                and budget_inr < LOW_BUDGET_THRESHOLD
                 and "Disqualified" in qualification_decision
                 and _is_jewelry_purpose
             ):
@@ -26215,6 +26310,64 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
                             f"🛒 Jewelry low-budget URL appended for {phone} "
                             f"(gemstone ₹{budget_inr:,.0f} < ₹3,000)"
                         )
+
+            # -------------------------------------------------------
+            # NON-JEWELRY LOW-BUDGET SELF-SERVE URL (astrological / standalone,
+            # budget < ₹10,000, disqualified after nudge)
+            # Mirror of the jewelry block above but for non-jewelry purpose leads.
+            # -------------------------------------------------------
+            _disq_reason_lower = lead_data.get("Disqualification Reason", "").lower()
+            # Match all common GPT phrasings for budget-related disqualification
+            _is_budget_disq = (
+                any(
+                    kw in _disq_reason_lower
+                    for kw in (
+                        "budget below", "below minimum", "below minimum qualifying",
+                        "low budget", "budget too low", "too low", "budget insufficient",
+                        "budget unrealistic", "budget mismatch", "minimum qualifying",
+                        "budget not viable", "budget not feasible",
+                    )
+                )
+                # Also catch any disqualification where budget_inr is clearly below threshold
+                # and the reason doesn't explicitly say why — use budget as the signal
+                or (budget_inr is not None and budget_inr < LOW_BUDGET_THRESHOLD and not _disq_reason_lower)
+            )
+            if (
+                budget_inr is not None
+                and budget_inr < LOW_BUDGET_THRESHOLD
+                and "Disqualified" in qualification_decision
+                and not _is_jewelry_purpose
+                and _is_budget_disq
+            ):
+                # Prefer a direct product URL if customer shared one
+                _conv_urls_nd = extract_urls_from_conversation(context)
+                _nd_product_url = next(
+                    (u for u in _conv_urls_nd if classify_gempundit_url(u) and classify_gempundit_url(u)[0] == "product"),
+                    None,
+                )
+                if _nd_product_url:
+                    _nd_purpose = lead_data.get("Purpose", "").lower()
+                    _nd_order = (
+                        "You can directly place the order of the stone."
+                    )
+                    _nd_reply = f"{_nd_order}\n{_nd_product_url}"
+                    cleaned_reply = _nd_reply
+                    bot_reply = _nd_reply
+                    logger.info(f"🛒 Non-jewelry low-budget product URL for {phone} (₹{budget_inr:,.0f}): {_nd_product_url}")
+                else:
+                    _nd_filter_url = _get_low_budget_filter_url(lead_data, context, budget_inr)
+                    if _nd_filter_url:
+                        _nd_gemstone = (
+                            lead_data.get("Gemstone", "")
+                            or lead_data.get("Gemstone and Carat Weight Range Combinations", "")
+                        )
+                        if _nd_gemstone and "," in _nd_gemstone:
+                            _nd_gemstone = _nd_gemstone.split(",")[0].strip()
+                        _nd_lb_reply = _fetch_gpt_listing_message(_nd_filter_url, _nd_gemstone)
+                        if _nd_lb_reply:
+                            cleaned_reply = _nd_lb_reply
+                            bot_reply = _nd_lb_reply
+                            logger.info(f"🛒 Non-jewelry low-budget category URL for {phone} (₹{budget_inr:,.0f})")
 
             # Add disposition category if present
             if "Disqualification Reason" in lead_data:
