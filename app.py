@@ -6243,12 +6243,12 @@ _GOLD_RATE_CACHE_TTL = int(os.getenv("GOLD_RATE_CACHE_TTL_SECONDS", str(6 * 3600
 _GOLD_RATE_RETRY_TTL = int(os.getenv("GOLD_RATE_RETRY_TTL_SECONDS", str(5 * 60)))  # retry every 5 min until live fetch succeeds
 
 _GOLD_RATE_FALLBACK: dict[str, int] = {
-    "14K": 93672,
-    "18K": 119219,
-    "22K": 143991,
-    "24K": 154830,
+    "14K": 97277,
+    "18K": 123808,
+    "22K": 149534,
+    "24K": 160790,
 }
-_PLATINUM_RATE_FALLBACK: int = 76520
+_PLATINUM_RATE_FALLBACK: int = 86270
 
 _metal_rate_cache: dict = {}
 _metal_rate_lock = threading.Lock()
@@ -7747,7 +7747,7 @@ The rule above covers already-QUALIFIED leads (JSON emitted). Apply the same log
 Customer: "I want Yellow Sapphire" (was qualified for Citrine at 4000/carat, 4 carat. Yellow Sapphire min = 3000/carat. 4000 >= 3000, so budget works)
 You: "Got it. Yellow Sapphire instead.
 
-Our expert will call you shortly.
+Connecting you to our expert.
 
 {
   "Qualification Decision": "Qualified",
@@ -10025,14 +10025,14 @@ Which gemstone are you interested in setting?"
 
 **GEMSTONE JEWELRY RATES (as of May 1, 2026):**
 
-**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY (as of May 4, 2026):**
-- 14K Gold: ₹92,698
-- 18K Gold: ₹1,17,979
-- 22K Gold: ₹1,42,494
-- 24K Gold: ₹1,53,220
+**GOLD RATES (per 10 grams) - FOR GEMSTONE JEWELRY (as of May 18, 2026):**
+- 14K Gold: ₹97,277
+- 18K Gold: ₹1,23,808
+- 22K Gold: ₹1,49,534
+- 24K Gold: ₹1,60,790
 
 **PLATINUM RATE (per 10 grams):**
-- Platinum: ₹71,050
+- Platinum: ₹86,270
 
 **SILVER & PANCHDHATU PRICE RANGES:**
 - Rings: ₹1,800 - ₹3,500
@@ -10484,7 +10484,7 @@ Customer (qualified for Citrine, 4 carat, 4000/carat): "Actually I need yellow s
 (Yellow Sapphire min = 3000/carat. 4000 >= 3000, budget works)
 Bot: "Got it. Yellow Sapphire instead.
 
-Our expert will call you shortly.
+Connecting you to our expert.
 
 {
   "Qualification Decision": "Qualified",
@@ -10564,10 +10564,10 @@ If we are able to qualify the lead:
 4. ONLY briefly confirm "[gemstone] [carat] carat for [use case]" at the FINAL qualification message — NEVER after each individual question.
    - WRONG: User gives carat → Bot: "5 carat Yellow Topaz for astrological purposes. What's your budget?" ← still repeating too early
    - CORRECT: Just ask the next question directly without restating what you know.
-   - RIGHT: After collecting ALL info → Bot: "5 carat Yellow Topaz for astrological purposes — our expert will call you shortly."
+   - RIGHT: After collecting ALL info → Bot: "Connecting you to our expert."
 5. Check if CURRENT TIME is within business hours (Mon-Sun 9AM-9PM IST):
-   - DURING business hours (NOW): "[Gemstone] [carat] carat for [use case] — our expert will call you [shortly/at scheduled time]." (NO TICKET ID - ever)
-   - OUTSIDE business hours (NOW): "[Gemstone] [carat] carat for [use case] — our expert will contact you at the start of business hours." (NO TICKET ID - never show to customer)
+   - DURING business hours (NOW): "Connecting you to our expert." (NO TICKET ID - ever)
+   - OUTSIDE business hours (NOW): "Our expert will reach out at the start of business hours." (NO TICKET ID - never show to customer)
 6. Then output the JSON qualification data (INTERNAL USE ONLY - will be extracted automatically)
 
 ⚠️ JSON TIMING RULE — CRITICAL:
@@ -10580,14 +10580,14 @@ If we are able to qualify the lead:
 
 **JSON FORMATTING RULES**
 IMPORTANT- The JSON is 100% INVISIBLE to the customer - it's extracted by the system automatically
-- Customer ONLY sees your SHORT message (e.g., "4 carat Blue Sapphire for astro use — our expert will call you within 15 minutes.")
+- Customer ONLY sees your SHORT message (e.g., "Connecting you to our expert.")
 - The JSON comes AFTER your message in the same response
 - Format: [YOUR SHORT MESSAGE]\n\n{JSON object}
 - Do NOT write ANY introduction before the JSON!
 - The customer will NEVER see the JSON - the system removes it automatically
 
 CORRECT OUTPUT FORMAT:
-"4 carat Blue Sapphire for astro use — our expert will call you within 15 minutes.
+"Connecting you to our expert.
 
 {
   "Unique Ticket ID": "GP-09JAN2026-ABC123",
@@ -10603,13 +10603,13 @@ WRONG - DO NOT DO THIS:
 Example responses:
 
 DURING business hours (Mon-Sun 9AM-9PM IST):
-"4 carat Blue Sapphire for astro use — our expert will call you within 15 minutes."
+"Connecting you to our expert."
 
 DURING business hours (when customer asked for products/options):
-"Our expert will contact you shortly."
+"Connecting you to our expert."
 
 OUTSIDE business hours:
-"4 carat Blue Sapphire for astro use — our expert will contact you at the start of business hours."
+"Our expert will reach out at the start of business hours."
 
 Example BAD responses (NEVER do this):
 "Thank you for confirming! Based on your body weight, the recommended carat weight is 4 carats. Here's a summary:
@@ -10620,7 +10620,7 @@ Our expert will reach out!" ❌ WRONG - using bullet points and summarizing deta
 
 "Ok, 4 carat Blue Sapphire for astro use. Our expert will call you within 15 minutes since you're messaging during business hours." ❌ WRONG - starts with "Ok" AND mentions business hours during business hours
 
-"Thank you Our expert will contact you shortly as we're currently within business hours." ❌ WRONG - mentioning business hours
+"Hessonite 4.8 carat for astrological use — our expert will call you shortly." ❌ WRONG - verbose, lists all details
 
 JSON format should include:
 Unique Ticket ID
@@ -11856,9 +11856,10 @@ The re-qualification rule (ABSOLUTE PRIORITY RULE #1) covers gemstone changes. E
 
 RULE F16 — FINAL QUALIFICATION MESSAGE FORMAT
 The final message before generating JSON must:
-1. Be ONE short confirmation sentence. Two formats are correct — use whichever fits:
-   - Full-detail format (when all fields collected): "[Gemstone] [carat] carat for [use case] — our expert will call you [shortly / at the start of business hours]."
-   - Fallback format (when routing with incomplete fields, e.g. via F8 or F14B): "Connecting you with our gemstone expert."
+1. Be ONE short sentence. Two formats are correct — use whichever fits:
+   - During business hours (all fields collected): "Connecting you to our expert."
+   - Outside business hours: "Our expert will reach out at the start of business hours."
+   - Fallback format (when routing with incomplete fields, e.g. via F8 or F14B): "Connecting you to our expert."
 2. NOT start with "Ok", "Got it", "Great", "Perfect", "Wonderful."
 3. NOT use bullet points, bold, or markdown.
 4. NOT list back every field verbatim — briefly confirm only the key identifiers (gemstone + carat + use case). Do NOT repeat budget, name, metal, etc. in the final message.
@@ -23271,7 +23272,7 @@ WHEN TO MENTION BUSINESS HOURS (DURING CONVERSATION - NOT AT FINAL QUALIFICATION
 
 IMMEDIATE CALL REQUESTSWhen customer says "call me now", "call now", "I want to talk now", or similar:
 1. CHECK: Are we within business hours? (9 AM - 9 PM IST)
-2. IF YES → Say: "Our expert will call you within 15 minutes."
+2. IF YES → Say: "Connecting you to our expert."
 3. IF NO → Say: "Our team will be available [next opening time]. Would you like to schedule a call?"
 
 IMPORTANT: Customer's LOCAL time does NOT matter! Only IST business hours matter!
