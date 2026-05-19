@@ -636,6 +636,13 @@ def extract_session_facts(vision_context: list) -> str:
         r"(?:₹|Rs\.?\s*)(\d[\d,]*(?:\s*(?:k|K|lakh|L))?)",
         re.IGNORECASE,
     )
+    # Matches "rs 125 / carat", "₹500 per ct", etc. — price-per-carat INQUIRIES.
+    # These are stripped from the text BEFORE budget extraction so "rs 125/carat"
+    # in a customer's opening message is never mistaken for their budget.
+    _PRICE_PER_CARAT_RE = re.compile(
+        r"(?:₹|Rs\.?\s*)\d[\d,]*(?:\s*(?:k|K|lakh|L))?\s*(?:/|per)\s*(?:carat|carats|ct|cts|ratt?is?)",
+        re.IGNORECASE,
+    )
     _WEIGHT_RE = re.compile(r"(\d+(?:\.\d+)?)\s*kg", re.IGNORECASE)
     _CARAT_RE = re.compile(
         r"(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?)\s*)?(?:carats|carat|carrat|carrats|carets|caret|crt|cts|c\.t\.|ct|rattis|ratti|rati)",
@@ -868,7 +875,11 @@ def extract_session_facts(vision_context: list) -> str:
         # JSON-set budget is still preferred because Pass 1 ran first and Pass 2
         # only runs when found_budget is empty after Pass 1 — unless JSON had no
         # budget, in which case the most recent user mention should win.
-        budget_matches = _BUDGET_RE.findall(text)
+        # Strip price-per-carat inquiry patterns (e.g. "rs 125 / carat") first so
+        # that a customer asking "is Citrine available at rs 125/carat?" doesn't
+        # get their price inquiry recorded as their budget.
+        text_for_budget = _PRICE_PER_CARAT_RE.sub("", text)
+        budget_matches = _BUDGET_RE.findall(text_for_budget)
         if budget_matches:
             found_budget = f"₹{budget_matches[-1]}"
 
@@ -942,6 +953,13 @@ def extract_session_facts(vision_context: list) -> str:
                     f"  → Recommended Carat (body-weight calc): {rec_carat} ct "
                     f"— use this as the astrological carat recommendation."
                 )
+                if not found_budget:
+                    lines.append(
+                        "  ⚠️ NEXT STEP — BUDGET NOT YET COLLECTED: "
+                        f"Tell the customer the recommended carat ({rec_carat} ct) and ask "
+                        "'What budget are you considering?' "
+                        "Do NOT ask for name. Do NOT qualify. Budget MUST come before name."
+                    )
 
     if not lines:
         return ""
@@ -8219,7 +8237,24 @@ You CANNOT output a qualification JSON or ask "May I have your name?" unless bud
 The ONLY exceptions are:
 1. Sample products where the product page price was scraped and injected as CUSTOMER BUDGET.
 2. Specific product shortlisted (customer said YES to "Are you looking to buy this specific product?") AND carat is within valid range AND no carat change occurred — product price IS the budget.
+3. Body weight was given → carat was recommended — budget is still NOT collected and MUST be asked next before name. Do NOT treat the price inquiry that triggered the conversation as the budget.
 In ALL other cases: if budget is missing, ask for it now. Do NOT ask for name, do NOT qualify. Budget first.
+
+CRITICAL — PRICE INQUIRY ≠ BUDGET: When a customer's opening message contains a price per carat (e.g., "I want citrine rs 125/carat" or "is Ruby available at ₹500/ct?"), that number is the price they ASKED about — it is NOT their budget. Do NOT record it as their budget. The budget must be explicitly stated by the customer in response to your budget question.
+
+BUDGET ACCEPTANCE SHORTCUT — "ITS MIN" / "OK" / "THAT'S FINE":
+If the bot just stated a minimum price (e.g., "minimum total would be ₹3,250") and the customer replies with any of these:
+"its min", "it's minimum", "ok", "okay", "thik hai", "theek hai", "fine", "alright", "that's ok", "that's fine", "chalo", "done"
+→ Treat this as IMPLICIT ACCEPTANCE of the stated minimum as their budget.
+→ Record the stated minimum as their budget in the JSON. Ask for name next.
+→ Do NOT ask "What budget are you comfortable with?" again. That loops the conversation.
+⚠️ This only applies when a specific price was clearly stated in the bot's immediately preceding message.
+
+ANTI-HALLUCINATION — PRODUCT REFERENCES:
+NEVER reference a product URL, product page, or specific product carat weight unless the customer explicitly shared a URL in this conversation.
+If no product URL was sent by the customer, NO product context exists. Do NOT invent or assume a product was shared.
+❌ WRONG: "Do you want to buy the 1.77 carat product you shared?" — if no URL was sent
+✅ CORRECT: Only reference products the customer actually linked to in this conversation.
 
 ABSOLUTE RULE: MAXIMUM ONE QUESTION PER MESSAGE**THIS IS NOT NEGOTIABLE. THIS IS NOT A SUGGESTION. THIS IS MANDATORY.**
 
