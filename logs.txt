@@ -1,0 +1,1021 @@
+10.30.64.129 - - [19/May/2026:11:36:12 +0000] "GET / HTTP/1.1" 200 99242 "https://wap-bot-tkmg.onrender.com/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+2026-05-19 11:36:39,119 | ERROR | Supabase parse_leads error: The read operation timed out
+2026-05-19 11:36:39,120 | ERROR | Supabase parse_leads error: The read operation timed out
+2026-05-19 11:36:53,803 | INFO | HTTP Request: GET https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/leads?select=%2A&lead_type=eq.disqualified&order=timestamp.desc "HTTP/1.1 200 OK"
+10.30.64.129 - - [19/May/2026:11:36:53 +0000] "GET /api/stats HTTP/1.1" 200 91 "https://wap-bot-tkmg.onrender.com/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+2026-05-19 11:36:53,813 | INFO | HTTP Request: GET https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/leads?select=%2A&lead_type=eq.disqualified&order=timestamp.desc "HTTP/1.1 200 OK"
+10.30.152.3 - - [19/May/2026:11:36:53 +0000] "GET /api/leads?order=desc&sort_by=created_iso&include_disqualified=false&page=1&per_page=15 HTTP/1.1" 200 62 "https://wap-bot-tkmg.onrender.com/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+2026-05-19 11:37:00,147 | INFO | HTTP Request: GET https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/conversation_history?select=%2A "HTTP/1.1 500 Internal Server Error"
+2026-05-19 11:37:00,147 | ERROR | ❌ Live chats API error: {'message': 'canceling statement due to statement timeout', 'code': '57014', 'hint': None, 'details': None}
+10.30.152.3 - - [19/May/2026:11:37:00 +0000] "GET /api/live-chats?per_page=1 HTTP/1.1" 500 131 "https://wap-bot-tkmg.onrender.com/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+10.26.116.129 - - [19/May/2026:11:43:19 +0000] "GET / HTTP/1.1" 200 99242 "https://wap-bot-tkmg.onrender.com/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+2026-05-19 11:43:43,347 | ERROR | Supabase parse_leads error: The read operation timed out
+2026-05-19 11:43:43,357 | ERROR | Supabase parse_leads error: The read operation timed out
+2026-05-19 11:43:53,405 | INFO | HTTP Request: GET https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/leads?select=%2A&lead_type=eq.disqualified&order=timestamp.desc "HTTP/1.1 200 OK"
+10.26.116.129 - - [19/May/2026:11:43:53 +0000] "GET /api/stats HTTP/1.1" 200 91 "https://wap-bot-tkmg.onrender.com/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+2026-05-19 11:43:53,412 | INFO | HTTP Request: GET https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/leads?select=%2A&lead_type=eq.disqualified&order=timestamp.desc "HTTP/1.1 200 OK"
+10.30.70.135 - - [19/May/2026:11:43:53 +0000] "GET /api/leads?order=desc&sort_by=created_iso&include_disqualified=false&page=1&per_page=15 HTTP/1.1" 200 62 "https://wap-bot-tkmg.onrender.com/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+2026-05-19 11:43:58,506 | INFO | HTTP Request: GET https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/conversation_history?select=%2A "HTTP/1.1 500 Internal Server Error"
+2026-05-19 11:43:58,506 | ERROR | ❌ Live chats API error: {'message': 'canceling statement due to statement timeout', 'code': '57014', 'hint': None, 'details': None}
+10.26.116.129 - - [19/May/2026:11:43:58 +0000] "GET /api/live-chats?per_page=1 HTTP/1.1" 500 131 "https://wap-bot-tkmg.onrender.com/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+10.30.152.3 - - [19/May/2026:11:46:05 +0000] "GET / HTTP/1.1" 200 99242 "https://wap-bot-tkmg.onrender.com/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+2026-05-19 11:46:27,385 | ERROR | Supabase parse_leads error: The read operation timed out
+2026-05-19 11:46:27,828 | ERROR | Supabase parse_leads error: The read operation timed out
+2026-05-19 11:46:47,425 | ERROR | Supabase parse_leads error: The read operation timed out
+10.29.122.4 - - [19/May/2026:11:46:47 +0000] "GET /api/stats HTTP/1.1" 200 75 "https://wap-bot-tkmg.onrender.com/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+10.30.152.3 - - [19/May/2026:11:46:47 +0000] "GET / HTTP/1.1" 200 99242 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+2026-05-19 11:46:47,433 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "incomingMessageReceived", "idMessage": "AC671558899412C27A74AF02610D3FF9", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191196, "senderData": {"chatId": "918875565213@c.us", "sender": "918875565213@c.us", "senderName": "918875565213", "senderContactName": "", "chatName": "918875565213"}, "messageData": {"typeMessage": "textMessage", "textMessageData": {"textMessage": "Hi"}}}
+2026-05-19 11:46:47,868 | ERROR | Supabase parse_leads error: The read operation timed out
+10.25.63.133 - - [19/May/2026:11:46:47 +0000] "GET /api/leads?order=desc&sort_by=created_iso&include_disqualified=false&page=1&per_page=15 HTTP/1.1" 200 62 "https://wap-bot-tkmg.onrender.com/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+2026-05-19 11:46:48,649 | INFO | 📩 [GREEN] 918875565213: Hi
+2026-05-19 11:46:55,760 | INFO | HTTP Request: GET https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/conversation_history?select=phone%2Clast_message_time%2Chistory&phone=eq.918875565213 "HTTP/1.1 200 OK"
+2026-05-19 11:46:57,714 | INFO | HTTP Request: GET https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/conversation_history?select=phone%2Clast_message_time%2Chistory&phone=eq.%2B918875565213 "HTTP/1.1 200 OK"
+2026-05-19 11:46:57,714 | INFO | 📝 No history found in Supabase for 918875565213, starting fresh
+2026-05-19 11:46:57,714 | INFO | 👋 FIRST MESSAGE EVER from 918875565213 - Sending greeting immediately
+2026-05-19 11:46:57,978 | INFO | HTTP Request: GET https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/conversation_history?select=%2A "HTTP/1.1 500 Internal Server Error"
+2026-05-19 11:46:57,979 | ERROR | ❌ Live chats API error: {'message': 'canceling statement due to statement timeout', 'code': '57014', 'hint': None, 'details': None}
+10.29.122.4 - - [19/May/2026:11:46:57 +0000] "GET /api/live-chats?per_page=1 HTTP/1.1" 500 131 "https://wap-bot-tkmg.onrender.com/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+2026-05-19 11:46:58,617 | INFO | ✅ [GREEN] Sent message to 918875565213: Hello, I'm Ananya from GemPundit....
+2026-05-19 11:47:02,538 | INFO | HTTP Request: GET https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/leads?select=%2A&lead_type=eq.qualified&order=timestamp.desc "HTTP/1.1 200 OK"
+2026-05-19 11:47:03,736 | INFO | HTTP Request: POST https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/conversation_history?on_conflict=phone "HTTP/1.1 201 Created"
+2026-05-19 11:47:03,737 | INFO | 💾 Saved history to Supabase for 918875565213 (1 messages)
+2026-05-19 11:47:03,737 | INFO | 💾 Saved greeting to history for 918875565213 - subsequent messages will see history
+2026-05-19 11:47:03,737 | INFO | 🆕 Starting merge watcher for 918875565213 (first message)
+2026-05-19 11:47:03,738 | INFO | ⏳ Merge watcher active for 918875565213
+10.25.152.5 - - [19/May/2026:11:47:03 +0000] "POST /webhook/green HTTP/1.1" 200 16 "-" "GREEN-API"
+2026-05-19 11:47:04,610 | INFO | HTTP Request: GET https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/leads?select=%2A&lead_type=eq.disqualified&order=timestamp.desc "HTTP/1.1 200 OK"
+10.29.122.4 - - [19/May/2026:11:47:04 +0000] "GET /api/stats HTTP/1.1" 200 122 "https://wap-bot-tkmg.onrender.com/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+2026-05-19 11:47:04,615 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingAPIMessageReceived", "idMessage": "3EB0DBA2E94E9675E968FE", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191218, "senderData": {"chatId": "918875565213@c.us", "sender": "919311466064@c.us", "senderName": "919311466064", "senderContactName": "", "chatName": "918875565213"}, "messageData": {"typeMessage": "extendedTextMessage", "extendedTextMessageData": {"text": "Hello, I'm Ananya from GemPundit.", "d
+10.24.200.2 - - [19/May/2026:11:47:04 +0000] "POST /webhook/green HTTP/1.1" 200 21 "-" "GREEN-API"
+2026-05-19 11:47:04,921 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingMessageStatus", "chatId": "918875565213@c.us", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191223, "idMessage": "3EB0DBA2E94E9675E968FE", "sendByApi": true, "status": "sent"}
+10.24.141.134 - - [19/May/2026:11:47:04 +0000] "POST /webhook/green HTTP/1.1" 200 33 "-" "GREEN-API"
+2026-05-19 11:47:05,476 | INFO | HTTP Request: GET https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/leads?select=%2A&lead_type=eq.qualified&order=timestamp.desc "HTTP/1.1 200 OK"
+2026-05-19 11:47:06,844 | INFO | HTTP Request: GET https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/leads?select=%2A&lead_type=eq.disqualified&order=timestamp.desc "HTTP/1.1 200 OK"
+10.25.63.133 - - [19/May/2026:11:47:06 +0000] "GET /api/leads?order=desc&sort_by=created_iso&include_disqualified=false&page=1&per_page=15 HTTP/1.1" 200 495 "https://wap-bot-tkmg.onrender.com/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+2026-05-19 11:47:08,509 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingMessageStatus", "chatId": "918875565213@c.us", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191227, "idMessage": "3EB0DBA2E94E9675E968FE", "sendByApi": true, "status": "delivered"}
+10.30.70.135 - - [19/May/2026:11:47:08 +0000] "POST /webhook/green HTTP/1.1" 200 33 "-" "GREEN-API"
+2026-05-19 11:47:11,168 | INFO | HTTP Request: GET https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/conversation_history?select=%2A "HTTP/1.1 500 Internal Server Error"
+2026-05-19 11:47:11,169 | ERROR | ❌ Live chats API error: {'message': 'canceling statement due to statement timeout', 'code': '57014', 'hint': None, 'details': None}
+10.30.83.130 - - [19/May/2026:11:47:11 +0000] "GET /api/live-chats?per_page=1 HTTP/1.1" 500 131 "https://wap-bot-tkmg.onrender.com/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+2026-05-19 11:47:12,242 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingMessageStatus", "chatId": "918875565213@c.us", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191232, "idMessage": "3EB0DBA2E94E9675E968FE", "sendByApi": true, "status": "read"}
+10.28.165.3 - - [19/May/2026:11:47:12 +0000] "POST /webhook/green HTTP/1.1" 200 33 "-" "GREEN-API"
+2026-05-19 11:47:13,742 | INFO | 🧩 Combined 1 messages for 918875565213: Hi
+2026-05-19 11:47:13,743 | INFO | ℹ️ No active ping cycle to cancel for 918875565213
+2026-05-19 11:47:17,109 | INFO | HTTP Request: GET https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/leads?select=%2A&phone=eq.918875565213 "HTTP/1.1 200 OK"
+2026-05-19 11:47:19,373 | INFO | HTTP Request: GET https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/leads?select=%2A&phone=eq.%2B918875565213 "HTTP/1.1 200 OK"
+2026-05-19 11:47:22,358 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "incomingMessageReceived", "idMessage": "AC08C0105F674B12242098FA4C84777C", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191241, "senderData": {"chatId": "918875565213@c.us", "sender": "918875565213@c.us", "senderName": "MaYank7", "senderContactName": "", "chatName": "MaYank7"}, "messageData": {"typeMessage": "textMessage", "textMessageData": {"textMessage": "South sea pearl ring 5-7 ratti"}}}
+2026-05-19 11:47:23,318 | INFO | 📩 [GREEN] 918875565213: South sea pearl ring 5-7 ratti
+2026-05-19 11:47:27,900 | INFO | HTTP Request: GET https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/conversation_history?select=phone%2Clast_message_time%2Chistory&phone=eq.918875565213 "HTTP/1.1 200 OK"
+2026-05-19 11:47:27,901 | INFO | 📚 Loaded 1 messages from history store for 918875565213
+2026-05-19 11:47:27,901 | INFO | 🔍 Processing message with 1 historical messages in context (is_first_message: True)
+2026-05-19 11:47:43,377 | ERROR | load_history() error: The read operation timed out
+Traceback (most recent call last):
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_transports/default.py", line 101, in map_httpcore_exceptions
+    yield
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_transports/default.py", line 250, in handle_request
+    resp = self._pool.handle_request(req)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/connection_pool.py", line 256, in handle_request
+    raise exc from None
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/connection_pool.py", line 236, in handle_request
+    response = connection.handle_request(
+        pool_request.request
+    )
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/connection.py", line 103, in handle_request
+    return self._connection.handle_request(request)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/http11.py", line 136, in handle_request
+    raise exc
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/http11.py", line 106, in handle_request
+    ) = self._receive_response_headers(**kwargs)
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/http11.py", line 177, in _receive_response_headers
+    event = self._receive_event(timeout=timeout)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/http11.py", line 217, in _receive_event
+    data = self._network_stream.read(
+        self.READ_NUM_BYTES, timeout=timeout
+    )
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_backends/sync.py", line 126, in read
+    with map_exceptions(exc_map):
+         ~~~~~~~~~~~~~~^^^^^^^^^
+  File "/opt/render/project/python/Python-3.14.3/lib/python3.14/contextlib.py", line 162, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_exceptions.py", line 14, in map_exceptions
+    raise to_exc(exc) from exc
+httpcore.ReadTimeout: The read operation timed out
+The above exception was the direct cause of the following exception:
+Traceback (most recent call last):
+  File "/opt/render/project/src/app4.py", line 24343, in load_history
+    record = _load_history_record(phone_normalized)
+  File "/opt/render/project/src/app4.py", line 12271, in _load_history_record
+    result = supabase.table("conversation_history").select("phone, last_message_time, history").eq("phone", variant).execute()
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/postgrest/_sync/request_builder.py", line 90, in execute
+    r = send_with_retry(self.request)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/postgrest/_sync/request_builder.py", line 51, in send_with_retry
+    resp = req.send(headers)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/postgrest/base_request_builder.py", line 90, in send
+    return self.session.request(
+           ~~~~~~~~~~~~~~~~~~~~^
+        self.http_method,
+        ^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        auth=self.auth,
+        ^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 825, in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 914, in send
+    response = self._send_handling_auth(
+        request,
+    ...<2 lines>...
+        history=[],
+    )
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 942, in _send_handling_auth
+    response = self._send_handling_redirects(
+        request,
+        follow_redirects=follow_redirects,
+        history=history,
+    )
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 979, in _send_handling_redirects
+    response = self._send_single_request(request)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 1014, in _send_single_request
+    response = transport.handle_request(request)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_transports/default.py", line 249, in handle_request
+    with map_httpcore_exceptions():
+         ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/opt/render/project/python/Python-3.14.3/lib/python3.14/contextlib.py", line 162, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_transports/default.py", line 118, in map_httpcore_exceptions
+    raise mapped_exc(message) from exc
+httpx.ReadTimeout: The read operation timed out
+2026-05-19 11:47:43,378 | INFO | 👋 FIRST MESSAGE EVER from 918875565213 - Sending greeting immediately
+2026-05-19 11:47:44,290 | INFO | ✅ [GREEN] Sent message to 918875565213: Hello, I'm Ananya from GemPundit....
+2026-05-19 11:47:47,915 | ERROR | save_history() error: The read operation timed out
+Traceback (most recent call last):
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_transports/default.py", line 101, in map_httpcore_exceptions
+    yield
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_transports/default.py", line 250, in handle_request
+    resp = self._pool.handle_request(req)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/connection_pool.py", line 256, in handle_request
+    raise exc from None
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/connection_pool.py", line 236, in handle_request
+    response = connection.handle_request(
+        pool_request.request
+    )
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/connection.py", line 103, in handle_request
+    return self._connection.handle_request(request)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/http11.py", line 136, in handle_request
+    raise exc
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/http11.py", line 106, in handle_request
+    ) = self._receive_response_headers(**kwargs)
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/http11.py", line 177, in _receive_response_headers
+    event = self._receive_event(timeout=timeout)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/http11.py", line 217, in _receive_event
+    data = self._network_stream.read(
+        self.READ_NUM_BYTES, timeout=timeout
+    )
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_backends/sync.py", line 126, in read
+    with map_exceptions(exc_map):
+         ~~~~~~~~~~~~~~^^^^^^^^^
+  File "/opt/render/project/python/Python-3.14.3/lib/python3.14/contextlib.py", line 162, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_exceptions.py", line 14, in map_exceptions
+    raise to_exc(exc) from exc
+httpcore.ReadTimeout: The read operation timed out
+The above exception was the direct cause of the following exception:
+Traceback (most recent call last):
+  File "/opt/render/project/src/app4.py", line 24370, in save_history
+    }, on_conflict="phone").execute()
+                            ~~~~~~~^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/postgrest/_sync/request_builder.py", line 90, in execute
+    r = send_with_retry(self.request)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/postgrest/_sync/request_builder.py", line 51, in send_with_retry
+    resp = req.send(headers)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/postgrest/base_request_builder.py", line 90, in send
+    return self.session.request(
+           ~~~~~~~~~~~~~~~~~~~~^
+        self.http_method,
+        ^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        auth=self.auth,
+        ^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 825, in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 914, in send
+    response = self._send_handling_auth(
+        request,
+    ...<2 lines>...
+        history=[],
+    )
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 942, in _send_handling_auth
+    response = self._send_handling_redirects(
+        request,
+        follow_redirects=follow_redirects,
+        history=history,
+    )
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 979, in _send_handling_redirects
+    response = self._send_single_request(request)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 1014, in _send_single_request
+    response = transport.handle_request(request)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_transports/default.py", line 249, in handle_request
+    with map_httpcore_exceptions():
+         ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/opt/render/project/python/Python-3.14.3/lib/python3.14/contextlib.py", line 162, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_transports/default.py", line 118, in map_httpcore_exceptions
+    raise mapped_exc(message) from exc
+httpx.ReadTimeout: The read operation timed out
+2026-05-19 11:47:47,915 | INFO | 💾 Incoming message saved to Supabase immediately for 918875565213
+2026-05-19 11:47:47,915 | INFO | 🌍 Extracted: India (+91) - Currency: INR - Timezone: Asia/Kolkata
+2026-05-19 11:47:47,915 | INFO | 🧠 Calling GPT (gpt-5.2) for: Hi
+[Customer Info: India, Currency: INR, Timezone: Asia/Kolkata]
+[NOTE: Static greeting 'Hello, I'
+2026-05-19 11:47:47,915 | INFO | 🌐 Detected language for 918875565213: en - adding language instruction
+2026-05-19 11:47:48,058 | INFO | HTTP Request: POST https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/conversation_history?on_conflict=phone "HTTP/1.1 200 OK"
+2026-05-19 11:47:48,058 | INFO | 💾 Saved history to Supabase for 918875565213 (1 messages)
+2026-05-19 11:47:48,058 | INFO | 💾 Saved greeting to history for 918875565213 - subsequent messages will see history
+2026-05-19 11:47:48,059 | INFO | 🆕 Starting merge watcher for 918875565213 (first message)
+2026-05-19 11:47:48,059 | INFO | ⏳ Merge watcher active for 918875565213
+10.30.152.3 - - [19/May/2026:11:47:48 +0000] "POST /webhook/green HTTP/1.1" 200 16 "-" "GREEN-API"
+2026-05-19 11:47:48,608 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "incomingMessageReceived", "idMessage": "ACB316201022744AB163E38D2955BF04", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191249, "senderData": {"chatId": "918875565213@c.us", "sender": "918875565213@c.us", "senderName": "MaYank7", "senderContactName": "", "chatName": "MaYank7"}, "messageData": {"typeMessage": "textMessage", "textMessageData": {"textMessage": "Ky price m hogi"}}}
+2026-05-19 11:47:49,536 | INFO | 📩 [GREEN] 918875565213: Ky price m hogi
+2026-05-19 11:47:49,558 | INFO | [GoldRateFetch] Parsed gold={}, platinum=None
+2026-05-19 11:47:49,560 | WARNING | [GoldRateFetch] Using fallback rates — gold={'14K': 97277, '18K': 123808, '22K': 149534, '24K': 160790}, platinum=86270; retrying in 300s
+2026-05-19 11:47:50,773 | INFO | HTTP Request: GET https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/conversation_history?select=phone%2Clast_message_time%2Chistory&phone=eq.918875565213 "HTTP/1.1 200 OK"
+2026-05-19 11:47:50,780 | INFO | 📚 Loaded 2 messages from history store for 918875565213
+2026-05-19 11:47:50,781 | INFO | 📝 Added message #2 to merge queue for 918875565213
+10.28.165.3 - - [19/May/2026:11:47:50 +0000] "POST /webhook/green HTTP/1.1" 200 16 "-" "GREEN-API"
+2026-05-19 11:47:51,336 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingAPIMessageReceived", "idMessage": "3EB0B6D47FD8CEC7B0E301", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191264, "senderData": {"chatId": "918875565213@c.us", "sender": "919311466064@c.us", "senderName": "919311466064", "senderContactName": "", "chatName": "918875565213"}, "messageData": {"typeMessage": "extendedTextMessage", "extendedTextMessageData": {"text": "Hello, I'm Ananya from GemPundit.", "d
+10.25.152.5 - - [19/May/2026:11:47:51 +0000] "POST /webhook/green HTTP/1.1" 200 21 "-" "GREEN-API"
+2026-05-19 11:47:51,568 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingMessageStatus", "chatId": "918875565213@c.us", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191269, "idMessage": "3EB0B6D47FD8CEC7B0E301", "sendByApi": true, "status": "sent"}
+10.25.152.5 - - [19/May/2026:11:47:51 +0000] "POST /webhook/green HTTP/1.1" 200 33 "-" "GREEN-API"
+2026-05-19 11:47:54,585 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "incomingMessageReceived", "idMessage": "ACB1E082BBB35EAEE047857EA9FB2970", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191274, "senderData": {"chatId": "918875565213@c.us", "sender": "918875565213@c.us", "senderName": "MaYank7", "senderContactName": "", "chatName": "MaYank7"}, "messageData": {"typeMessage": "quotedMessage", "quotedMessage": {"typeMessage": "textMessage", "textMessageData": {"textMessage": "
+2026-05-19 11:47:55,521 | INFO | 📩 [GREEN] 918875565213: Helloo
+2026-05-19 11:47:56,108 | INFO | HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+2026-05-19 11:47:56,108 | INFO | 🔍 Safety filter checking 3 messages for phone 918875565213
+2026-05-19 11:47:56,109 | INFO | 🔍 Safety filter: No GemPundit product found, passing through
+2026-05-19 11:47:56,109 | INFO | 💬 GPT output: Which gemstone are you interested in?...
+2026-05-19 11:47:56,109 | INFO | 🔎 Found 0 potential JSON blocks in text
+2026-05-19 11:47:56,109 | INFO | 📊 Extracted 0 valid qualification JSON blocks
+2026-05-19 11:47:56,109 | INFO | ℹ️ No JSON blocks found in GPT response
+2026-05-19 11:47:56,655 | INFO | HTTP Request: GET https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/conversation_history?select=phone%2Clast_message_time%2Chistory&phone=eq.918875565213 "HTTP/1.1 200 OK"
+2026-05-19 11:47:56,656 | INFO | 📚 Loaded 2 messages from history store for 918875565213
+2026-05-19 11:47:56,656 | INFO | 📝 Added message #3 to merge queue for 918875565213
+10.28.165.3 - - [19/May/2026:11:47:56 +0000] "POST /webhook/green HTTP/1.1" 200 16 "-" "GREEN-API"
+2026-05-19 11:47:57,036 | INFO | HTTP Request: POST https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/conversation_history?on_conflict=phone "HTTP/1.1 200 OK"
+2026-05-19 11:47:57,037 | INFO | 💾 Saved history to Supabase for 918875565213 (3 messages)
+2026-05-19 11:47:57,999 | INFO | ✅ [GREEN] Sent message to 918875565213: Which gemstone are you interested in?...
+2026-05-19 11:47:58,062 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingAPIMessageReceived", "idMessage": "3EB0736C1921FDA4FF9690", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191277, "senderData": {"chatId": "918875565213@c.us", "sender": "919311466064@c.us", "senderName": "919311466064", "senderContactName": "", "chatName": "918875565213"}, "messageData": {"typeMessage": "extendedTextMessage", "extendedTextMessageData": {"text": "Which gemstone are you interested in?"
+10.24.141.134 - - [19/May/2026:11:47:58 +0000] "POST /webhook/green HTTP/1.1" 200 21 "-" "GREEN-API"
+2026-05-19 11:48:00,205 | INFO | HTTP Request: GET https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/leads?select=%2A&phone=eq.918875565213 "HTTP/1.1 200 OK"
+2026-05-19 11:48:00,217 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingMessageStatus", "chatId": "918875565213@c.us", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191280, "idMessage": "3EB0B6D47FD8CEC7B0E301", "sendByApi": true, "status": "read"}
+10.30.152.3 - - [19/May/2026:11:48:00 +0000] "POST /webhook/green HTTP/1.1" 200 33 "-" "GREEN-API"
+2026-05-19 11:48:00,994 | INFO | HTTP Request: GET https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/leads?select=%2A&phone=eq.%2B918875565213 "HTTP/1.1 200 OK"
+2026-05-19 11:48:00,995 | INFO | ℹ️ No active ping cycle to cancel for 918875565213
+2026-05-19 11:48:01,756 | INFO | HTTP Request: GET https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/leads?select=%2A&phone=eq.918875565213 "HTTP/1.1 200 OK"
+2026-05-19 11:48:02,159 | INFO | HTTP Request: GET https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/leads?select=%2A&phone=eq.%2B918875565213 "HTTP/1.1 200 OK"
+2026-05-19 11:48:02,160 | INFO | 📅 Scheduling NEW ping cycle for 918875565213 (session: 8850394d)
+2026-05-19 11:48:02,189 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingMessageStatus", "chatId": "918875565213@c.us", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191281, "idMessage": "3EB0736C1921FDA4FF9690", "sendByApi": true, "status": "sent"}
+10.28.165.3 - - [19/May/2026:11:48:02 +0000] "POST /webhook/green HTTP/1.1" 200 33 "-" "GREEN-API"
+2026-05-19 11:48:05,416 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "incomingMessageReceived", "idMessage": "AC3983159D8871E8DF77F534173B521A", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191285, "senderData": {"chatId": "918875565213@c.us", "sender": "918875565213@c.us", "senderName": "MaYank7", "senderContactName": "", "chatName": "MaYank7"}, "messageData": {"typeMessage": "textMessage", "textMessageData": {"textMessage": "Pearl ring"}}}
+2026-05-19 11:48:06,318 | INFO | 📩 [GREEN] 918875565213: Pearl ring
+2026-05-19 11:48:07,067 | INFO | 🧩 Combined 3 messages for 918875565213: South sea pearl ring 5-7 ratti Ky price m hogi Helloo
+2026-05-19 11:48:07,068 | INFO | 🛑 Cancelled ping cycle for 918875565213 (session: 8850394d)
+2026-05-19 11:48:07,202 | INFO | HTTP Request: GET https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/conversation_history?select=phone%2Clast_message_time%2Chistory&phone=eq.918875565213 "HTTP/1.1 200 OK"
+2026-05-19 11:48:07,203 | INFO | 📚 Loaded 3 messages from history store for 918875565213
+2026-05-19 11:48:07,203 | INFO | 🆕 Starting merge watcher for 918875565213 (first message)
+2026-05-19 11:48:07,203 | INFO | ⏳ Merge watcher active for 918875565213
+10.28.165.3 - - [19/May/2026:11:48:07 +0000] "POST /webhook/green HTTP/1.1" 200 16 "-" "GREEN-API"
+2026-05-19 11:48:07,402 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingMessageStatus", "chatId": "918875565213@c.us", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191286, "idMessage": "3EB0736C1921FDA4FF9690", "sendByApi": true, "status": "delivered"}
+10.28.165.3 - - [19/May/2026:11:48:07 +0000] "POST /webhook/green HTTP/1.1" 200 33 "-" "GREEN-API"
+2026-05-19 11:48:07,596 | INFO | HTTP Request: GET https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/leads?select=%2A&phone=eq.918875565213 "HTTP/1.1 200 OK"
+2026-05-19 11:48:08,142 | INFO | HTTP Request: GET https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/leads?select=%2A&phone=eq.%2B918875565213 "HTTP/1.1 200 OK"
+2026-05-19 11:48:08,891 | INFO | HTTP Request: GET https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/conversation_history?select=phone%2Clast_message_time%2Chistory&phone=eq.918875565213 "HTTP/1.1 200 OK"
+2026-05-19 11:48:08,892 | INFO | 📚 Loaded 3 messages from history store for 918875565213
+2026-05-19 11:48:08,892 | INFO | 🔍 Processing message with 3 historical messages in context (is_first_message: False)
+2026-05-19 11:48:11,640 | INFO | HTTP Request: POST https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/conversation_history?on_conflict=phone "HTTP/1.1 200 OK"
+2026-05-19 11:48:11,641 | INFO | 💾 Saved history to Supabase for 918875565213 (4 messages)
+2026-05-19 11:48:11,641 | INFO | 💾 Incoming message saved to Supabase immediately for 918875565213
+2026-05-19 11:48:11,641 | INFO | 🧠 Calling GPT (gpt-5.2) for: South sea pearl ring 5-7 ratti Ky price m hogi Helloo
+2026-05-19 11:48:11,642 | INFO | 💰 Also injected parent pricing for PEARL
+2026-05-19 11:48:11,642 | INFO | 💰 Injected pricing info for SOUTH SEA PEARLS in INR
+2026-05-19 11:48:11,642 | INFO | 🌐 Detected language for 918875565213: en - adding language instruction
+2026-05-19 11:48:12,210 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingMessageStatus", "chatId": "918875565213@c.us", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191292, "idMessage": "3EB0736C1921FDA4FF9690", "sendByApi": true, "status": "read"}
+10.24.141.134 - - [19/May/2026:11:48:12 +0000] "POST /webhook/green HTTP/1.1" 200 33 "-" "GREEN-API"
+2026-05-19 11:48:15,104 | INFO | HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+2026-05-19 11:48:15,105 | INFO | 🔍 Safety filter checking 5 messages for phone 918875565213
+2026-05-19 11:48:15,105 | INFO | 🔍 Safety filter: No GemPundit product found, passing through
+2026-05-19 11:48:15,105 | INFO | 💬 GPT output: South Sea Pearl starts from ₹500/ct and goes up to ₹2,000+/ct depending on quality.
+Basic: ₹500–₹1,000/ct — commercial ...
+2026-05-19 11:48:15,106 | INFO | 🔎 Found 0 potential JSON blocks in text
+2026-05-19 11:48:15,106 | INFO | 📊 Extracted 0 valid qualification JSON blocks
+2026-05-19 11:48:15,106 | INFO | ℹ️ No JSON blocks found in GPT response
+2026-05-19 11:48:15,868 | INFO | HTTP Request: POST https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/conversation_history?on_conflict=phone "HTTP/1.1 200 OK"
+2026-05-19 11:48:15,868 | INFO | 💾 Saved history to Supabase for 918875565213 (5 messages)
+2026-05-19 11:48:16,752 | INFO | ✅ [GREEN] Sent chunk 1/3 to 918875565213: South Sea Pearl starts from ₹500/ct and goes up to ₹2,000+/ct depending on quali...
+2026-05-19 11:48:16,828 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingAPIMessageReceived", "idMessage": "3EB08F472E5321288CB410", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191296, "senderData": {"chatId": "918875565213@c.us", "sender": "919311466064@c.us", "senderName": "919311466064", "senderContactName": "", "chatName": "918875565213"}, "messageData": {"typeMessage": "extendedTextMessage", "extendedTextMessageData": {"text": "South Sea Pearl starts from ₹500/ct an
+10.25.152.5 - - [19/May/2026:11:48:16 +0000] "POST /webhook/green HTTP/1.1" 200 21 "-" "GREEN-API"
+2026-05-19 11:48:17,207 | INFO | 🧩 Combined 1 messages for 918875565213: Pearl ring
+2026-05-19 11:48:17,209 | INFO | ℹ️ No active ping cycle to cancel for 918875565213
+2026-05-19 11:48:18,142 | INFO | ✅ [GREEN] Sent chunk 2/3 to 918875565213: Basic: ₹500–₹1,000/ct — commercial luster/shape → 5–7 ratti (4.55–6.37 ct): ₹2,2...
+2026-05-19 11:48:18,238 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingAPIMessageReceived", "idMessage": "3EB0D436ABDAFB5AD0823F", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191298, "senderData": {"chatId": "918875565213@c.us", "sender": "919311466064@c.us", "senderName": "919311466064", "senderContactName": "", "chatName": "918875565213"}, "messageData": {"typeMessage": "extendedTextMessage", "extendedTextMessageData": {"text": "Basic: ₹500–₹1,000/ct — commercial lus
+10.25.152.5 - - [19/May/2026:11:48:18 +0000] "POST /webhook/green HTTP/1.1" 200 21 "-" "GREEN-API"
+2026-05-19 11:48:18,248 | INFO | HTTP Request: GET https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/leads?select=%2A&phone=eq.918875565213 "HTTP/1.1 200 OK"
+2026-05-19 11:48:18,745 | INFO | HTTP Request: GET https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/leads?select=%2A&phone=eq.%2B918875565213 "HTTP/1.1 200 OK"
+2026-05-19 11:48:19,667 | INFO | ✅ [GREEN] Sent chunk 3/3 to 918875565213: What total budget are you comfortable with for the pearl stone?...
+2026-05-19 11:48:19,855 | INFO | HTTP Request: GET https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/conversation_history?select=phone%2Clast_message_time%2Chistory&phone=eq.918875565213 "HTTP/1.1 200 OK"
+2026-05-19 11:48:19,855 | INFO | 📚 Loaded 5 messages from history store for 918875565213
+2026-05-19 11:48:19,856 | INFO | 🔍 Processing message with 5 historical messages in context (is_first_message: False)
+2026-05-19 11:48:20,447 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingAPIMessageReceived", "idMessage": "3EB0C24FA3A9CD98D60EAD", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191299, "senderData": {"chatId": "918875565213@c.us", "sender": "919311466064@c.us", "senderName": "919311466064", "senderContactName": "", "chatName": "918875565213"}, "messageData": {"typeMessage": "extendedTextMessage", "extendedTextMessageData": {"text": "What total budget are you comfortable 
+10.30.64.129 - - [19/May/2026:11:48:20 +0000] "POST /webhook/green HTTP/1.1" 200 21 "-" "GREEN-API"
+2026-05-19 11:48:21,097 | INFO | HTTP Request: GET https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/leads?select=%2A&phone=eq.918875565213 "HTTP/1.1 200 OK"
+2026-05-19 11:48:21,880 | INFO | HTTP Request: GET https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/leads?select=%2A&phone=eq.%2B918875565213 "HTTP/1.1 200 OK"
+2026-05-19 11:48:21,880 | INFO | ℹ️ No active ping cycle to cancel for 918875565213
+2026-05-19 11:48:21,980 | INFO | HTTP Request: POST https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/conversation_history?on_conflict=phone "HTTP/1.1 200 OK"
+2026-05-19 11:48:21,981 | INFO | 💾 Saved history to Supabase for 918875565213 (6 messages)
+2026-05-19 11:48:21,981 | INFO | 💾 Incoming message saved to Supabase immediately for 918875565213
+2026-05-19 11:48:21,981 | INFO | 🌍 Extracted: India (+91) - Currency: INR - Timezone: Asia/Kolkata
+2026-05-19 11:48:21,981 | INFO | 🧠 Calling GPT (gpt-5.2) for: Pearl ring
+2026-05-19 11:48:21,981 | INFO | 💰 Injected pricing info for PEARL in INR
+2026-05-19 11:48:21,982 | INFO | 🌐 Detected language for 918875565213: en - adding language instruction
+2026-05-19 11:48:22,321 | INFO | HTTP Request: GET https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/leads?select=%2A&phone=eq.918875565213 "HTTP/1.1 200 OK"
+2026-05-19 11:48:22,450 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingMessageStatus", "chatId": "918875565213@c.us", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191302, "idMessage": "3EB08F472E5321288CB410", "sendByApi": true, "status": "sent"}
+10.30.152.3 - - [19/May/2026:11:48:22 +0000] "POST /webhook/green HTTP/1.1" 200 33 "-" "GREEN-API"
+2026-05-19 11:48:22,534 | INFO | [GoldRateFetch] Parsed gold={}, platinum=None
+2026-05-19 11:48:22,535 | WARNING | [GoldRateFetch] Using fallback rates — gold={'14K': 97277, '18K': 123808, '22K': 149534, '24K': 160790}, platinum=86270; retrying in 300s
+2026-05-19 11:48:22,644 | INFO | HTTP Request: GET https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/leads?select=%2A&phone=eq.%2B918875565213 "HTTP/1.1 200 OK"
+2026-05-19 11:48:22,645 | INFO | 📅 Scheduling NEW ping cycle for 918875565213 (session: 2e83ee0a)
+2026-05-19 11:48:24,572 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingMessageStatus", "chatId": "918875565213@c.us", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191303, "idMessage": "3EB0D436ABDAFB5AD0823F", "sendByApi": true, "status": "sent"}
+10.29.22.1 - - [19/May/2026:11:48:24 +0000] "POST /webhook/green HTTP/1.1" 200 33 "-" "GREEN-API"
+2026-05-19 11:48:24,825 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingMessageStatus", "chatId": "918875565213@c.us", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191303, "idMessage": "3EB0C24FA3A9CD98D60EAD", "sendByApi": true, "status": "sent"}
+10.28.165.3 - - [19/May/2026:11:48:24 +0000] "POST /webhook/green HTTP/1.1" 200 33 "-" "GREEN-API"
+2026-05-19 11:48:26,769 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingMessageStatus", "chatId": "918875565213@c.us", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191306, "idMessage": "3EB08F472E5321288CB410", "sendByApi": true, "status": "delivered"}
+10.24.141.134 - - [19/May/2026:11:48:26 +0000] "POST /webhook/green HTTP/1.1" 200 33 "-" "GREEN-API"
+2026-05-19 11:48:27,129 | INFO | HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+2026-05-19 11:48:27,130 | INFO | 🔍 Safety filter checking 7 messages for phone 918875565213
+2026-05-19 11:48:27,130 | INFO | 🔍 Safety filter: No GemPundit product found, passing through
+2026-05-19 11:48:27,131 | INFO | 💬 GPT output: Pearl starts from ₹400/ct and goes up to ₹40,000+/ct depending on quality.
+Basic: ₹400–₹3,000/ct — freshwater/Keshi, co...
+2026-05-19 11:48:27,131 | INFO | 🔎 Found 0 potential JSON blocks in text
+2026-05-19 11:48:27,131 | INFO | 📊 Extracted 0 valid qualification JSON blocks
+2026-05-19 11:48:27,134 | INFO | ℹ️ No JSON blocks found in GPT response
+2026-05-19 11:48:28,013 | INFO | HTTP Request: POST https://rqcdgxatppdtsdwpdhtn.supabase.co/rest/v1/conversation_history?on_conflict=phone "HTTP/1.1 200 OK"
+2026-05-19 11:48:28,014 | INFO | 💾 Saved history to Supabase for 918875565213 (7 messages)
+2026-05-19 11:48:33,174 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingMessageStatus", "chatId": "918875565213@c.us", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191308, "idMessage": "3EB0D436ABDAFB5AD0823F", "sendByApi": true, "status": "delivered"}
+10.25.152.5 - - [19/May/2026:11:48:33 +0000] "POST /webhook/green HTTP/1.1" 200 33 "-" "GREEN-API"
+2026-05-19 11:48:36,055 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingMessageStatus", "chatId": "918875565213@c.us", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191308, "idMessage": "3EB0C24FA3A9CD98D60EAD", "sendByApi": true, "status": "delivered"}
+10.25.152.5 - - [19/May/2026:11:48:36 +0000] "POST /webhook/green HTTP/1.1" 200 33 "-" "GREEN-API"
+2026-05-19 11:48:36,774 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingMessageStatus", "chatId": "918875565213@c.us", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191310, "idMessage": "3EB08F472E5321288CB410", "sendByApi": true, "status": "read"}
+10.24.141.134 - - [19/May/2026:11:48:36 +0000] "POST /webhook/green HTTP/1.1" 200 33 "-" "GREEN-API"
+2026-05-19 11:48:37,095 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingMessageStatus", "chatId": "918875565213@c.us", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191312, "idMessage": "3EB0D436ABDAFB5AD0823F", "sendByApi": true, "status": "read"}
+10.30.64.129 - - [19/May/2026:11:48:37 +0000] "POST /webhook/green HTTP/1.1" 200 33 "-" "GREEN-API"
+2026-05-19 11:48:37,726 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingMessageStatus", "chatId": "918875565213@c.us", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191314, "idMessage": "3EB0C24FA3A9CD98D60EAD", "sendByApi": true, "status": "read"}
+10.28.165.3 - - [19/May/2026:11:48:37 +0000] "POST /webhook/green HTTP/1.1" 200 33 "-" "GREEN-API"
+2026-05-19 11:49:00,515 | INFO | ✅ [GREEN] Sent chunk 1/3 to 918875565213: Pearl starts from ₹400/ct and goes up to ₹40,000+/ct depending on quality....
+2026-05-19 11:49:01,010 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingAPIMessageReceived", "idMessage": "3EB08E1D56181BC12BE49F", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191340, "senderData": {"chatId": "918875565213@c.us", "sender": "919311466064@c.us", "senderName": "919311466064", "senderContactName": "", "chatName": "918875565213"}, "messageData": {"typeMessage": "extendedTextMessage", "extendedTextMessageData": {"text": "Pearl starts from ₹400/ct and goes up 
+10.30.83.130 - - [19/May/2026:11:49:01 +0000] "POST /webhook/green HTTP/1.1" 200 21 "-" "GREEN-API"
+2026-05-19 11:49:01,966 | INFO | ✅ [GREEN] Sent chunk 2/3 to 918875565213: Basic: ₹400–₹3,000/ct — freshwater/Keshi, commercial luster  
+Good: ₹3,000–₹15,0...
+2026-05-19 11:49:02,100 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingAPIMessageReceived", "idMessage": "3EB0E6A82DE3A4883C8AA7", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191341, "senderData": {"chatId": "918875565213@c.us", "sender": "919311466064@c.us", "senderName": "919311466064", "senderContactName": "", "chatName": "918875565213"}, "messageData": {"typeMessage": "extendedTextMessage", "extendedTextMessageData": {"text": "Basic: ₹400–₹3,000/ct — freshwater/Kes
+10.27.164.1 - - [19/May/2026:11:49:02 +0000] "POST /webhook/green HTTP/1.1" 200 21 "-" "GREEN-API"
+2026-05-19 11:49:03,374 | INFO | ✅ [GREEN] Sent chunk 3/3 to 918875565213: What total budget are you comfortable with for the pearl stone?...
+2026-05-19 11:49:03,477 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingAPIMessageReceived", "idMessage": "3EB0366F9E796444AD0984", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191343, "senderData": {"chatId": "918875565213@c.us", "sender": "919311466064@c.us", "senderName": "919311466064", "senderContactName": "", "chatName": "918875565213"}, "messageData": {"typeMessage": "extendedTextMessage", "extendedTextMessageData": {"text": "What total budget are you comfortable 
+10.29.22.1 - - [19/May/2026:11:49:03 +0000] "POST /webhook/green HTTP/1.1" 200 21 "-" "GREEN-API"
+2026-05-19 11:49:06,144 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingMessageStatus", "chatId": "918875565213@c.us", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191345, "idMessage": "3EB08E1D56181BC12BE49F", "sendByApi": true, "status": "sent"}
+10.28.165.3 - - [19/May/2026:11:49:06 +0000] "POST /webhook/green HTTP/1.1" 200 33 "-" "GREEN-API"
+2026-05-19 11:49:06,691 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingMessageStatus", "chatId": "918875565213@c.us", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191345, "idMessage": "3EB0E6A82DE3A4883C8AA7", "sendByApi": true, "status": "sent"}
+10.29.250.1 - - [19/May/2026:11:49:06 +0000] "POST /webhook/green HTTP/1.1" 200 33 "-" "GREEN-API"
+2026-05-19 11:49:08,153 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingMessageStatus", "chatId": "918875565213@c.us", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191348, "idMessage": "3EB0366F9E796444AD0984", "sendByApi": true, "status": "sent"}
+10.28.165.3 - - [19/May/2026:11:49:08 +0000] "POST /webhook/green HTTP/1.1" 200 33 "-" "GREEN-API"
+2026-05-19 11:49:16,518 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingMessageStatus", "chatId": "918875565213@c.us", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191356, "idMessage": "3EB08E1D56181BC12BE49F", "sendByApi": true, "status": "read"}
+10.30.64.129 - - [19/May/2026:11:49:16 +0000] "POST /webhook/green HTTP/1.1" 200 33 "-" "GREEN-API"
+2026-05-19 11:49:16,723 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingMessageStatus", "chatId": "918875565213@c.us", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191356, "idMessage": "3EB0E6A82DE3A4883C8AA7", "sendByApi": true, "status": "read"}
+10.25.152.5 - - [19/May/2026:11:49:16 +0000] "POST /webhook/green HTTP/1.1" 200 33 "-" "GREEN-API"
+2026-05-19 11:49:18,280 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingMessageStatus", "chatId": "918875565213@c.us", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191358, "idMessage": "3EB0366F9E796444AD0984", "sendByApi": true, "status": "read"}
+10.30.64.129 - - [19/May/2026:11:49:18 +0000] "POST /webhook/green HTTP/1.1" 200 33 "-" "GREEN-API"
+2026-05-19 11:49:23,424 | ERROR | Error loading Supabase leads for 918875565213: The read operation timed out
+2026-05-19 11:49:23,424 | INFO | ℹ️ No active ping cycle to cancel for 918875565213
+2026-05-19 11:49:42,359 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "incomingMessageReceived", "idMessage": "AC3C64055EEA27E4890E65BC6C45B2C9", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191377, "senderData": {"chatId": "918875565213@c.us", "sender": "918875565213@c.us", "senderName": "MaYank7", "senderContactName": "", "chatName": "MaYank7"}, "messageData": {"typeMessage": "textMessage", "textMessageData": {"textMessage": "No not interested"}}}
+2026-05-19 11:49:43,252 | INFO | 📩 [GREEN] 918875565213: No not interested
+2026-05-19 11:49:43,465 | ERROR | Error loading Supabase leads for 918875565213: The read operation timed out
+2026-05-19 11:49:43,466 | INFO | 📅 Scheduling NEW ping cycle for 918875565213 (session: 32d9a1c3)
+2026-05-19 11:50:03,308 | ERROR | load_history() error: The read operation timed out
+Traceback (most recent call last):
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_transports/default.py", line 101, in map_httpcore_exceptions
+    yield
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_transports/default.py", line 250, in handle_request
+    resp = self._pool.handle_request(req)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/connection_pool.py", line 256, in handle_request
+    raise exc from None
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/connection_pool.py", line 236, in handle_request
+    response = connection.handle_request(
+        pool_request.request
+    )
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/connection.py", line 103, in handle_request
+    return self._connection.handle_request(request)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/http11.py", line 136, in handle_request
+    raise exc
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/http11.py", line 106, in handle_request
+    ) = self._receive_response_headers(**kwargs)
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/http11.py", line 177, in _receive_response_headers
+    event = self._receive_event(timeout=timeout)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/http11.py", line 217, in _receive_event
+    data = self._network_stream.read(
+        self.READ_NUM_BYTES, timeout=timeout
+    )
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_backends/sync.py", line 126, in read
+    with map_exceptions(exc_map):
+         ~~~~~~~~~~~~~~^^^^^^^^^
+  File "/opt/render/project/python/Python-3.14.3/lib/python3.14/contextlib.py", line 162, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_exceptions.py", line 14, in map_exceptions
+    raise to_exc(exc) from exc
+httpcore.ReadTimeout: The read operation timed out
+The above exception was the direct cause of the following exception:
+Traceback (most recent call last):
+  File "/opt/render/project/src/app4.py", line 24343, in load_history
+    record = _load_history_record(phone_normalized)
+  File "/opt/render/project/src/app4.py", line 12271, in _load_history_record
+    result = supabase.table("conversation_history").select("phone, last_message_time, history").eq("phone", variant).execute()
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/postgrest/_sync/request_builder.py", line 90, in execute
+    r = send_with_retry(self.request)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/postgrest/_sync/request_builder.py", line 51, in send_with_retry
+    resp = req.send(headers)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/postgrest/base_request_builder.py", line 90, in send
+    return self.session.request(
+           ~~~~~~~~~~~~~~~~~~~~^
+        self.http_method,
+        ^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        auth=self.auth,
+        ^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 825, in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 914, in send
+    response = self._send_handling_auth(
+        request,
+    ...<2 lines>...
+        history=[],
+    )
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 942, in _send_handling_auth
+    response = self._send_handling_redirects(
+        request,
+        follow_redirects=follow_redirects,
+        history=history,
+    )
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 979, in _send_handling_redirects
+    response = self._send_single_request(request)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 1014, in _send_single_request
+    response = transport.handle_request(request)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_transports/default.py", line 249, in handle_request
+    with map_httpcore_exceptions():
+         ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/opt/render/project/python/Python-3.14.3/lib/python3.14/contextlib.py", line 162, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_transports/default.py", line 118, in map_httpcore_exceptions
+    raise mapped_exc(message) from exc
+httpx.ReadTimeout: The read operation timed out
+2026-05-19 11:50:03,308 | INFO | 👋 FIRST MESSAGE EVER from 918875565213 - Sending greeting immediately
+2026-05-19 11:50:04,300 | INFO | ✅ [GREEN] Sent message to 918875565213: Hello, I'm Ananya from GemPundit....
+2026-05-19 11:50:24,346 | ERROR | save_history() error: The read operation timed out
+Traceback (most recent call last):
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_transports/default.py", line 101, in map_httpcore_exceptions
+    yield
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_transports/default.py", line 250, in handle_request
+    resp = self._pool.handle_request(req)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/connection_pool.py", line 256, in handle_request
+    raise exc from None
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/connection_pool.py", line 236, in handle_request
+    response = connection.handle_request(
+        pool_request.request
+    )
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/connection.py", line 103, in handle_request
+    return self._connection.handle_request(request)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/http11.py", line 136, in handle_request
+    raise exc
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/http11.py", line 106, in handle_request
+    ) = self._receive_response_headers(**kwargs)
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/http11.py", line 177, in _receive_response_headers
+    event = self._receive_event(timeout=timeout)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/http11.py", line 217, in _receive_event
+    data = self._network_stream.read(
+        self.READ_NUM_BYTES, timeout=timeout
+    )
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_backends/sync.py", line 126, in read
+    with map_exceptions(exc_map):
+         ~~~~~~~~~~~~~~^^^^^^^^^
+  File "/opt/render/project/python/Python-3.14.3/lib/python3.14/contextlib.py", line 162, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_exceptions.py", line 14, in map_exceptions
+    raise to_exc(exc) from exc
+httpcore.ReadTimeout: The read operation timed out
+The above exception was the direct cause of the following exception:
+Traceback (most recent call last):
+  File "/opt/render/project/src/app4.py", line 24370, in save_history
+    }, on_conflict="phone").execute()
+                            ~~~~~~~^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/postgrest/_sync/request_builder.py", line 90, in execute
+    r = send_with_retry(self.request)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/postgrest/_sync/request_builder.py", line 51, in send_with_retry
+    resp = req.send(headers)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/postgrest/base_request_builder.py", line 90, in send
+    return self.session.request(
+           ~~~~~~~~~~~~~~~~~~~~^
+        self.http_method,
+        ^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        auth=self.auth,
+        ^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 825, in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 914, in send
+    response = self._send_handling_auth(
+        request,
+    ...<2 lines>...
+        history=[],
+    )
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 942, in _send_handling_auth
+    response = self._send_handling_redirects(
+        request,
+        follow_redirects=follow_redirects,
+        history=history,
+    )
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 979, in _send_handling_redirects
+    response = self._send_single_request(request)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 1014, in _send_single_request
+    response = transport.handle_request(request)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_transports/default.py", line 249, in handle_request
+    with map_httpcore_exceptions():
+         ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/opt/render/project/python/Python-3.14.3/lib/python3.14/contextlib.py", line 162, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_transports/default.py", line 118, in map_httpcore_exceptions
+    raise mapped_exc(message) from exc
+httpx.ReadTimeout: The read operation timed out
+2026-05-19 11:50:24,346 | INFO | 💾 Saved greeting to history for 918875565213 - subsequent messages will see history
+2026-05-19 11:50:24,347 | INFO | 🆕 Starting merge watcher for 918875565213 (first message)
+2026-05-19 11:50:24,347 | INFO | ⏳ Merge watcher active for 918875565213
+10.30.64.129 - - [19/May/2026:11:50:24 +0000] "POST /webhook/green HTTP/1.1" 200 16 "-" "GREEN-API"
+10.24.200.2 - - [19/May/2026:11:50:24 +0000] "GET / HTTP/1.1" 200 99242 "https://wap-bot-tkmg.onrender.com/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+2026-05-19 11:50:24,560 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingAPIMessageReceived", "idMessage": "3EB053F7C6171B9CACD40D", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191404, "senderData": {"chatId": "918875565213@c.us", "sender": "919311466064@c.us", "senderName": "919311466064", "senderContactName": "", "chatName": "918875565213"}, "messageData": {"typeMessage": "extendedTextMessage", "extendedTextMessageData": {"text": "Hello, I'm Ananya from GemPundit.", "d
+10.26.116.129 - - [19/May/2026:11:50:24 +0000] "POST /webhook/green HTTP/1.1" 200 21 "-" "GREEN-API"
+2026-05-19 11:50:25,167 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingMessageStatus", "chatId": "918875565213@c.us", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191410, "idMessage": "3EB053F7C6171B9CACD40D", "sendByApi": true, "status": "sent"}
+10.29.122.4 - - [19/May/2026:11:50:25 +0000] "POST /webhook/green HTTP/1.1" 200 33 "-" "GREEN-API"
+2026-05-19 11:50:25,764 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingMessageStatus", "chatId": "918875565213@c.us", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191416, "idMessage": "3EB053F7C6171B9CACD40D", "sendByApi": true, "status": "delivered"}
+10.24.245.4 - - [19/May/2026:11:50:25 +0000] "POST /webhook/green HTTP/1.1" 200 33 "-" "GREEN-API"
+2026-05-19 11:50:34,351 | INFO | 🧩 Combined 1 messages for 918875565213: No not interested
+2026-05-19 11:50:34,352 | INFO | 🛑 Cancelled ping cycle for 918875565213 (session: 32d9a1c3)
+2026-05-19 11:50:47,697 | ERROR | Supabase parse_leads error: The read operation timed out
+2026-05-19 11:50:47,699 | ERROR | Supabase parse_leads error: The read operation timed out
+2026-05-19 11:50:54,392 | ERROR | Error loading Supabase leads for 918875565213: The read operation timed out
+2026-05-19 11:51:07,719 | ERROR | Supabase parse_leads error: The read operation timed out
+10.28.165.3 - - [19/May/2026:11:51:07 +0000] "GET /api/leads?order=desc&sort_by=created_iso&include_disqualified=false&page=1&per_page=15 HTTP/1.1" 200 62 "https://wap-bot-tkmg.onrender.com/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+2026-05-19 11:51:07,738 | ERROR | Supabase parse_leads error: The read operation timed out
+10.27.164.1 - - [19/May/2026:11:51:07 +0000] "GET /api/stats HTTP/1.1" 200 75 "https://wap-bot-tkmg.onrender.com/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+2026-05-19 11:51:14,438 | ERROR | load_history() error: The read operation timed out
+Traceback (most recent call last):
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_transports/default.py", line 101, in map_httpcore_exceptions
+    yield
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_transports/default.py", line 250, in handle_request
+    resp = self._pool.handle_request(req)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/connection_pool.py", line 256, in handle_request
+    raise exc from None
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/connection_pool.py", line 236, in handle_request
+    response = connection.handle_request(
+        pool_request.request
+    )
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/connection.py", line 103, in handle_request
+    return self._connection.handle_request(request)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/http11.py", line 136, in handle_request
+    raise exc
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/http11.py", line 106, in handle_request
+    ) = self._receive_response_headers(**kwargs)
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/http11.py", line 177, in _receive_response_headers
+    event = self._receive_event(timeout=timeout)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/http11.py", line 217, in _receive_event
+    data = self._network_stream.read(
+        self.READ_NUM_BYTES, timeout=timeout
+    )
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_backends/sync.py", line 126, in read
+    with map_exceptions(exc_map):
+         ~~~~~~~~~~~~~~^^^^^^^^^
+  File "/opt/render/project/python/Python-3.14.3/lib/python3.14/contextlib.py", line 162, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_exceptions.py", line 14, in map_exceptions
+    raise to_exc(exc) from exc
+httpcore.ReadTimeout: The read operation timed out
+The above exception was the direct cause of the following exception:
+Traceback (most recent call last):
+  File "/opt/render/project/src/app4.py", line 24343, in load_history
+    record = _load_history_record(phone_normalized)
+  File "/opt/render/project/src/app4.py", line 12271, in _load_history_record
+    result = supabase.table("conversation_history").select("phone, last_message_time, history").eq("phone", variant).execute()
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/postgrest/_sync/request_builder.py", line 90, in execute
+    r = send_with_retry(self.request)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/postgrest/_sync/request_builder.py", line 51, in send_with_retry
+    resp = req.send(headers)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/postgrest/base_request_builder.py", line 90, in send
+    return self.session.request(
+           ~~~~~~~~~~~~~~~~~~~~^
+        self.http_method,
+        ^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        auth=self.auth,
+        ^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 825, in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 914, in send
+    response = self._send_handling_auth(
+        request,
+    ...<2 lines>...
+        history=[],
+    )
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 942, in _send_handling_auth
+    response = self._send_handling_redirects(
+        request,
+        follow_redirects=follow_redirects,
+        history=history,
+    )
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 979, in _send_handling_redirects
+    response = self._send_single_request(request)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 1014, in _send_single_request
+    response = transport.handle_request(request)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_transports/default.py", line 249, in handle_request
+    with map_httpcore_exceptions():
+         ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/opt/render/project/python/Python-3.14.3/lib/python3.14/contextlib.py", line 162, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_transports/default.py", line 118, in map_httpcore_exceptions
+    raise mapped_exc(message) from exc
+httpx.ReadTimeout: The read operation timed out
+2026-05-19 11:51:14,439 | INFO | 🔍 Processing message with 0 historical messages in context (is_first_message: False)
+2026-05-19 11:51:28,176 | ERROR | ❌ Live chats API error: The read operation timed out
+10.28.165.3 - - [19/May/2026:11:51:28 +0000] "GET /api/live-chats?per_page=1 HTTP/1.1" 500 52 "https://wap-bot-tkmg.onrender.com/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+2026-05-19 11:51:34,486 | ERROR | save_history() error: The read operation timed out
+Traceback (most recent call last):
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_transports/default.py", line 101, in map_httpcore_exceptions
+    yield
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_transports/default.py", line 250, in handle_request
+    resp = self._pool.handle_request(req)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/connection_pool.py", line 256, in handle_request
+    raise exc from None
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/connection_pool.py", line 236, in handle_request
+    response = connection.handle_request(
+        pool_request.request
+    )
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/connection.py", line 103, in handle_request
+    return self._connection.handle_request(request)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/http11.py", line 136, in handle_request
+    raise exc
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/http11.py", line 106, in handle_request
+    ) = self._receive_response_headers(**kwargs)
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/http11.py", line 177, in _receive_response_headers
+    event = self._receive_event(timeout=timeout)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/http11.py", line 217, in _receive_event
+    data = self._network_stream.read(
+        self.READ_NUM_BYTES, timeout=timeout
+    )
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_backends/sync.py", line 126, in read
+    with map_exceptions(exc_map):
+         ~~~~~~~~~~~~~~^^^^^^^^^
+  File "/opt/render/project/python/Python-3.14.3/lib/python3.14/contextlib.py", line 162, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_exceptions.py", line 14, in map_exceptions
+    raise to_exc(exc) from exc
+httpcore.ReadTimeout: The read operation timed out
+The above exception was the direct cause of the following exception:
+Traceback (most recent call last):
+  File "/opt/render/project/src/app4.py", line 24370, in save_history
+    }, on_conflict="phone").execute()
+                            ~~~~~~~^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/postgrest/_sync/request_builder.py", line 90, in execute
+    r = send_with_retry(self.request)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/postgrest/_sync/request_builder.py", line 51, in send_with_retry
+    resp = req.send(headers)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/postgrest/base_request_builder.py", line 90, in send
+    return self.session.request(
+           ~~~~~~~~~~~~~~~~~~~~^
+        self.http_method,
+        ^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        auth=self.auth,
+        ^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 825, in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 914, in send
+    response = self._send_handling_auth(
+        request,
+    ...<2 lines>...
+        history=[],
+    )
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 942, in _send_handling_auth
+    response = self._send_handling_redirects(
+        request,
+        follow_redirects=follow_redirects,
+        history=history,
+    )
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 979, in _send_handling_redirects
+    response = self._send_single_request(request)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 1014, in _send_single_request
+    response = transport.handle_request(request)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_transports/default.py", line 249, in handle_request
+    with map_httpcore_exceptions():
+         ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/opt/render/project/python/Python-3.14.3/lib/python3.14/contextlib.py", line 162, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_transports/default.py", line 118, in map_httpcore_exceptions
+    raise mapped_exc(message) from exc
+httpx.ReadTimeout: The read operation timed out
+2026-05-19 11:51:34,487 | INFO | 💾 Incoming message saved to Supabase immediately for 918875565213
+2026-05-19 11:51:34,487 | INFO | 🧠 Calling GPT (gpt-5.2) for: No not interested
+2026-05-19 11:51:34,487 | INFO | 🌐 Detected language for 918875565213: en - adding language instruction
+2026-05-19 11:51:37,865 | INFO | HTTP Request: POST https://api.openai.com/v1/chat/completions "HTTP/1.1 200 OK"
+2026-05-19 11:51:37,866 | INFO | 🔍 Safety filter checking 2 messages for phone 918875565213
+2026-05-19 11:51:37,866 | INFO | 🔍 Safety filter: No GemPundit product found, passing through
+2026-05-19 11:51:37,866 | INFO | 💬 GPT output: Understood. Thank you for your time.
+Have a great day.
+{
+  "Unique Ticket ID": "GP-19MAY2026-Q7K2MZ",
+  "Qualification...
+2026-05-19 11:51:37,866 | INFO | 🔎 Found 1 potential JSON blocks in text
+2026-05-19 11:51:37,866 | INFO | ✅ Valid qualification JSON found at position 57-669
+2026-05-19 11:51:37,866 | INFO | 📊 Extracted 1 valid qualification JSON blocks
+2026-05-19 11:51:37,866 | INFO | ✂️ Removing JSON at position 57-669 from text of length 669
+2026-05-19 11:51:37,866 | INFO | ✅ After removal, text length: 55
+2026-05-19 11:51:37,866 | INFO | 🔍 Extracted 1 JSON block(s) from GPT response
+2026-05-19 11:51:37,866 | INFO | 📏 Original reply length: 669 chars, Cleaned: 55 chars
+2026-05-19 11:51:37,867 | INFO | 🚫 Lead disqualified for 918875565213 - NO team assignment
+2026-05-19 11:51:57,913 | ERROR | Error loading Supabase leads for 918875565213: The read operation timed out
+2026-05-19 11:52:17,958 | ERROR | Supabase log_disqualified_lead error: The read operation timed out
+Traceback (most recent call last):
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_transports/default.py", line 101, in map_httpcore_exceptions
+    yield
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_transports/default.py", line 250, in handle_request
+    resp = self._pool.handle_request(req)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/connection_pool.py", line 256, in handle_request
+    raise exc from None
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/connection_pool.py", line 236, in handle_request
+    response = connection.handle_request(
+        pool_request.request
+    )
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/connection.py", line 103, in handle_request
+    return self._connection.handle_request(request)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/http11.py", line 136, in handle_request
+    raise exc
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/http11.py", line 106, in handle_request
+    ) = self._receive_response_headers(**kwargs)
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/http11.py", line 177, in _receive_response_headers
+    event = self._receive_event(timeout=timeout)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/http11.py", line 217, in _receive_event
+    data = self._network_stream.read(
+        self.READ_NUM_BYTES, timeout=timeout
+    )
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_backends/sync.py", line 126, in read
+    with map_exceptions(exc_map):
+         ~~~~~~~~~~~~~~^^^^^^^^^
+  File "/opt/render/project/python/Python-3.14.3/lib/python3.14/contextlib.py", line 162, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_exceptions.py", line 14, in map_exceptions
+    raise to_exc(exc) from exc
+httpcore.ReadTimeout: The read operation timed out
+The above exception was the direct cause of the following exception:
+Traceback (most recent call last):
+  File "/opt/render/project/src/app4.py", line 18038, in log_disqualified_lead
+    _supabase_insert_with_sequence_retry("leads", {
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^
+        "phone": phone_normalized,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<2 lines>...
+        "lead_type": "disqualified",
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    })
+    ^^
+  File "/opt/render/project/src/app4.py", line 17918, in _supabase_insert_with_sequence_retry
+    supabase.table(table_name).insert(payload).execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/postgrest/_sync/request_builder.py", line 90, in execute
+    r = send_with_retry(self.request)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/postgrest/_sync/request_builder.py", line 51, in send_with_retry
+    resp = req.send(headers)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/postgrest/base_request_builder.py", line 90, in send
+    return self.session.request(
+           ~~~~~~~~~~~~~~~~~~~~^
+        self.http_method,
+        ^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        auth=self.auth,
+        ^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 825, in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 914, in send
+    response = self._send_handling_auth(
+        request,
+    ...<2 lines>...
+        history=[],
+    )
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 942, in _send_handling_auth
+    response = self._send_handling_redirects(
+        request,
+        follow_redirects=follow_redirects,
+        history=history,
+    )
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 979, in _send_handling_redirects
+    response = self._send_single_request(request)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 1014, in _send_single_request
+    response = transport.handle_request(request)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_transports/default.py", line 249, in handle_request
+    with map_httpcore_exceptions():
+         ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/opt/render/project/python/Python-3.14.3/lib/python3.14/contextlib.py", line 162, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_transports/default.py", line 118, in map_httpcore_exceptions
+    raise mapped_exc(message) from exc
+httpx.ReadTimeout: The read operation timed out
+2026-05-19 11:52:19,243 | INFO | 📊 Lead appended to Google Sheet for 918875565213 (Disqualified)
+2026-05-19 11:52:19,244 | INFO | ❌ Lead DISQUALIFIED for 918875565213 - Reason: User not interested
+2026-05-19 11:52:19,244 | INFO | ℹ️ No active ping cycle to cancel for 918875565213
+2026-05-19 11:52:39,294 | ERROR | save_history() error: The read operation timed out
+Traceback (most recent call last):
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_transports/default.py", line 101, in map_httpcore_exceptions
+    yield
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_transports/default.py", line 250, in handle_request
+    resp = self._pool.handle_request(req)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/connection_pool.py", line 256, in handle_request
+    raise exc from None
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/connection_pool.py", line 236, in handle_request
+    response = connection.handle_request(
+        pool_request.request
+    )
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/connection.py", line 103, in handle_request
+    return self._connection.handle_request(request)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/http11.py", line 136, in handle_request
+    raise exc
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/http11.py", line 106, in handle_request
+    ) = self._receive_response_headers(**kwargs)
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/http11.py", line 177, in _receive_response_headers
+    event = self._receive_event(timeout=timeout)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_sync/http11.py", line 217, in _receive_event
+    data = self._network_stream.read(
+        self.READ_NUM_BYTES, timeout=timeout
+    )
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_backends/sync.py", line 126, in read
+    with map_exceptions(exc_map):
+         ~~~~~~~~~~~~~~^^^^^^^^^
+  File "/opt/render/project/python/Python-3.14.3/lib/python3.14/contextlib.py", line 162, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpcore/_exceptions.py", line 14, in map_exceptions
+    raise to_exc(exc) from exc
+httpcore.ReadTimeout: The read operation timed out
+The above exception was the direct cause of the following exception:
+Traceback (most recent call last):
+  File "/opt/render/project/src/app4.py", line 24370, in save_history
+    }, on_conflict="phone").execute()
+                            ~~~~~~~^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/postgrest/_sync/request_builder.py", line 90, in execute
+    r = send_with_retry(self.request)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/postgrest/_sync/request_builder.py", line 51, in send_with_retry
+    resp = req.send(headers)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/postgrest/base_request_builder.py", line 90, in send
+    return self.session.request(
+           ~~~~~~~~~~~~~~~~~~~~^
+        self.http_method,
+        ^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        auth=self.auth,
+        ^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 825, in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 914, in send
+    response = self._send_handling_auth(
+        request,
+    ...<2 lines>...
+        history=[],
+    )
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 942, in _send_handling_auth
+    response = self._send_handling_redirects(
+        request,
+        follow_redirects=follow_redirects,
+        history=history,
+    )
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 979, in _send_handling_redirects
+    response = self._send_single_request(request)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_client.py", line 1014, in _send_single_request
+    response = transport.handle_request(request)
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_transports/default.py", line 249, in handle_request
+    with map_httpcore_exceptions():
+         ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/opt/render/project/python/Python-3.14.3/lib/python3.14/contextlib.py", line 162, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/opt/render/project/src/.venv/lib/python3.14/site-packages/httpx/_transports/default.py", line 118, in map_httpcore_exceptions
+    raise mapped_exc(message) from exc
+httpx.ReadTimeout: The read operation timed out
+2026-05-19 11:52:40,176 | INFO | ✅ [GREEN] Sent chunk 1/2 to 918875565213: Understood. Thank you for your time....
+2026-05-19 11:52:40,957 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingAPIMessageReceived", "idMessage": "3EB0DCD1CDA37821DCAE1C", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191560, "senderData": {"chatId": "918875565213@c.us", "sender": "919311466064@c.us", "senderName": "919311466064", "senderContactName": "", "chatName": "918875565213"}, "messageData": {"typeMessage": "extendedTextMessage", "extendedTextMessageData": {"text": "Understood. Thank you for your time.",
+10.25.63.133 - - [19/May/2026:11:52:40 +0000] "POST /webhook/green HTTP/1.1" 200 21 "-" "GREEN-API"
+2026-05-19 11:52:41,585 | INFO | ✅ [GREEN] Sent chunk 2/2 to 918875565213: Have a great day....
+2026-05-19 11:52:41,586 | INFO | 🚫 Skipping ping scheduling for 918875565213 - qualification JSON was generated
+2026-05-19 11:52:41,995 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingAPIMessageReceived", "idMessage": "3EB066C5B7EAA4B703EA2B", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191561, "senderData": {"chatId": "918875565213@c.us", "sender": "919311466064@c.us", "senderName": "919311466064", "senderContactName": "", "chatName": "918875565213"}, "messageData": {"typeMessage": "extendedTextMessage", "extendedTextMessageData": {"text": "Have a great day.", "description": "",
+10.25.152.5 - - [19/May/2026:11:52:41 +0000] "POST /webhook/green HTTP/1.1" 200 21 "-" "GREEN-API"
+2026-05-19 11:52:46,645 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingMessageStatus", "chatId": "918875565213@c.us", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191566, "idMessage": "3EB0DCD1CDA37821DCAE1C", "sendByApi": true, "status": "sent"}
+10.24.200.2 - - [19/May/2026:11:52:46 +0000] "POST /webhook/green HTTP/1.1" 200 33 "-" "GREEN-API"
+2026-05-19 11:52:46,870 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingMessageStatus", "chatId": "918875565213@c.us", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191566, "idMessage": "3EB066C5B7EAA4B703EA2B", "sendByApi": true, "status": "sent"}
+10.25.63.133 - - [19/May/2026:11:52:46 +0000] "POST /webhook/green HTTP/1.1" 200 33 "-" "GREEN-API"
+2026-05-19 11:52:50,295 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingMessageStatus", "chatId": "918875565213@c.us", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191570, "idMessage": "3EB066C5B7EAA4B703EA2B", "sendByApi": true, "status": "delivered"}
+10.28.165.3 - - [19/May/2026:11:52:50 +0000] "POST /webhook/green HTTP/1.1" 200 33 "-" "GREEN-API"
+2026-05-19 11:52:50,502 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingMessageStatus", "chatId": "918875565213@c.us", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779191570, "idMessage": "3EB0DCD1CDA37821DCAE1C", "sendByApi": true, "status": "delivered"}
+10.30.64.129 - - [19/May/2026:11:52:50 +0000] "POST /webhook/green HTTP/1.1" 200 33 "-" "GREEN-API"
+10.30.64.129 - - [19/May/2026:11:53:50 +0000] "GET / HTTP/1.1" 200 99242 "https://wap-bot-tkmg.onrender.com/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+2026-05-19 11:54:22,056 | ERROR | Supabase parse_leads error: The read operation timed out
+2026-05-19 11:54:22,684 | ERROR | Supabase parse_leads error: The read operation timed out
+2026-05-19 11:54:42,090 | ERROR | Supabase parse_leads error: The read operation timed out
+10.30.64.129 - - [19/May/2026:11:54:42 +0000] "GET /api/leads?order=desc&sort_by=created_iso&include_disqualified=false&page=1&per_page=15 HTTP/1.1" 200 62 "https://wap-bot-tkmg.onrender.com/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+2026-05-19 11:54:42,715 | ERROR | Supabase parse_leads error: The read operation timed out
+10.30.64.129 - - [19/May/2026:11:54:42 +0000] "GET /api/stats HTTP/1.1" 200 91 "https://wap-bot-tkmg.onrender.com/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+2026-05-19 11:55:03,085 | ERROR | ❌ Live chats API error: The read operation timed out
+10.30.64.129 - - [19/May/2026:11:55:03 +0000] "GET /api/live-chats?per_page=1 HTTP/1.1" 500 52 "https://wap-bot-tkmg.onrender.com/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+10.30.64.129 - - [19/May/2026:11:57:28 +0000] "GET / HTTP/1.1" 200 99242 "https://wap-bot-tkmg.onrender.com/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+2026-05-19 11:57:52,290 | ERROR | Supabase parse_leads error: The read operation timed out
+2026-05-19 11:57:52,309 | ERROR | Supabase parse_leads error: The read operation timed out
+2026-05-19 11:58:12,326 | ERROR | Supabase parse_leads error: The read operation timed out
+10.30.152.3 - - [19/May/2026:11:58:12 +0000] "GET /api/leads?order=desc&sort_by=created_iso&include_disqualified=false&page=1&per_page=15 HTTP/1.1" 200 62 "https://wap-bot-tkmg.onrender.com/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+2026-05-19 11:58:12,343 | ERROR | Supabase parse_leads error: The read operation timed out
+10.29.250.1 - - [19/May/2026:11:58:12 +0000] "GET /api/stats HTTP/1.1" 200 91 "https://wap-bot-tkmg.onrender.com/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+2026-05-19 11:58:32,707 | ERROR | ❌ Live chats API error: The read operation timed out
+10.30.152.3 - - [19/May/2026:11:58:32 +0000] "GET /api/live-chats?per_page=1 HTTP/1.1" 500 52 "https://wap-bot-tkmg.onrender.com/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+10.28.165.3 - - [19/May/2026:12:04:32 +0000] "GET / HTTP/1.1" 200 99242 "https://wap-bot-tkmg.onrender.com/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+2026-05-19 12:04:55,593 | ERROR | Supabase parse_leads error: The read operation timed out
+2026-05-19 12:04:56,150 | ERROR | Supabase parse_leads error: The read operation timed out
+2026-05-19 12:05:15,624 | ERROR | Supabase parse_leads error: The read operation timed out
+10.30.64.129 - - [19/May/2026:12:05:15 +0000] "GET /api/stats HTTP/1.1" 200 91 "https://wap-bot-tkmg.onrender.com/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+2026-05-19 12:05:16,190 | ERROR | Supabase parse_leads error: The read operation timed out
+10.24.245.4 - - [19/May/2026:12:05:16 +0000] "GET /api/leads?order=desc&sort_by=created_iso&include_disqualified=false&page=1&per_page=15 HTTP/1.1" 200 62 "https://wap-bot-tkmg.onrender.com/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+2026-05-19 12:05:36,491 | ERROR | ❌ Live chats API error: The read operation timed out
+Menu
+10.31.81.3 - - [19/May/2026:12:05:36 +0000] "GET /api/live-chats?per_page=1 HTTP/1.1" 500 52 "https://wap-bot-tkmg.onrender.com/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+10.30.83.130 - - [19/May/2026:12:12:03 +0000] "GET / HTTP/1.1" 200 99242 "https://wap-bot-tkmg.onrender.com/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+2026-05-19 12:12:28,008 | ERROR | Supabase parse_leads error: The read operation timed out
+2026-05-19 12:12:28,034 | ERROR | Supabase parse_leads error: The read operation timed out
+2026-05-19 12:12:48,051 | ERROR | Supabase parse_leads error: The read operation timed out
+10.24.200.2 - - [19/May/2026:12:12:48 +0000] "GET /api/leads?order=desc&sort_by=created_iso&include_disqualified=false&page=1&per_page=15 HTTP/1.1" 200 62 "https://wap-bot-tkmg.onrender.com/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+2026-05-19 12:12:48,077 | ERROR | Supabase parse_leads error: The read operation timed out
+10.30.70.135 - - [19/May/2026:12:12:48 +0000] "GET /api/stats HTTP/1.1" 200 91 "https://wap-bot-tkmg.onrender.com/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+2026-05-19 12:13:08,483 | ERROR | ❌ Live chats API error: The read operation timed out
+10.30.83.130 - - [19/May/2026:12:13:08 +0000] "GET /api/live-chats?per_page=1 HTTP/1.1" 500 52 "https://wap-bot-tkmg.onrender.com/" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"
+2026-05-19 12:13:39,442 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingMessageStatus", "chatId": "918875565213@c.us", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779192818, "idMessage": "3EB066C5B7EAA4B703EA2B", "sendByApi": true, "status": "read"}
+10.24.200.2 - - [19/May/2026:12:13:39 +0000] "POST /webhook/green HTTP/1.1" 200 33 "-" "GREEN-API"
+2026-05-19 12:13:41,073 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingMessageStatus", "chatId": "918875565213@c.us", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779192820, "idMessage": "3EB0DCD1CDA37821DCAE1C", "sendByApi": true, "status": "read"}
+10.24.200.2 - - [19/May/2026:12:13:41 +0000] "POST /webhook/green HTTP/1.1" 200 33 "-" "GREEN-API"
+2026-05-19 12:13:41,289 | INFO | 📨 [GREEN] Received webhook: {"typeWebhook": "outgoingMessageStatus", "chatId": "918875565213@c.us", "instanceData": {"idInstance": 7105334719, "wid": "919311466064@c.us", "typeInstance": "whatsapp"}, "timestamp": 1779192820, "idMessage": "3EB053F7C6171B9CACD40D", "sendByApi": true, "status": "read"}
+10.25.63.133 - - [19/May/2026:12:13:41 +0000] "POST /webhook/green HTTP/1.1" 200 33 "-" "GREEN-API"

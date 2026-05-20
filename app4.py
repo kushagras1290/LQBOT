@@ -13011,7 +13011,7 @@ def check_follow_ups():
             if current_time - last_activity >= wait_seconds:
                 # Time to send follow-up — generate personalised message using conversation context
                 ping_number = follow_up_config.get("ping_number", 1)
-                history = load_history(phone)
+                history = load_history(phone) or []
 
                 follow_up_message = None
                 if history:
@@ -24353,7 +24353,7 @@ def load_history(phone):
         return history
     except Exception as e:
         logger.error(f"load_history() error: {e}\n{traceback.format_exc()}")
-        return []
+        return None  # None = load failed; [] = confirmed no history. Callers must not treat these identically.
 
 
 def save_history(phone, history):
@@ -24542,7 +24542,7 @@ def _schedule_astro_booking_check(phone: str) -> None:
                 )
                 return
 
-            history = load_history(phone)
+            history = load_history(phone) or []
             if _astro_booking_confirmed_in_history(history):
                 logger.info(f"🔮 Astro 30-min check: {phone} confirmed booking — skipping")
                 return
@@ -24646,7 +24646,7 @@ def schedule_followup_pings(phone):
                     return
 
                 # Generate ping message — try main model first for full context, fall back to mini-model
-                context = load_history(phone_copy)
+                context = load_history(phone_copy) or []
                 message = generate_ping_via_main_model(phone_copy, context, ping_num, is_reengagement=False)
                 if not message:
                     message = generate_personalized_ping(phone_copy, context, ping_num)
@@ -24686,7 +24686,7 @@ def schedule_followup_pings(phone):
                     if final_check - last_msg_time.get(phone_copy, 0) >= delay:
                         # Still no response - disqualify
                         ticket_id = generate_ticket_id()
-                        context = load_history(phone_copy)
+                        context = load_history(phone_copy) or []
                         country_info = user_country_codes.get(phone_copy, {})
                         customer_tz = country_info.get('timezone', 'UTC')
                         hours_status = get_business_hours_status(customer_tz)
@@ -25265,7 +25265,7 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
     except Exception as e:
         logger.error(f"Error checking lead qualification status: {e}")
 
-    context = load_history(phone)
+    context = load_history(phone) or []
 
     # ── LONG-GAP SESSION BREAK ────────────────────────────────────────────────
     # If the customer returns after a long gap (>= 15 days) with a greeting or
@@ -27002,7 +27002,7 @@ def webhook_handler():
                                                 logger.info(f"💎 Identified {gemstone_type} for {phone}, asking for confirmation")
                                                 
                                                 # Ask for confirmation - skip greeting in ongoing conversations
-                                                history = load_history(phone)
+                                                history = load_history(phone) or []
                                                 user_language = detect_user_language(history)
                                                 is_ongoing = len(history) > 2  # More than initial greeting exchange
 
@@ -27283,7 +27283,7 @@ def _handle_green_outgoing_status(data: dict):
             logger.warning(f"[GREEN] Could not fetch content for agent message {id_message} to {phone}")
             return jsonify({"status": "no_content"}), 200
 
-        history = load_history(phone)
+        history = load_history(phone) or []
         entry = _build_history_entry("assistant", text, timestamp=timestamp)
         entry["sender"] = "agent"
         history.append(entry)
@@ -27336,7 +27336,7 @@ def _handle_green_outgoing_message(data: dict):
             return jsonify({"status": "ignored_type"}), 200
 
         # Append to conversation history as an agent (assistant) message
-        history = load_history(phone)
+        history = load_history(phone) or []
         entry = _build_history_entry("assistant", text, timestamp=timestamp)
         entry["sender"] = "agent"  # distinguishes human agent from bot for future dashboard use
         history.append(entry)
@@ -27561,7 +27561,7 @@ def green_api_webhook_handler():
                                     if phone in pending_messages:
                                         pending_messages.pop(phone, None)
                                     
-                                    history = load_history(phone)
+                                    history = load_history(phone) or []
                                     user_language = detect_user_language(history)
                                     is_ongoing = len(history) > 2  # Skip greeting in ongoing conversations
 
@@ -27762,8 +27762,8 @@ def green_api_webhook_handler():
         # Check if this is the first message ever from this customer
         # Load history quickly to check (before merge queue processing)
         history = load_history(phone)
-        if len(history) == 0:
-            # First message ever from this customer
+        if history is not None and len(history) == 0:
+            # First message ever from this customer (history==None means Supabase timed out — skip greeting to avoid re-greet)
             logger.info(f"👋 FIRST MESSAGE EVER from {phone} - Sending greeting immediately")
             greeting = "Hello, I'm Ananya from GemPundit."
             send_whatsapp_text(phone, greeting)
@@ -27870,7 +27870,7 @@ def test_chat():
                 ensure_static_greeting_for_test_chat(phone)
             handle_combined_message(phone, message, customer_message_timestamp=_utc_now_iso())
 
-        history = load_history(phone) if include_history else []
+        history = (load_history(phone) or []) if include_history else []
         assistant_reply = "\n\n".join(test_state["outbound_messages"]).strip()
 
         return jsonify({
@@ -30976,7 +30976,7 @@ def api_send_message():
         send_whatsapp_text(phone, message)
         
         # Add to conversation history as assistant message
-        history = load_history(phone)
+        history = load_history(phone) or []
         dashboard_entry = _build_history_entry("assistant", f"[DASHBOARD] {message}")
         history.append(dashboard_entry)
         save_history(phone, history)
@@ -31025,7 +31025,7 @@ def _build_live_chats(search='', sort_order='desc', sort_by='last_message_time',
 
     history_rows = []
     if supabase:
-        result = supabase.table("conversation_history").select("*").execute()
+        result = supabase.table("conversation_history").select("phone,last_message_time,history").execute()
         for r in (result.data or []):
             hist = _normalize_history_entries(
                 _coerce_history_list(r.get("history")),
