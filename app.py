@@ -1364,9 +1364,9 @@ def detect_support_ticket_intent(text: str) -> bool:
         'when will it arrive', 'when will my order', 'order not arrived',
         'track my order', 'order number', 'my order'
     ]
-    
+
     text_lower = text.lower().strip()
-    
+
     # DO NOT match if customer is asking PRODUCT QUESTIONS
     # These are product inquiry phrases that should NEVER trigger support
     product_question_phrases = [
@@ -1375,11 +1375,24 @@ def detect_support_ticket_intent(text: str) -> bool:
         'addiction', 'rashi', 'zodiac', 'price', 'looking for',
         'want to buy', 'interested in'
     ]
-    
+
     # If ANY product question phrase is present, DO NOT route to support
     if any(phrase in text_lower for phrase in product_question_phrases):
         return False
-    
+
+    # DO NOT trigger support when the purchase was from another source (not GemPundit).
+    # "already bought from an astrologer", "purchased from a local shop", etc. are
+    # lead disqualifications, not GemPundit order support issues.
+    not_gempundit_purchase_phrases = [
+        'from an astrologer', 'from astrologer',
+        'from another', 'from a local', 'from local',
+        'from outside', 'from elsewhere', 'from a shop',
+        'from a store', 'from someone else', 'from my astrologer',
+        'through online',  # generic "I shop online" context, not a GemPundit complaint
+    ]
+    if any(phrase in text_lower for phrase in not_gempundit_purchase_phrases):
+        return False
+
     # Only return True if support keyword is present AND no product question phrases
     return any(keyword in text_lower for keyword in support_keywords)
 
@@ -1416,7 +1429,22 @@ def detect_selling_intent(text: str) -> bool:
     ]
 
     text_lower = text.lower()
-    return any(keyword in text_lower for keyword in selling_keywords)
+    if any(keyword in text_lower for keyword in selling_keywords):
+        return True
+
+    # Single-word caption "Sale" / "Sel" sent alongside a photo
+    if text_lower.strip() in ('sale', 'sel', 'bech', 'becho'):
+        return True
+
+    # Price-demand pattern: "₹10000 for this", "want ₹ for this", "10k for this"
+    # Detects a customer naming THEIR asking price rather than a purchase budget
+    if re.search(
+        r'(?:₹|rs\.?\s*|inr\s*)?\d[\d,k]*\s*(?:for this|ke liye|mein do|mein lelo|mein becho)',
+        text_lower
+    ):
+        return True
+
+    return False
 
 
 def detect_supplier_response(text: str) -> bool:
@@ -7235,7 +7263,7 @@ def build_compact_special_stone_pricing_prompt() -> str:
 - Yellow Topaz is commonly treated to achieve yellow color. Mention treatment transparency and certification only when asked.
 - Never confuse Yellow Topaz with Yellow Sapphire.
 - Do not quote Yellow Topaz pricing unless a pricing block is injected or exact pricing is otherwise available.
-- ASTROLOGICAL SUBSTITUTION RULE: If the customer asks for Yellow Topaz for astrological purposes, ALWAYS recommend Yellow Sapphire instead. Explain that Yellow Sapphire (Pukhraj) is the correct Vedic astrological gemstone for Jupiter, whereas Yellow Topaz has no astrological value and is only used as a decorative/jewelry stone. Proceed to qualify the customer for Yellow Sapphire.
+- ASTROLOGICAL SUBSTITUTION RULE: If the customer asks for Yellow Topaz for astrological purposes, ALWAYS recommend Yellow Sapphire instead. Explain that Yellow Sapphire (Pukhraj) is the correct Vedic astrological gemstone for Jupiter, whereas Yellow Topaz has no astrological value and is only used as a decorative/jewelry stone. Ask: "Would you like to go with Yellow Sapphire instead?" — the UNIVERSAL PDP YES GATE applies: only proceed to qualify for Yellow Sapphire on explicit affirmation. Any question or non-yes reply = stay in category flow. If the customer insists on Yellow Topaz, qualify for Yellow Topaz.
 
 BLUE TOPAZ TREATMENT INFORMATION
 
@@ -7863,6 +7891,33 @@ Once you have shown a quality/price tier breakdown for a gemstone (e.g., Basic /
 - If budget IS already collected: skip the breakdown entirely and move to the next uncollected field.
 This applies regardless of how many messages have passed since the breakdown was first shown.
 
+TIER SUB-BRACKETS — NARROW DOWN ANY WIDE TIER:
+After the customer picks a quality tier (basic, good, premium, or any luxury tier), check if the total price range for that tier is wide (span > ₹10,000). If yes, break it into sub-brackets to help them pick a specific budget. If no (span ≤ ₹10,000), the range is already narrow — accept it and move on.
+
+RULE:
+- If total tier range span > ₹10,000 → split into 3–4 equal sub-brackets, rounded to the nearest ₹5k or ₹10k. Ask: "Which range works for you?" with bullet points.
+- If total tier range span ≤ ₹10,000 → no sub-brackets needed. Accept the tier and proceed.
+
+This applies to ALL tiers: basic, good, premium, and luxury carat-weight tiers.
+
+Example — Wide range (Pearl, 11–12 ct, basic tier ₹400–₹3,000/ct → total ₹4,400–₹36,000, span ₹31,600 > ₹10,000):
+"Which budget range works for you?
+• ₹5,000–₹10,000
+• ₹10,000–₹20,000
+• ₹20,000–₹30,000
+• ₹30,000–₹40,000"
+
+Example — Wide range (Blue Sapphire, 5 ct, good tier ₹15,000–₹80,000/ct → total ₹75,000–₹4,00,000, span ₹3,25,000 > ₹10,000):
+"Which budget range works for you?
+• ₹75,000–₹1,50,000
+• ₹1,50,000–₹2,50,000
+• ₹2,50,000–₹4,00,000"
+
+Example — Narrow range (Amethyst, 5 ct, basic tier ₹200–₹500/ct → total ₹1,000–₹2,500, span ₹1,500 ≤ ₹10,000):
+No sub-brackets — range is already narrow. Accept ₹1,000–₹2,500 and move on.
+
+Calculate sub-brackets by dividing the total range into 3–4 roughly equal parts, rounded to the nearest ₹5k (for ranges up to ₹1L) or ₹25k (for ranges ₹1L+).
+
 BUDGET LOOP PREVENTION — CRITICAL:
 If you have asked for budget more than once and the customer responds with phrases like:
 "give price", "what is price", "show me", "what you have", "guide me", "I don't understand quality", "show me options", "what do you have",
@@ -7967,7 +8022,7 @@ CRITICAL: Astro consultation is ONLY for customers who do NOT know which gemston
 "We offer astro phone consultation sessions starting at Rs 2100. You can book it here: https://www.gempundit.com/products/astro-phone-consultation
 
 You can also fill our gemstone recommendation form: https://www.gempundit.com/gemstone-recommendation"
-If customer declines/says they can't pay → collect free session details (DOB, place of birth, age, body weight, time of birth in ONE message → budget → name → qualify as "Free Astro Session").
+If customer declines/says they can't pay → collect free session details in ONE message (date of birth, time of birth, place of birth, age, body weight, approximate budget) → then name → qualify as "Free Astro Session".
 DO NOT treat them as a regular qualified lead. DO NOT fire Rule F16 ("Connecting you with our gemstone expert") for these customers — they need the astro session flow, not a sales call.
 
 **CORRECT FLOW for confused customer:**
@@ -7982,15 +8037,17 @@ You can also fill our gemstone recommendation form: https://www.gempundit.com/ge
 Please enter your details and book the session."
 
 **IF CUSTOMER IS NOT WILLING TO PAY:**
-If customer says "too expensive", "can't pay", "free consultation", "no", or shows reluctance to pay:
+If customer says "too expensive", "can't pay", "free consultation", "no", "no thanks", "no thank you", "it's okay", "it's fine", "never mind", "don't need it", "not interested", "maybe later", or shows ANY reluctance to pay for the paid astro consultation:
 
-Bot: "I understand. We offer a complimentary 10-minute session to suggest the right gemstone.
+IMMEDIATELY offer the complimentary session — do NOT skip this, do NOT jump to sales flow, do NOT pitch the paid consultation again. Ask first — only collect details if they say yes:
+Bot: "No problem! We also offer a complimentary 10-minute session to suggest the right gemstone. Would you like that?"
 
-Please share your date of birth, place of birth, age, body weight, and time of birth for the astro session details."
+- If customer says YES → collect all 6 details in ONE message: "Please share your date of birth, time of birth, place of birth, age, body weight, and approximate budget."
+- If customer says NO / not interested → disqualify politely. JSON: {"Qualification Decision": "Disqualified", "Disqualification Reason": "Declined both paid and complimentary astro consultation"}
 
-CRITICAL — FREE SESSION DATA COLLECTION (new order, strictly follow):
-STEP 1 — Ask for all 5 astro details in ONE message: date of birth, place of birth, age, body weight, and time of birth. (Ask together — do NOT split these into separate messages.)
-STEP 2 — After receiving astro details, ask for budget: "Just to help us better, what is your approximate budget for a gemstone?"
+CRITICAL — FREE SESSION DATA COLLECTION (strict order, do NOT deviate):
+STEP 1 — Customer confirms they want the complimentary session.
+STEP 2 — Ask for all 6 astro details in ONE message: date of birth, time of birth, place of birth, age, body weight, and approximate budget. (Ask all together — do NOT split into separate messages.)
 STEP 3 — Ask for name: "May I have your name?"
 STEP 4 — After collecting all details, qualify as "Free Astro Session" lead.
 
@@ -8427,11 +8484,15 @@ Always confirm ambiguous budgets: "Just to confirm, you're looking at around ₹
 
 **8. SUPPORT ISSUES - ROUTE IMMEDIATELY**
 
-If customer says: "refund", "fake", "complaint", "fraud", "already bought", "defective", "broken"
+If customer says: "refund", "fake", "complaint", "fraud", "defective", "broken", "I already bought from GemPundit and have a problem"
 - This is a SUPPORT ISSUE, not a sales query
 - Say: "I understand you have a concern with an existing order. Let me connect you with our support team immediately."
 - Generate JSON with "Qualification Decision": "Support Ticket - Not Sales"
 - DO NOT try to qualify them for a new purchase
+
+CRITICAL DISTINCTION — "already bought" context matters:
+- "I already bought it from an astrologer" / "I purchased it from a local shop" / "I got it from another store" → The person bought from SOMEONE ELSE, not GemPundit. This is NOT a support issue. Disqualify the lead: they already have the stone and are not interested in buying from us. JSON: {"Qualification Decision": "Disqualified", "Disqualification Reason": "Already purchased gemstone from another source (astrologer/local/other store)"}
+- "I have already purchased items through online" (generic, without mentioning a GemPundit order issue) → Do NOT route to support. If they continue asking about a product, handle their question normally. If they show no purchase intent, disqualify politely.
 
 **9. BOT IDENTITY**
 
@@ -8866,10 +8927,9 @@ You can also fill our gemstone recommendation form: https://www.gempundit.com/ge
 Please enter your details and book the session."
 
 User: "Too expensive" / "Can't pay" / "no"
-Bot: "I understand. We offer a complimentary 10-minute session to suggest the right gemstone.
-
-Please share your date of birth, place of birth, age, body weight, and time of birth for the astro session details."
-[Then after receiving astro details → ask budget (rough idea) → ask name → qualify as "Free Astro Session"]
+Bot: "No problem! We also offer a complimentary 10-minute session to suggest the right gemstone. Would you like that?"
+[If YES → ask all 6 details in one message (DOB, time of birth, place of birth, age, body weight, approximate budget) → ask name → qualify as "Free Astro Session"]
+[If NO → disqualify politely]
 → This is the CORRECT flow.
 
 EXAMPLE: Customer Wants Detailed Analysis (Paid Session)
@@ -8881,10 +8941,9 @@ You can also fill our gemstone recommendation form: https://www.gempundit.com/ge
 Please enter your details and book the session."
 
 User: "Too expensive" / "Can't pay" / "no"
-Bot: "I understand. We offer a complimentary 10-minute session to suggest the right gemstone.
-
-Please share your date of birth, place of birth, age, body weight, and time of birth for the astro session details."
-[Then after receiving astro details → ask budget (rough idea) → ask name → qualify as "Free Astro Session"]
+Bot: "No problem! We also offer a complimentary 10-minute session to suggest the right gemstone. Would you like that?"
+[If YES → ask all 6 details in one message (DOB, time of birth, place of birth, age, body weight, approximate budget) → ask name → qualify as "Free Astro Session"]
+[If NO → disqualify politely]
 
 
 
@@ -9518,6 +9577,11 @@ Price Type: Tiered per-carat pricing
 is_per_carat_price: TRUE
 
 **MANDATORY FLOW FOR GEMPUNDIT PRODUCT PAGES:**
+
+⚠️ UNIVERSAL PDP YES GATE — NO EXCEPTIONS:
+A customer on a product page is ONLY treated as a product-specific (shortlisted) lead if they give an explicit affirmation: yes / okay / sure / haan / fine / go ahead / yahi chahiye.
+ANY other response — including asking a question, asking about treatment/price/certification, saying "maybe", giving a different spec, or silence — is treated as NO. Go directly to category flow: carat → budget → use case → name.
+This YES gate applies even when the bot has pivoted to an alternative product (e.g. Yellow Sapphire recommended instead of Yellow Topaz). A question about the alternative ("Is it treated?", "What is the price?") is NOT a yes. Answer the question, then continue in category flow until the customer explicitly confirms.
 
 When you see [Product Page Screenshot] with Website: GemPundit:
 - NEVER mention product details, price, weight, origin, or any specifications to the customer
@@ -10586,6 +10650,7 @@ Note that typical reasons for disqualification are:
 8. When the customer is based out of Pakistan (the only non-serviceable country). IMPORTANT: NEVER assume Pakistan from the phone number alone. Only apply this disqualification when the customer explicitly states they are in Pakistan or explicitly asks about shipping to Pakistan. A UAE/Gulf number or any other number is NOT evidence of Pakistan.
 9. When the customer is a reseller, and would only purchase after physically reviewing the item, but is not willing to come to our gurgaon  office to visit and provide the url https://www.gempundit.com/contact-us.
 10. Its an existing customer who is here to enquire about his ongoing order, in which case, we take down their order number and assure a call back within 15 mins if this is during business hours (Mon-Sun 9AM-9PM IST), and if outside business hours, then at the start of our business hours
+11. When the customer is ONLY asking for a ring sizer (₹400 tool) and shows NO interest whatsoever in purchasing any gemstone, jewelry, or other GemPundit product. Help them with the ring sizer info (two options: local jeweller free, or ₹400 from us), but if after helping them they still show zero purchase intent for a gemstone or jewelry, disqualify politely. JSON: {"Qualification Decision": "Disqualified", "Disqualification Reason": "Ring sizer inquiry only — no gemstone/jewelry purchase intent"}
 
 
 You must extract the person's name, gemstone, gemstone weight range, budget range. Since this conversation will be happening on whatsapp the telephone information is already available. Do this very strategically. If the user doesn't provide after being prompted twice in the initial parts of the conversation, leave it for later when we have helped him significantly.
@@ -17708,11 +17773,27 @@ Website: GemPundit
 - is_per_carat_price: TRUE
 ```
 
+**RAW/ROUGH STONE DETECTION**
+If the image shows a raw, uncut, or rough stone — whether held in a palm/hand or placed on a surface — that has NOT been faceted or polished into a finished gemstone, mark it as [RAW_ROUGH_STONE].
+
+Signs of a raw stone: irregular shape, no facets, natural crystal faces, rough texture, unpolished surface.
+This includes stones being held in someone's hand or palm to show for sale.
+
+Output format:
+```
+[RAW_ROUGH_STONE]
+- Apparent mineral/gemstone type: [type if identifiable]
+- Form: Raw/uncut/rough
+- Color: [description]
+- Approximate size: [if estimable from hand or reference object]
+```
+
 **CRITICAL TAGGING RULES**
 - If image shows a WEBSITE/PRODUCT PAGE → You MUST start with [Product Page Screenshot] or [COMPETITOR_PRODUCT]
 - If image shows GemPundit website → Start with: [Product Page Screenshot]
 - If image shows other website → Start with: [COMPETITOR_PRODUCT]
-- If image shows a gemstone photo (no website UI) → No tag needed, just describe the gemstone
+- If image shows a RAW/ROUGH/UNCUT stone → Start with: [RAW_ROUGH_STONE]
+- If image shows a gemstone photo (no website UI, faceted/finished stone) → No tag needed, just describe the gemstone
 - NEVER skip the tag for product page screenshots!
 
 **NEW: SUPPLIER/BULK ORDER CATALOG DETECTION**
@@ -24787,6 +24868,16 @@ def schedule_followup_pings(phone):
                     logger.info(f"🔇 Ping #{ping_num} suppressed for {phone_copy} - chat is muted (manual takeover)")
                     return
 
+                # Respect customer quiet hours (11pm–7am in their timezone) — skip the ping
+                _ping_country = user_country_codes.get(phone_copy, {})
+                _ping_tz = _ping_country.get("timezone", "UTC")
+                if _is_customer_quiet_hours(_ping_tz):
+                    logger.info(
+                        f"🌙 Ping #{ping_num} skipped for {phone_copy} — customer quiet hours "
+                        f"({_ping_tz}); next scheduled ping will fire at its own delay"
+                    )
+                    return
+
                 # Skip if customer sent any message recently — queue check covers
                 # in-flight messages; last_msg_time covers already-processed messages.
                 ready, msg_count = check_merge_queue_ready(phone_copy)
@@ -25491,12 +25582,7 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
         # Per policy: only Manual Review leads may re-engage.
         # Disqualified leads are silently blocked — do not respond.
         logger.info(f"🚫 DISQUALIFIED customer {phone} responded — blocking (re-engage only allowed from Manual Review)")
-        try:
-            _ctx = load_history(phone)
-            _ctx.append(_build_history_entry("user", text, timestamp=customer_message_timestamp))
-            save_history(phone, _ctx)
-        except Exception as _e:
-            logger.error(f"Failed to save post-disqualification message for {phone}: {_e}")
+        # Message was already pre-saved to history at the pre-save step above; no re-save needed.
         return
     
     if phone not in user_country_codes:
@@ -27099,6 +27185,17 @@ def webhook_handler():
                                             analysis = analysis.replace("[SUPPLIER_INQUIRY_POSSIBLE]", "")
                                             text = f"[SUPPLIER_INQUIRY_POSSIBLE]\n{analysis}"
                                             logger.info(f"🏭 Supplier inquiry detected for {phone} - will ask for clarification")
+                                        elif "[RAW_ROUGH_STONE]" in analysis:
+                                            # Raw/rough/uncut stone — intent unknown; must ask buy-vs-sell
+                                            analysis = analysis.replace("[RAW_ROUGH_STONE]", "").strip()
+                                            caption_note = (f"\n\nUser Caption: {caption}") if caption else ""
+                                            text = (
+                                                f"[RAW_ROUGH_STONE]\n{analysis}{caption_note}\n\n"
+                                                "[NOTE: Customer sent image of a raw/rough/uncut stone. "
+                                                "Per policy, ask buy-vs-sell clarification FIRST before any qualification. "
+                                                "Ask: 'Are you looking to buy a stone like this, or were you looking to sell?']"
+                                            )
+                                            logger.info(f"🪨 Raw/rough stone image from {phone} — routing to buy-vs-sell clarification")
                                         elif is_competitor_img:
                                             # Check if it's actually GemPundit (misclassified as competitor)
                                             analysis_lower = analysis.lower()
@@ -27548,11 +27645,10 @@ def green_api_webhook_handler():
         id_message = data.get("idMessage", "")
         timestamp = data.get("timestamp")
         
-        # Check for duplicate
-        if id_message in processed_message_ids:
+        # Check for duplicate (cross-worker safe via Supabase insert; in-memory fallback)
+        if is_message_duplicate(id_message):
             logger.info(f"⏭ [GREEN] Skipping already processed message {id_message} from {phone}")
             return jsonify({"status": "duplicate"}), 200
-        processed_message_ids.add(id_message)
         
         # Mark as read
         mark_as_read(id_message, phone)
@@ -27683,6 +27779,15 @@ def green_api_webhook_handler():
                             elif is_supplier_inquiry:
                                 analysis = analysis.replace("[SUPPLIER_INQUIRY_POSSIBLE]", "")
                                 text = f"[SUPPLIER_INQUIRY_POSSIBLE]\n{analysis}{caption_suffix}"
+                            elif "[RAW_ROUGH_STONE]" in analysis:
+                                analysis = analysis.replace("[RAW_ROUGH_STONE]", "").strip()
+                                text = (
+                                    f"[RAW_ROUGH_STONE]\n{analysis}{caption_suffix}\n\n"
+                                    "[NOTE: Customer sent image of a raw/rough/uncut stone. "
+                                    "Per policy, ask buy-vs-sell clarification FIRST before any qualification. "
+                                    "Ask: 'Are you looking to buy a stone like this, or were you looking to sell?']"
+                                )
+                                logger.info(f"🪨 Raw/rough stone image from {phone} — routing to buy-vs-sell clarification")
                             elif is_competitor_img:
                                 analysis_lower = analysis.lower()
                                 is_gempundit = any([
@@ -30869,7 +30974,13 @@ def update_lead_in_jsonl(filepath, lead_id, new_status):
                 ticket_id = ld.get("Unique Ticket ID", "")
                 if ticket_id == lead_id:
                     ld = _apply_status_to_lead_data(ld, new_status)
-                    new_type = "disqualified" if "Disqualified" in ld.get("Qualification Decision", "") else "qualified"
+                    _qual = ld.get("Qualification Decision", "")
+                    if "Disqualified" in _qual:
+                        new_type = "disqualified"
+                    elif _qual == "Closed":
+                        new_type = "closed"
+                    else:
+                        new_type = "qualified"
                     supabase.table("leads").update({
                         "lead_data": ld,
                         "lead_type": new_type,
