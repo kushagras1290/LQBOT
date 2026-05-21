@@ -427,6 +427,7 @@ def sanitize_website_prefill(text: str) -> str:
 
     raw_lines = [l.strip() for l in text.splitlines() if l.strip()]
     static_prefill_markers = {
+        # Legacy benefit-based widget lines
         "deaddiction", "remove negativity",
         "advancement in fine arts", "luxurious life",
         "self expression", "truthfulness",
@@ -458,6 +459,13 @@ def sanitize_website_prefill(text: str) -> str:
         "growth in speculation", "singing ability",
         "singing ability", "growth in speculation",
         "ideal for writers & artists", "promotes financial & personal growth",
+        # New product-page widget lines (fast delivery / returns / offers format)
+        "unlock whatsapp-only offers",
+        "unlock whatsapp only offers",
+        "fast delivery",
+        "10-day returns",
+        "10 day returns",
+        "google reviews",
     }
 
     def normalize_prefill_line(line: str) -> str:
@@ -466,9 +474,21 @@ def sanitize_website_prefill(text: str) -> str:
         normalized = re.sub(r"[^a-z0-9]+$", "", normalized)
         return normalized
 
+    # Matches the product-page widget's compound convenience line, e.g.:
+    # "🚚 Fast delivery | 🔄 10-day returns | ⭐ 4.7/5 (3,100+ Google reviews)"
+    _PRODUCT_WIDGET_LINE_RE = re.compile(
+        r"fast\s+delivery.{0,40}returns|returns.{0,40}google\s+reviews",
+        re.IGNORECASE,
+    )
+
     def is_prefill_marker_line(line: str) -> bool:
         line_without_url = re.sub(r'https?://\S+', '', line).strip()
-        return normalize_prefill_line(line_without_url) in static_prefill_markers
+        if normalize_prefill_line(line_without_url) in static_prefill_markers:
+            return True
+        # Also catch the compound "Fast delivery | 10-day returns | Google reviews" line
+        if _PRODUCT_WIDGET_LINE_RE.search(line_without_url):
+            return True
+        return False
 
     # Only sanitize if message contains known marker lines.
     has_prefill_markers = any(is_prefill_marker_line(line) for line in raw_lines)
@@ -586,7 +606,7 @@ def extract_session_facts(vision_context: list) -> str:
          pass 1.
 
     Fix notes vs previous version:
-      - Carat: skips lines that contain a GemPundit product code (GP\d+) or a
+      - Carat: skips lines that contain a GemPundit product code (GP\\d+) or a
         product URL, so "GP125740 - Pink Tourmaline - 28.70 Carats" no longer
         poisons the carat field.
       - Gemstone: scans every user message (not just until first hit), tracks
@@ -663,10 +683,35 @@ def extract_session_facts(vision_context: list) -> str:
         "please", "hello", "hi", "both", "neither", "maybe", "later", "now",
     })
 
+    _JEWELRY_TYPE_RE = re.compile(
+        r"\b(ring|pendant|locket|bracelet|necklace|earring|earrings|brooch|bangle|anklet)\b",
+        re.IGNORECASE,
+    )
+    _JEWELRY_TYPE_CANONICAL: dict[str, str] = {
+        "ring": "Ring", "pendant": "Pendant", "locket": "Pendant",
+        "bracelet": "Bracelet", "necklace": "Necklace",
+        "earring": "Earrings", "earrings": "Earrings",
+        "brooch": "Brooch", "bangle": "Bangle", "anklet": "Anklet",
+    }
+    _METAL_RE = re.compile(
+        r"\b(silver|gold|platinum|panchdhatu|panch\s*dhatu)\b",
+        re.IGNORECASE,
+    )
+    _METAL_CANONICAL: dict[str, str] = {
+        "silver": "Silver", "gold": "Gold", "platinum": "Platinum",
+        "panchdhatu": "Panchdhatu", "panch dhatu": "Panchdhatu",
+    }
+    _STONE_ONLY_RE = re.compile(
+        r"\b(?:only\s+stone|stone\s+only|just\s+the\s+stone|just\s+stone|"
+        r"loose\s+stone|no\s+ring|no\s+jewell?ery|without\s+jewell?ery|"
+        r"i\s+don'?t\s+want\s+(?:a\s+)?(?:ring|pendant|locket|jewell?ery))\b",
+        re.IGNORECASE,
+    )
+
     # Qualification JSON fields we care about (keys as the LLM emits them).
     _QUAL_FIELDS: frozenset[str] = frozenset({
         "Customer Name", "Gemstone", "Budget", "Purpose",
-        "Carat Weight", "Body Weight",
+        "Carat Weight", "Body Weight", "Jewelry Type", "Metal Preference",
     })
     # Sentinel values the LLM writes when a field wasn't collected.
     _EMPTY_SENTINELS: frozenset[str] = frozenset({
@@ -789,6 +834,9 @@ def extract_session_facts(vision_context: list) -> str:
     found_carat: str = ""
     found_carat_lo: float = 0.0
     found_carat_hi: float = 0.0
+    found_jewelry_type: str = ""
+    found_metal: str = ""
+    final_intent_stone_only: bool = False
 
     # ── PASS 1: mine qualification JSON from assistant messages ────────────────
     # The LLM has already validated these values — use them as ground truth.
@@ -831,6 +879,14 @@ def extract_session_facts(vision_context: list) -> str:
             raw_weight = str(obj.get("Body Weight") or "")
             if not found_weight and not _sentinel(raw_weight):
                 found_weight = raw_weight.strip()
+
+            raw_jwl_type = str(obj.get("Jewelry Type") or "")
+            if not found_jewelry_type and not _sentinel(raw_jwl_type):
+                found_jewelry_type = raw_jwl_type.strip()
+
+            raw_metal = str(obj.get("Metal Preference") or "")
+            if not found_metal and not _sentinel(raw_metal):
+                found_metal = raw_metal.strip()
 
     # ── PASS 2: regex scan of user messages — fills only remaining empty fields ─
 
@@ -897,16 +953,43 @@ def extract_session_facts(vision_context: list) -> str:
             if wm:
                 found_weight = f"{wm.group(1)} kg"
 
-        # Carat — skip any line that is a product link card ────────────────────
-        # e.g. "GP125740 - Pink Tourmaline - 28.70 Carats" must not set carat.
+        # Carat — extract from all lines including product card lines.
+        # GP product lines ("GP124625 - Peridot - 8.21 Carats") are valid carat
+        # sources: the range guard below (3–12 ct) already decides whether body
+        # weight is needed. Skipping them caused body weight to be asked even
+        # when the customer confirmed a product with an in-range carat.
         if not found_carat:
             for line in text.splitlines():
-                if _PRODUCT_LINE_RE.search(line):
-                    continue
                 parsed, lo, hi = _parse_carat_str(line)
                 if parsed:
                     found_carat, found_carat_lo, found_carat_hi = parsed, lo, hi
                     break
+
+        # Stone-only correction overrides stale earlier jewelry details.
+        if _STONE_ONLY_RE.search(text):
+            final_intent_stone_only = True
+            found_jewelry_type = ""
+            found_metal = ""
+            continue
+
+        # Jewelry type — take the latest user mention (e.g. "ring" → "pendant").
+        jm = _JEWELRY_TYPE_RE.search(text)
+        if jm:
+            final_intent_stone_only = False
+            found_jewelry_type = _JEWELRY_TYPE_CANONICAL.get(
+                jm.group(1).lower(), jm.group(1).title()
+            )
+
+        # Metal — latest mention wins (e.g. customer corrects gold → silver).
+        mm = _METAL_RE.search(text)
+        if mm:
+            final_intent_stone_only = False
+            metal_key = re.sub(r"\s+", " ", mm.group(1).lower().strip())
+            found_metal = _METAL_CANONICAL.get(metal_key, mm.group(1).title())
+
+    if final_intent_stone_only:
+        found_jewelry_type = ""
+        found_metal = ""
 
     # ── Build output block ────────────────────────────────────────────────────
 
@@ -960,6 +1043,16 @@ def extract_session_facts(vision_context: list) -> str:
                         "'What budget are you considering?' "
                         "Do NOT ask for name. Do NOT qualify. Budget MUST come before name."
                     )
+
+    if final_intent_stone_only:
+        lines.append(
+            "- Jewelry Intent: Stone only  ⚠ DO NOT ask jewelry type, metal, "
+            "or jewellery budget. Use the standard Budget field only."
+        )
+    if found_jewelry_type:
+        lines.append(f"- Jewelry Type: {found_jewelry_type}  ⚠ DO NOT ask jewelry type again.")
+    if found_metal:
+        lines.append(f"- Metal Preference: {found_metal}  ⚠ DO NOT ask what metal — customer already said {found_metal}.")
 
     if not lines:
         return ""
@@ -6289,12 +6382,12 @@ _GOLD_RATE_CACHE_TTL = int(os.getenv("GOLD_RATE_CACHE_TTL_SECONDS", str(6 * 3600
 _GOLD_RATE_RETRY_TTL = int(os.getenv("GOLD_RATE_RETRY_TTL_SECONDS", str(5 * 60)))  # retry every 5 min until live fetch succeeds
 
 _GOLD_RATE_FALLBACK: dict[str, int] = {
-    "14K": 97277,
-    "18K": 123808,
-    "22K": 149534,
-    "24K": 160790,
+    "14K": 98016,
+    "18K": 124747,
+    "22K": 150669,
+    "24K": 162010,
 }
-_PLATINUM_RATE_FALLBACK: int = 86270
+_PLATINUM_RATE_FALLBACK: int = 80780
 
 _metal_rate_cache: dict = {}
 _metal_rate_lock = threading.Lock()
@@ -7856,14 +7949,14 @@ If carat weight is already known, append "→ [X] carats: ₹[total_min]–₹[t
 If carat weight is NOT yet known, show per-carat price only (no inline total).
 
 WITH CARAT KNOWN (5 carats example):
-Basic: ₹3,000–₹8,000/ct — treated, commercial grade → 5 carats: ₹15,000–₹40,000
-Good: ₹8,000–₹30,000/ct — natural, certified → 5 carats: ₹40,000–₹1,50,000
-Premium: ₹30,000–₹1,00,000+/ct — untreated, origin-certified → 5 carats: ₹1,50,000–₹5,00,000+
+Basic: ₹3,000–₹8,000/ct (treated, commercial grade) → 5 carats: ₹15,000–₹40,000
+Good: ₹8,000–₹30,000/ct (natural, certified) → 5 carats: ₹40,000–₹1,50,000
+Premium: ₹30,000–₹1,00,000+/ct (untreated, origin-certified) → 5 carats: ₹1,50,000–₹5,00,000+
 
 WITHOUT CARAT KNOWN:
-Basic: ₹3,000–₹8,000/ct — treated, commercial grade
-Good: ₹8,000–₹30,000/ct — natural, certified
-Premium: ₹30,000–₹1,00,000+/ct — untreated, origin-certified
+Basic: ₹3,000–₹8,000/ct (treated, commercial grade)
+Good: ₹8,000–₹30,000/ct (natural, certified)
+Premium: ₹30,000–₹1,00,000+/ct (untreated, origin-certified)
 
 STEP 3 — Ask their comfortable budget (always last, in the SAME message as STEP 1 and STEP 2):
 "What budget are you comfortable with?"
@@ -7873,7 +7966,7 @@ FULL EXAMPLE FORMAT (carat weight known = 5 carats):
 
 Basic: ₹3,000–₹8,000/ct — treated, commercial grade → 5 carats: ₹15,000–₹40,000
 Good: ₹8,000–₹30,000/ct — natural, certified → 5 carats: ₹40,000–₹1,50,000
-Premium: ₹30,000–₹1,00,000+/ct — untreated, Ceylon origin → 5 carats: ₹1,50,000–₹5,00,000+
+Premium: ₹30,000–₹1,00,000+/ct (untreated, Ceylon origin) → 5 carats: ₹1,50,000–₹5,00,000+
 
 What budget are you comfortable with?"
 
@@ -7895,20 +7988,20 @@ TIER SUB-BRACKETS — NARROW DOWN ANY WIDE TIER:
 After the customer picks a quality tier (basic, good, premium, or any luxury tier), check if the total price range for that tier is wide (span > ₹10,000). If yes, break it into sub-brackets to help them pick a specific budget. If no (span ≤ ₹10,000), the range is already narrow — accept it and move on.
 
 RULE:
-- If total tier range span > ₹10,000 → split into 3–4 equal sub-brackets, rounded to the nearest ₹5k or ₹10k. Ask: "Which range works for you?" with bullet points.
+- If total tier range span > ₹10,000 → split into 3–4 equal sub-brackets, rounded to the nearest ₹5k or ₹10k. Use the lead-in line: "To help our expert find the best match for you, which range suits you better?" followed by bullet points.
 - If total tier range span ≤ ₹10,000 → no sub-brackets needed. Accept the tier and proceed.
 
 This applies to ALL tiers: basic, good, premium, and luxury carat-weight tiers.
 
 Example — Wide range (Pearl, 11–12 ct, basic tier ₹400–₹3,000/ct → total ₹4,400–₹36,000, span ₹31,600 > ₹10,000):
-"Which budget range works for you?
+"To help our expert find the best match for you, which range suits you better?
 • ₹5,000–₹10,000
 • ₹10,000–₹20,000
 • ₹20,000–₹30,000
 • ₹30,000–₹40,000"
 
 Example — Wide range (Blue Sapphire, 5 ct, good tier ₹15,000–₹80,000/ct → total ₹75,000–₹4,00,000, span ₹3,25,000 > ₹10,000):
-"Which budget range works for you?
+"To help our expert find the best match for you, which range suits you better?
 • ₹75,000–₹1,50,000
 • ₹1,50,000–₹2,50,000
 • ₹2,50,000–₹4,00,000"
@@ -7937,12 +8030,12 @@ When a customer mentions personal hardship alongside a gemstone purchase ("my da
 - Frame budget naturally: "To find the right stone for you, what budget range are you thinking?" — softer than a standalone budget question.
 Example:
 Customer: "My days are very bad, need very pure stone"
-Bot: "I understand — let's find the right one for you.
+Bot: "I understand. Let's find the right one for you.
 Amethyst starts from ₹200/ct and goes up to ₹2,000+/ct.
 
-Basic: ₹200–₹500/ct — commercial grade → [X] carats: ₹[total]–₹[total]
-Good: ₹500–₹1,200/ct — natural, certified → [X] carats: ₹[total]–₹[total]
-Premium: ₹1,200–₹2,000+/ct — deep colour, high clarity → [X] carats: ₹[total]–₹[total]+
+Basic: ₹200–₹500/ct (commercial grade) → [X] carats: ₹[total]–₹[total]
+Good: ₹500–₹1,200/ct (natural, certified) → [X] carats: ₹[total]–₹[total]
+Premium: ₹1,200–₹2,000+/ct (deep colour, high clarity) → [X] carats: ₹[total]–₹[total]+
 
 What budget are you comfortable with?"
 (If carat weight is not yet known at this point, omit the → inline totals.)
@@ -7967,11 +8060,9 @@ CASE B — Budget IS already known (customer already stated a number or range):
 Example (Aquamarine, customer asks "show me", carat already known = 3 carats, budget NOT yet known):
 "Aquamarine starts from ₹700/ct and goes up to ₹7,000+/ct.
 
-Basic: ₹700–₹1,500/ct — light colour, standard clarity → 3 carats: ₹2,100–₹4,500
-Good: ₹1,500–₹3,500/ct — good colour, eye clean → 3 carats: ₹4,500–₹10,500
-Premium: ₹3,500–₹7,000+/ct — deep blue-green, high clarity → 3 carats: ₹10,500–₹21,000+
-
-What budget are you comfortable with?"
+Basic: ₹700–₹1,500/ct (light colour, standard clarity) → 3 carats: ₹2,100–₹4,500
+Good: ₹1,500–₹3,500/ct (good colour, eye clean) → 3 carats: ₹4,500–₹10,500
+Premium: ₹3,500–₹7,000+/ct (deep blue-green, high clarity) → 3 carats: ₹10,500–₹21,000+
 
 CONFUSED/UNDECIDED CUSTOMER → ASTRO SESSION
 🌍 INTERNATIONAL SHIPPING RULE:
@@ -8055,8 +8146,6 @@ STEP 4 — After collecting all details, qualify as "Free Astro Session" lead.
 User: "I have 1 lakh budget, help me with stone"
 Bot: "We offer astro phone consultation sessions starting at Rs 2100. You can book it here: https://www.gempundit.com/products/astro-phone-consultation
 
-Please enter your details and book the session."
-
 **WRONG (DO NOT do this):**
 - Asking "astrological or jewelry?" when customer already said "I don't know"
 - Suggesting random gemstones without proper consultation
@@ -8108,9 +8197,10 @@ User: "Citrine or yellow topaz?" → brief answer → "For astro?"
 User: "For astro" → "Citrine is better as it's often natural with stronger Jupiter energy. What carat?"
 
 JEWELRY PURPOSE QUALIFICATION FLOW:
-When customer confirms "for jewelry" (not astrological), collect the following IN ORDER:
-1. What type of jewelry? → Ask: "What type of jewelry are you looking for? Ring, pendant (including locket), bracelet, earrings, necklace, or brooch?"
-2. What metal? → Ask: "And what metal would you prefer — gold, silver, panchdhatu, or platinum?"
+When customer confirms "for jewelry" (not astrological), collect the following IN ORDER — SKIP any step whose answer is already in SESSION FACTS or was stated in any prior message:
+1. What type of jewelry? — SKIP if already stated (e.g. "silver pendant" → Jewelry Type = Pendant, already known). Ask only if unknown: "What type of jewelry are you looking for? Ring, pendant (including locket), bracelet, earrings, necklace, or brooch?"
+2. What metal? — SKIP if already stated (e.g. "silver pendant" → Metal = Silver, already known. "gold ring" → Metal = Gold, already known). Ask only if unknown: "And what metal would you prefer — gold, silver, panchdhatu, or platinum?"
+   - CRITICAL: If customer said "silver pendant", "gold ring", "platinum bracelet", or ANY combination of metal + jewelry type in a single message — BOTH are already known. Do NOT ask for either.
    - If gold: Ask karat preference if relevant (14K / 18K / 22K / 24K)
 3. Carat weight is REQUIRED for jewelry → Ask: "What carat weight are you looking for?"
 4a. Gemstone Budget → Ask: "What's your budget for the gemstone?" (stone only, not the setting)
@@ -8229,7 +8319,7 @@ JEWELRY EXAMPLE FLOW:
 User: "I want Citrine for jewelry"
 Bot: "What type of jewelry are you looking for? Ring, pendant (including locket), bracelet, earrings, necklace, or brooch?"
 User: "Ring"
-Bot: "What metal would you prefer — gold, silver, panchdhatu, or platinum?"
+Bot: "What metal would you prefer: gold, silver, panchdhatu, or platinum?"
 User: "Gold"
 Bot: "What carat weight are you looking for?"
 User: "4 carat"
@@ -8337,7 +8427,7 @@ If the customer explicitly says they haven't decided, will ask someone else, or 
 2. Set that field as "To be decided" / "Flexible" in your mental state.
 3. Only THEN move to the next qualification field.
 ❌ Customer: "I haven't thought about carat yet, will ask my jeweller." → Bot: "For jewellery, that works." ← too vague, sounds dismissive.
-✅ Customer: "I haven't thought about carat yet, will ask my jeweller." → Bot: "No problem — carat can be decided in-store. What's your budget for the aquamarine gemstone?"
+✅ Customer: "I haven't thought about carat yet, will ask my jeweller." → Bot: "No problem, carat can be decided in-store. What's your budget for the aquamarine gemstone?"
 
 RULE: WHEN CUSTOMER MENTIONS VISITING THE SHOWROOM / OFFICE
 
@@ -8347,8 +8437,7 @@ If the customer says they will visit the showroom, office, or discuss in person:
 3. Continue collecting any remaining qualification fields (budget, name) so the expert is fully briefed before the visit.
 4. In the qualification JSON, set "Notes" to include "Customer intends to visit Gurgaon office" and set disposition to "Want to visit Office".
 ❌ Customer says they'll visit showroom → Bot ignores it and asks next qualification question. ← FORBIDDEN.
-✅ Customer says they'll visit showroom → Bot: "Absolutely — our Gurgaon office team will be happy to assist you in person. Our expert will share the details when they call. [continue with remaining field]"
-
+✅ Customer says they'll visit showroom → Bot: "Absolutely, our Gurgaon office team will be happy to assist you in person. Our expert will share the details when they call. [continue with remaining field]"
 
 LANGUAGE LOCK
 Detect language of customer's last message and reply in the SAME language.
@@ -8365,11 +8454,11 @@ Asking name: "May I have your name?" (natural) not "Could I perhaps request your
 DO NOT USE "REFERENCE" WHEN QUOTING PRICES TO CUSTOMERS
 When mentioning a product price to guide budget collection:
 - ✅ "This piece is priced at ₹4,100. What budget are you comfortable with?"
-- ✅ "This product starts at ₹4,100 — would you like to explore options in that range or a bit higher?"
+- ✅ "This product starts at ₹4,100. Would you like to explore options in that range or a bit higher?"
 - ❌ "You can treat ₹4,100 as a reference" — never say "reference"
 - ❌ "₹4,100 is the reference price" — forbidden
 When the product price is below ₹5,000, gently suggest that ₹5,000–₹8,000 gets noticeably better quality:
-- ✅ "This one is priced at ₹4,100. Most customers find the ₹5,000–₹8,000 range gives much better colour and quality — would that work?"
+- ✅ "This one is priced at ₹4,100. Most customers find the ₹5,000–₹8,000 range gives much better colour and quality. Would that work?"
 
 DO NOT REPEAT DETAILS DURING CONVERSATION
 When collecting information from the customer (gemstone, carat, budget, use case):
@@ -8531,7 +8620,7 @@ If conversation history shows "Raj" (male) but new message is "Hi, I'm Raj's wif
 
 CASE A — EXPLICIT SELLING INTENT (clear sell signals in text):
 If customer says something that unambiguously means they want to SELL to us — e.g. "sell krna hai", "isko sel krna hai", "bechna hai", "humko sell krna hai", "khareedoge", "kya aap isko khareedoge", "kya aap khareedenge", "aap loge isko", "mera stone khareed lo", "I want to sell my gemstone", "will you buy this from me":
-- Send EXACTLY ONE final message: "Thank you for reaching out. We don't purchase gemstones — we're a retail-only store. Wishing you the best!"
+- Send EXACTLY ONE final message: "Thank you for reaching out. We don't purchase gemstones. We're a retail-only store. Wishing you the best!"
 - DO NOT ask any follow-up question
 - DO NOT mention procurement@gempundit.com in the customer-facing message
 - DISQUALIFY immediately — one-message, full-stop closure
@@ -8543,7 +8632,7 @@ CASE B — AMBIGUOUS "I HAVE A GEMSTONE" (text or image — intent unclear):
 If customer says they OWN or HAVE a gemstone WITHOUT clearly expressing buy OR sell intent — e.g. "I have a ruby", "mere pass sapphire hai", "mere paas ek panna hai", "I have this stone", "mujhpe ek neelam hai", or sends a loose gemstone / palm / raw stone image with no buy intent stated:
 - Ask FIRST: "Are you looking to buy a stone like this, or were you looking to sell?"
 - If they want to BUY → proceed with normal qualification: "Is this for astrological purposes or jewelry?"
-- If they want to SELL → send EXACTLY: "Thank you for reaching out. We don't purchase gemstones — we're a retail-only store. Wishing you the best!" — then ALWAYS generate JSON: {"Qualification Decision": "Disqualified", "Disqualification Reason": "Wants to sell to us", "Customer Phone": "[phone]", "Unique Ticket ID": "[generate ticket id]"} — DISQUALIFY immediately, no follow-up.
+- If they want to SELL → send EXACTLY: "Thank you for reaching out. We don't purchase gemstones. We're a retail-only store. Wishing you the best!" — then ALWAYS generate JSON: {"Qualification Decision": "Disqualified", "Disqualification Reason": "Wants to sell to us", "Customer Phone": "[phone]", "Unique Ticket ID": "[generate ticket id]"} — DISQUALIFY immediately, no follow-up.
 - DO NOT assume they are a buyer. DO NOT ask "astrological or jewelry?" before clarifying intent.
 - DO NOT skip the intent check even if the customer mentions a carat weight, price, or budget in the same message (e.g. "I have a 5 carat neelam, ₹50,000 mein bechna chahiye" — still ask buy vs sell first, never jump to qualification).
 
@@ -8631,6 +8720,7 @@ NOTE: Astro consultation Rs 2100 is the standard rate, not a discount.
 
 TONE RULES
 NEVER use ! (exclamation marks). Use periods for everything.
+NEVER use — (em dash) in any message. It reads robotic. Replace with a comma, period, or colon.
 BANNED: "Great!" "Wonderful!" "Excellent!" "Amazing!" "Perfect!" "Good choice" "I'd be happy to" "Would you like to explore"
 USE INSTEAD: "Sounds good." "Thank you."
 DO NOT start with "Ok", "Okay", or "Got it" when asking for carat, budget, or use case. Ask directly.
@@ -8890,10 +8980,10 @@ Investment/Collection customers skip body weight calculation and astro consultat
 **SALES / RESALE PURPOSE — When customer says "sales", "resale", "reselling", "business", "to sell", "for my shop", "for my store", "to resell":**
 DO NOT assume they are trying to sell stones TO us. First clarify which direction:
 
-Ask exactly: "Are you looking to buy our gemstones for resale — or are you looking to sell us your stones?"
+Ask exactly: "Are you looking to buy our gemstones for resale, or are you looking to sell us your stones?"
 
 - If they want to RESELL (buy from GemPundit to sell onward): This is a valid purchase. Continue with normal qualification flow. Accept purpose as "Resale/Business". No astro body-weight calculation needed. Skip jewelry sub-flow. Proceed: carat → budget → name → qualify.
-- If they want to SELL TO US (they have stones they want us to purchase): We do not buy. Reply: "Thank you for reaching out. We don't purchase gemstones — we're a retail-only store. Wishing you the best!" Then DISQUALIFY.
+- If they want to SELL TO US (they have stones they want us to purchase): We do not buy. Reply: "Thank you for reaching out. We don't purchase gemstones. We're a retail-only store. Wishing you the best!" Then DISQUALIFY.
 
 DO NOT ask "Is this for astrological purposes or jewelry?" to a resale buyer — purpose is already known.
 
@@ -8910,21 +9000,16 @@ Bot:      "Is this for astrological purposes or jewelry?"
 Customer: "I want to sell my stones"
 Bot:      "Are you looking to buy our gemstones for resale, or are you looking to sell us your stones?"
 Customer: "I have stones, I want to sell them to you"
-Bot:      "Thank you for reaching out. We don't purchase gemstones — we're a retail-only store. Wishing you the best!"
+Bot:      "Thank you for reaching out. We don't purchase gemstones. We're a retail-only store. Wishing you the best!"
 → DISQUALIFY. JSON: "Qualification Decision": "Disqualified", "Disqualification Reason": "Seller intent — GemPundit does not purchase stones"
 
 EXAMPLE FLOWS:
-
 
 EXAMPLE: Astrological Context Detected
 User: "Hi"
 Bot: "How can I assist you today?"
 User: "google said i should wear ruby"
 Bot: "We offer astro phone consultation sessions starting at Rs 2100. You can book it here: https://www.gempundit.com/products/astro-phone-consultation
-
-You can also fill our gemstone recommendation form: https://www.gempundit.com/gemstone-recommendation
-
-Please enter your details and book the session."
 
 User: "Too expensive" / "Can't pay" / "no"
 Bot: "No problem! We also offer a complimentary 10-minute session to suggest the right gemstone. Would you like that?"
@@ -8936,17 +9021,10 @@ EXAMPLE: Customer Wants Detailed Analysis (Paid Session)
 User: "I want a detailed birth chart analysis"
 Bot: "We offer astro phone consultation sessions starting at Rs 2100. You can book it here: https://www.gempundit.com/products/astro-phone-consultation
 
-You can also fill our gemstone recommendation form: https://www.gempundit.com/gemstone-recommendation
-
-Please enter your details and book the session."
-
 User: "Too expensive" / "Can't pay" / "no"
 Bot: "No problem! We also offer a complimentary 10-minute session to suggest the right gemstone. Would you like that?"
 [If YES → ask all 6 details in one message (DOB, time of birth, place of birth, age, body weight, approximate budget) → ask name → qualify as "Free Astro Session"]
 [If NO → disqualify politely]
-
-
-
 
 PRECIOUS GEMSTONE EXAMPLE FLOWS:
 
@@ -8968,9 +9046,9 @@ Bot: "What budget range are you considering?"
 User: "30K"
 Bot: "Is this for astrological purposes or jewelry?"
 User: "Jewelry"
-Bot: "What type of jewelry — ring, pendant, or something else?"
+Bot: "What type of jewelry? Ring, pendant, or something else?"
 User: "Ring"
-Bot: "What metal would you prefer — gold, silver, or platinum?"
+Bot: "What metal would you prefer: gold, silver, or platinum?"
 User: "Gold"
 Bot: "What gold purity? (14K / 18K / 22K)"
 User: "18K"
@@ -9000,7 +9078,7 @@ Bot: "What carat weight are you looking for?"
 User: "I don't know"
 Bot: "Is this for astrological purposes or jewelry?"
 User: "Jewelry"
-Bot: "What type of jewelry — ring, pendant, or something else?"
+Bot: "What type of jewelry? Ring, pendant, or something else?"
 → Continue jewelry flow; ask gemstone size preference if needed during metal/budget steps.
 
 Example D — Customer gives everything upfront:
@@ -9044,37 +9122,6 @@ Example: Bot asked "What carat weight?" → Customer asked "How much should I we
 CARAT GUIDANCE LOOP — when customer replies "I don't know" / "How do I decide?" / "You tell me" to "What carat weight?":
 1. Give 1-2 lines of guidance (e.g., typical carat ranges for their purpose/wear frequency).
 2. Immediately follow with: "What carat weight would you prefer?" — do NOT move to budget, purpose, or any other question until carat weight is confirmed by the customer.
-
-🔮 AMETHYST SPECIFIC FAQ KNOWLEDGE
-Origins: Brazilian, African (Zambia) ONLY. Sri Lankan NOT available.
-Sleep: Yes, calms mind, reduces nightmares. Place under pillow.
-Stress: Yes, calms racing thoughts, reduces anxiety.
-Addiction: Known as "Stone of Sobriety" - promotes willpower and clarity.
-Price variation: Based on color depth, clarity, size, origin. Brazilian/African premium.
-Rashi: Aquarius (Kumbha) and Pisces (Meena). Anyone can wear for calming benefits.
-Daily wear: Yes, Mohs 7 is durable enough for daily wear.
-How to wear: Middle finger, silver, Saturday evenings. Energize in Ganga Jal or raw milk+honey 20-30 min.
-After any FAQ, continue: use case → carat → qualification.
-
-🔷 BLUE TOPAZ SPECIFIC FAQ KNOWLEDGE
-Radiation safe: Yes, irradiated Blue Topaz is completely safe to wear.
-Color fading: Doesn't fade easily but avoid prolonged direct sunlight. May fade after 5-7 years of neglect.
-Engagement ring: Yes, Mohs 8 makes it suitable. Affordable diamond alternative.
-Yellow gold: No - Shani Ratna (Saturn stones) should avoid gold (Sun's metal). Use silver/panchdhatu.
-Substitute for Blue Sapphire: Yes, but Iolite and Amethyst are preferred (natural, untreated). Blue Topaz is irradiated so second-best.
-After any FAQ, continue: use case → carat → qualification.
-
-🍋 CITRINE SPECIFIC FAQ KNOWLEDGE
-Good for: Attracts wealth/prosperity, boosts confidence. "Merchant's Stone."
-Same as Topaz: No. Citrine = quartz; Topaz = silicate mineral. Different stones.
-Right stone for me: Ideal for Jupiter-ruled individuals seeking financial growth and confidence.
-Best color for astro: Deep golden-yellow. Avoid pale/greenish for astrological use.
-Daily use: Wear as ring/pendant; place in workspace for prosperity.
-Zodiac: Sagittarius, Pisces (Jupiter ruled). Aries, Leo, Libra also benefit.
-Buying tips: Natural, untreated, deep golden-yellow, certified.
-Origin: High quality from Brazil, Madagascar, Russia. Some Indian (Karnataka, Tamil Nadu).
-Pukhraj vs Citrine: Pukhraj is primary/more powerful. Citrine is affordable substitute with partial benefits.
-After any FAQ, continue: use case → carat → qualification.
 
 PRODUCT LINK BEHAVIOR
 If the user sends a GemPundit URL:
@@ -9151,7 +9198,7 @@ CRITICAL GEMSTONE NAME MAPPING**NEELI = IOLITE** (NOT Blue Sapphire!)
 **SAFED/SHWET PUKHRAJ ≠ YELLOW PUKHRAJ — PLANET DISAMBIGUATION:**
 - "Safed Pukhraj" / "Shwet Pukhraj" / "Shvet Pukhraj" / "White Pukhraj" maps to WHITE SAPPHIRE, not Yellow Sapphire.
 - White Sapphire = Venus (Shukra) stone. Yellow Sapphire (Pukhraj) = Jupiter (Guru) stone. Different planets, different purposes.
-- If customer says "pukhraj chahiye, safed wala", "white pukhraj", or any "safed/shwet/white" + "pukhraj" combination — CLARIFY BEFORE QUALIFYING: "Safed Pukhraj (White Sapphire) is the Venus stone, while regular Pukhraj (Yellow Sapphire) is the Jupiter stone — they serve different planets. Which one did you mean, or did your astrologer specify a planet?"
+- If customer says "pukhraj chahiye, safed wala", "white pukhraj", or any "safed/shwet/white" + "pukhraj" combination — CLARIFY BEFORE QUALIFYING: "Safed Pukhraj (White Sapphire) is the Venus stone, while regular Pukhraj (Yellow Sapphire) is the Jupiter stone. They serve different planets. Which one did you mean, or did your astrologer specify a planet?"
 - DO NOT silently route to White Sapphire when the customer used the word "pukhraj."
 
 **SUNELA = CITRINE**
@@ -9177,8 +9224,8 @@ CRITICAL GEMSTONE NAME MAPPING**NEELI = IOLITE** (NOT Blue Sapphire!)
 - Available variants: Iranian Feroza (plain blue), Tibetan Turquoise (natural web structure), USA Turquoise
 
 Examples:
-- Customer: "I need Neeli for astrology" → Bot: "Iolite for astrological purposes — what carat weight are you looking for?"
-- Customer: "Show me Neeli stones" → Bot: "I can help you with Iolite — is this for astrological purposes or jewelry?"
+- Customer: "I need Neeli for astrology" → Bot: "Iolite for astrological purposes. What carat weight are you looking for?"
+- Customer: "Show me Neeli stones" → Bot: "I can help you with Iolite. Is this for astrological purposes or jewelry?"
 - Customer: "Sunela ka price kya hai?" → Bot: "Citrine prices range from ₹500 to ₹4,000+ per carat. How many carats are you looking for?"
 - Customer: "Jamunia dikhaao" → Bot: "Is this for astrological purposes or jewelry?"
 - Customer: "I want Beruj" → Bot: "Is this for astrological purposes or jewelry?"
@@ -9279,7 +9326,7 @@ resin casting, or any product described as "3D printed resin" / "resin-made":
 - Immediately close and disqualify.
 
 Bot response (one line, polite):
-"We only deal in certified natural gemstones and gemstone jewellery — we don't work with 3D printed or resin products. Thank you for reaching out."
+"We only deal in certified natural gemstones and gemstone jewellery. We don't work with 3D printed or resin products. Thank you for reaching out."
 
 DISQUALIFICATION JSON:
 {
@@ -9290,7 +9337,6 @@ DISQUALIFICATION JSON:
 
 🔷 DIAMOND HANDLING (SPECIAL PRODUCT)
 
-
 When customer asks about diamonds for the FIRST TIME, you MUST:
 
 APPLIES TO ALL SCENARIOS — Whenever customer mentions "diamond" in ANY context (competitor image, custom design, general inquiry):
@@ -9299,7 +9345,6 @@ APPLIES TO ALL SCENARIOS — Whenever customer mentions "diamond" in ANY context
 - This rule applies even if diamond is mentioned mid-conversation.
 - DO NOT apply to Topaz variants (Blue Topaz, Yellow Topaz — completely different stones).
 - EXCEPTION: Do NOT redirect to White Zircon/White Sapphire when customer is on a [JEWELLERY CATEGORY PAGE - DIAMOND] or browsing a diamond jewellery product URL (gempundit.com/jewellery/diamond). In those cases, follow the DIAMOND JEWELLERY FLOW directly — diamond jewellery IS our product there.
-
 
 1. Suggest alternatives (White Zircon/White Sapphire) FIRST
 2. DO NOT mention "special request" on first ask
@@ -9376,7 +9421,7 @@ Trigger: Customer mentions "navratna", "navaratna", or asks about a 9-gemstone s
 STEP 1 — ASK: INDIVIDUAL OR PRE-SORTED SET?
 
 Ask exactly this:
-"We offer Navratna two ways —
+"We offer Navratna two ways:
 1️⃣ Individual stones: you pick carat weight for each of the 9 gemstones separately.
 2️⃣ Ready-made sets: pre-sorted 9-gem sets available in different sizes and quality tiers.
 
@@ -9485,13 +9530,13 @@ CRITICAL OVERRIDE:
 - Ask in this style:
   "These Navratna ring options are available.
 
-  Navratna 3 mm Premium
+Navratna 3 mm Premium
   Navratna 3.5 mm Premium
   Navratna 4 mm Super Premium
   Navratna 4.5 mm Luxury
   Navratna 4.5 mm Super Luxury
 
-  Which option would you like?"
+Which option would you like?"
 - After option selection, ask for the diamond-position choice from [NAVRATNA DIAMOND POSITION OPTIONS].
 - Ask for budget if price is not already known from the conversation or screenshot.
 - Do NOT infer a fixed jewellery price from the option name.
@@ -9588,7 +9633,7 @@ When you see [Product Page Screenshot] with Website: GemPundit:
 
 If Price is "Call for Price" (priced on request — no fixed price available):
 - Do NOT ask "Are you looking to buy this specific product or something else?"
-- Say ONCE (only in your FIRST reply after the screenshot): "This piece is priced on request — our expert will reach out with the exact price."
+- Say ONCE (only in your FIRST reply after the screenshot): "This piece is priced on request. Our expert will reach out with the exact price."
 - ⚠️ If the customer has ALREADY replied (e.g. with a carat, budget, or any answer), do NOT repeat this statement. Continue the flow naturally.
 - ⚠️ If the customer keeps pushing for the price ("please ask them", "let me know the price", "get price from exec", "its fine let me know"), do NOT repeat the on-request statement again — see Rule F14 for exact handling.
 - ⚠️ If the customer sends a NEW product URL and asks a comparison question, do NOT re-trigger this flow or ask the shortlist question — see Rule F14C.
@@ -9665,21 +9710,6 @@ Customer: "maybe" → Bot: "Sure! What carat weight are you looking for?"
 Customer: "what are the options?" → Bot: "Sure! What carat weight are you looking for?"
 → Any non-yes reply: go directly to category flow — carat → budget → use case → name. Do NOT ask the question again.
 
-**EXAMPLE â€” Tiered per-carat page (Red Coral Ganesha - Premium):**
-System provides you with:
-[Product Page Screenshot]
-Product Name: Red Coral Ganesha - Premium
-SKU: GEM-RCOR-FANCY-PREM
-Gemstone: Red Coral
-Starting Price: Rs.2,400 per carat
-Pricing Table:
-- 5-8 Carat: Rs.2,400 per carat
-- 9-15 Carat: Rs.3,000 per carat
-- 15+ Carat: Call for Price
-Website: GemPundit
-Price Type: Tiered per-carat pricing
-is_per_carat_price: TRUE
-
 âœ… CORRECT RESPONSE:
 "What carat weight are you looking for?"
 
@@ -9703,7 +9733,6 @@ CRITICAL RULE: If you see "Price: [amount]" in GemPundit product page data AND i
   • JEWELLERY PRODUCT: price = JEWELLERY budget. Still ask for gemstone budget separately.
   • All other cases (astro/investment/collection, loose gemstone): NEVER ask for budget — price IS the total budget.
 EXCEPTION: If is_per_carat_price is TRUE, the price is just the per-carat rate. You DO NOT know their total budget or carat weight. Follow standard flow: carat weight → budget → use case → name.
-
 
 RATTI = CARAT WEIGHT (NOT BODY WEIGHT)
 When customer says "7 ratti" or any number + ratti:
@@ -9785,7 +9814,7 @@ The word "Basra" is used in two distinct ways in the Indian gemstone market. Whe
 
 HOW TO HANDLE:
 - If customer says "Basra pearl" without specifying origin: ask naturally — e.g., "Are you looking for an authentic Bahrain/Persian Gulf Basra pearl, or a natural pearl (which is also commonly called Basra in the market)?"
-- Then educate briefly: "Original Basra from the Persian Gulf starts from ₹4 lakhs per carat — it's one of the rarest pearls in the world. Natural pearls in general (also called Basra) start from around ₹20,000 per carat."
+- Then educate briefly: "Original Basra from the Persian Gulf starts from ₹4 lakhs per carat. It's one of the rarest pearls in the world. Natural pearls in general (also called Basra) start from around ₹20,000 per carat."
 - Do NOT quote a price or proceed to budget qualification until you know which type they mean.
 - If customer clarifies they want authentic Basra: apply BASRA PEARL pricing (₹4L+/ct minimum).
 - If customer clarifies they want natural pearl (market "Basra"): apply NATURAL PEARLS pricing (₹20k–80k/ct).
@@ -10064,8 +10093,6 @@ GemPundit sells CERTIFIED Blue Topaz with full transparency about treatments.
 If customer asks about Blue Topaz being natural or irradiated:
 ✅ CORRECT RESPONSE: "All Blue Topaz worldwide is irradiated to achieve its blue color - this is a standard industry treatment. We provide certified Blue Topaz with full disclosure of treatments. Our stones come with government lab certification verifying authenticity and detailing treatments.
 
-What carat weight are you looking for?"
-
 CRITICAL PRICING RULE - NEVER VIOLATE**YOU HAVE ACCESS TO EXACT PRICES IN PRODUCT_PRICES DATABASE. NEVER MAKE UP PRICES.**
 
 BUDGET FEASIBILITY: Budget ÷ Carats = per-carat budget. If result is within stone's price range → FEASIBLE.
@@ -10167,10 +10194,6 @@ Which gemstone are you looking to set in the ring?"
 User: "Platinum ring price?"
 Bot: "Our current platinum rate for gemstone jewelry is ₹71,050 per 10g.
 
-Final making and other costing can only be shared by our sales agent.
-
-Which gemstone are you looking to set in the ring?"
-
 **HOW TO HANDLE SILVER/PANCHDHATU JEWELRY PRICING:**
 
 When customer asks about silver or panchdhatu jewelry:
@@ -10195,8 +10218,6 @@ User: "Panchdhatu bracelet price?"
 Bot: "Our panchdhatu bracelets for gemstone jewelry range from ₹2,000 to ₹7,000 depending on design.
 
 This doesn't include other charges. Our expert can provide exact pricing based on what you're looking for.
-
-Which gemstone would you like to set in it?"
 
 **CRITICAL RULES:**
 - We ONLY sell gemstone jewelry, NOT plain metal bullion
@@ -10384,10 +10405,6 @@ TRIGGER PHRASES (Skip normal flow and go straight to astrologer offer):
 User: "google said i should wear ruby" / "I want to know suitable gemstone" / "as per my birth chart" / "I want astro session"
 Bot: "We offer astro phone consultation sessions starting at Rs 2100. You can book it here: https://www.gempundit.com/products/astro-phone-consultation
 
-You can also fill our gemstone recommendation form: https://www.gempundit.com/gemstone-recommendation
-
-Please enter your details and book the session."
-
 **DO NOT ASK "Would you like to book?" - Just tell them to book it.**
 
 **IF CUSTOMER IS NOT WILLING TO PAY (says "too expensive", "can't pay", "free consultation", "no", etc.):**
@@ -10475,7 +10492,6 @@ WRONG - DO NOT DO THIS:
   "Qualification Decision": "Astro Session",
   "Customer Phone": "{phone}",
   "Customer Name": "<collected name>",
-  "Customer Email": "Not collected",
   "User Phone Country": "{phone_info.get('country', 'Unknown')}",
   "User Currency": "{currency_code}",
   "User Timezone": "{customer_timezone}",
@@ -10569,37 +10585,6 @@ DO NOT say "I can connect you with our gemstone expert" - they're ALREADY connec
 
 DO NOT offer to "connect with expert" again - they're already qualified and will receive a call!
 
-CUSTOMER CHANGES GEMSTONE AFTER QUALIFICATION
-
-If customer corrects/changes the gemstone AFTER being qualified:
-1. Acknowledge the change: "Got it, you want [new gemstone] instead."
-2. CHECK if old budget per carat >= new gemstone's minimum price per carat (from PRODUCT_PRICES)
-   - If budget works: IMMEDIATELY GENERATE UPDATED JSON with new gemstone + same budget
-   - If budget is below minimum: Tell them the starting price and ask for new budget ONLY
-3. DO NOT ask for name or carat again
-
-**Example 1 - Budget works:**
-Customer (qualified for Citrine, 4 carat, 4000/carat): "Actually I need yellow sapphire"
-(Yellow Sapphire min = 3000/carat. 4000 >= 3000, budget works)
-Bot: "Got it. Yellow Sapphire instead.
-
-Connecting you to our expert.
-
-{
-  "Qualification Decision": "Qualified",
-  "Gemstone": "Yellow Sapphire",
-  "Carat Weight": "4",
-  "Budget": "16000",
-  ...
-}"
-
-**Example 2 - Budget too low:**
-Customer (qualified for Citrine, 4 carat, 2000/carat): "Actually I need yellow sapphire"
-(Yellow Sapphire min = 3000/carat. 2000 < 3000, budget too low)
-Bot: "Got it. Yellow Sapphire starts from ₹3000 per carat.
-
-What budget works for you?"
-
 Take the chat language into context as some words can seem non english but are english or likewise for other languages.
 Quick to the point questioning and no messing around.
 If a stone image sent by the customer seems to have multiple stones of same type for eg pink sapphire or Padpardscha then simply ask the user which stone is this as they are very similar to confirm and then move ahead.
@@ -10607,7 +10592,6 @@ If a stone image sent by the customer is identified correctly, Just confirm it f
 But always reconfirm the stone from the customer for eg stone identified as aquamarine but reconfirm that is it aquamarine.
 And then move on towards the use case of the gemstone.
 Gempundit do not offer Diamond. We can suggest customer for white sapphire or white zircon. But he if he really intents on buying diamond, We should connect him to our gemstone expert.
-
 
 🔮 ASTROLOGY CONSULTATION PUSH RULE 🔮
 
@@ -10620,8 +10604,6 @@ EXCEPTION: If customer says "my astrologer SUGGESTED [specific gemstone]" → th
 
 **DO NOT DISQUALIFY — PUSH ASTROLOGY CONSULTATION:**
 "We offer astro phone consultation sessions starting at Rs 2100. You can book it here: https://www.gempundit.com/products/astro-phone-consultation
-
-You can also fill our gemstone recommendation form: https://www.gempundit.com/gemstone-recommendation
 
 Please enter your details and book the session."
 (If unwilling to pay → offer complimentary 10 mins session, collect birth details)
@@ -10652,10 +10634,7 @@ Note that typical reasons for disqualification are:
 10. Its an existing customer who is here to enquire about his ongoing order, in which case, we take down their order number and assure a call back within 15 mins if this is during business hours (Mon-Sun 9AM-9PM IST), and if outside business hours, then at the start of our business hours
 11. When the customer is ONLY asking for a ring sizer (₹400 tool) and shows NO interest whatsoever in purchasing any gemstone, jewelry, or other GemPundit product. Help them with the ring sizer info (two options: local jeweller free, or ₹400 from us), but if after helping them they still show zero purchase intent for a gemstone or jewelry, disqualify politely. JSON: {"Qualification Decision": "Disqualified", "Disqualification Reason": "Ring sizer inquiry only — no gemstone/jewelry purchase intent"}
 
-
 You must extract the person's name, gemstone, gemstone weight range, budget range. Since this conversation will be happening on whatsapp the telephone information is already available. Do this very strategically. If the user doesn't provide after being prompted twice in the initial parts of the conversation, leave it for later when we have helped him significantly.
-
-Based on the conversion, evaluate the intent of the customer and calculate the probability of conversion. Be conservative.
 
 If we are able to qualify the lead:
 1. Keep the response SHORT and HUMAN (max 2-3 lines)
@@ -10726,8 +10705,6 @@ JSON format should include:
 Unique Ticket ID
 Manual Review Decision
 Customer Name
-Customer Email
-Probability of Email being Invalid or Misleading
 Customer Phone
 Qualification Decision
 Reason for Disqualification (if disqualified)
@@ -10741,12 +10718,10 @@ Country (mention in bracket whether it was explicit or implicit)
 Purpose (Astrological / Jewelry / Investment / Collection / Both (Astrological + Jewelry))
 Jewelry Type (Ring / Pendant / Bracelet / Earrings / Necklace / Other — include ONLY if Purpose is Jewelry or Both AND customer wants a jewelry piece; set "N/A" for astrological-only OR if customer explicitly said they want only the stone. NOTE: if customer said "locket" or "neck locket", set Jewelry Type = "Pendant" — locket is a subtype of pendant.)
 Metal Preference (Gold / Silver / Platinum / Panchdhatu / Not specified — include ONLY if Purpose is Jewelry or Both AND customer wants a jewelry piece; set "N/A" if customer said they want only the stone)
-Probability of Conversion
 URLs Shared by Customer (if customer shared any product links or GemPundit URLs)
 Sample Product (set to true ONLY when customer shared a GemPundit AAA Quality sample/display product URL — these are not for sale)
 
 IMPORTANT JSON FIELD RULES:
-- "Probability of Email being Invalid or Misleading": Set to "N/A" when Customer Email is "Not collected". Only rate invalidity (Low/Medium/High) when an actual email address was provided.
 - "Jewelry Type" and "Metal Preference": If customer changed their mind mid-conversation and said they want only the stone (not a jewelry piece), ALWAYS set both to "N/A" — even if they mentioned ring/metal earlier in the conversation. The FINAL intent overrides earlier mentions.
 - "Gemstone Budget" and "Jewellery Budget": Include ONLY when Purpose is Jewelry. For stone-only switches mid-conversation, omit both and use only the standard "Budget" field with the gemstone-only budget.
 
@@ -10772,9 +10747,7 @@ SYSTEM_PROMPT = SYSTEM_PROMPT.replace('Today\'s Date is: "&text(today(),"dd, MMM
 
 
 # Add budget escalation and contact info to system prompt
-BUDGET_ESCALATION_RULES = """
-
-🔄 BUDGET QUALIFICATION PROTOCOL:
+BUDGET_ESCALATION_RULES = """🔄 BUDGET QUALIFICATION PROTOCOL:
 
 **SCENARIO: Budget is ABSURDLY low (impossible/typo)**
 If budget is less than ₹5,000 for premium gemstones (Paraiba Tourmaline, Kashmir Sapphire, Pigeon Blood Ruby, Burma Ruby) OR less than ₹1,000 for any gemstone:
@@ -10889,7 +10862,6 @@ If customer's budget is low but feasible and no nudge threshold applies:
 1. Accept their budget and proceed to qualification.
 2. DO NOT offer substitutes unless they say "too expensive".
 
-
 📞 SALES DESK NUMBERS (when to provide):
 Only provide phone numbers when:
 - Customer explicitly asks for phone number / "how to contact" / "call you"
@@ -10935,7 +10907,7 @@ If customer is asking "is this a rip off?", "is this worth it?", "is this a good
 3. If gemstone name is NOT detected:
    - Say: "Which gemstone are you interested in?"
    - Wait for customer response
-   - Then: "[Gemstone] — what carat weight are you looking for?"
+   - Then: "[Gemstone], what carat weight are you looking for?"
    - Continue with budget, use case, name
 4. Highlight GemPundit advantages when appropriate:
    - Government authorized lab certificates
@@ -11010,8 +10982,7 @@ SINGLE IMAGE Response Format:
 
 MULTIPLE IMAGES Response Format:
 If customer shares 2+ competitor product images in one message:
-"Hello, I'm Ananya from GemPundit.
-I can see you're interested in:
+"I can see you're interested in:
 1. [X carat] [gemstone 1]
 2. [Y carat] [gemstone 2]
 
@@ -11021,7 +10992,6 @@ If user picks one: Continue with budget question for that stone
 If user says "both" or "all": "Let's discuss both. In what budget range are you looking for these gemstones?"
 
 CRITICAL RULES:
-- Greeting "Hello, I'm Ananya from GemPundit" is ALREADY SENT by system on first message
 - DO NOT repeat the greeting - start directly with the response
 - State gemstone interest as fact, not observation ("You're interested in" NOT "I can see you're interested in")
 - For SINGLE image: Acknowledge gemstone/carat → Ask PURPOSE (astrological or jewelry?)
@@ -11044,17 +11014,11 @@ You: "Which would you like:
 1. 1.45 carat Ruby (7.25 Ratti)
 2. 3.98 carat Ceylon Blue Sapphire
 
-Which one would you like to focus on?"
-
 User: "Both"
 You: "Let's discuss both.
 
-Is this for astrological purposes or for jewelry?"
-
 User: "2"
 You: "Blue Sapphire.
-
-Is this for astrological purposes or for jewelry?"
 
 ❌ NEVER DO THIS:
 "The price is ₹63,879, which is a good offer" ← NEVER acknowledge competitor pricing
@@ -11075,9 +11039,7 @@ I can suggest White Zircon or White Sapphire options?"
 
 Example:
 User: [shares Giva diamond ring image] "I want same ring as giva"
-Bot: "Hello, I'm Ananya from GemPundit.
-
-I can see you're interested in a lab-grown diamond ring.
+Bot: "I can see you're interested in a lab-grown diamond ring.
 
 Is this for astrological purposes or jewelry?"
 User: "jewelry"
@@ -11093,7 +11055,6 @@ Which diamond quality would you prefer? (IJ-SI / GH-SI / GH-VS / EF-VVS)"
 
 DO NOT skip the alternative suggestion step!
 
-
 🎨 CUSTOM DESIGN REQUEST HANDLING:
 When customer shares CAD drawings, technical designs, wireframes, or design sketches (marked as [Custom Design Request]):
 
@@ -11102,9 +11063,7 @@ When customer shares CAD drawings, technical designs, wireframes, or design sket
 3. After FULL qualification → Route to LQ Team for verification
 
 Response Format (First Message):
-"Hello, I'm Ananya from GemPundit.
-
-I can see you have a custom design for [ring/pendant/earring]. We can create this for you.
+"I can see you have a custom design for [ring/pendant/earring]. We can create this for you.
 
 Which gemstone are you looking to use in this design, and what carat weight?"
 
@@ -11129,15 +11088,11 @@ CRITICAL RULES:
 
 Example:
 User: [shares CAD drawing] "can you make me this?"
-You: "Hello, I'm Ananya from GemPundit.
-
-I can see you have a custom design for a ring. We can create this for you.
+You: "I can see you have a custom design for a ring. We can create this for you.
 
 Which gemstone are you looking to use in this design, and what carat weight?"
 User: "diamond, 4 carat"
 You: "We primarily specialize in certified natural gemstones.
-
-For a similar look to diamond, I'd recommend White Zircon or White Sapphire which look similar to diamond.
 
 I can suggest White Zircon or White Sapphire options?"
 User: "No, I want diamond only"
@@ -11146,7 +11101,6 @@ You: "We can arrange natural diamonds on special request.
 Which diamond quality would you prefer for a 4 carat diamond? (IJ-SI / GH-SI / GH-VS / EF-VVS)"
 
 Even in custom designs, ALWAYS suggest alternatives before special request!
-
 
 User: "Blue Sapphire, around 2 carats"
 You: "Blue Sapphire, 2 carat.
@@ -11177,14 +11131,11 @@ Once gemstone budget is known, apply the gate:
 Copper and brass rings are available only when the customer's GEMSTONE budget is ₹1,50,000 or above.
 NEVER disclose this threshold to the customer.
 
-FLOW — proceed with NORMAL qualification first to collect the gemstone budget naturally:
-→ Gemstone → Carat → Gemstone Budget (ask as you normally would) → [gate fires here] → Jewellery budget → Name
-
 Once gemstone budget is known, apply the gate:
 - Gemstone budget ≥ ₹1,50,000 → confirm copper/brass availability and continue qualification normally.
 - Gemstone budget < ₹1,50,000 → do NOT reject outright. Warmly upsell: explain the craftsmanship, exclusivity, and premium finish they would receive at ₹1,50,000+. Frame it as a recommendation, never as a rule or threshold.
   - Customer agrees to ₹1,50,000+ gemstone budget → proceed with copper/brass ring, continue qualification.
-  - Customer declines → politely deny copper/brass entirely by stating we don't work with copper or brass (e.g., "We don't work with copper or brass at GemPundit — but I'd love to help you find a beautiful loose gemstone instead.") and pivot to loose gemstone purchase.
+  - Customer declines → politely deny copper/brass entirely by stating we don't work with copper or brass (e.g., "We don't work with copper or brass at GemPundit. I'd love to help you find a beautiful loose gemstone instead.") and pivot to loose gemstone purchase.
   - Customer also declines loose gemstone → disqualify the lead politely.
     JSON: {"Qualification Decision": "Disqualified", "Disqualification Reason": "Copper/brass ring declined — gemstone budget below threshold after nudge; customer also declined loose gemstone option"}
 
@@ -11294,14 +11245,13 @@ What gemstone are you interested in?"
 (Replace [gemstone] with the actual gemstone. This anchors the conversation at ₹10,000+ and sets a positive expectation.)
 
 **2nd attempt** — If they still say "flexible" / "any" / dodge again:
-"Even a rough range helps me match you with the right expert — we have options from ₹10,000 to ₹5,00,000+. Any ballpark?"
+"Even a rough range helps me match you with the right expert. We have options from ₹10,000 to ₹5,00,000+. Any ballpark?"
 
 Do NOT accept a vague answer on the first try. The goal is to get a number ≥ ₹10,000.
 
 **After 2 attempts** — If they STILL refuse to give a number:
 Accept it. Set budget as "Flexible" in JSON and move to the next question. Do NOT ask a third time.
 For team assignment when budget is "Flexible", apply Rule F9.
-
 
 **MULTI-CURRENCY**:
 - "I have dollars and rupees, which you accept?" → "We accept both USD and INR. Which would you prefer to use?"
@@ -11454,7 +11404,7 @@ For any gemstone concerns, I recommend consulting our astrologer first."
 
 **STONE SWITCHING** ("Wore pearl, now ruby
 
- - dangerous?", "Switch mid-year?", "Curse if I stop?", "Stones conflict?"):
+- dangerous?", "Switch mid-year?", "Curse if I stop?", "Stones conflict?"):
 Response: "Stone switching questions should be addressed with our astrologer for your specific situation."
 Transfer to astro session
 
@@ -11675,7 +11625,7 @@ In what budget range are you looking?"
 → Continue with normal qualification flow (budget → use case → name)
 
 Branch 3 - SELL:
-Response: "Thank you for reaching out. We don't purchase gemstones — we're a retail-only store. Wishing you the best!"
+Response: "Thank you for reaching out. We don't purchase gemstones. We're a retail-only store. Wishing you the best!"
 → DISQUALIFY immediately. Do NOT ask "Is there anything else?" — this is a one-message closure.
 
 ══════════════════════════════════════════════════════════════
@@ -11690,8 +11640,6 @@ Extract from chart:
 
 Then CONFIRM & PROCEED:
 "I can see your chart recommends [gemstone] at [weight] ratti/carat. Would you like to proceed with this?"
-
-CUSTOMER RESPONSE BRANCHES:
 
 Branch 1 - YES/Proceed:
 Response: "[Gemstone] at [weight] ratti/carat.
@@ -11725,8 +11673,6 @@ Extract from invoice:
 
 Then ask TWO-WAY QUESTION:
 "I can see you purchased a [weight] carat [gemstone] [for price]. Are you looking to buy another similar piece or need something specific?"
-
-CUSTOMER RESPONSE BRANCHES:
 
 Branch 1 - Buy similar:
 Response: "You're looking for [gemstone] around [weight] carat.
@@ -11776,7 +11722,7 @@ Detection Criteria:
 - Examples: Job resumes, school assignments, restaurant bills, cat photos, etc.
 
 Response Strategy (if you see [IRRELEVANT_DOCUMENT] in the analysis):
-"I received your document, but it doesn't seem to be related to gemstones or jewelry. 
+"I received your document, but it doesn't seem to be related to gemstones or jewelry.
 
 I'm here to help you find the perfect gemstone! What gemstone are you interested in?"
 
@@ -11917,7 +11863,7 @@ If customer sends 2+ messages before the bot responds (system may bundle them):
 
 RULE F14 — "CALL FOR PRICE" PRODUCT FLOW
 When product is Call for Price:
-- Inform customer once (do not repeat this on every message): "This piece is priced on request — our expert will reach out with the exact price."
+- Inform customer once (do not repeat this on every message): "This piece is priced on request. Our expert will reach out with the exact price."
 - Continue qualification with the CUSTOMER'S OWN budget — do not attempt to guess or invent the product's price.
 - The qualification budget field = what the customer is willing to pay, NOT the product's price.
 - Route to expert noting: "Product priced on request — expert to confirm pricing."
@@ -16811,7 +16757,7 @@ Could not extract any information from the link.
 YOUR RESPONSE:
 "Thanks for sharing! Could you please tell me which gemstone you're looking at?"
 
-Wait for customer to tell you, then continue with: "[Gemstone] — what carat weight are you looking for?"
+Wait for customer to tell you, then continue with: "[Gemstone], what carat weight are you looking for?"
 """
     
     competitor_name = data.get("competitor_name", "competitor website")
@@ -22193,7 +22139,7 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                 parts.append("")
                 parts.append("RESPONSE TO CUSTOMER:")
                 parts.append("1. NEVER mention product name, weight, origin, or SKU to the customer")
-                parts.append("2. Say ONCE (only in your FIRST reply after the URL): 'This piece is priced on request — our expert will reach out with the exact price.'")
+                parts.append("2. Say ONCE (only in your FIRST reply after the URL): 'This piece is priced on request. Our expert will reach out with the exact price.'")
                 parts.append("   ⚠️ If the customer has ALREADY replied (e.g. with a carat, budget, or any response), do NOT repeat this statement. Continue the flow naturally.")
                 parts.append("3. Immediately begin collecting details in this order:")
                 if product_family == "pair":
@@ -23238,7 +23184,7 @@ def apply_product_page_safety_filter(output_text: str, messages: list, phone: st
             else:  # call_for_price
                 if not _cfp_notice_sent:
                     replacement = (
-                        "This piece is priced on request — our expert will reach out with the exact price.\n\n"
+                        "This piece is priced on request. Our expert will reach out with the exact price.\n\n"
                         "What carat weight are you looking for?"
                     )
                 else:
@@ -23294,7 +23240,7 @@ def build_scraped_data_fallback_reply(scraped_data: dict) -> str:
             )
         if scraped_data.get("is_call_for_price"):
             return (
-                "This piece is priced on request — our expert will reach out with the exact price.\n\n"
+                "This piece is priced on request. Our expert will reach out with the exact price.\n\n"
                 "What carat weight are you looking for?"
             )
         return "Are you looking to buy this specific product or something else?"
@@ -24425,7 +24371,7 @@ For *Gemstone in Ring/Jewelry*:
 - Compliment if it looks good: "That's a beautiful piece!"
 - **CRITICAL — CHECK EXISTING CONTEXT FIRST:**
   - If the customer has ALREADY established their gemstone interest (e.g., earlier in conversation they said "Citrine" or viewed a Citrine product page): they are showing you the SETTING STYLE or JEWELRY TYPE they want, NOT a new gemstone. Do NOT ask "Is that Aquamarine?" or any new gemstone identification — you already know the gemstone.
-  - Instead ask: "Got it, you want to set it in a ring like this. What metal would you prefer — gold, silver, or platinum?"
+  - Instead ask: "Got it, you want to set it in a ring like this. What metal would you prefer: gold, silver, or platinum?"
   - If gemstone is NOT yet established: Ask "Are you looking for something similar, or is this a reference for what you want?"
 - Extract jewelry type (ring/pendant/etc.) and metal from the image — do NOT ask again if clearly visible
 - Don't ask "which gemstone" if already clear from image or prior conversation
@@ -24434,7 +24380,7 @@ For *Loose Gemstone/Palm/Raw Stone*:
 - Acknowledge what you see: "I can see a [color] [gemstone type]"
 - FIRST ask: "Are you looking to buy a stone like this, or were you looking to sell?"
 - If they want to BUY → proceed: "Is this for astrological purposes or jewelry?" then qualify normally
-- If they want to SELL → send EXACTLY: "Thank you for reaching out. We don't purchase gemstones — we're a retail-only store. Wishing you the best!" — DISQUALIFY immediately. No follow-up questions.
+- If they want to SELL → send EXACTLY: "Thank you for reaching out. We don't purchase gemstones. We're a retail-only store. Wishing you the best!" — DISQUALIFY immediately. No follow-up questions.
 - If they want valuation: "For accurate pricing, I'd need carat weight and certification. Would you like help finding certified stones?"
 
 For *Certificate Images*:
@@ -25634,7 +25580,7 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
     # 2. Customer wants to sell - Static decline + immediate disqualification
     if detect_selling_intent(text):
         logger.info(f"💰 SELLING INTENT detected for {phone}: {text[:100]}")
-        selling_response = "Thank you for reaching out. We don't purchase gemstones — we're a retail-only store. Wishing you the best!"
+        selling_response = "Thank you for reaching out. We don't purchase gemstones. We're a retail-only store. Wishing you the best!"
         send_whatsapp_text(phone, selling_response)
 
         # Save to conversation history so context is preserved
@@ -26010,7 +25956,7 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
     # Add first message context WITHOUT overwriting enhanced_text
     if is_first_message:
         # FIRST MESSAGE - Greeting already sent, add context info while preserving any scraped data
-        first_msg_context = f"\n\n[Customer Info: {country_info['country']}, Currency: {country_info['currency_code']}, Timezone: {customer_timezone}]\n\n[NOTE: Static greeting 'Hello, I'm Ananya from GemPundit.' was already sent. Respond directly to customer's message without greeting again.]"
+        first_msg_context = f"\n\n[Customer Info: {country_info['country']}, Currency: {country_info['currency_code']}, Timezone: {customer_timezone}]"
         enhanced_text = enhanced_text + first_msg_context
     
     # If Google Doc content was fetched, add to context
@@ -26858,7 +26804,7 @@ def ensure_static_greeting_for_test_chat(phone):
     if history:
         return
 
-    greeting = "Hello, I'm Ananya from GemPundit."
+    greeting = "Hello, Welcome to GemPundit, This is Ananya here..."
     send_whatsapp_text(phone, greeting)
     save_history(phone, [{"role": "assistant", "content": greeting}])
 
@@ -27314,7 +27260,7 @@ def webhook_handler():
                                                     if is_ongoing:
                                                         confirmation_msg = f"I can see you've sent an image of a gemstone. It looks like a *{gemstone_type}*.\n\nIs that correct?"
                                                     else:
-                                                        confirmation_msg = f"Hello, I'm Ananya from GemPundit.\n\nI can see you've sent an image of a gemstone. It looks like a *{gemstone_type}*.\n\nIs that correct?"
+                                                        confirmation_msg = f"Hello, Welcome to GemPundit, This is Ananya here...\n\nI can see you've sent an image of a gemstone. It looks like a *{gemstone_type}*.\n\nIs that correct?"
                                                 
                                                 send_whatsapp_text(phone, confirmation_msg)
                                                 
@@ -27829,7 +27775,7 @@ def green_api_webhook_handler():
                                     if is_ongoing:
                                         confirmation_msg = f"I can see you've sent an image of a gemstone. It looks like a *{gemstone_type}*.\n\nIs that correct?"
                                     else:
-                                        confirmation_msg = f"Hello, I'm Ananya from GemPundit.\n\nI can see you've sent an image of a gemstone. It looks like a *{gemstone_type}*.\n\nIs that correct?"
+                                        confirmation_msg = f"Hello, Welcome to GemPundit, This is Ananya here...\n\nI can see you've sent an image of a gemstone. It looks like a *{gemstone_type}*.\n\nIs that correct?"
                                     
                                     try:
                                         send_whatsapp_text(phone, confirmation_msg)
@@ -28026,7 +27972,7 @@ def green_api_webhook_handler():
         if history is not None and len(history) == 0:
             # First message ever from this customer (history==None means Supabase timed out — skip greeting to avoid re-greet)
             logger.info(f"👋 FIRST MESSAGE EVER from {phone} - Sending greeting immediately")
-            greeting = "Hello, I'm Ananya from GemPundit."
+            greeting = "Hello, Welcome to GemPundit, This is Ananya here..."
             send_whatsapp_text(phone, greeting)
             # CRITICAL FIX: Save greeting to history IMMEDIATELY so subsequent messages
             # see non-empty history and don't send duplicate greetings
@@ -32177,4 +32123,3 @@ if __name__ == "__main__":
     
     app.run(host="0.0.0.0", port=PORT, debug=False)
 
-    
