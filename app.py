@@ -427,6 +427,7 @@ def sanitize_website_prefill(text: str) -> str:
 
     raw_lines = [l.strip() for l in text.splitlines() if l.strip()]
     static_prefill_markers = {
+        # Legacy benefit-based widget lines
         "deaddiction", "remove negativity",
         "advancement in fine arts", "luxurious life",
         "self expression", "truthfulness",
@@ -458,6 +459,13 @@ def sanitize_website_prefill(text: str) -> str:
         "growth in speculation", "singing ability",
         "singing ability", "growth in speculation",
         "ideal for writers & artists", "promotes financial & personal growth",
+        # New product-page widget lines (fast delivery / returns / offers format)
+        "unlock whatsapp-only offers",
+        "unlock whatsapp only offers",
+        "fast delivery",
+        "10-day returns",
+        "10 day returns",
+        "google reviews",
     }
 
     def normalize_prefill_line(line: str) -> str:
@@ -466,9 +474,21 @@ def sanitize_website_prefill(text: str) -> str:
         normalized = re.sub(r"[^a-z0-9]+$", "", normalized)
         return normalized
 
+    # Matches the product-page widget's compound convenience line, e.g.:
+    # "🚚 Fast delivery | 🔄 10-day returns | ⭐ 4.7/5 (3,100+ Google reviews)"
+    _PRODUCT_WIDGET_LINE_RE = re.compile(
+        r"fast\s+delivery.{0,40}returns|returns.{0,40}google\s+reviews",
+        re.IGNORECASE,
+    )
+
     def is_prefill_marker_line(line: str) -> bool:
         line_without_url = re.sub(r'https?://\S+', '', line).strip()
-        return normalize_prefill_line(line_without_url) in static_prefill_markers
+        if normalize_prefill_line(line_without_url) in static_prefill_markers:
+            return True
+        # Also catch the compound "Fast delivery | 10-day returns | Google reviews" line
+        if _PRODUCT_WIDGET_LINE_RE.search(line_without_url):
+            return True
+        return False
 
     # Only sanitize if message contains known marker lines.
     has_prefill_markers = any(is_prefill_marker_line(line) for line in raw_lines)
@@ -933,12 +953,13 @@ def extract_session_facts(vision_context: list) -> str:
             if wm:
                 found_weight = f"{wm.group(1)} kg"
 
-        # Carat — skip any line that is a product link card ────────────────────
-        # e.g. "GP125740 - Pink Tourmaline - 28.70 Carats" must not set carat.
+        # Carat — extract from all lines including product card lines.
+        # GP product lines ("GP124625 - Peridot - 8.21 Carats") are valid carat
+        # sources: the range guard below (3–12 ct) already decides whether body
+        # weight is needed. Skipping them caused body weight to be asked even
+        # when the customer confirmed a product with an in-range carat.
         if not found_carat:
             for line in text.splitlines():
-                if _PRODUCT_LINE_RE.search(line):
-                    continue
                 parsed, lo, hi = _parse_carat_str(line)
                 if parsed:
                     found_carat, found_carat_lo, found_carat_hi = parsed, lo, hi
@@ -10961,8 +10982,7 @@ SINGLE IMAGE Response Format:
 
 MULTIPLE IMAGES Response Format:
 If customer shares 2+ competitor product images in one message:
-"Hello, I'm Ananya from GemPundit.
-I can see you're interested in:
+"I can see you're interested in:
 1. [X carat] [gemstone 1]
 2. [Y carat] [gemstone 2]
 
@@ -10972,7 +10992,6 @@ If user picks one: Continue with budget question for that stone
 If user says "both" or "all": "Let's discuss both. In what budget range are you looking for these gemstones?"
 
 CRITICAL RULES:
-- Greeting "Hello, I'm Ananya from GemPundit" is ALREADY SENT by system on first message
 - DO NOT repeat the greeting - start directly with the response
 - State gemstone interest as fact, not observation ("You're interested in" NOT "I can see you're interested in")
 - For SINGLE image: Acknowledge gemstone/carat → Ask PURPOSE (astrological or jewelry?)
@@ -11020,9 +11039,7 @@ I can suggest White Zircon or White Sapphire options?"
 
 Example:
 User: [shares Giva diamond ring image] "I want same ring as giva"
-Bot: "Hello, I'm Ananya from GemPundit.
-
-I can see you're interested in a lab-grown diamond ring.
+Bot: "I can see you're interested in a lab-grown diamond ring.
 
 Is this for astrological purposes or jewelry?"
 User: "jewelry"
@@ -11046,9 +11063,7 @@ When customer shares CAD drawings, technical designs, wireframes, or design sket
 3. After FULL qualification → Route to LQ Team for verification
 
 Response Format (First Message):
-"Hello, I'm Ananya from GemPundit.
-
-I can see you have a custom design for [ring/pendant/earring]. We can create this for you.
+"I can see you have a custom design for [ring/pendant/earring]. We can create this for you.
 
 Which gemstone are you looking to use in this design, and what carat weight?"
 
@@ -11073,9 +11088,7 @@ CRITICAL RULES:
 
 Example:
 User: [shares CAD drawing] "can you make me this?"
-You: "Hello, I'm Ananya from GemPundit.
-
-I can see you have a custom design for a ring. We can create this for you.
+You: "I can see you have a custom design for a ring. We can create this for you.
 
 Which gemstone are you looking to use in this design, and what carat weight?"
 User: "diamond, 4 carat"
@@ -25943,7 +25956,7 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
     # Add first message context WITHOUT overwriting enhanced_text
     if is_first_message:
         # FIRST MESSAGE - Greeting already sent, add context info while preserving any scraped data
-        first_msg_context = f"\n\n[Customer Info: {country_info['country']}, Currency: {country_info['currency_code']}, Timezone: {customer_timezone}]\n\n[NOTE: Static greeting 'Hello, I'm Ananya from GemPundit.' was already sent. Respond directly to customer's message without greeting again.]"
+        first_msg_context = f"\n\n[Customer Info: {country_info['country']}, Currency: {country_info['currency_code']}, Timezone: {customer_timezone}]"
         enhanced_text = enhanced_text + first_msg_context
     
     # If Google Doc content was fetched, add to context
@@ -26791,7 +26804,7 @@ def ensure_static_greeting_for_test_chat(phone):
     if history:
         return
 
-    greeting = "Hello, I'm Ananya from GemPundit."
+    greeting = "Hello, Welcome to GemPundit, This is Ananya here..."
     send_whatsapp_text(phone, greeting)
     save_history(phone, [{"role": "assistant", "content": greeting}])
 
@@ -27247,7 +27260,7 @@ def webhook_handler():
                                                     if is_ongoing:
                                                         confirmation_msg = f"I can see you've sent an image of a gemstone. It looks like a *{gemstone_type}*.\n\nIs that correct?"
                                                     else:
-                                                        confirmation_msg = f"Hello, I'm Ananya from GemPundit.\n\nI can see you've sent an image of a gemstone. It looks like a *{gemstone_type}*.\n\nIs that correct?"
+                                                        confirmation_msg = f"Hello, Welcome to GemPundit, This is Ananya here...\n\nI can see you've sent an image of a gemstone. It looks like a *{gemstone_type}*.\n\nIs that correct?"
                                                 
                                                 send_whatsapp_text(phone, confirmation_msg)
                                                 
@@ -27762,7 +27775,7 @@ def green_api_webhook_handler():
                                     if is_ongoing:
                                         confirmation_msg = f"I can see you've sent an image of a gemstone. It looks like a *{gemstone_type}*.\n\nIs that correct?"
                                     else:
-                                        confirmation_msg = f"Hello, I'm Ananya from GemPundit.\n\nI can see you've sent an image of a gemstone. It looks like a *{gemstone_type}*.\n\nIs that correct?"
+                                        confirmation_msg = f"Hello, Welcome to GemPundit, This is Ananya here...\n\nI can see you've sent an image of a gemstone. It looks like a *{gemstone_type}*.\n\nIs that correct?"
                                     
                                     try:
                                         send_whatsapp_text(phone, confirmation_msg)
@@ -27959,7 +27972,7 @@ def green_api_webhook_handler():
         if history is not None and len(history) == 0:
             # First message ever from this customer (history==None means Supabase timed out — skip greeting to avoid re-greet)
             logger.info(f"👋 FIRST MESSAGE EVER from {phone} - Sending greeting immediately")
-            greeting = "Hello, I'm Ananya from GemPundit."
+            greeting = "Hello, Welcome to GemPundit, This is Ananya here..."
             send_whatsapp_text(phone, greeting)
             # CRITICAL FIX: Save greeting to history IMMEDIATELY so subsequent messages
             # see non-empty history and don't send duplicate greetings
