@@ -6246,6 +6246,188 @@ PRODUCT_PRICES = {
             "premium": {"range": "700-1,000+", "label": "premium color and clarity"},
         }
     },
+
+    # ── New entries: distinct gemstones from GemPundit catalogue ─────────────
+    "CHRYSOBERYL": {
+        "min_price_per_carat": 1500,
+        "max_price_per_carat": "50000+",
+        "notes": "Transparent chrysoberyl (not cats-eye, not alexandrite). Yellow-green to golden yellow.",
+        "quality_tiers": {
+            "basic":   {"range": "1,500–5,000",   "label": "pale yellow-green, commercial"},
+            "good":    {"range": "5,000–20,000",  "label": "vivid yellow-green, eye-clean"},
+            "premium": {"range": "20,000–50,000+", "label": "golden yellow, large, fine clarity"},
+        }
+    },
+    "YELLOW SAPPHIRE PUKHRAJ": {
+        "min_price_per_carat": 3000,
+        "max_price_per_carat": "100000+",
+        "notes": "Yellow Sapphire (Pukhraj) — same pricing as YELLOW SAPPHIRE.",
+        "quality_tiers": {
+            "basic":   {"range": "3,000–12,000",    "label": "heated, commercial, pale yellow"},
+            "good":    {"range": "12,000–40,000",   "label": "natural, certified, vivid yellow"},
+            "premium": {"range": "40,000–1,00,000+", "label": "unheated Ceylon, top lemon yellow"},
+        }
+    },
+    "SCAPOLITE": {
+        "min_price_per_carat": 1000,
+        "max_price_per_carat": "15000+",
+        "notes": "Collector gemstone. Yellow and violet varieties most sought after.",
+        "quality_tiers": {
+            "basic":   {"range": "1,000–3,000",   "label": "pale, commercial, included"},
+            "good":    {"range": "3,000–8,000",   "label": "vivid yellow/violet, eye-clean"},
+            "premium": {"range": "8,000–15,000+", "label": "large, intense color, cats-eye variety"},
+        }
+    },
+    "YELLOW GOLDEN BERYL": {
+        "min_price_per_carat": 800,
+        "max_price_per_carat": "12000+",
+        "notes": "Heliodor / Golden Beryl — yellow to yellow-green beryl variety.",
+        "quality_tiers": {
+            "basic":   {"range": "800–2,500",    "label": "pale, included, commercial"},
+            "good":    {"range": "2,500–6,000",  "label": "vivid golden, eye-clean"},
+            "premium": {"range": "6,000–12,000+", "label": "intense golden, large, fine clarity"},
+        }
+    },
+    "CATS EYE QUARTZ": {
+        "min_price_per_carat": 100,
+        "max_price_per_carat": "800+",
+        "notes": "Quartz cats-eye — affordable chatoyant quartz, not chrysoberyl.",
+        "quality_tiers": {
+            "basic":   {"range": "100–250",  "label": "weak chatoyancy, commercial"},
+            "good":    {"range": "250–500",  "label": "sharp eye, translucent body"},
+            "premium": {"range": "500–800+", "label": "bright moving eye, honey body color"},
+        }
+    },
+    "OPAL DOUBLET": {
+        "min_price_per_carat": 500,
+        "max_price_per_carat": "15000+",
+        "notes": "Composite opal — thin opal slice on dark backing. More affordable than solid opal.",
+        "quality_tiers": {
+            "basic":   {"range": "500–2,500",    "label": "limited play-of-color, small"},
+            "good":    {"range": "2,500–8,000",  "label": "good play-of-color, assembled"},
+            "premium": {"range": "8,000–15,000+", "label": "vivid multi-color, fine play-of-color"},
+        }
+    },
+    "WHITE STAR SAPPHIRE": {
+        "min_price_per_carat": 800,
+        "max_price_per_carat": "15000+",
+        "notes": "White/colorless star sapphire with asterism (6-ray star).",
+        "quality_tiers": {
+            "basic":   {"range": "800–3,000",    "label": "faint star, opaque, commercial"},
+            "good":    {"range": "3,000–8,000",  "label": "distinct 6-ray star, translucent"},
+            "premium": {"range": "8,000–15,000+", "label": "sharp moving star, fine milky body"},
+        }
+    },
+    "STAR WHITE SAPPHIRE": {
+        "min_price_per_carat": 800,
+        "max_price_per_carat": "15000+",
+        "notes": "Same as White Star Sapphire.",
+        "quality_tiers": {
+            "basic":   {"range": "800–3,000",    "label": "faint star, opaque, commercial"},
+            "good":    {"range": "3,000–8,000",  "label": "distinct 6-ray star, translucent"},
+            "premium": {"range": "8,000–15,000+", "label": "sharp moving star, fine milky body"},
+        }
+    },
+    "PINK IMPERIAL TOPAZ": {
+        "min_price_per_carat": 15000,
+        "max_price_per_carat": "200000+",
+        "notes": "Pink variety of Imperial Topaz. Ouro Preto, Brazil origin.",
+        "quality_tiers": {
+            "basic":   {"range": "15,000–40,000",    "label": "pale pink, small, commercial"},
+            "good":    {"range": "40,000–1,00,000",  "label": "vivid pink, certified, large"},
+            "premium": {"range": "1,00,000–2,00,000+", "label": "intense pink-orange, fine clarity"},
+        }
+    },
+    "GOLDEN IMPERIAL TOPAZ": {
+        "min_price_per_carat": 8000,
+        "max_price_per_carat": "100000+",
+        "notes": "Golden/orange-yellow Imperial Topaz. Ouro Preto, Brazil origin.",
+        "quality_tiers": {
+            "basic":   {"range": "8,000–20,000",    "label": "pale golden, commercial, small"},
+            "good":    {"range": "20,000–50,000",   "label": "vivid golden, large, certified"},
+            "premium": {"range": "50,000–1,00,000+", "label": "intense orange-gold, fine clarity"},
+        }
+    },
+    "STRAWBERRY QUARTZ": {
+        "min_price_per_carat": 300,
+        "max_price_per_carat": "3000+",
+        "notes": "Clear quartz with red/pink hematite or iron oxide inclusions.",
+        "quality_tiers": {
+            "basic":   {"range": "300–700",    "label": "pale pink, sparse inclusions"},
+            "good":    {"range": "700–1,500",  "label": "vivid strawberry, even distribution"},
+            "premium": {"range": "1,500–3,000+", "label": "deep strawberry, well faceted"},
+        }
+    },
+    "HERDERITE": {
+        "min_price_per_carat": 8000,
+        "max_price_per_carat": "80000+",
+        "notes": "Rare collector phosphate mineral. Gem-quality crystals very scarce.",
+        "quality_tiers": {
+            "basic":   {"range": "8,000–20,000",   "label": "pale, small, commercial collector"},
+            "good":    {"range": "20,000–50,000",  "label": "good color, eye-clean"},
+            "premium": {"range": "50,000–80,000+", "label": "large, vivid, investment-grade rarity"},
+        }
+    },
+    "BENITOITE": {
+        "min_price_per_carat": 50000,
+        "max_price_per_carat": "500000+",
+        "notes": "Ultra-rare blue mineral, California state gem. Only gem source: San Benito County, CA.",
+        "quality_tiers": {
+            "basic":   {"range": "50,000–1,50,000",    "label": "light blue, small (<0.5ct)"},
+            "good":    {"range": "1,50,000–3,00,000",  "label": "vivid blue, 0.5–1ct, certified"},
+            "premium": {"range": "3,00,000–5,00,000+", "label": "intense blue, 1ct+, ultra rare"},
+        }
+    },
+    "BASTNASITE": {
+        "min_price_per_carat": 3000,
+        "max_price_per_carat": "30000+",
+        "notes": "Rare earth carbonate mineral (bastnäsite). Orangey-yellow collector gem.",
+        "quality_tiers": {
+            "basic":   {"range": "3,000–8,000",    "label": "commercial, pale yellow-orange"},
+            "good":    {"range": "8,000–18,000",   "label": "vivid orange-yellow, eye-clean"},
+            "premium": {"range": "18,000–30,000+", "label": "fine faceted, intense color"},
+        }
+    },
+    "ROCK CRYSTAL": {
+        "min_price_per_carat": 50,
+        "max_price_per_carat": "1500+",
+        "notes": "Colorless/clear quartz. Spiritual, decorative and collector use.",
+        "quality_tiers": {
+            "basic":   {"range": "50–200",    "label": "commercial, slight haze, small"},
+            "good":    {"range": "200–700",   "label": "crystal clear, good cut"},
+            "premium": {"range": "700–1,500+", "label": "flawless, large, precision cut"},
+        }
+    },
+    "SAGENITIC QUARTZ": {
+        "min_price_per_carat": 400,
+        "max_price_per_carat": "8000+",
+        "notes": "Quartz with needle-like mineral inclusions (rutile, actinolite, tourmaline, etc.).",
+        "quality_tiers": {
+            "basic":   {"range": "400–1,200",   "label": "sparse/faint inclusions"},
+            "good":    {"range": "1,200–4,000", "label": "distinct golden rutile needles"},
+            "premium": {"range": "4,000–8,000+", "label": "dense star-burst or fan-pattern inclusions"},
+        }
+    },
+    "PEZZOTTAITE": {
+        "min_price_per_carat": 15000,
+        "max_price_per_carat": "150000+",
+        "notes": "Rare raspberry-red caesium beryl relative. Madagascar origin.",
+        "quality_tiers": {
+            "basic":   {"range": "15,000–40,000",    "label": "pale pink-red, small, commercial"},
+            "good":    {"range": "40,000–80,000",    "label": "vivid raspberry, eye-clean"},
+            "premium": {"range": "80,000–1,50,000+", "label": "intense red-pink, large, certified"},
+        }
+    },
+    "CZ CUBIC ZIRCONIA": {
+        "min_price_per_carat": 10,
+        "max_price_per_carat": "500+",
+        "notes": "Cubic Zirconia — synthetic diamond simulant. Not a natural gemstone.",
+        "quality_tiers": {
+            "basic":   {"range": "10–50",    "label": "commercial, small"},
+            "good":    {"range": "50–200",   "label": "colorless, good cut"},
+            "premium": {"range": "200–500+", "label": "top clarity, large, precision cut"},
+        }
+    },
 }
 
 
@@ -14379,8 +14561,8 @@ _GEMSTONE_SLUG_MAP = {
     "RED CARNELIAN": "carnelian",
     "CATS EYE": "cats-eye",
     "CAT'S EYE": "cats-eye",
-    "CHRYSOBERYL CATS EYE": "cats-eye",
-    "CHRYSOBERYL": "cats-eye",
+    "CHRYSOBERYL CATS EYE": "chrysoberyl-cats-eye-lehsunia",
+    "CHRYSOBERYL": "chrysoberyl",
     "CHRYSOCOLLA": "chrysocolla",
     "CHRYSOPRASE": "chrysoprase",
     "CITRINE": "citrine",
@@ -14389,20 +14571,24 @@ _GEMSTONE_SLUG_MAP = {
     "EMERALD": "emerald",
     "EMERALD (PANNA)": "emerald",
     "FLUORITE": "fluorite",
-    "GARNET": "red-garnet",
-    "RED GARNET": "red-garnet",
+    "GARNET": "garnet",
+    "RED GARNET": "garnet",
     "RHODOLITE": "rhodolite",
     "RHODOLITE GARNET": "rhodolite",
     "SPESSARTITE GARNET": "spessartite",
-    "MANDARIN GARNET": "spessartite",
+    "MANDARIN GARNET": "mandarin-garnet",
     "TSAVORITE GARNET": "tsavorite",
-    "DEMANTOID": "garnet",
-    "DEMANTOID GARNET": "garnet",
-    "STAR GARNET": "red-garnet",
-    "ALMANDITE": "red-garnet",
-    "ALMANDINE": "red-garnet",
-    "PYROPE": "red-garnet",
-    "PYROPE GARNET": "red-garnet",
+    "DEMANTOID": "demantoid-garnet",
+    "DEMANTOID GARNET": "demantoid-garnet",
+    "STAR GARNET": "star-garnet",
+    "ALMANDITE": "garnet",
+    "ALMANDINE": "garnet",
+    "PYROPE": "pyrope-almandine-garnet",
+    "PYROPE GARNET": "pyrope-almandine-garnet",
+    "COLOR CHANGE GARNET": "color-change-garnet",
+    "PURPLE GARNET": "purple-garnet",
+    "GREEN GARNET": "green-garnet",
+    "IMPERIAL GARNET": "garnet",
     "GOLDEN TOPAZ": "golden-topaz",
     "IMPERIAL TOPAZ": "imperial-topaz",
     "GOSHENITE": "goshenite",
@@ -14413,7 +14599,7 @@ _GEMSTONE_SLUG_MAP = {
     "YELLOW BERYL": "yellow-beryl",
     "HESSONITE": "hessonite",
     "IOLITE": "iolite",
-    "JADE NEPHRITE": "jade",
+    "JADE NEPHRITE": "jade-nephrite",
     "JADEITE": "jadeite",
     "KORNERUPINE": "kornerupine",
     "KUNZITE": "kunzite",
@@ -14438,17 +14624,43 @@ _GEMSTONE_SLUG_MAP = {
     "BLACK ONYX": "onyx",
     "OPAL": "opal",
     "OPAL WITH FIRE": "opal",
-    "FIRE OPAL": "opal",
-    "BLACK OPAL": "opal",
-    "BOULDER OPAL": "opal",
+    "FIRE OPAL": "fire-opal",
+    "BLACK OPAL": "black-opal",
+    "BOULDER OPAL": "boulder-opal",
     "GREEN OPAL": "opal",
-    "PINK OPAL": "opal",
+    "PINK OPAL": "pink-opal",
+    "BLUE OPAL": "blue-opal",
+    "WHITE OPAL": "white-opal",
+    "AUSTRALIAN OPAL": "australian-opal",
+    "ETHIOPIAN OPAL": "ethiopian-opal",
+    "MEXICAN FIRE OPAL": "mexican-fire-opal",
     "DENDRITE OPAL": "opal",
-    "DOUBLET OPAL": "opal",
+    "DOUBLET OPAL": "opal-doublet",
     "ORANGE SAPPHIRE": "orange-sapphire",
-    "PADPARADSCHA SAPPHIRE": "padparadscha-sapphire",
-    "PADPARADSCHA": "padparadscha-sapphire",
+    "PADPARADSCHA SAPPHIRE": "padparadscha",
+    "PADPARADSCHA": "padparadscha",
     "PEARL": "pearl",
+    "SOUTH SEA PEARL": "south-sea-pearls",
+    "SOUTH SEA PEARLS": "south-sea-pearls",
+    "SOUTH SEA MOTI": "south-sea-pearls",
+    "SOUTH SEA MUKTA": "south-sea-pearls",
+    "FRESHWATER PEARLS": "freshwater-pearls",
+    "FRESHWATER PEARL": "freshwater-pearls",
+    "KESHI PEARLS": "keshi-pearls",
+    "KESHI PEARL": "keshi-pearls",
+    "TAHITIAN PEARLS": "tahitian-pearls",
+    "TAHITIAN PEARL": "tahitian-pearls",
+    "BLACK PEARLS": "black-pearls",
+    "BLACK PEARL": "black-pearls",
+    "NATURAL PEARLS": "natural-pearls",
+    "NATURAL PEARL": "natural-pearls",
+    "CULTURED PEARLS": "cultured-pearls",
+    "CULTURED PEARL": "cultured-pearls",
+    "BASRA PEARL": "basra-pearls",
+    "BASRA PEARLS": "basra-pearls",
+    "WHITE PEARL": "white-pearl",
+    "GOLDEN PEARL": "golden-pearl",
+    "MUKTA STONE": "mukta-stone",
     "PERIDOT": "peridot",
     "PINK CORAL": "pink-coral",
     "PINK SAPPHIRE": "pink-sapphire",
@@ -14456,21 +14668,34 @@ _GEMSTONE_SLUG_MAP = {
     "PREHNITE": "prehnite",
     "PURPLE SAPPHIRE": "purple-sapphire",
     "RED CORAL": "red-coral",
+    "JAPANESE RED CORAL": "japanese-red-coral",
     "ROSE QUARTZ": "rose-quartz",
     "RUBELLITE": "rubellite",
     "RUBY": "ruby",
     "RUBY (MANIK)": "ruby",
+    "BURMESE RUBY": "burmese-ruby",
+    "PIGEON BLOOD RUBY": "pigeon-blood-ruby",
+    "MOZAMBIQUE RUBY": "mozambique-ruby",
+    "MADAGASCAR RUBY": "madagascar-ruby",
+    "MOGOK RUBY": "mogok-ruby",
     "SMOKY QUARTZ": "smoky-quartz",
     "SPESSARTITE": "spessartite",
     "SPHENE": "sphene",
-    "TITANITE": "sphene",
+    "TITANITE": "titanite",
     "SPINEL": "spinel",
+    "RED SPINEL": "red-spinel",
+    "PINK SPINEL": "pink-spinel",
+    "BLUE SPINEL": "blue-spinel",
+    "BLACK SPINEL": "black-spinel",
     "STAR RUBY": "star-ruby",
     "STAR SAPPHIRE": "star-sapphire",
+    "STAR WHITE SAPPHIRE": "white-star-sapphire",
     "BLACK STAR SAPPHIRE": "star-sapphire",
     "STAR BLUE SAPPHIRE": "star-sapphire",
     "SUNSTONE": "sunstone",
     "TANZANITE": "tanzanite",
+    "GREEN TANZANITE": "green-tanzanite",
+    "PEACOCK TANZANITE": "peacock-tanzanite",
     "TEAL SAPPHIRE": "teal-sapphire",
     "TIGER EYE": "tiger-eye",
     "TIGERS EYE": "tiger-eye",
@@ -14479,29 +14704,102 @@ _GEMSTONE_SLUG_MAP = {
     "GREEN TOURMALINE": "green-tourmaline",
     "VERDALITE": "green-tourmaline",
     "VERDELITE": "green-tourmaline",
-    "BLUE TOURMALINE": "tourmaline",
-    "INDICOLITE": "tourmaline",
-    "INDIGOLITE": "tourmaline",
-    "PINK TOURMALINE": "tourmaline",
-    "WATERMELON TOURMALINE": "tourmaline",
-    "CHROME TOURMALINE": "tourmaline",
-    "PARAIBA TOURMALINE": "tourmaline",
-    "PARAIBA": "tourmaline",
+    "BLUE TOURMALINE": "blue-tourmaline-indicolite",
+    "INDICOLITE": "blue-tourmaline-indicolite",
+    "INDIGOLITE": "blue-tourmaline-indicolite",
+    "RED TOURMALINE": "red-tourmaline",
+    "PINK TOURMALINE": "pink-tourmaline",
+    "WATERMELON TOURMALINE": "watermelon-tourmaline",
+    "CHROME TOURMALINE": "chrome-tourmaline",
+    "BLACK TOURMALINE": "black-tourmaline",
+    "SCHORL TOURMALINE": "schorl-tourmaline",
+    "PARAIBA TOURMALINE": "paraiba-tourmaline",
+    "PARAIBA": "paraiba-tourmaline",
     "TSAVORITE": "tsavorite",
     "TURQUOISE": "turquoise",
+    "PERSIAN TURQUOISE": "persian-turquoise",
+    "TIBETAN TURQUOISE": "tibetian-turquoise",
     "WHITE CORAL": "white-coral",
     "WHITE SAPPHIRE": "white-sapphire",
     "WHITE TOPAZ": "white-topaz",
-    "YELLOW SAPPHIRE": "yellow-sapphire",
+    "YELLOW SAPPHIRE": "yellow-sapphire-pukhraj",
     "YELLOW TOPAZ": "yellow-topaz",
     "ZIRCON": "zircon",
+    "RED ZIRCON": "red-zircon",
+    "BLUE ZIRCON": "blue-zircon",
+    "WHITE ZIRCON": "white-zircon",
+    "YELLOW ZIRCON": "yellow-zircon",
+    "BROWN ZIRCON": "brown-zircon",
+    "ANDALUSITE": "andalusite",
+    "RAINBOW MOONSTONE": "rainbow-moonstone",
+    "BLUE MOONSTONE": "blue-moonstone",
+    "BROWN MOONSTONE": "brown-moonstone",
+    "PEACH MOONSTONE": "moonstone",
+    "ORANGE MOONSTONE": "moonstone",
+    "STAR MOONSTONE": "moonstone",
+    "SRILANKA MOONSTONE": "srilanka-moonstone",
+    "CEYLON MOONSTONE": "srilanka-moonstone",
+    "ALEXANDRITE CATS EYE": "alexandrite-cats-eye",
+    "APATITE CATS EYE": "apatite-cats-eye",
+    "SILLIMANITE CATS EYE": "sillimanite-cats-eye",
+    "CATS EYE OPAL": "cats-eye-opal",
+    "CATS EYE QUARTZ": "cats-eye-quartz",
+    "CATS EYE MOONSTONE": "cats-eye-moonstone",
+    "CEYLON BLUE SAPPHIRE": "ceylon-blue-sapphire",
+    "KASHMIR BLUE SAPPHIRE": "kashmir-blue-sapphire",
+    "CORNFLOWER BLUE SAPPHIRE": "cornflower-blue-sapphire",
+    "ROYAL BLUE SAPPHIRE": "royal-blue-sapphire",
+    "BURMESE SAPPHIRE": "burmese-sapphire",
+    "BICOLOR SAPPHIRE": "bicolor-sapphire",
+    "GOLDEN SAPPHIRE": "golden-sapphire",
+    "GREY SAPPHIRE": "grey-sapphire",
+    "COLOR CHANGE SAPPHIRE": "color-change-sapphire",
+    "PEACH SAPPHIRE": "peach-sapphire",
+    "COLOMBIAN EMERALD": "colombian-emerald",
+    "ZAMBIAN EMERALD": "zambian-emerald",
+    "ETHIOPIAN EMERALD": "ethiopian-emerald",
+    "RUSSIAN EMERALD": "russian-emerald",
+    "TRAPICHE EMERALD": "trapiche-emerald",
+    "VIVID GREEN EMERALD": "vivid-green-emerald",
+    "PANJSHIR EMERALD": "panjshir-afghanistan-emerald",
+    "NO OIL EMERALD": "no-oil-emerald",
+    "INSIGNIFICANT OIL EMERALD": "insignificant-oil-emerald",
+    "PINK MORGANITE": "pink-morganite",
+    "PEACH MORGANITE": "peach-morganite",
+    "PYRITE": "pyrite",
+    "HOWLITE": "howlite",
+    "MOSS AGATE": "moss-agate",
+    "FIRE AGATE": "fire-agate",
+    "JASPER": "jasper",
+    "SODALITE": "sodalite",
+    "UNAKITE": "unakite",
+    "SERPENTINE": "serpentine",
+    "RHODONITE": "rhodonite",
+    "PETALITE": "petalite",
+    "ANDESINE": "andesine",
+    "ANDESINE LABRADORITE": "andesine-labradorite",
+    "SPECTROLITE": "spectrolite",
+    "CHROME DIOPSIDE": "chrome-diopside",
+    "DIOPSIDE": "diopside",
+    "ZOISITE": "zoisite",
+    "SPHALERITE": "sphalerite",
+    "TAAFFEITE": "taaffeite",
+    "BIXBITE": "bixbite",
+    "BLIZZARD STONE": "blizzard-stone",
+    "SANG E MARYAM": "sang-e-maryam",
+    "KHOONI NEELAM": "khooni-neelam",
+    "PITAMBARI NEELAM": "pitambari-neelam",
+    "INDRANEELAM": "indraneelam",
+    "FEROZA STONE": "feroza-stone",
+    "YAQOOT STONE": "yaqoot-stone",
+    "PACHU STONE": "pachu-stone",
     # ── Hindi / Sanskrit aliases ────────────────────────────────────
     "NEELAM": "blue-sapphire",
-    "PUKHRAJ": "yellow-sapphire",
+    "PUKHRAJ": "yellow-sapphire-pukhraj",
     "MANIK": "ruby",
     "PANNA": "emerald",
     "MOONGA": "red-coral",
-    "LEHSUNIA": "cats-eye",
+    "LEHSUNIA": "chrysoberyl-cats-eye-lehsunia",
     "GOMED": "hessonite",
     "MOTI": "pearl",
     "FIROZA": "turquoise",
@@ -14510,10 +14808,46 @@ _GEMSTONE_SLUG_MAP = {
     "PRAVAL": "red-coral",
     "LAJWARD": "lapis-lazuli",
     "SHYAM MANI": "blue-sapphire",
-    "PUKRAJ": "yellow-sapphire",       # common misspelling
-    "NILAM": "blue-sapphire",          # alternate spelling
+    "PUKRAJ": "yellow-sapphire-pukhraj",
+    "NILAM": "blue-sapphire",
     "NEELAMANI": "blue-sapphire",
-    "PAANNA": "emerald",               # alternate spelling
+    "PAANNA": "emerald",
+    # ── True-gap entries (no URL exists for sub-type; map to nearest parent) ──
+    "ALMANDINE GARNET": "garnet",
+    "BROWN GARNET": "garnet",
+    "MALAYA GARNET": "garnet",
+    "PYRALSPITE GARNET": "garnet",
+    "PYROPE-ALMANDINE": "pyrope-almandine-garnet",
+    "YELLOW GARNET": "garnet",
+    "GREEN SPESSARTITE": "spessartite",
+    "BABY GEODE": "geode",
+    "BLUE BERYL": "beryl",
+    "GREEN BERYL": "beryl",
+    "YELLOW BERYL": "yellow-golden-beryl",
+    "BLUE PARAIBA TOURMALINE": "paraiba-tourmaline",
+    "GREEN PARAIBA TOURMALINE": "paraiba-tourmaline",
+    "YELLOW PARAIBA TOURMALINE": "paraiba-tourmaline",
+    "PARAIBA TOURMALINE INTENSE": "paraiba-tourmaline",
+    "PASTEL PARAIBA TOURMALINE": "paraiba-tourmaline",
+    "DEEP GREEN TOURMALINE": "green-tourmaline",
+    "TOURMALINE CATS EYE": "cats-eye",
+    "COMPOSITE OPAL (DOUBLET)": "opal-doublet",
+    "OPAL MATRIX": "opal",
+    "PLAIN OPAL": "opal",
+    "JELLY PINK OPAL": "pink-opal",
+    "CORN FLOWER BLUE SAPPHIRE": "cornflower-blue-sapphire",
+    "CUBIC ZIRCONIA": "cz-cubic-zirconia",
+    "IRANIAN FEROZA": "iranian-turquoise-irani-feroza",
+    "IRANIAN TURQUOISE": "iranian-turquoise-irani-feroza",
+    "MABE PEARLS": "pearl",
+    "NAVARATNA": "navratna",
+    "PAKISTAN EMERALD": "emerald",
+    "PITMABARI NEELAM": "pitambari-neelam",
+    "QUARTZ CATS EYE": "cats-eye-quartz",
+    "RED KYANITE": "kyanite",
+    "SRI LANKA MOONSTONE": "srilanka-moonstone",
+    "WHITE DANBURITE": "danburite",
+    "YELLOW DANBURITE": "danburite",
 }
 
 
@@ -15192,7 +15526,14 @@ def _legacy_get_gemstone_url_slug(name: str) -> str:
     if clean_upper in _GEMSTONE_SLUG_MAP:
         return _GEMSTONE_SLUG_MAP[clean_upper]
 
-    # 3. Fallback: lowercase + hyphens
+    # 3. Strip origin/treatment suffix: "BLUE SAPPHIRE - MYANMAR" → "BLUE SAPPHIRE"
+    #    Also strip "HEATED " prefix: "HEATED RUBY - MYANMAR" → "RUBY"
+    base = re.sub(r'\s*-\s*[A-Z].*$', '', clean_upper).strip()
+    base = re.sub(r'^HEATED\s+', '', base).strip()
+    if base and base != clean_upper and base in _GEMSTONE_SLUG_MAP:
+        return _GEMSTONE_SLUG_MAP[base]
+
+    # 4. Fallback: lowercase + hyphens
     return clean.lower().replace(" ", "-")
 
 
@@ -26268,7 +26609,41 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
             # Skip for astro sessions AND disqualified leads
             qualification_decision = lead_data.get("Qualification Decision", "")
             budget_inr = None  # initialised here; may be overwritten below
-            
+
+            # Extract budget_inr here (before the if/elif) so it is available
+            # for both the qualified low-budget URL path AND the disqualified
+            # URL-append paths below. Without this, disqualified leads always
+            # have budget_inr=None and the self-serve URL blocks never fire.
+            _bgt_str_pre = (
+                lead_data.get("Budget (INR)", "") or
+                lead_data.get("Budget", "") or
+                lead_data.get("Gemstone Budget", "") or
+                lead_data.get("Budget (INR approx)", "") or
+                lead_data.get("Budget (Customer Currency)", "") or
+                lead_data.get("Budget INR", "") or
+                lead_data.get("Budget in INR", "")
+            )
+            _inr_approx_pre = lead_data.get("Budget (INR approx)", "")
+            if _inr_approx_pre:
+                _m = re.search(r'₹?[\d,]+(?:\.\d+)?', str(_inr_approx_pre).replace(',', ''))
+                if _m:
+                    try:
+                        budget_inr = float(_m.group().replace('₹', '').replace(',', ''))
+                    except ValueError:
+                        pass
+            if budget_inr is None and _bgt_str_pre:
+                _m2 = re.search(r'[\d,]+(?:\.\d+)?', str(_bgt_str_pre).replace(',', ''))
+                if _m2:
+                    try:
+                        budget_inr = float(_m2.group().replace(',', ''))
+                        _uc = lead_data.get("User Currency", "INR")
+                        if _uc != "INR" and _uc in INR_TO_CURRENCY:
+                            _rate = INR_TO_CURRENCY.get(_uc, 1)
+                            if _rate > 0:
+                                budget_inr = budget_inr / _rate
+                    except ValueError:
+                        pass
+
             # 🚫 Do NOT assign team if lead is disqualified
             if "Disqualified" in qualification_decision:
                 logger.info(f"🚫 Lead disqualified for {phone} - NO team assignment")
