@@ -1540,6 +1540,44 @@ def detect_selling_intent(text: str) -> bool:
     return False
 
 
+def detect_bulk_kg_purchase(text: str) -> bool:
+    """
+    Detect when a customer wants to buy a gemstone/product in kilogram quantities.
+    1 kg or more of any gemstone is a wholesale/bulk request — GemPundit is retail-only.
+    Intentionally excludes body-weight references (e.g. "I weigh 80 kg").
+    """
+    text_lower = text.lower()
+
+    # Body-weight context exclusion: "mera weight", "my weight", "i weigh", "body weight"
+    body_weight_exclusions = [
+        'mera weight', 'meri weight', 'my weight', 'i weigh', 'body weight',
+        'body wt', 'weight hai', 'weight he', 'mein weight', 'main weight',
+        'weight loss', 'weight gain',
+    ]
+    if any(excl in text_lower for excl in body_weight_exclusions):
+        return False
+
+    # Pattern: a number ≥ 1 followed by kg/kgs/kilogram(s)
+    # Matches: "1 kg", "2kg", "5 kgs", "1.5 kilogram", "10 kilograms"
+    kg_match = re.search(
+        r'\b(\d+(?:\.\d+)?)\s*(?:kg|kgs|kilogram|kilograms)\b',
+        text_lower
+    )
+    if kg_match and float(kg_match.group(1)) >= 1:
+        return True
+
+    # Explicit Hinglish / Hindi phrasing
+    hindi_kg_phrases = [
+        '1 kilo', 'ek kilo', 'do kilo', '2 kilo', 'teen kilo', '3 kilo',
+        'kilo chahiye', 'kilo ka', 'kilo mein', 'kilo dena', 'kilo do',
+        'kilo bhejna', 'kilo mil sakta', 'kilo chahie',
+    ]
+    if any(phrase in text_lower for phrase in hindi_kg_phrases):
+        return True
+
+    return False
+
+
 def detect_supplier_response(text: str) -> bool:
     """
     Detect if customer indicates they are a SUPPLIER (after being asked clarification)
@@ -8042,6 +8080,16 @@ If a customer who initially discussed a ring/jewelry piece later says "I want on
 
 ABSOLUTE PRIORITY RULE #1 - RE-QUALIFICATION WHEN GEMSTONE CHANGES
 
+**PRODUCT-PAGE GEMSTONE SWITCH EXCEPTION (CRITICAL):**
+If the only known carat/price/budget came from a GemPundit product page, and the customer names a DIFFERENT gemstone before explicitly confirming that product, do NOT treat this as re-qualification and do NOT reuse the product's carat, price, origin, treatment, or budget.
+Treat the new gemstone exactly like a category-page lead:
+1. Acknowledge the new gemstone.
+2. Ask carat weight FIRST.
+3. Then ask budget.
+4. Then ask use case (astrological or jewelry?).
+5. Then ask name and qualify.
+Do NOT quote price ranges unless the customer explicitly asks for price/rate/cost.
+
 **IF CUSTOMER IS ALREADY QUALIFIED AND CHANGES ONLY THE GEMSTONE:**
 YOU MUST RE-GENERATE THE JSON BLOCK IMMEDIATELY - DO NOT ASK FOR BUDGET AGAIN.
 **MANDATORY STEPS:**
@@ -9809,6 +9857,7 @@ is_per_carat_price: TRUE
 A customer on a product page is ONLY treated as a product-specific (shortlisted) lead if they give an explicit affirmation: yes / okay / sure / haan / fine / go ahead / yahi chahiye.
 ANY other response — including asking a question, asking about treatment/price/certification, saying "maybe", giving a different spec, or silence — is treated as NO. Go directly to category flow: carat → budget → use case → name.
 This YES gate applies even when the bot has pivoted to an alternative product (e.g. Yellow Sapphire recommended instead of Yellow Topaz). A question about the alternative ("Is it treated?", "What is the price?") is NOT a yes. Answer the question, then continue in category flow until the customer explicitly confirms.
+If the customer names a DIFFERENT gemstone than the product page gemstone, discard the product-page carat/price/budget and follow category flow for the new gemstone: carat → budget → use case → name. Do not ask use case before carat and budget.
 
 When you see [Product Page Screenshot] with Website: GemPundit:
 - NEVER mention product details, price, weight, origin, or any specifications to the customer
@@ -15497,6 +15546,49 @@ def find_canonical_gemstone_in_text(text: str) -> str | None:
         if alias in normalized:
             return GLOBAL_GEMSTONE_ALIAS_MAP[alias]
     return None
+
+
+def _display_gemstone_name(name: str) -> str:
+    """Return a readable gemstone name for internal prompt instructions."""
+    return str(name or "").title().replace("'S", "'s")
+
+
+def detect_product_context_gemstone_switch(
+    context: list,
+    current_text: str,
+    product_gemstone: str,
+) -> str | None:
+    """Detect when a customer moved from a product page to a different gemstone.
+
+    Product-share messages often contain the original product title, SKU, and URL.
+    Those details are page context, not the customer's new requirement. This scans
+    customer turns in order, strips product URL/SKU noise, and returns the latest
+    explicitly requested gemstone only when it differs from the product gemstone.
+    """
+    product_canonical = resolve_canonical_gemstone_name(product_gemstone)
+    if not product_canonical:
+        return None
+
+    switched_to: str | None = None
+    messages = list(context or []) + [{"role": "user", "content": current_text or ""}]
+    for msg in messages:
+        if msg.get("role") != "user":
+            continue
+
+        body = str(msg.get("content") or "")
+        sanitized = re.sub(r"https?://\S+", " ", body, flags=re.IGNORECASE)
+        sanitized = re.sub(r"\bGP\d{3,}\b", " ", sanitized, flags=re.IGNORECASE)
+        detected = find_canonical_gemstone_in_text(sanitized)
+        if not detected:
+            continue
+
+        if detected == product_canonical:
+            switched_to = None
+            continue
+
+        switched_to = detected
+
+    return switched_to
 
 
 def _legacy_get_gemstone_url_slug(name: str) -> str:
@@ -22430,7 +22522,7 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
             elif skip_use_case_question:
                 parts.append("  carat weight → budget → name → qualify (do NOT ask use case)")
             else:
-                parts.append("  carat weight → use case ('Is this for astrological purposes or jewelry?') → budget → name → qualify")
+                parts.append("  carat weight → budget → use case ('Is this for astrological purposes or jewelry?') → name → qualify")
             scraped_price = data.get("price")
             currency_symbol = data.get("currency_symbol", "₹")
             is_per_carat = data.get("is_per_carat_price", False)
@@ -24448,6 +24540,7 @@ You know: gemstone, carat, price.
 
 WHEN CUSTOMER SAYS NO (wants something different):
 You know: gemstone only. Ask: carat → budget → use case → name.
+If the customer names a different gemstone (for example, Hessonite product page → "Yellow Sapphire"), use that NEW gemstone as the known gemstone and discard the original product's carat, price, origin, treatment, and budget. Follow category page flow for the new gemstone: carat → budget → use case → name.
 ❌ NEVER ask "What origin do you prefer?" - ALREADY MENTIONED
 ❌ DO NOT repeat product details verbatim - summarize briefly
 
@@ -25957,7 +26050,47 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
         qualified_leads.add(phone)
         cancel_ping_cycle(phone)
         return
-    
+
+    # 2a. Customer wants to buy in bulk (1 kg+) — wholesale, not retail
+    if detect_bulk_kg_purchase(text):
+        logger.info(f"⚖️ BULK KG PURCHASE detected for {phone}: {text[:100]}")
+        bulk_response = (
+            "Thank you for reaching out! We're a retail gemstone store and unfortunately "
+            "don't cater to bulk or wholesale orders. We sell individual pieces and small "
+            "quantities only. Wishing you all the best!"
+        )
+        send_whatsapp_text(phone, bulk_response)
+
+        context.append({"role": "user", "content": text})
+        context.append({"role": "assistant", "content": bulk_response})
+        save_history(phone, context)
+
+        bulk_data = {
+            "Unique Ticket ID": generate_ticket_id(),
+            "Qualification Decision": "Disqualified",
+            "Disqualification Reason": "Bulk / wholesale quantity (1 kg+)",
+            "Disposition Category": "disqualified",
+            "Customer Phone": phone,
+            "User Phone Country": country_info.get('country', 'Unknown'),
+            "Conversation Summary": text[:200],
+            "Timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()
+        }
+
+        urls = extract_urls_from_conversation(context)
+        if urls:
+            bulk_data["URLs Shared by Customer"] = urls
+
+        lead_id = bulk_data.get("Unique Ticket ID", "UNKNOWN")
+        saved_images = extract_and_save_images_from_conversation(context, phone, lead_id)
+        if saved_images:
+            bulk_data["Images Sent by Customer"] = saved_images
+
+        log_disqualified_lead(phone, bulk_data)
+        disqualified_leads[phone] = True
+        qualified_leads.add(phone)
+        cancel_ping_cycle(phone)
+        return
+
     # 2b. Supplier response after clarification (only if [SUPPLIER_INQUIRY_POSSIBLE] in history)
     # Check if conversation history contains supplier inquiry context
     history_str = ""
@@ -26217,6 +26350,29 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
     def _format_rehydrated_context(data: dict, currency_code: str) -> str:
         """Minimal context block used when a product URL is rehydrated from history
         and the shortlist question was already handled in a prior turn."""
+        switched_gemstone = detect_product_context_gemstone_switch(
+            context,
+            text,
+            str(data.get("gemstone") or ""),
+        )
+        if switched_gemstone:
+            current_gemstone = _display_gemstone_name(switched_gemstone)
+            original_gemstone = data.get("gemstone") or "the original product"
+            return "\n".join([
+                "[CATEGORY FLOW - CUSTOMER CHANGED GEMSTONE AFTER PRODUCT PAGE]",
+                f"Original product gemstone: {original_gemstone}",
+                f"Current requested gemstone: {current_gemstone}",
+                "",
+                "The customer is no longer asking for the original specific product.",
+                "Ignore the original product carat, product price, origin, treatment, and product-page budget.",
+                "Treat this exactly like a gemstone category-page lead for the current requested gemstone.",
+                "Follow this order: carat weight -> budget -> use case (astrological or jewelry?) -> name -> qualify.",
+                "Ask only the next missing field in that order.",
+                f"If the only new information is the gemstone name, reply: 'Understood, {current_gemstone} instead. What carat weight are you looking for?'",
+                "Do NOT ask use case before carat weight and budget.",
+                "Do NOT quote price ranges unless the customer explicitly asks for price/rate/cost.",
+            ])
+
         lines = ["[ACTIVE PRODUCT CONTEXT — SHORTLIST STAGE ALREADY COMPLETE]"]
         if data.get("gemstone"):
             lines.append(f"Gemstone: {data['gemstone']}")
