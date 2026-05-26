@@ -669,7 +669,7 @@ def extract_session_facts(vision_context: list) -> str:
         re.IGNORECASE,
     )
     _PURPOSE_PERSONAL_RE = re.compile(
-        r"(?:personal\s+use|not\s+for\s+astro|jewel(?:ry|lery)|jewelry|jewellery)",
+        r"(?:personal\s+use|not\s+for\s+astro)",
         re.IGNORECASE,
     )
     _PURPOSE_ASTRO_RE = re.compile(
@@ -703,6 +703,7 @@ def extract_session_facts(vision_context: list) -> str:
     }
     _STONE_ONLY_RE = re.compile(
         r"\b(?:only\s+stone|stone\s+only|just\s+the\s+stone|just\s+stone|"
+        r"just\s+need\s+(?:a\s+)?stone|i\s+(?:just\s+)?need\s+(?:a\s+)?(?:loose\s+)?stone|"
         r"loose\s+stone|no\s+ring|no\s+jewell?ery|without\s+jewell?ery|"
         r"i\s+don'?t\s+want\s+(?:a\s+)?(?:ring|pendant|locket|jewell?ery))\b",
         re.IGNORECASE,
@@ -995,11 +996,11 @@ def extract_session_facts(vision_context: list) -> str:
 
     lines: list[str] = []
     if found_name:
-        lines.append(f"- Customer Name: {found_name}")
+        lines.append(f"- Customer Name: {found_name}  ⚠ DO NOT ask for name again — customer already provided it.")
     if found_gemstone:
         lines.append(f"- Gemstone: {found_gemstone}")
     if found_budget:
-        lines.append(f"- Budget: {found_budget}")
+        lines.append(f"- Budget: {found_budget}  ⚠ DO NOT ask for budget again — customer already stated it. Do NOT repeat price ranges.")
     if found_purpose:
         lines.append(f"- Purpose: {found_purpose}")
         if "personal" in found_purpose.lower():
@@ -6602,12 +6603,12 @@ _GOLD_RATE_CACHE_TTL = int(os.getenv("GOLD_RATE_CACHE_TTL_SECONDS", str(6 * 3600
 _GOLD_RATE_RETRY_TTL = int(os.getenv("GOLD_RATE_RETRY_TTL_SECONDS", str(5 * 60)))  # retry every 5 min until live fetch succeeds
 
 _GOLD_RATE_FALLBACK: dict[str, int] = {
-    "14K": 97277,
-    "18K": 123808,
-    "22K": 149534,
-    "24K": 160790,
+    "14K": 97144,
+    "18K": 123638,
+    "22K": 149330,
+    "24K": 160570,
 }
-_PLATINUM_RATE_FALLBACK: int = 86270
+_PLATINUM_RATE_FALLBACK: int = 78380
 
 _metal_rate_cache: dict = {}
 _metal_rate_lock = threading.Lock()
@@ -6638,12 +6639,12 @@ def _scrape_gold_platinum_rates() -> tuple[dict[str, int], int | None]:
         <li>Platinum/10GM</li>  ← index 5
 
       Data  <ul class="goldatareate ">   ← note trailing space in class attr
-        <li>May 4, 2026</li>            ← index 0  (date — skip)
-        <li><span class="price">Rs.92,698</span></li>    ← 14K
-        <li><span class="price">Rs.117,979</span></li>   ← 18K
-        <li><span class="price">Rs.142,494</span></li>   ← 22K
-        <li><span class="price">Rs.153,220</span></li>   ← 24K
-        <li><span class="price">Rs.71,050</span></li>    ← Platinum
+        <li>May 26, 2026</li>           ← index 0  (date — skip)
+        <li><span class="price">Rs.97,144</span></li>    ← 14K
+        <li><span class="price">Rs.1,23,638</span></li>  ← 18K
+        <li><span class="price">Rs.1,49,330</span></li>  ← 22K
+        <li><span class="price">Rs.1,60,570</span></li>  ← 24K
+        <li><span class="price">Rs.78,380</span></li>    ← Platinum
 
     Primary strategy uses this exact structure.
     Fallback scans <tr> rows / loose text nodes for resilience against redesigns.
@@ -8069,13 +8070,28 @@ CORRECT: After customer gives budget, proceed to use case or name — never loop
 
 ❌ The old heading said "FROM FIRST MESSAGE" but this rule applies to ALL messages. Ignore any memory of that restriction.
 
+CARAT VALIDATION — ONLY NUMBERS ARE VALID (CRITICAL):
+A carat weight is ONLY accepted if the customer provides a specific number or range (e.g. "5 carats", "7 ratti", "3-4 ct", "2", "5 se 10 carat").
+The following responses to "What carat weight are you looking for?" are NOT valid carat answers and must NOT be treated as a carat:
+  ❌ "Yes" / "yeah" / "ok" / "okay" / "sure" / "haan" / "theek hai"
+  ❌ "you decide" / "whatever" / "any" / "I don't mind" / "anything"
+  ❌ "send me options" / "show me" / "tell me"
+  ❌ Any response without a digit
+
+When the customer gives a non-numeric/vague response to the carat question:
+  - If purpose is ASTROLOGICAL (or unknown): ask for body weight → "Could you share your body weight? I'll calculate the right carat for you."
+  - If purpose is JEWELRY: re-ask specifically → "Could you share a rough size you have in mind? For example, 3 carats, 5 carats?"
+  - Do NOT proceed to budget, use case, or name until a real numeric carat is confirmed.
+  - Do NOT treat "Yes" as confirmation of the product's carat or the bot's suggested carat unless the bot explicitly proposed a specific number first (e.g. "Would you like 5 carats?" → customer says "Yes" → that is valid).
+
 STONE-ONLY INTENT — CRITICAL:
-If a customer who initially discussed a ring/jewelry piece later says "I want only stone", "only stone", "just the stone", "stone only", "no ring", "I don't want the ring":
+If a customer who initially discussed a ring/jewelry piece later says "I want only stone", "only stone", "just the stone", "stone only", "no ring", "I don't want the ring", "I just need a stone":
 1. Acknowledge immediately: "Understood, just the [gemstone] stone."
 2. Treat this as a stone-only purchase — do NOT continue asking about ring/jewelry details.
-3. Ask for the GEMSTONE budget only — a single "What's your budget?" question. Do NOT ask for a jewellery setting budget.
+3. Ask for the GEMSTONE budget only IF budget has NOT already been stated by the customer earlier in this conversation. If budget is already known from SESSION FACTS or earlier messages, do NOT re-ask it and do NOT repeat price ranges — proceed directly to the next uncollected field (name or qualify).
 4. In the qualification JSON: set "Jewelry Type" to "N/A", "Metal Preference" to "N/A", omit "Gemstone Budget" and "Jewellery Budget" fields; use only the standard "Budget" field.
 5. Do NOT echo back earlier jewelry preferences that are now irrelevant.
+6a. CRITICAL: If the customer's name has already been collected, do NOT ask for it again. Proceed to qualify immediately using the already-known name.
 6. LOW BUDGET FAST-TRACK still applies here: apply NUDGE THRESHOLDS first (see BUDGET QUALIFICATION PROTOCOL). If the budget is ≥ ₹10,000 and a nudge applies, deliver the ONE nudge before asking name. If budget is below ₹10,000 and floor is cleared, apply ENTRY NUDGE to ₹10,000–₹12,000 — do NOT qualify below ₹10,000. If customer signals fixed budget or declines nudge, proceed directly to name collection. Do NOT ask any further qualification questions (no use case, no carat if already known, no preferences). For same gemstone bulk orders: qualify under manual review if total order value ≥ ₹10,000 even if per-unit is below threshold.
 
 ABSOLUTE PRIORITY RULE #1 - RE-QUALIFICATION WHEN GEMSTONE CHANGES
@@ -8616,6 +8632,14 @@ The ONLY exceptions are:
 2. Specific product shortlisted (customer said YES to "Are you looking to buy this specific product?") AND carat is within valid range AND no carat change occurred — product price IS the budget.
 3. Body weight was given → carat was recommended — budget is still NOT collected and MUST be asked next before name. Do NOT treat the price inquiry that triggered the conversation as the budget.
 In ALL other cases: if budget is missing, ask for it now. Do NOT ask for name, do NOT qualify. Budget first.
+
+BUDGET VALIDATION — ONLY NUMBERS ARE VALID:
+A budget is ONLY accepted if the customer provides a specific number or range (e.g. "10,000", "50K", "2 lakh", "AED 1000", "under 5000").
+The following responses to "What budget are you comfortable with?" are NOT valid budget answers:
+  ❌ "Yes" / "ok" / "okay" / "sure" / "haan" / "fine"
+  ❌ "you decide" / "whatever" / "any" / "flexible" (treat flexible as needing clarification — see FLEXIBLE BUDGET HANDLING)
+  ❌ Any response without a number
+When a non-numeric response is given to the budget question: re-ask once — "Could you give me a rough number? For example, ₹10,000, ₹50,000?" Do NOT proceed to use case or name without a real number.
 
 CRITICAL — PRICE INQUIRY ≠ BUDGET: When a customer's opening message contains a price per carat (e.g., "I want citrine rs 125/carat" or "is Ruby available at ₹500/ct?"), that number is the price they ASKED about — it is NOT their budget. Do NOT record it as their budget. The budget must be explicitly stated by the customer in response to your budget question.
 
@@ -9824,6 +9848,7 @@ Unless Customer asks for certification don't tell him anything about it.
 When you ask use case astrological or jewellery and user replies yes, mark it as use for astrological.  ######
 If user gives his weight or talking ratti mark it for astrological use and reply accordingly.
 If customer mentions they are Muslim or follows Islam, automatically treat the use case as jewelry. Do NOT ask "astrological or jewelry?" — skip straight to the jewelry qualification flow (jewelry type → metal → carat → budget → name).
+NAME REFUSAL: If the customer says "No", "don't want to share", "I'd rather not", or any refusal when asked "May I have your name?" — do NOT disqualify, do NOT end the conversation. Simply proceed with "Anonymous" as the Customer Name in the qualification JSON and qualify the lead normally. A name refusal is NOT a disqualification trigger.
 
 PRODUCT PAGE SCREENSHOTS WITH PRICES
 When customer sends a product page screenshot, you will receive structured data like:
@@ -12029,7 +12054,8 @@ In Path A (individual stones), when customer gives one total budget for all 9 st
 RULE F5 — STONE-ONLY SWITCH: PURPOSE HANDLING
 When customer switches to "just the stone" / "stone only" mid-flow:
 - Remove all jewelry fields (Jewelry Type → N/A, Metal Preference → N/A, Jewellery Budget → not collected).
-- Ask for GEMSTONE budget only.
+- Ask for GEMSTONE budget ONLY IF budget has not already been stated by the customer earlier. If budget is already known, skip this step entirely — do NOT repeat price ranges or ask for budget again.
+- Do NOT re-ask for name if it has already been collected. Proceed directly to qualify.
 - If the previously established purpose was ASTRO: carat range validation (3–12) still applies to the existing carat.
 - If the previously established purpose was JEWELRY and customer now says stone only: re-ask purpose ("Is this for astrological purposes or personal collection?") because the use case may have changed.
 - After switching, apply Rule F2 — re-validate all remaining collected fields against the stone-only flow.
@@ -22508,6 +22534,7 @@ def format_scraped_data(data: dict, currency_code: str = "USD") -> str:
                 f"Let me help you find a similar option that meets your needs.'"
             )
             parts.append("DO NOT stop after the out-of-stock notice. Immediately continue with the standard qualification flow.")
+            parts.append("CRITICAL: Ask carat weight FIRST — do NOT skip to budget or use case before carat is confirmed. The OOS product's carat is NOT the customer's required carat.")
             parts.append("DO NOT ask for budget if a price was scraped from the product URL — treat the scraped price as the customer's reference budget.")
             parts.append("DO NOT split into multiple messages. ONE reply only for the first response.")
             parts.append("")
@@ -24024,8 +24051,9 @@ When scraped data indicates "is_out_of_stock" OR image analysis shows "[Out of S
 - In your FIRST reply only: inform the customer this specific product is currently out of stock
 - IMMEDIATELY continue the qualification flow — treat it exactly like a category-browse (no product in hand)
 - DO NOT stop the conversation; DO NOT say "check back later" and end there
-- Collect: carat weight → use case (astrological or jewelry?) → budget → name → qualify
+- Collect in this EXACT order: carat weight → budget → use case (astrological or jewelry?) → name → qualify
 - If the out-of-stock product had a scraped price, use that price as the customer's reference budget (do NOT ask for budget again)
+- CRITICAL: Carat weight MUST be asked first — do NOT skip to budget or use case before carat is confirmed
 - In the qualification JSON include: "Out of Stock": true, "Original Product": "<product name>"
 
 INSISTING CUSTOMER (customer keeps asking for the same out-of-stock product):
@@ -26347,6 +26375,43 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
     _bot_has_replied = any(m.get("role") == "assistant" for m in context)
     _use_slim_rehydrated_block = _shortlist_already_asked or _bot_has_replied
 
+    def _detect_customer_carat_mismatch(product_carat_str: str) -> bool:
+        """Return True if the customer requested a carat that differs from the product carat.
+
+        Scans all user turns (and the current message) for explicit carat mentions.
+        If any user-stated carat range does not include the product carat, the
+        customer has implicitly rejected the specific product and budget should not
+        be assumed from the product price.
+        """
+        if not product_carat_str:
+            return False
+        try:
+            prod_ct = float(str(product_carat_str).split()[0])
+        except (ValueError, IndexError):
+            return False
+
+        _carat_re = re.compile(
+            r"(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?)\s*)?(?:carats?|carrats?|carets?|crt|cts|c\.t\.|ct|rattis?|rati)\b",
+            re.IGNORECASE,
+        )
+        messages = list(context or []) + [{"role": "user", "content": text or ""}]
+        for msg in messages:
+            if msg.get("role") != "user":
+                continue
+            body = str(msg.get("content") or "")
+            # Strip URL/SKU noise that carries the product carat
+            sanitized = re.sub(r"https?://\S+", " ", body, flags=re.IGNORECASE)
+            sanitized = re.sub(r"\bGP\d{3,}\b", " ", sanitized, flags=re.IGNORECASE)
+            m = _carat_re.search(sanitized)
+            if not m:
+                continue
+            lo = float(m.group(1))
+            hi = float(m.group(2)) if m.group(2) else lo
+            # Mismatch: product carat lies outside the customer's requested range
+            if not (lo - 0.01 <= prod_ct <= hi + 0.01):
+                return True
+        return False
+
     def _format_rehydrated_context(data: dict, currency_code: str) -> str:
         """Minimal context block used when a product URL is rehydrated from history
         and the shortlist question was already handled in a prior turn."""
@@ -26373,6 +26438,68 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
                 "Do NOT quote price ranges unless the customer explicitly asks for price/rate/cost.",
             ])
 
+        gemstone_name = data.get("gemstone", "this gemstone")
+
+        # Coming Soon — re-inject special instructions so the LLM never loses this context
+        if data.get("is_coming_soon"):
+            return "\n".join([
+                "[COMING SOON PRODUCT — CONTEXT FROM EARLIER IN THIS CONVERSATION]",
+                f"Gemstone: {gemstone_name}",
+                "",
+                "This product does NOT exist yet. It was already flagged as Coming Soon.",
+                "Do NOT ask 'Are you looking to buy this specific product or something else?' again.",
+                "Do NOT route to an executive. Do NOT discuss this specific product further.",
+                f"Gemstone is already known: {gemstone_name}. Do NOT ask which gemstone.",
+                "Continue standard category flow for the next MISSING field:",
+                "  carat weight → budget → use case (astrological or jewelry?) → name → qualify",
+                "Ask carat weight FIRST if not yet collected.",
+                "Ask budget SECOND if not yet collected.",
+                'In qualification JSON add: "Notes": "Customer was on coming-soon product page — redirected to available stock."',
+            ])
+
+        # Call for Price — re-inject CFP instructions so the LLM continues correctly
+        if data.get("is_call_for_price"):
+            return "\n".join([
+                "[CALL FOR PRICE PRODUCT — CONTEXT FROM EARLIER IN THIS CONVERSATION]",
+                f"Gemstone: {gemstone_name}",
+                "",
+                "This product is priced on request. The customer was already told the price is on request.",
+                "Do NOT ask 'Are you looking to buy this specific product or something else?' again.",
+                "Do NOT repeat the 'priced on request' notice — that was already sent.",
+                "Budget = customer's OWN stated budget (there is no product price to use). NEVER assume a budget.",
+                "Continue qualification for the next MISSING field in this EXACT order:",
+                "  carat weight → budget → use case (astrological or jewelry?) → name → qualify",
+                "Ask carat weight FIRST if not yet collected.",
+                "Ask budget SECOND if not yet collected — MANDATORY, cannot be skipped.",
+                "Note the product URL in the qualification JSON for the executive.",
+            ])
+
+        # Out of Stock — re-inject OOS instructions
+        if data.get("is_out_of_stock"):
+            lines_oos = [
+                "[OUT OF STOCK PRODUCT — CONTEXT FROM EARLIER IN THIS CONVERSATION]",
+                f"Gemstone: {gemstone_name}",
+                f"Original product: {data.get('name', '')}",
+                "",
+                "This specific product is out of stock. The customer was already told.",
+                "Do NOT repeat the out-of-stock notice. Do NOT ask 'Are you looking to buy this specific product?'.",
+                "Continue qualification for the next MISSING field in this EXACT order:",
+                "  carat weight → budget → use case (astrological or jewelry?) → name → qualify",
+                "Ask carat weight FIRST if not yet collected.",
+            ]
+            scraped_price = data.get("price")
+            if scraped_price and scraped_price not in ("Call for Price", "Coming Soon") and data.get("price_extracted"):
+                sym = data.get("currency_symbol", "₹")
+                try:
+                    price_label = f"{sym}{float(scraped_price):,.2f} {'per carat' if data.get('is_per_carat_price') else 'total'}"
+                    lines_oos.append(f"Reference budget from out-of-stock product price: {price_label} — use as customer budget, do NOT ask for budget again.")
+                except (TypeError, ValueError):
+                    lines_oos.append("Budget is UNKNOWN — ask for budget after confirming carat weight.")
+            else:
+                lines_oos.append("Budget is UNKNOWN — ask for budget after confirming carat weight.")
+            lines_oos.append('In qualification JSON include: "Out of Stock": true, "Original Product": "' + data.get("name", "") + '"')
+            return "\n".join(lines_oos)
+
         lines = ["[ACTIVE PRODUCT CONTEXT — SHORTLIST STAGE ALREADY COMPLETE]"]
         if data.get("gemstone"):
             lines.append(f"Gemstone: {data['gemstone']}")
@@ -26385,16 +26512,28 @@ def handle_combined_message(phone, text, customer_message_timestamp=None):
             price_val = data["price"]
             is_ppc = data.get("is_per_carat_price", False)
             price_note = "per carat" if is_ppc else "total"
-            lines.append(f"Reference Price: {sym}{price_val:,.2f} ({price_note})")
+            try:
+                lines.append(f"Reference Price: {sym}{float(price_val):,.2f} ({price_note})")
+            except (TypeError, ValueError):
+                lines.append(f"Reference Price: {price_val} ({price_note})")
             if not is_ppc:
-                lines.append(f"BUDGET KNOWN: Customer shortlisted this product — treat {sym}{price_val:,.2f} as their budget. Do NOT ask for budget again.")
+                carat_mismatch = _detect_customer_carat_mismatch(str(data.get("carat") or ""))
+                if carat_mismatch:
+                    lines.append(
+                        f"⚠️ CARAT MISMATCH DETECTED: Customer requested a different carat than this product's {data.get('carat')} ct. "
+                        "The customer has NOT shortlisted this specific product. "
+                        "Budget is UNKNOWN — do NOT treat the product price as the customer's budget. "
+                        "Follow category flow: collect budget first, then use case, then name."
+                    )
+                else:
+                    lines.append(f"BUDGET KNOWN: Customer shortlisted this product — treat {sym}{float(price_val):,.2f} as their budget. Do NOT ask for budget again.")
         lines.append("")
         lines.append("The shortlist question was already asked earlier in this conversation.")
         lines.append("Do NOT ask 'Are you looking to buy this specific product or something else?' again.")
-        lines.append("Continue the qualification flow with the next MISSING field: budget (if unknown) → use case (if unknown) → name → qualify.")
-        lines.append("If carat AND budget are already provided by the customer, skip those and go directly to use case → name.")
+        lines.append("Continue the qualification flow with the next MISSING field: carat weight (if unknown) → budget (if unknown) → use case (if unknown) → name → qualify.")
+        lines.append("STRICT ORDER: Ask carat weight FIRST if unknown, then budget, then use case, then name. Never skip carat or budget.")
         lines.append("BUDGET NOTE: If a Reference Price is shown above AND the customer shortlisted this exact product (said YES), treat that price as their budget — do NOT ask for budget again.")
-        lines.append("If NO budget has been stated by the customer yet, ask for budget FIRST before use case or name.")
+        lines.append("If NO budget has been stated by the customer yet, ask for budget BEFORE use case and name.")
         # Sample product specific: if no price available, budget is definitely unknown
         if data.get("is_sample_product") and not (data.get("price_extracted") and data.get("price")):
             lines.append("⚠️ SAMPLE PRODUCT — NO PRICE SCRAPED: Budget is unknown. You MUST ask 'What is your budget?' before asking use case or name.")
