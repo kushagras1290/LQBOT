@@ -6603,12 +6603,12 @@ _GOLD_RATE_CACHE_TTL = int(os.getenv("GOLD_RATE_CACHE_TTL_SECONDS", str(6 * 3600
 _GOLD_RATE_RETRY_TTL = int(os.getenv("GOLD_RATE_RETRY_TTL_SECONDS", str(5 * 60)))  # retry every 5 min until live fetch succeeds
 
 _GOLD_RATE_FALLBACK: dict[str, int] = {
-    "14K": 97277,
-    "18K": 123808,
-    "22K": 149534,
-    "24K": 160790,
+    "14K": 97144,
+    "18K": 123638,
+    "22K": 149330,
+    "24K": 160570,
 }
-_PLATINUM_RATE_FALLBACK: int = 86270
+_PLATINUM_RATE_FALLBACK: int = 78380
 
 _metal_rate_cache: dict = {}
 _metal_rate_lock = threading.Lock()
@@ -6639,12 +6639,12 @@ def _scrape_gold_platinum_rates() -> tuple[dict[str, int], int | None]:
         <li>Platinum/10GM</li>  ← index 5
 
       Data  <ul class="goldatareate ">   ← note trailing space in class attr
-        <li>May 4, 2026</li>            ← index 0  (date — skip)
-        <li><span class="price">Rs.92,698</span></li>    ← 14K
-        <li><span class="price">Rs.117,979</span></li>   ← 18K
-        <li><span class="price">Rs.142,494</span></li>   ← 22K
-        <li><span class="price">Rs.153,220</span></li>   ← 24K
-        <li><span class="price">Rs.71,050</span></li>    ← Platinum
+        <li>May 26, 2026</li>           ← index 0  (date — skip)
+        <li><span class="price">Rs.97,144</span></li>    ← 14K
+        <li><span class="price">Rs.1,23,638</span></li>  ← 18K
+        <li><span class="price">Rs.1,49,330</span></li>  ← 22K
+        <li><span class="price">Rs.1,60,570</span></li>  ← 24K
+        <li><span class="price">Rs.78,380</span></li>    ← Platinum
 
     Primary strategy uses this exact structure.
     Fallback scans <tr> rows / loose text nodes for resilience against redesigns.
