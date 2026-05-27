@@ -1541,38 +1541,52 @@ def detect_selling_intent(text: str) -> bool:
     return False
 
 
-def detect_bulk_kg_purchase(text: str) -> bool:
+# Words that signal purchase intent — must be present alongside a kg mention
+# for it to count as a bulk order. A bare "71 KG" has none of these.
+_PURCHASE_INTENT_WORDS: tuple[str, ...] = (
+    'chahiye', 'chahie', 'chayiye', 'dena', 'do ', 'bhejo', 'bhejna',
+    'supply', 'order', 'purchase', 'buy', 'want', 'need', 'require',
+    'mil sakta', 'milega', 'de do', 'send', 'deliver',
+)
+
+
+def detect_bulk_kg_purchase(text: str, context: list | None = None) -> bool:
     """
     Detect when a customer wants to buy a gemstone/product in kilogram quantities.
     1 kg or more of any gemstone is a wholesale/bulk request — GemPundit is retail-only.
-    Intentionally excludes body-weight references (e.g. "I weigh 80 kg").
+
+    A kg value alone (e.g. "71 KG") is never treated as bulk — purchase intent
+    words must also be present in the message. This prevents body-weight replies
+    from being misclassified regardless of conversation context.
     """
     text_lower = text.lower()
 
-    # Body-weight context exclusion: "mera weight", "my weight", "i weigh", "body weight"
-    body_weight_exclusions = [
+    # Body-weight self-description phrases — never bulk
+    body_weight_exclusions = (
         'mera weight', 'meri weight', 'my weight', 'i weigh', 'body weight',
         'body wt', 'weight hai', 'weight he', 'mein weight', 'main weight',
         'weight loss', 'weight gain',
-    ]
+    )
     if any(excl in text_lower for excl in body_weight_exclusions):
         return False
 
     # Pattern: a number ≥ 1 followed by kg/kgs/kilogram(s)
-    # Matches: "1 kg", "2kg", "5 kgs", "1.5 kilogram", "10 kilograms"
+    # Only a bulk order if purchase-intent language is also present.
     kg_match = re.search(
         r'\b(\d+(?:\.\d+)?)\s*(?:kg|kgs|kilogram|kilograms)\b',
         text_lower
     )
     if kg_match and float(kg_match.group(1)) >= 1:
+        if not any(word in text_lower for word in _PURCHASE_INTENT_WORDS):
+            return False
         return True
 
-    # Explicit Hinglish / Hindi phrasing
-    hindi_kg_phrases = [
+    # Explicit Hinglish / Hindi phrasing — these already encode purchase intent
+    hindi_kg_phrases = (
         '1 kilo', 'ek kilo', 'do kilo', '2 kilo', 'teen kilo', '3 kilo',
         'kilo chahiye', 'kilo ka', 'kilo mein', 'kilo dena', 'kilo do',
         'kilo bhejna', 'kilo mil sakta', 'kilo chahie',
-    ]
+    )
     if any(phrase in text_lower for phrase in hindi_kg_phrases):
         return True
 
