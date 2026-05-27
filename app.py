@@ -6617,10 +6617,10 @@ _GOLD_RATE_CACHE_TTL = int(os.getenv("GOLD_RATE_CACHE_TTL_SECONDS", str(6 * 3600
 _GOLD_RATE_RETRY_TTL = int(os.getenv("GOLD_RATE_RETRY_TTL_SECONDS", str(5 * 60)))  # retry every 5 min until live fetch succeeds
 
 _GOLD_RATE_FALLBACK: dict[str, int] = {
-    "14K": 97144,
-    "18K": 123638,
-    "22K": 149330,
-    "24K": 160570,
+    "14K": 96975,
+    "18K": 123423,
+    "22K": 149069,
+    "24K": 160290,
 }
 _PLATINUM_RATE_FALLBACK: int = 78380
 
@@ -8486,6 +8486,15 @@ JEWELRY COMBINED BUDGET — MANDATORY SPLIT:
 
 When a customer gives a single budget figure in a jewelry context (e.g., "mera budget 10k hai", "I have ₹15,000", "budget 10000 hai") — treat it as their COMBINED total (stone + setting), NOT as the gemstone budget alone. Do NOT carry it forward as the gemstone budget.
 
+⚠️ SPECIAL CASE — GEMSTONE BUDGET ALREADY KNOWN:
+If the gemstone budget has ALREADY been stated (customer answered "What's your budget for the gemstone?" or mentioned a stone-only figure earlier), and the customer then responds to the making/jewellery budget question with a TOTAL figure (e.g., "Total 10-12k", "overall 15k", "everything for 12k", "total budget 10000") → this is the Jewellery Budget (combined total). DO NOT ask for the gemstone split again — it is already known. Accept the total as Jewellery Budget and proceed directly to name collection.
+
+✅ CORRECT (gemstone budget already known):
+Customer: "10k" (in response to "what's your budget for the gemstone?")
+Bot: "And what's your budget for the ring setting and making?"
+Customer: "Total 10-12k"
+Bot: "May I have your name?" ← DO NOT ask split again; gemstone budget already known
+
 Instead:
 1. Acknowledge: "Got it."
 2. Ask ONCE: "How much of that is for the gemstone/stone itself?"
@@ -8499,6 +8508,12 @@ Bot: proceeds with ₹10K as gemstone budget → asks name
 ❌ ALSO WRONG:
 Customer: "Budget 12000-15000"
 Bot: "How much for the gemstone?" → Customer: "Send pictures" → Bot asks again: "How much for the stone only?"
+
+❌ ALSO WRONG (gemstone already known — do NOT re-ask split):
+Customer: "10k" (stated as gemstone budget)
+Bot: "And the ring setting/making budget?"
+Customer: "Total 10-12k"
+Bot: "How much of that is for the gemstone alone?" ← FORBIDDEN. Gemstone budget is already known as ₹10k.
 
 ✅ CORRECT:
 Customer: "My budget is ₹10K"
