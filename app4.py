@@ -1541,38 +1541,52 @@ def detect_selling_intent(text: str) -> bool:
     return False
 
 
-def detect_bulk_kg_purchase(text: str) -> bool:
+# Words that signal purchase intent — must be present alongside a kg mention
+# for it to count as a bulk order. A bare "71 KG" has none of these.
+_PURCHASE_INTENT_WORDS: tuple[str, ...] = (
+    'chahiye', 'chahie', 'chayiye', 'dena', 'do ', 'bhejo', 'bhejna',
+    'supply', 'order', 'purchase', 'buy', 'want', 'need', 'require',
+    'mil sakta', 'milega', 'de do', 'send', 'deliver',
+)
+
+
+def detect_bulk_kg_purchase(text: str, context: list | None = None) -> bool:
     """
     Detect when a customer wants to buy a gemstone/product in kilogram quantities.
     1 kg or more of any gemstone is a wholesale/bulk request — GemPundit is retail-only.
-    Intentionally excludes body-weight references (e.g. "I weigh 80 kg").
+
+    A kg value alone (e.g. "71 KG") is never treated as bulk — purchase intent
+    words must also be present in the message. This prevents body-weight replies
+    from being misclassified regardless of conversation context.
     """
     text_lower = text.lower()
 
-    # Body-weight context exclusion: "mera weight", "my weight", "i weigh", "body weight"
-    body_weight_exclusions = [
+    # Body-weight self-description phrases — never bulk
+    body_weight_exclusions = (
         'mera weight', 'meri weight', 'my weight', 'i weigh', 'body weight',
         'body wt', 'weight hai', 'weight he', 'mein weight', 'main weight',
         'weight loss', 'weight gain',
-    ]
+    )
     if any(excl in text_lower for excl in body_weight_exclusions):
         return False
 
     # Pattern: a number ≥ 1 followed by kg/kgs/kilogram(s)
-    # Matches: "1 kg", "2kg", "5 kgs", "1.5 kilogram", "10 kilograms"
+    # Only a bulk order if purchase-intent language is also present.
     kg_match = re.search(
         r'\b(\d+(?:\.\d+)?)\s*(?:kg|kgs|kilogram|kilograms)\b',
         text_lower
     )
     if kg_match and float(kg_match.group(1)) >= 1:
+        if not any(word in text_lower for word in _PURCHASE_INTENT_WORDS):
+            return False
         return True
 
-    # Explicit Hinglish / Hindi phrasing
-    hindi_kg_phrases = [
+    # Explicit Hinglish / Hindi phrasing — these already encode purchase intent
+    hindi_kg_phrases = (
         '1 kilo', 'ek kilo', 'do kilo', '2 kilo', 'teen kilo', '3 kilo',
         'kilo chahiye', 'kilo ka', 'kilo mein', 'kilo dena', 'kilo do',
         'kilo bhejna', 'kilo mil sakta', 'kilo chahie',
-    ]
+    )
     if any(phrase in text_lower for phrase in hindi_kg_phrases):
         return True
 
@@ -6603,10 +6617,10 @@ _GOLD_RATE_CACHE_TTL = int(os.getenv("GOLD_RATE_CACHE_TTL_SECONDS", str(6 * 3600
 _GOLD_RATE_RETRY_TTL = int(os.getenv("GOLD_RATE_RETRY_TTL_SECONDS", str(5 * 60)))  # retry every 5 min until live fetch succeeds
 
 _GOLD_RATE_FALLBACK: dict[str, int] = {
-    "14K": 97144,
-    "18K": 123638,
-    "22K": 149330,
-    "24K": 160570,
+    "14K": 96975,
+    "18K": 123423,
+    "22K": 149069,
+    "24K": 160290,
 }
 _PLATINUM_RATE_FALLBACK: int = 78380
 
@@ -8472,6 +8486,15 @@ JEWELRY COMBINED BUDGET — MANDATORY SPLIT:
 
 When a customer gives a single budget figure in a jewelry context (e.g., "mera budget 10k hai", "I have ₹15,000", "budget 10000 hai") — treat it as their COMBINED total (stone + setting), NOT as the gemstone budget alone. Do NOT carry it forward as the gemstone budget.
 
+⚠️ SPECIAL CASE — GEMSTONE BUDGET ALREADY KNOWN:
+If the gemstone budget has ALREADY been stated (customer answered "What's your budget for the gemstone?" or mentioned a stone-only figure earlier), and the customer then responds to the making/jewellery budget question with a TOTAL figure (e.g., "Total 10-12k", "overall 15k", "everything for 12k", "total budget 10000") → this is the Jewellery Budget (combined total). DO NOT ask for the gemstone split again — it is already known. Accept the total as Jewellery Budget and proceed directly to name collection.
+
+✅ CORRECT (gemstone budget already known):
+Customer: "10k" (in response to "what's your budget for the gemstone?")
+Bot: "And what's your budget for the ring setting and making?"
+Customer: "Total 10-12k"
+Bot: "May I have your name?" ← DO NOT ask split again; gemstone budget already known
+
 Instead:
 1. Acknowledge: "Got it."
 2. Ask ONCE: "How much of that is for the gemstone/stone itself?"
@@ -8485,6 +8508,12 @@ Bot: proceeds with ₹10K as gemstone budget → asks name
 ❌ ALSO WRONG:
 Customer: "Budget 12000-15000"
 Bot: "How much for the gemstone?" → Customer: "Send pictures" → Bot asks again: "How much for the stone only?"
+
+❌ ALSO WRONG (gemstone already known — do NOT re-ask split):
+Customer: "10k" (stated as gemstone budget)
+Bot: "And the ring setting/making budget?"
+Customer: "Total 10-12k"
+Bot: "How much of that is for the gemstone alone?" ← FORBIDDEN. Gemstone budget is already known as ₹10k.
 
 ✅ CORRECT:
 Customer: "My budget is ₹10K"
